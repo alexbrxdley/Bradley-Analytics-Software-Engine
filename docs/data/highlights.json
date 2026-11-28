@@ -5932,6 +5932,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "M_yYNQwIgf8",
+     "title": "Utah Jazz vs Portland Trail Blazers Full Game Highlights - October 31, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Portland Trail Blazers",
+     "id": "nS2fiRBZ3j4",
+     "title": "Game Highlights: Portland Trail Blazers 112, Utah Jazz 90 | Oct. 31, 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Portland Trail Blazers",
+     "id": "jUM9sqRShcA",
+     "title": "Deni Avdija Highlights (24 Points, 5 Rebounds) | Trail Blazers 112, Jazz 90 | Oct. 31, 2026"
+    }
+   ],
    "blocked": [],
    "day": "20261031",
    "id": "kWat0xmtoV0",
@@ -5968,6 +5988,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "kbv_UGPyzGs",
+     "title": "Philadelphia 76ers vs Charlotte Hornets - FULL GAME HIGHLIGHTS | October 31, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "WT7GeH_suI0",
+     "title": "Philadelphia 76ers vs Charlotte Hornets Full Game Highlights - October 31, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Cheffy",
+     "id": "jcDoX_khKsM",
+     "title": "Philadelphia 76ers Vs Charlotte Hornets LIVE Play-By-Play Commentary | Highlights and Stats"
+    }
    ],
    "blocked": [],
    "day": "20261031",
@@ -6006,6 +6046,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "BegLH2pzPxo",
+     "title": "Atlanta Hawks vs New Orleans Pelicans Full Game Highlights - October 31, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "New Orleans Pelicans",
+     "id": "ZtWbc5dxYOM",
+     "title": "Jeremiah Fears finishes at the rack #pelicans #hawks #highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "New Orleans Pelicans",
+     "id": "2xK41vYXVlk",
+     "title": "Saddiq Bey kisses it off the glass \ud83c\udfc0#pelicans #hawks #highlights"
+    }
+   ],
    "blocked": [],
    "day": "20261031",
    "id": "ZNMoT-528LY",
@@ -6042,6 +6102,20 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "WPbgHyWgsi8",
+     "title": "Memphis Grizzlies vs Sacramento Kings Full Game Highlights - October 31, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Memphis Grizzlies",
+     "id": "PQU4EFV4ovE",
+     "title": "Memphis Grizzlies Highlights vs Sacramento Kings"
+    }
    ],
    "blocked": [],
    "day": "20261031",
@@ -6080,6 +6154,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "2CeDjBff1kE",
+     "title": "Cleveland Cavaliers vs Milwaukee Bucks - FULL GAME HIGHLIGHTS | October 31, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "OHBg2ZD1sxA",
+     "title": "Cleveland Cavaliers vs Milwaukee Bucks Full Game Highlights - October 31, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Dylan Wrona",
+     "id": "ZM36qINqkoU",
+     "title": "Meleek Thomas Highlights vs Bucks | Cleveland Cavaliers Game 6/82 | October 31, 2026"
+    }
+   ],
    "blocked": [],
    "day": "20261031",
    "id": "AigPdlRpHP0",
@@ -6116,6 +6210,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "Rm588lAuA7I",
+     "title": "Minnesota Timberwolves vs San Antonio Spurs - FULL GAME HIGHLIGHTS | October 31, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "X NBA",
+     "id": "c65KgxVhQJo",
+     "title": "San Antonio Spurs vs Minnesota Timberwolves Full Game Highlights - Oct 31,2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "G0GbVkvUyX8",
+     "title": "San Antonio Spurs vs Minnesota Timberwolves Full Game Highlights - October 31, 2026 | NBA Season"
+    }
    ],
    "blocked": [],
    "day": "20261031",
@@ -14203,5 +14317,5 @@
    "title": "SPURS at KINGS | FULL GAME HIGHLIGHTS | November 23, 2026"
   }
  },
- "updated": "2026-11-28T13:56:20+00:00"
+ "updated": "2026-11-28T21:29:01+00:00"
 }
