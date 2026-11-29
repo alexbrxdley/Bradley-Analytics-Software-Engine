@@ -498,6 +498,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "fTRa7oenDTM",
+     "title": "Detroit Pistons vs Brooklyn Nets Full Game Highlights - October 30, 2026 | Emirates NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "Detroit Pistons",
+     "id": "UcQPCKuNQU0",
+     "title": "1st Cup Win | Detroit Pistons at. Brooklyn Nets Highlights | 10.30.26 #NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "Bklyn_reau",
+     "id": "yk6Lc8rKElA",
+     "title": "OF COURSE!! Pistons vs Nets Game Highlights - Oct 30 Emirates NBA Cup (REACTION)"
+    }
+   ],
    "blocked": [],
    "day": "20261030",
    "id": "63hEz2CIWIk",
@@ -534,6 +554,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "t-wivLHfWfM",
+     "title": "Philadelphia 76ers vs New York Knicks Full Game Highlights - October 30, 2026 | Emirates NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "GJ3T4VIaCHs",
+     "title": "New York Knicks vs Philadelphia 76ers - FULL GAME HIGHLIGHTS | October 30, 2026 NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "Janky Rondo",
+     "id": "dGhhoJpzUgw",
+     "title": "INSANE ENDING!! KNICKS at 76ERS | EMIRATES NBA CUP \ud83c\udfc6 | FULL GAME HIGHLIGHTS | October 30, 2026"
+    }
    ],
    "blocked": [],
    "day": "20261030",
@@ -722,6 +762,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "OgXCsPsEnc4",
+     "title": "Los Angeles Clippers vs Minnesota Timberwolves - FULL GAME HIGHLIGHTS | October 30, 2026 NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "kEBwv7FWZq8",
+     "title": "Los Angeles Clippers vs Minnesota Timberwolves Full Game Highlights - October 30, 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "NBCLA",
+     "id": "l7L88U0VIBM",
+     "title": "Watch highlights of the Timberwolves\u2019 win over Clippers"
+    }
    ],
    "blocked": [],
    "day": "20261030",
@@ -14509,7 +14569,178 @@
     "CHA"
    ],
    "title": "NETS at HORNETS | FULL GAME HIGHLIGHTS | November 28, 2026"
+  },
+  "401910048": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Indiana Pacers",
+     "id": "ll5mC1iO7O8",
+     "title": "Indiana Pacers at Chicago Bulls (November 28, 2026) | FULL GAME HIGHLIGHTS"
+    },
+    {
+     "blocked": [],
+     "channel": "Ho\u00e0i T\u1ed1t B\u1ee5ng",
+     "id": "MD4vmux1dzk",
+     "title": "Chicago Bulls vs Indiana Pacers Full Game Highlights | Nov 28, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "ji6loqHd6A0",
+     "title": "Indiana Pacers vs Chicago Bulls Full Game Highlights - November 28, 2026 | NBA Season"
+    }
+   ],
+   "blocked": [],
+   "day": "20261128",
+   "id": "eURJSBqBp-0",
+   "published": "2026-11-29T03:55:01+00:00",
+   "teams": [
+    "IND",
+    "CHI"
+   ],
+   "title": "PACERS at BULLS | FULL GAME HIGHLIGHTS | November 28, 2026"
+  },
+  "401910049": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "l6LrBgjxFcU",
+     "title": "Oklahoma City Thunder vs Milwaukee Bucks Full Game Highlights - November 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "The Vantics",
+     "id": "w2nnyBQTTQ8",
+     "title": "Thunder vs Bucks - Highlights (11.29.2026) #Shorts #NBAHighlights #Basketball"
+    },
+    {
+     "blocked": [],
+     "channel": "Thunder Digest",
+     "id": "en265dA6kS0",
+     "title": "Thunder vs Bucks Live Streaming Scoreboard, Free Play-by-Play, Highlights Thunder +"
+    }
+   ],
+   "blocked": [],
+   "day": "20261128",
+   "id": "muGvqw-3fmY",
+   "published": "2026-11-29T03:44:58+00:00",
+   "teams": [
+    "OKC",
+    "MIL"
+   ],
+   "title": "THUNDER at BUCKS | FULL GAME HIGHLIGHTS | November 28, 2026"
+  },
+  "401910050": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "h_Iv4CgW4fo",
+     "title": "Philadelphia 76ers vs Houston Rockets - FULL GAME HIGHLIGHTS | November 28, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "29X-jHNrwKk",
+     "title": "Houston Rockets vs Philadelphia 76ers Full Game Highlights - November 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Houston Rockets",
+     "id": "N3lZpT5TfSc",
+     "title": "Houston Rockets Highlights vs. Philadelphia 76ers"
+    }
+   ],
+   "blocked": [],
+   "day": "20261128",
+   "id": "vNVDzx2JXSA",
+   "published": "2026-11-29T04:00:50+00:00",
+   "teams": [
+    "PHI",
+    "HOU"
+   ],
+   "title": "76ERS at ROCKETS | FULL GAME HIGHLIGHTS | November 28, 2026"
   }
  },
- "updated": "2026-11-29T02:28:39+00:00"
+ "updated": "2026-11-29T10:49:30+00:00"
 }
