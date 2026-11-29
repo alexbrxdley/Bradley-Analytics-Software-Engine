@@ -609,6 +609,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "Wavw14Z0DWE",
+     "title": "Miami Heat vs Indiana Pacers Full Game Highlights - October 30, 2026 | Emirates NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "The CCB Network",
+     "id": "HnYy0MBKPV0",
+     "title": "Miami Heat vs Indiana Pacers Full Game Highlights - October 30, 2026 | Emirates NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "Heat Report By Chat Sports",
+     "id": "0F8XvLefqqo",
+     "title": "Heat vs. Pacers Live Streaming Scoreboard, Play-By-Play, Highlights | NBA Cup Stream"
+    }
+   ],
    "blocked": [],
    "day": "20261030",
    "id": "u9oAoYokw7k",
@@ -645,6 +665,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "OBDU5TBJ1V0",
+     "title": "Houston Rockets vs Dallas Mavericks - FULL GAME HIGHLIGHTS | October 30, 2026 NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "aPKbRCNLnQs",
+     "title": "Houston Rockets vs Dallas Mavericks Full Game Highlights - October 30, 2026 | Emirates NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "NotYourAverageFlight",
+     "id": "OTX2Grwip5Y",
+     "title": "FlightReacts To ROCKETS at MAVERICKS | EMIRATES NBA CUP \ud83c\udfc6 | FULL GAME HIGHLIGHTS | October 30, 2026!"
+    }
    ],
    "blocked": [],
    "day": "20261030",
@@ -720,6 +760,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "9cc0Hr90Jrg",
+     "title": "Los Angeles Lakers vs Golden State Warriors - FULL GAME HIGHLIGHTS | October 30, 2026 NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "FlightReacts",
+     "id": "pPnmIGPh5B4",
+     "title": "FlightReacts To LAKERS at WARRIORS | EMIRATES NBA CUP \ud83c\udfc6 | FULL GAME HIGHLIGHTS | October 30, 2026!"
+    },
+    {
+     "blocked": [],
+     "channel": "Yellow",
+     "id": "Szmyf_AgRXM",
+     "title": "Golden State Warriors vs Los Angeles Lakers FULL GAME Highlights | Oct. 30 | 2026 NBA Highlights"
+    }
+   ],
    "blocked": [],
    "day": "20261030",
    "id": "npXSZQsGdpw",
@@ -756,6 +816,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "v0vIGq__VlY",
+     "title": "Denver Nuggets vs Phoenix Suns Full Game Highlights - October 30, 2026 | Emirates NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "Denver Nuggets",
+     "id": "Mog1cGeRb4k",
+     "title": "Denver Nuggets vs. Phoenix Suns Full Game Highlights \ud83d\udcfa"
+    },
+    {
+     "blocked": [],
+     "channel": "Cheffy",
+     "id": "BEmAcHxgQ9g",
+     "title": "Denver Nuggets VS Phoenix Suns LIVE Play-By-Play Commentary | Highlights and Stats"
+    }
    ],
    "blocked": [],
    "day": "20261030",
@@ -14315,7 +14395,121 @@
     "SAC"
    ],
    "title": "SPURS at KINGS | FULL GAME HIGHLIGHTS | November 23, 2026"
+  },
+  "401910046": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ho\u00e0i T\u1ed1t B\u1ee5ng",
+     "id": "tSVVxStx_xM",
+     "title": "Washington Wizards vs Orlando Magic Full Game Highlights | Nov 28, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "d8WE0CzyKlk",
+     "title": "Orlando Magic vs Washington Wizards Full Game Highlights - November 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Orlando Magic",
+     "id": "AnHkUp-iXPo",
+     "title": "FULL GAME HIGHLIGHTS: ORLANDO MAGIC VS. WASHINGTON WIZARDS 11.28.26"
+    }
+   ],
+   "blocked": [],
+   "day": "20261128",
+   "id": "PllsWHqNKwU",
+   "published": "2026-11-29T00:47:39+00:00",
+   "teams": [
+    "ORL",
+    "WSH"
+   ],
+   "title": "MAGIC at WIZARDS | FULL GAME HIGHLIGHTS | November 28, 2026"
+  },
+  "401910047": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ho\u00e0i T\u1ed1t B\u1ee5ng",
+     "id": "ICASkrt83lM",
+     "title": "Brooklyn Nets vs Charlotte Hornets Full Game Highlights | Nov 28, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "HoaianhNBA",
+     "id": "YIl_doEGhQw",
+     "title": "Brooklyn Nets vs Charlotte Hornets Full Game Highlights - November 28, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "HoaianhNBA",
+     "id": "dsTg7by0H4o",
+     "title": "Brooklyn Nets vs Charlotte Hornets Game 1st Highlights - November 28, 2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261128",
+   "id": "u3Ga3WSnJeE",
+   "published": "2026-11-29T02:01:52+00:00",
+   "teams": [
+    "BKN",
+    "CHA"
+   ],
+   "title": "NETS at HORNETS | FULL GAME HIGHLIGHTS | November 28, 2026"
   }
  },
- "updated": "2026-11-28T21:29:01+00:00"
+ "updated": "2026-11-29T02:28:39+00:00"
 }
