@@ -61,7 +61,8 @@
   "20261124",
   "20261125",
   "20261126",
-  "20261127"
+  "20261127",
+  "20261128"
  ],
  "games": {
   "401909088": {
@@ -424,6 +425,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "Htm7WtOjoMA",
+     "title": "Charlotte Hornets vs Washington Wizards Full Game Highlights - October 30, 2026 | Emirates NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "Washington Wizards",
+     "id": "lYjOohkne7I",
+     "title": "Highlights: Washington Wizards vs. Charlotte Hornets"
+    },
+    {
+     "blocked": [],
+     "channel": "NBC4 Washington",
+     "id": "9wysVUQMjGY",
+     "title": "Watch highlights of the Wizards\u2019 win over Hornets"
+    }
+   ],
    "blocked": [],
    "day": "20261030",
    "id": "m3Z07hnlrc4",
@@ -460,6 +481,20 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "QuGUxmUqSFg",
+     "title": "Chicago Bulls vs Boston Celtics - FULL GAME HIGHLIGHTS | October 30, 2026 NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "bFSMDVJzWtg",
+     "title": "Boston Celtics vs Chicago Bulls Full Game Highlights - October 30, 2026 | Emirates NBA Cup"
+    }
    ],
    "blocked": [],
    "day": "20261030",
@@ -611,6 +646,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "P1VYhnik9iY",
+     "title": "Toronto Raptors vs Orlando Magic Full Game Highlights - October 30, 2026 | Emirates NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "Hoop Flash PH ",
+     "id": "3ccKpQVRcWc",
+     "title": "2026-2027 NBA regular season | Orlando Magic vs Toronto Raptors full game highlights "
+    },
+    {
+     "blocked": [],
+     "channel": "Orlando Magic",
+     "id": "SeZyPAKQ01k",
+     "title": "FULL GAME HIGHLIGHTS: ORLANDO MAGIC VS. TORONTO RAPTORS 10.30.26"
+    }
    ],
    "blocked": [],
    "day": "20261030",
@@ -5961,6 +6016,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "B9eBUbgUHhM",
+     "title": "Cleveland Cavaliers vs Atlanta Hawks - FULL GAME HIGHLIGHTS | October 29, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "JZAjL9cqtAY",
+     "title": "Cleveland Cavaliers vs Atlanta Hawks Full Game Highlights - October 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Cheffy",
+     "id": "PuQ1La6QToc",
+     "title": "Cleveland Cavaliers VS Atlanta Hawks LIVE Play-By-Play Commentary | Highlights and Stats"
+    }
+   ],
    "blocked": [],
    "day": "20261029",
    "id": "PJO8_pxOr08",
@@ -5998,6 +6073,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "-TTgO44rqvk",
+     "title": "Sacramento Kings vs New Orleans Pelicans - FULL GAME HIGHLIGHTS | October 29, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "VTqrH6Xb3zk",
+     "title": "Sacramento Kings vs New Orleans Pelicans Full Game Highlights - October 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "NBC Sports Bay Area & California",
+     "id": "5rba8sCeGZ4",
+     "title": "Watch full game highlights of Kings&#39; loss vs. Pelicans | NBC Sports CA"
+    }
+   ],
    "blocked": [],
    "day": "20261029",
    "id": "-xdS0PuljsU",
@@ -6034,6 +6129,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "s7cR-PRh9YQ",
+     "title": "Memphis Grizzlies vs Portland Trail Blazers - FULL GAME HIGHLIGHTS | October 29, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "ZkN9ePEDb00",
+     "title": "Memphis Grizzlies vs Portland Trail Blazers Full Game Highlights - October 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Bklyn_reau",
+     "id": "sf9uCINtz7w",
+     "title": "5-0?!? Grizzlies vs Trail Blazers Game Highlights Oct 29 (REACTION)"
+    }
    ],
    "blocked": [],
    "day": "20261029",
@@ -14742,5 +14857,5 @@
    "title": "76ERS at ROCKETS | FULL GAME HIGHLIGHTS | November 28, 2026"
   }
  },
- "updated": "2026-11-29T10:49:30+00:00"
+ "updated": "2026-11-29T18:54:50+00:00"
 }
