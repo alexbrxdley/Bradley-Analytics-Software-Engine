@@ -15123,7 +15123,349 @@
     "CLE"
    ],
    "title": "HEAT at CAVALIERS | FULL GAME HIGHLIGHTS | November 29, 2026"
+  },
+  "401910055": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "yFd93XJwFpY",
+     "title": "Detroit Pistons vs Orlando Magic Full Game Highlights - November 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Orlando Magic",
+     "id": "iFkZhgzDUdg",
+     "title": "FULL GAME HIGHLIGHTS: ORLANDO MAGIC VS. DETROIT PISTONS 11.29.26"
+    },
+    {
+     "blocked": [],
+     "channel": "Detroit Pistons",
+     "id": "XP20kxdQmBY",
+     "title": "2nd Quarter Highlights | Pistons vs Magic | 11.29.26 #NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261129",
+   "id": "R190_fOnVXM",
+   "published": "2026-11-30T01:54:57+00:00",
+   "teams": [
+    "ORL",
+    "DET"
+   ],
+   "title": "MAGIC at PISTONS | FULL GAME HIGHLIGHTS | November 29, 2026"
+  },
+  "401910056": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "1dbs-r_yLbY",
+     "title": "New York Knicks vs Atlanta Hawks Full Game Highlights - November 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Cheffy",
+     "id": "RC2Z098jSqw",
+     "title": "New York Knicks VS Atlanta Hawks LIVE Play-By-Play Commentary | Highlights, Scoreboard, Stats"
+    },
+    {
+     "blocked": [],
+     "channel": "Prime Video Sport Mexico",
+     "id": "2TvEXiP4r-I",
+     "title": "\u00a1Atlanta devor\u00f3 a Knicks! | New York Knicks vs Atlanta Hawks | Highlights NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261129",
+   "id": "3gSk5QGYK-8",
+   "published": "2026-11-30T01:49:11+00:00",
+   "teams": [
+    "ATL",
+    "NY"
+   ],
+   "title": "HAWKS at KNICKS | FULL GAME HIGHLIGHTS | November 29, 2026"
+  },
+  "401910057": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "63Ex4kccQ-8",
+     "title": "Denver Nuggets vs Toronto Raptors Full Game Highlights - November 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Ryan Phone Trolls",
+     "id": "TyVYAlrMTDk",
+     "title": "Toronto Raptors vs Denver Nuggets | 1ST Highlights | Nov 29, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "TSN",
+     "id": "M67yuIDY8bw",
+     "title": "Toronto Raptors vs. Denver Nuggets | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261129",
+   "id": "XBuU8mBB8AQ",
+   "published": "2026-11-30T02:09:26+00:00",
+   "teams": [
+    "DEN",
+    "TOR"
+   ],
+   "title": "NUGGETS at RAPTORS | FULL GAME HIGHLIGHTS | November 29, 2026"
+  },
+  "401910058": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "J1HKvfn1unU",
+     "title": "Portland Trail Blazers vs New Orleans Pelicans Full Game Highlights - November 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Portland Trail Blazers",
+     "id": "5vpOKy-FhE4",
+     "title": "Game Highlights: Portland Trail Blazers 112, New Orleans Pelicans 109 | Nov. 29, 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Portland Trail Blazers",
+     "id": "Q9zpmYI3STU",
+     "title": "Ja Morant Highlights (24 Points, 10 Assists) | Trail Blazers 112,  Pelicans 109 | Nov. 29, 2026"
+    }
+   ],
+   "blocked": [],
+   "day": "20261129",
+   "id": "ehu6OJkKvLE",
+   "published": "2026-11-30T02:19:33+00:00",
+   "teams": [
+    "NO",
+    "POR"
+   ],
+   "title": "PELICANS at TRAIL BLAZERS | FULL GAME HIGHLIGHTS | November 29, 2026"
+  },
+  "401910059": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "VpGSPszEmF4",
+     "title": "Golden State Warriors vs Los Angeles Clippers Full Game Highlights - November 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "h9IDAQZfVZE",
+     "title": "LA Clippers vs Golden State Warriors - FULL GAME HIGHLIGHTS | November 29, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "BELKUMC",
+     "id": "j_EpH7fwu2U",
+     "title": "Golden State Warriors vs Los Angeles Clippers Game 4th Highlights | Nov 29, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261129",
+   "id": "DmLUdzB2l5c",
+   "published": "2026-11-30T04:06:54+00:00",
+   "teams": [
+    "LAC",
+    "GS"
+   ],
+   "title": "CLIPPERS at WARRIORS | FULL GAME HIGHLIGHTS | November 29, 2026"
+  },
+  "401910060": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "TU0m7-R-l8U",
+     "title": "Minnesota Timberwolves vs Sacramento Kings Full Game Highlights - November 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "B\u01b0 B\u01b0 Channel",
+     "id": "2H6zOnULcnU",
+     "title": "Sacramento Kings vs Minnesota Timberwolves FULLGAME Qtr Highlights | Nov 29, 2026 | NBA Season 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Best Most Last",
+     "id": "Q-7HgrDvMxQ",
+     "title": "Normal time wasn&#39;t enough | Sacramento Kings vs Minnesota Timberwolves | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261129",
+   "id": "Kwlsgm6qUMo",
+   "published": "2026-11-30T04:37:04+00:00",
+   "teams": [
+    "MIN",
+    "SAC"
+   ],
+   "title": "TIMBERWOLVES at KINGS | FULL GAME HIGHLIGHTS | November 29, 2026"
   }
  },
- "updated": "2026-11-30T00:57:41+00:00"
+ "updated": "2026-11-30T09:24:50+00:00"
 }
