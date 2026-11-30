@@ -5942,6 +5942,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "9i4hoh_6-XI",
+     "title": "Oklahoma City Thunder vs Dallas Mavericks - FULL GAME HIGHLIGHTS | October 28, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "OPpmxM87eec",
+     "title": "Oklahoma City Thunder vs Dallas Mavericks Full Game Highlights - October 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Janky Rondo",
+     "id": "SYMM94wbebw",
+     "title": "MAVERICKS CHEATING!!! THUNDER at MAVERICKS | FULL GAME HIGHLIGHTS | October 28, 2026"
+    }
+   ],
    "blocked": [],
    "day": "20261028",
    "id": "ytN2ZWDNCt4",
@@ -5978,6 +5998,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "wFXPPNoIMoU",
+     "title": "Los Angeles Lakers vs Los Angeles Clippers Full Game Highlights - October 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "FreeDawkins",
+     "id": "cFry2c9axP0",
+     "title": "Los Angeles Lakers vs Los Angeles Clippers Full Game Highlights | Oct 28, 2026 | FreeDawkins"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "npK01WoePzc",
+     "title": "Los Angeles Lakers vs Los Angeles Clippers - FULL GAME HIGHLIGHTS | October 28, 2026 NBA Season"
+    }
    ],
    "blocked": [],
    "day": "20261028",
@@ -14855,7 +14895,235 @@
     "HOU"
    ],
    "title": "76ERS at ROCKETS | FULL GAME HIGHLIGHTS | November 28, 2026"
+  },
+  "401910051": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "TI_nwlVAJ0c",
+     "title": "Los Angeles Lakers vs Memphis Grizzlies Full Game Highlights - November 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "FreeDawkins",
+     "id": "SGgqO6ZsSlw",
+     "title": "Los Angeles Lakers vs Memphis Grizzlies Full Game Highlights | Nov 29, 2026 | FreeDawkins"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "I8nT0R28PwY",
+     "title": "Los Angeles Lakers vs Memphis Grizzlies - FULL GAME HIGHLIGHTS | November 29, 2026 NBA Season"
+    }
+   ],
+   "blocked": [],
+   "day": "20261129",
+   "id": "jdUuaAwqGsU",
+   "published": "2026-11-29T23:43:12+00:00",
+   "teams": [
+    "LAL",
+    "MEM"
+   ],
+   "title": "LAKERS at GRIZZLIES | FULL GAME HIGHLIGHTS | November 29, 2026"
+  },
+  "401910052": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "sN_nNQVssDo",
+     "title": "Boston Celtics vs San Antonio Spurs - FULL GAME HIGHLIGHTS | November 29, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "7aN__xpEZYE",
+     "title": "San Antonio Spurs vs Boston Celtics Full Game Highlights - November 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Boston Celtics",
+     "id": "ONcHNR137To",
+     "title": "The Boston Celtics fall to the San Antonio Spurs 126 - 105 | Extended Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261129",
+   "id": "jVzL9SO-Q7Q",
+   "published": "2026-11-29T23:39:45+00:00",
+   "teams": [
+    "BOS",
+    "SA"
+   ],
+   "title": "CELTICS at SPURS | FULL GAME HIGHLIGHTS | November 29, 2026"
+  },
+  "401910053": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ryan Phone Trolls",
+     "id": "OKfijS7wVKc",
+     "title": "Utah Jazz vs Phoenix Suns | Full Game Highlights | Nov 29, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "UmP4VRx2UmY",
+     "title": "Phoenix Suns vs Utah Jazz Full Game Highlights - November 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Ryan Phone Trolls",
+     "id": "NIMr5k3HC8M",
+     "title": "Utah Jazz vs Phoenix Suns | 2ND Highlights | Nov 29, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261129",
+   "id": "kmcktbfXiCc",
+   "published": "2026-11-30T00:34:07+00:00",
+   "teams": [
+    "PHX",
+    "UTAH"
+   ],
+   "title": "SUNS at JAZZ | FULL GAME HIGHLIGHTS | November 29, 2026"
+  },
+  "401910054": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "FreeDawkins",
+     "id": "BRvaS1desqw",
+     "title": "Miami Heat vs Cleveland Cavaliers Full Game Highlights | Nov 29, 2026 | FreeDawkins"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "VmxoZeT07kI",
+     "title": "Miami Heat vs Cleveland Cavaliers - FULL GAME HIGHLIGHTS | November 29, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "BELKUMC",
+     "id": "T7mpjaObRwQ",
+     "title": "Miami Heat vs Cleveland Cavaliers Full Game Highlights | Nov 29, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261129",
+   "id": "7zlyFX_dCow",
+   "published": "2026-11-29T23:37:26+00:00",
+   "teams": [
+    "MIA",
+    "CLE"
+   ],
+   "title": "HEAT at CAVALIERS | FULL GAME HIGHLIGHTS | November 29, 2026"
   }
  },
- "updated": "2026-11-29T18:54:50+00:00"
+ "updated": "2026-11-30T00:57:41+00:00"
 }
