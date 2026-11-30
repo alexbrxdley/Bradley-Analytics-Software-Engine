@@ -62,7 +62,8 @@
   "20261125",
   "20261126",
   "20261127",
-  "20261128"
+  "20261128",
+  "20261129"
  ],
  "games": {
   "401909088": {
@@ -5720,6 +5721,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "PFmDBjTMY0g",
+     "title": "Toronto Raptors vs Orlando Magic Full Game Highlights - October 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Raptors Nation",
+     "id": "MN2KbNofFfQ",
+     "title": "Toronto Raptors vs Orlando Magic - Full Team Highlights | Oct 28, 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Toronto Raptors",
+     "id": "WY62-UIGvpE",
+     "title": "Raptors vs Magic Game Highlights | October 28, 2026"
+    }
+   ],
    "blocked": [],
    "day": "20261028",
    "id": "wkvPTR2m7Is",
@@ -5756,6 +5777,20 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "v0KDru8p-i8",
+     "title": "New York Knicks vs Chicago Bulls Full Game Highlights - October 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "\u09a4\u09be\u09b8\u09ac\u09bf \u099f\u09bf\u09ad\u09bf",
+     "id": "uhQEMOoRVkg",
+     "title": "New York Knicks vs Chicago Bulls Game 4TH-QTR Highlights | Oct 28, 2026 | Highlights NBA"
+    }
    ],
    "blocked": [],
    "day": "20261028",
@@ -5794,6 +5829,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "usn9-0XIeYY",
+     "title": "Houston Rockets vs Milwaukee Bucks - FULL GAME HIGHLIGHTS | October 28, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "12_hDaclZoo",
+     "title": "Houston Rockets vs Milwaukee Bucks Full Game Highlights - October 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "\u09a4\u09be\u09b8\u09ac\u09bf \u099f\u09bf\u09ad\u09bf",
+     "id": "XBy-rDwGmVM",
+     "title": "Houston Rockets vs Milwaukee Bucks Game 2ND-QTR Highlights | Oct 28, 2026 | Highlights NBA"
+    }
+   ],
    "blocked": [],
    "day": "20261028",
    "id": "oFwrlXtEmXg",
@@ -5830,6 +5885,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "FreeDawkins",
+     "id": "9GGkL27smFY",
+     "title": "Golden State Warriors vs Minnesota Timberwolves Full Game Highlights | Oct 28, 2026 | FreeDawkins"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "wh6RyJ_kNAM",
+     "title": "Golden State Warriors vs Minnesota Timberwolves - FULL GAME HIGHLIGHTS | October 28, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Janky Rondo",
+     "id": "76zddzPNGIw",
+     "title": "CURRY IS NOT REAL!! WARRIORS at TIMBERWOLVES | FULL GAME HIGHLIGHTS | October 28, 2026"
+    }
    ],
    "blocked": [],
    "day": "20261028",
@@ -5868,6 +5943,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "GLf3SONJv-w",
+     "title": "Denver Nuggets vs New Orleans Pelicans Full Game Highlights - October 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Denver Nuggets",
+     "id": "e0Oh0JJBMsg",
+     "title": "Denver Nuggets vs. New Orleans Pelicans Full Game Highlights \ud83d\udcfa"
+    },
+    {
+     "blocked": [],
+     "channel": "\u09a4\u09be\u09b8\u09ac\u09bf \u099f\u09bf\u09ad\u09bf",
+     "id": "szC9SgYPmVg",
+     "title": "Denver Nuggets vs New Orleans Pelicans Highlights 2ND-QTR | Oct 28, 2026 | Highlights NBA"
+    }
+   ],
    "blocked": [],
    "day": "20261028",
    "id": "ww14VK1ISh4",
@@ -5904,6 +5999,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "q2Nj18-ensc",
+     "title": "San Antonio Spurs vs Utah Jazz - FULL GAME HIGHLIGHTS | October 28, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "La6b_cf5xvU",
+     "title": "San Antonio Spurs vs Utah Jazz Full Game Highlights - October 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "San Antonio Spurs",
+     "id": "RV7rhB-aALE",
+     "title": "Highlights: Spurs Secure OVERTIME WIN On the Road Against Utah Jazz"
+    }
    ],
    "blocked": [],
    "day": "20261028",
@@ -15467,5 +15582,5 @@
    "title": "TIMBERWOLVES at KINGS | FULL GAME HIGHLIGHTS | November 29, 2026"
   }
  },
- "updated": "2026-11-30T09:24:50+00:00"
+ "updated": "2026-11-30T22:45:55+00:00"
 }
