@@ -63,7 +63,8 @@
   "20261126",
   "20261127",
   "20261128",
-  "20261129"
+  "20261129",
+  "20261130"
  ],
  "games": {
   "401909088": {
@@ -15580,7 +15581,392 @@
     "SAC"
    ],
    "title": "TIMBERWOLVES at KINGS | FULL GAME HIGHLIGHTS | November 29, 2026"
+  },
+  "401910061": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "blocked": [],
+   "day": "20261130",
+   "id": "80ZKyBS4hfM",
+   "published": "2026-12-01T02:43:33+00:00",
+   "teams": [
+    "WSH",
+    "CHA"
+   ],
+   "title": "WIZARDS at HORNETS | FULL GAME HIGHLIGHTS | November 30, 2026"
+  },
+  "401910062": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "1EcxMIoeRaE",
+     "title": "Denver Nuggets vs Detroit Pistons Full Game Highlights - November 30, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Denver Nuggets",
+     "id": "JgVha97AsEs",
+     "title": "Nikola Joki\u0107 28 PTS And 18 REB | Game Highlights DEN vs. DET"
+    },
+    {
+     "blocked": [],
+     "channel": "Detroit Pistons",
+     "id": "HDlWue_WBgM",
+     "title": "Bounce Back Win | Detroit Pistons vs. Denver Nuggets Highlights | 11.30.26 #NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261130",
+   "id": "NjPJPb1U5j4",
+   "published": "2026-12-01T02:45:33+00:00",
+   "teams": [
+    "DEN",
+    "DET"
+   ],
+   "title": "NUGGETS at PISTONS | FULL GAME HIGHLIGHTS | November 30, 2026"
+  },
+  "401910063": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "7xAPcB-c80c",
+     "title": "Oklahoma City Thunder vs Brooklyn Nets Full Game Highlights - November 30, 2026 | NBA Season"
+    },
+    {
+     "blocked": [
+      "CN",
+      "TW"
+     ],
+     "channel": "NBA",
+     "id": "Xy2RTxtXDvA",
+     "title": "EXTENDED: THUNDER at NETS | FULL GAME HIGHLIGHTS | November 30, 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Oklahoma City Thunder",
+     "id": "5wBqtneR2J0",
+     "title": "OKC Thunder at Brooklyn Nets | Game Highlights | November 30, 2026"
+    }
+   ],
+   "blocked": [],
+   "day": "20261130",
+   "id": "I2z9s3ptGtg",
+   "published": "2026-12-01T03:08:09+00:00",
+   "teams": [
+    "OKC",
+    "BKN"
+   ],
+   "title": "THUNDER at NETS | FULL GAME HIGHLIGHTS | November 30, 2026"
+  },
+  "401910064": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "wYU4_XeOs5A",
+     "title": "Los Angeles Lakers vs Houston Rockets Full Game Highlights - November 30, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "45hxixPOKc8",
+     "title": "Los Angeles Lakers vs Houston Rockets - FULL GAME HIGHLIGHTS | November 30, 2026 NBA Season"
+    },
+    {
+     "blocked": [
+      "CN",
+      "TW"
+     ],
+     "channel": "NBA",
+     "id": "8XRMkfbrNm4",
+     "title": "EXTENDED: LAKERS at ROCKETS | FULL GAME HIGHLIGHTS | November 30, 2026"
+    }
+   ],
+   "blocked": [],
+   "day": "20261130",
+   "id": "eTZyU0ErSjI",
+   "published": "2026-12-01T03:20:33+00:00",
+   "teams": [
+    "LAL",
+    "HOU"
+   ],
+   "title": "LAKERS at ROCKETS | FULL GAME HIGHLIGHTS | November 30, 2026"
+  },
+  "401910065": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "dHMJzetV3bo",
+     "title": "Boston Celtics vs Dallas Mavericks - FULL GAME HIGHLIGHTS | November 30, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "YrtouvDfpxg",
+     "title": "Boston Celtics vs Dallas Mavericks Full Game Highlights - November 30, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Cheffy",
+     "id": "UiEonNaMJD0",
+     "title": "Boston Celtics Vs Dallas Mavericks LIVE Play-By-Play Commentary | Highlights, Scoreboard, Stats"
+    }
+   ],
+   "blocked": [],
+   "day": "20261130",
+   "id": "esiHKlt13Fg",
+   "published": "2026-12-01T03:51:56+00:00",
+   "teams": [
+    "BOS",
+    "DAL"
+   ],
+   "title": "CELTICS at MAVERICKS | FULL GAME HIGHLIGHTS | November 30, 2026"
+  },
+  "401910066": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "Gt2XXfzSbGs",
+     "title": "San Antonio Spurs vs Milwaukee Bucks - FULL GAME HIGHLIGHTS | November 30, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Ronana Tani 3D",
+     "id": "PqzP-n3bIRc",
+     "title": "San Antonio Spurs vs Milwaukee Bucks Full Game Highlights | Nov 30, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "xm-0SaDlVLI",
+     "title": "San Antonio Spurs vs Milwaukee Bucks Full Game Highlights - November 30, 2026 | NBA Season"
+    }
+   ],
+   "blocked": [],
+   "day": "20261130",
+   "id": "9ENvOG2qOng",
+   "published": "2026-12-01T03:29:06+00:00",
+   "teams": [
+    "SA",
+    "MIL"
+   ],
+   "title": "SPURS at BUCKS | FULL GAME HIGHLIGHTS | November 30, 2026"
+  },
+  "401910067": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "7dYpiWNn4GA",
+     "title": "Sacramento Kings vs New Orleans Pelicans Full Game Highlights - November 30, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Pelicans Digest",
+     "id": "ttq04bCJcxM",
+     "title": "PELICANS vs KINGS LIVE \ud83d\udd34 NBA Scoreboard, Free Play-By-Play &amp; Highlights | Watch Along"
+    },
+    {
+     "blocked": [],
+     "channel": "The Vantics",
+     "id": "p7UnVnqnEOM",
+     "title": "Pelicans vs Kings - Highlights (12.01.2026) #Shorts #NBAHighlights #Basketball"
+    }
+   ],
+   "blocked": [],
+   "day": "20261130",
+   "id": "62pxrkvwH-I",
+   "published": "2026-12-01T05:54:53+00:00",
+   "teams": [
+    "NO",
+    "SAC"
+   ],
+   "title": "PELICANS at KINGS | FULL GAME HIGHLIGHTS | November 30, 2026"
   }
  },
- "updated": "2026-11-30T22:45:55+00:00"
+ "updated": "2026-12-01T11:14:42+00:00"
 }
