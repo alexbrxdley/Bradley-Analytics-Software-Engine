@@ -15966,7 +15966,423 @@
     "SAC"
    ],
    "title": "PELICANS at KINGS | FULL GAME HIGHLIGHTS | November 30, 2026"
+  },
+  "401910068": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "blocked": [],
+   "day": "20261201",
+   "id": "N2wlTLvjpUk",
+   "published": "2026-12-02T02:36:42+00:00",
+   "teams": [
+    "IND",
+    "CLE"
+   ],
+   "title": "PACERS at CAVALIERS | FULL GAME HIGHLIGHTS | December 1, 2026"
+  },
+  "401910069": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "blocked": [],
+   "day": "20261201",
+   "id": "sTB7e_D5V48",
+   "published": "2026-12-02T02:40:05+00:00",
+   "teams": [
+    "MEM",
+    "PHI"
+   ],
+   "title": "GRIZZLIES at 76ERS | FULL GAME HIGHLIGHTS | December 1, 2026"
+  },
+  "401910070": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "VxZEJ2bg134",
+     "title": "Miami Heat vs Atlanta Hawks Full Game Highlights - December 1, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "juergens88",
+     "id": "HdWk_FakNaE",
+     "title": "Miami Heat vs Atlanta Hawks Game 4th Highlights | Dec 1, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "Heat Report By Chat Sports",
+     "id": "pErrU2IFE90",
+     "title": "Heat vs. Hawks Live Streaming Scoreboard, Play-By-Play, Highlights | NBA League Pass Stream"
+    }
+   ],
+   "blocked": [],
+   "day": "20261201",
+   "id": "TXWn9UsRIw8",
+   "published": "2026-12-02T03:42:13+00:00",
+   "teams": [
+    "ATL",
+    "MIA"
+   ],
+   "title": "HAWKS at HEAT | FULL GAME HIGHLIGHTS | December 1, 2026"
+  },
+  "401910071": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "l2vYbwxwTv4",
+     "title": "New York Knicks vs Chicago Bulls Full Game Highlights - December 1, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Sky Sport DE",
+     "id": "6nro54YTOqk",
+     "title": "NBA Highlights | New York Knicks @ Chicago Bulls | Sky Sport"
+    },
+    {
+     "blocked": [],
+     "channel": "Cheffy",
+     "id": "qsE-o6379xA",
+     "title": "New York Knicks VS Chicago Bulls LIVE Play-By-Play Commentary | Highlights, Scoreboard, Stats"
+    }
+   ],
+   "blocked": [],
+   "day": "20261201",
+   "id": "X8zDVlSpFbE",
+   "published": "2026-12-02T03:55:40+00:00",
+   "teams": [
+    "NY",
+    "CHI"
+   ],
+   "title": "KNICKS at BULLS | FULL GAME HIGHLIGHTS | December 1, 2026"
+  },
+  "401910072": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "zwpT6Tj7s7w",
+     "title": "Toronto Raptors vs Houston Rockets - FULL GAME HIGHLIGHTS | December 1, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "CXm99BNVxuE",
+     "title": "Houston Rockets vs Toronto Raptors Full Game Highlights - December 1, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "TSN",
+     "id": "mI3k9YIgywQ",
+     "title": "Toronto Raptors vs. Houston Rockets | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261201",
+   "id": "5-uuyvhKT4c",
+   "published": "2026-12-02T04:26:54+00:00",
+   "teams": [
+    "TOR",
+    "HOU"
+   ],
+   "title": "RAPTORS at ROCKETS | FULL GAME HIGHLIGHTS | December 1, 2026"
+  },
+  "401910073": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "juergens88",
+     "id": "W-duAIHTv4I",
+     "title": "Phoenix Suns vs Los Angeles Clippers Full Game Highlights | Dec 1, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "d4UpZymXdBE",
+     "title": "Los Angeles Clippers vs Phoenix Suns Full Game Highlights - December 1, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "LA Clippers",
+     "id": "e_RSmm_gfzc",
+     "title": "Clippers Defeat Suns - GAME HIGHLIGHTS | LA Clippers"
+    }
+   ],
+   "blocked": [],
+   "day": "20261201",
+   "id": "IzgxFRaXyvw",
+   "published": "2026-12-02T04:56:16+00:00",
+   "teams": [
+    "LAC",
+    "PHX"
+   ],
+   "title": "CLIPPERS at SUNS | FULL GAME HIGHLIGHTS | December 1, 2026"
+  },
+  "401910074": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "MdQW_IbVf8k",
+     "title": "Minnesota Timberwolves vs Portland Trail Blazers Full Game Highlights - December 1, 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Portland Trail Blazers",
+     "id": "l8k_cBNczvE",
+     "title": "Game Highlights: Portland Trail Blazers 104, Minnesota Timberwolves 113 | Dec. 1, 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Sky Sport DE",
+     "id": "HFNKdg55HdY",
+     "title": "NBA Highlights | Minnesota Timberwolves @ Portland Trail Blazers | Sky Sport"
+    }
+   ],
+   "blocked": [],
+   "day": "20261201",
+   "id": "ZGDjOJXQ2Zg",
+   "published": "2026-12-02T06:52:55+00:00",
+   "teams": [
+    "MIN",
+    "POR"
+   ],
+   "title": "TIMBERWOLVES at TRAIL BLAZERS | FULL GAME HIGHLIGHTS | December 1, 2026"
+  },
+  "401910075": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "Kx7TU43nFlY",
+     "title": "Golden State Warriors vs Utah Jazz Full Game Highlights - December 1, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "NBC Sports Bay Area & California",
+     "id": "_vVUF0BVjCM",
+     "title": "Watch Brandin Podziemski highlights in Warriors\u2019 loss to Jazz | NBC Sports BA"
+    },
+    {
+     "blocked": [],
+     "channel": "NBC Sports Bay Area & California",
+     "id": "RJksfGLLf8g",
+     "title": "Watch top plays, highlights from Warriors\u2019 loss vs. Jazz | NBC Sports Bay Area"
+    }
+   ],
+   "blocked": [],
+   "day": "20261201",
+   "id": "d1-ZX420MVc",
+   "published": "2026-12-02T05:56:43+00:00",
+   "teams": [
+    "UTAH",
+    "GS"
+   ],
+   "title": "JAZZ at WARRIORS | FULL GAME HIGHLIGHTS | December 1, 2026"
   }
  },
- "updated": "2026-12-01T11:14:42+00:00"
+ "updated": "2026-12-02T09:02:54+00:00"
 }
