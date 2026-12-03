@@ -64,7 +64,9 @@
   "20261127",
   "20261128",
   "20261129",
-  "20261130"
+  "20261130",
+  "20261201",
+  "20261202"
  ],
  "games": {
   "401909088": {
@@ -16382,7 +16384,511 @@
     "GS"
    ],
    "title": "JAZZ at WARRIORS | FULL GAME HIGHLIGHTS | December 1, 2026"
+  },
+  "401910076": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "blocked": [],
+   "day": "20261202",
+   "id": "BxCERFHfj1k",
+   "published": "2026-12-03T03:11:53+00:00",
+   "teams": [
+    "MEM",
+    "DET"
+   ],
+   "title": "GRIZZLIES at PISTONS | FULL GAME HIGHLIGHTS | December 2, 2026"
+  },
+  "401910077": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "blocked": [],
+   "day": "20261202",
+   "id": "-6JmRL72m9w",
+   "published": "2026-12-03T02:32:16+00:00",
+   "teams": [
+    "DEN",
+    "PHI"
+   ],
+   "title": "NUGGETS at 76ERS | FULL GAME HIGHLIGHTS | December 2, 2026"
+  },
+  "401910078": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "blocked": [],
+   "day": "20261202",
+   "id": "gn-A0ujyycU",
+   "published": "2026-12-03T03:15:24+00:00",
+   "teams": [
+    "CHA",
+    "BOS"
+   ],
+   "title": "HORNETS at CELTICS | FULL GAME HIGHLIGHTS | December 2, 2026"
+  },
+  "401910079": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "JAYLAMC",
+     "id": "YBOcYP2dpr4",
+     "title": "Orlando Magic vs Dallas Mavericks Full Game Highlights - December 2, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "MJT-XCXZDnk",
+     "title": "Dallas Mavericks vs Orlando Magic Full Game Highlights - December 2, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Orlando Magic",
+     "id": "ZBJLGWGVxiE",
+     "title": "FULL GAME HIGHLIGHTS: ORLANDO MAGIC VS. DALLAS MAVERICKS 12.02.26"
+    }
+   ],
+   "blocked": [],
+   "day": "20261202",
+   "id": "AySYQC5rUdE",
+   "published": "2026-12-03T04:14:47+00:00",
+   "teams": [
+    "ORL",
+    "DAL"
+   ],
+   "title": "MAGIC at MAVERICKS | FULL GAME HIGHLIGHTS | December 2, 2026"
+  },
+  "401910080": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "blocked": [],
+   "day": "20261202",
+   "id": "EVOFXZFZudw",
+   "published": "2026-12-03T03:42:14+00:00",
+   "teams": [
+    "NY",
+    "MIL"
+   ],
+   "title": "KNICKS at BUCKS | FULL GAME HIGHLIGHTS | December 2, 2026"
+  },
+  "401910081": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "blocked": [],
+   "day": "20261202",
+   "id": "TgjQp_F3B1w",
+   "published": "2026-12-03T03:55:59+00:00",
+   "teams": [
+    "LAL",
+    "NO"
+   ],
+   "title": "LAKERS at PELICANS | FULL GAME HIGHLIGHTS | December 2, 2026"
+  },
+  "401910082": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "JAYLAMC",
+     "id": "5dY3O0fXD-8",
+     "title": "Oklahoma City Thunder vs Brooklyn Nets Full Game Highlights - December 2, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "felA4xIbxA0",
+     "title": "Oklahoma City Thunder vs Brooklyn Nets Full Game Highlights - December 2, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "JAYLAMC",
+     "id": "RRggZe7EsCI",
+     "title": "Oklahoma City Thunder vs Brooklyn Nets Game 1st+2nd Highlights - December 2, 2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261202",
+   "id": "AFbPw9OpHpE",
+   "published": "2026-12-03T04:03:43+00:00",
+   "teams": [
+    "BKN",
+    "OKC"
+   ],
+   "title": "NETS at THUNDER | FULL GAME HIGHLIGHTS | December 2, 2026"
+  },
+  "401910083": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "SXaf5tPUmbs",
+     "title": "Phoenix Suns vs Sacramento Kings Full Game Highlights - December 2, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Phoenix Suns",
+     "id": "dSRo2aW_EEA",
+     "title": "Devin Booker with 31 PTS, 5 REB, 4 AST vs Sacramento Kings | Phoenix Suns Player Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "Phoenix Suns",
+     "id": "n4pWT0hXQZE",
+     "title": "Dillon Brooks 20 PTS vs Sacramento Kings | Phoenix Suns Player Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261202",
+   "id": "QbX3NjG2auE",
+   "published": "2026-12-03T04:42:57+00:00",
+   "teams": [
+    "SAC",
+    "PHX"
+   ],
+   "title": "KINGS at SUNS | FULL GAME HIGHLIGHTS | December 2, 2026"
+  },
+  "401910084": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Hu\u1ef3nh Ph\u00fa Vlog ",
+     "id": "ZQ00s3mqONo",
+     "title": "Minnesota Timberwolves vs Los Angeles Clippers Full Game Highlights - December 2,2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "7ew-KX6RmFQ",
+     "title": "Minnesota Timberwolves vs Los Angeles Clippers Full Game Highlights - December 2, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Hu\u1ef3nh Ph\u00fa Vlog ",
+     "id": "rvKJ6JxJJ98",
+     "title": "Minnesota Timberwolves vs Los Angeles Clippers Game 3rd Highlights - December 2,2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261202",
+   "id": "3C1q0M6AMNs",
+   "published": "2026-12-03T06:15:58+00:00",
+   "teams": [
+    "MIN",
+    "LAC"
+   ],
+   "title": "TIMBERWOLVES at CLIPPERS | FULL GAME HIGHLIGHTS | December 2, 2026"
+  },
+  "401910085": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Indiana Pacers",
+     "id": "2HAbq06HCTU",
+     "title": "Indiana Pacers Take Down Atlanta Hawks with SEVEN in Double Figures | Full Game Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "JAYLAMC",
+     "id": "KJRBsUaXYs8",
+     "title": "Atlanta Hawks vs Indiana Pacers Full Game Highlights - December 2, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "F2g-5BDcGAU",
+     "title": "Indiana Pacers vs Atlanta Hawks Full Game Highlights - December 2, 2026 | NBA Season"
+    }
+   ],
+   "blocked": [],
+   "day": "20261202",
+   "id": "QcDOxHanvgQ",
+   "published": "2026-12-03T04:06:39+00:00",
+   "teams": [
+    "IND",
+    "ATL"
+   ],
+   "title": "PACERS at HAWKS | FULL GAME HIGHLIGHTS | December 2, 2026"
+  },
+  "401910088": {
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "amtLC4TulJg",
+     "title": "San Antonio Spurs vs Toronto Raptors Full Game Highlights - December 2, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Everything Sports",
+     "id": "LE52364MHRs",
+     "title": "Spurs Vs. Raptors | FULL GAME HIGHLIGHTS | 12/2/26 #NBA #basketball #Knicks #Bucks"
+    },
+    {
+     "blocked": [],
+     "channel": "Toronto Raptors",
+     "id": "CC-HB576SgE",
+     "title": "Raptors at Spurs Game Highlights | December 02, 2026"
+    }
+   ],
+   "blocked": [
+    "CN",
+    "TW"
+   ],
+   "day": "20261202",
+   "id": "A4ex8z--kx0",
+   "published": "2026-12-03T03:58:18+00:00",
+   "teams": [
+    "TOR",
+    "SA"
+   ],
+   "title": "RAPTORS at SPURS | FULL GAME HIGHLIGHTS | December 2, 2026"
   }
  },
- "updated": "2026-12-02T09:02:54+00:00"
+ "updated": "2026-12-03T11:21:38+00:00"
 }
