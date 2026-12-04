@@ -16486,6 +16486,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "ne1ukU_w_AQ",
+     "title": "Boston Celtics vs Charlotte Hornets Full Game Highlights - December 2, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Sky Sport DE",
+     "id": "z3Khe6E29Iw",
+     "title": "NBA Highlights | Charlotte Hornets @ Boston Celtics | Sky Sport"
+    },
+    {
+     "blocked": [],
+     "channel": "Charlotte Hornets",
+     "id": "Rnanjum7UKw",
+     "title": "Game Highlights | Hornets Come Up Short Against Celtics | 12/2/2026"
+    }
+   ],
    "blocked": [],
    "day": "20261202",
    "id": "gn-A0ujyycU",
@@ -16580,6 +16600,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "uZvZOpMukGI",
+     "title": "New York Knicks vs Milwaukee Bucks Full Game Highlights - December 2, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Everything Sports",
+     "id": "nluoiwJxfBU",
+     "title": "Knicks Vs. Bucks | FULL GAME HIGHLIGHTS | 12/2/2026 #NBA #basketball #Knicks #Bucks"
+    },
+    {
+     "blocked": [],
+     "channel": "Silent Psychology ",
+     "id": "h3QmrwuwmJA",
+     "title": "New York Knicks vs Milwaukee Bucks | Full Game Highlights \ud83c\udfc0\ud83d\udd25 | December 2, 2026"
+    }
+   ],
    "blocked": [],
    "day": "20261202",
    "id": "EVOFXZFZudw",
@@ -16616,6 +16656,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "GOM41o7AkqI",
+     "title": "Los Angeles Lakers vs New Orleans Pelicans Full Game Highlights - December 2, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "j9wMB6TBsyk",
+     "title": "Los Angeles Lakers vs New Orleans Pelicans - FULL GAME HIGHLIGHTS | December 2, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "NotYourAverageFlight",
+     "id": "4POcsBJhGZw",
+     "title": "FlightReacts To LAKERS at PELICANS | FULL GAME HIGHLIGHTS | December 2, 2026!"
+    }
    ],
    "blocked": [],
    "day": "20261202",
@@ -16855,6 +16915,120 @@
    ],
    "title": "PACERS at HAWKS | FULL GAME HIGHLIGHTS | December 2, 2026"
   },
+  "401910086": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Hu\u1ef3nh Ph\u00fa Vlog ",
+     "id": "sVZmCdbhf-A",
+     "title": "Miami Heat vs Washington Wizards Full Game Highlights - December 3,2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "P8gVKDNOc9s",
+     "title": "Washington Wizards vs Miami Heat - FULL GAME HIGHLIGHTS | December 3, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "uU071Q71f3w",
+     "title": "Miami Heat vs Washington Wizards Full Game Highlights - December 3, 2026 | NBA Season"
+    }
+   ],
+   "blocked": [],
+   "day": "20261203",
+   "id": "cRisdLtVM0k",
+   "published": "2026-12-04T03:23:29+00:00",
+   "teams": [
+    "WSH",
+    "MIA"
+   ],
+   "title": "WIZARDS at HEAT | FULL GAME HIGHLIGHTS | December 3, 2026"
+  },
+  "401910087": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Hu\u1ef3nh Ph\u00fa Vlog ",
+     "id": "v-mNB5ePNlg",
+     "title": "Cleveland Cavaliers vs Chicago Bulls Full Game Highlights - December 3,2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "DOLXMC",
+     "id": "phjGUk8rxJ8",
+     "title": "Cleveland Cavaliers vs Chicago Bulls Full Game Highlights | Dec 3, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "yaKR6bsWW2U",
+     "title": "Cleveland Cavaliers vs Chicago Bulls Full Game Highlights - December 3, 2026 | NBA Season"
+    }
+   ],
+   "blocked": [],
+   "day": "20261203",
+   "id": "buvwyeLqkQw",
+   "published": "2026-12-04T03:47:14+00:00",
+   "teams": [
+    "CLE",
+    "CHI"
+   ],
+   "title": "CAVALIERS at BULLS | FULL GAME HIGHLIGHTS | December 3, 2026"
+  },
   "401910088": {
    "alts": [
     {
@@ -16888,7 +17062,64 @@
     "SA"
    ],
    "title": "RAPTORS at SPURS | FULL GAME HIGHLIGHTS | December 2, 2026"
+  },
+  "401910089": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Hu\u1ef3nh Ph\u00fa Vlog ",
+     "id": "CL5rzXv0m1I",
+     "title": "Portland Trail Blazers vs Utah Jazz Full Game Highlights - December 3,2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "f7ZH7i8x150",
+     "title": "Portland Trail Blazers vs Utah Jazz Full Game Highlights - December 3, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Hu\u1ef3nh Ph\u00fa Vlog ",
+     "id": "rLL7Sg52wbI",
+     "title": "Portland Trail Blazers vs Utah Jazz Game 4th Highlights - December 3,2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261203",
+   "id": "KDT-_WL_TK8",
+   "published": "2026-12-04T05:44:37+00:00",
+   "teams": [
+    "UTAH",
+    "POR"
+   ],
+   "title": "JAZZ at TRAIL BLAZERS | FULL GAME HIGHLIGHTS | December 3, 2026"
   }
  },
- "updated": "2026-12-03T11:21:38+00:00"
+ "updated": "2026-12-04T07:21:31+00:00"
 }
