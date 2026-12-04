@@ -66,7 +66,8 @@
   "20261129",
   "20261130",
   "20261201",
-  "20261202"
+  "20261202",
+  "20261203"
  ],
  "games": {
   "401909088": {
@@ -5686,6 +5687,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "1t8MA0nC_qg",
+     "title": "Philadelphia 76ers vs Indiana Pacers Full Game Highlights - October 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "_WHQO-mJIno",
+     "title": "Philadelphia 76ers vs Indiana Pacers - FULL GAME HIGHLIGHTS | October 28, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Janky Rondo",
+     "id": "OTS1bG-RIQQ",
+     "title": "CINEMA!!! Philadelphia 76ers vs Indiana Pacers Full Game Highlights - October 28, 2026 | NBA Season"
+    }
    ],
    "blocked": [],
    "day": "20261028",
@@ -15611,6 +15632,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ronana Tani 3D",
+     "id": "weqeXrStUdA",
+     "title": "Charlotte Hornets vs Washington Wizards Full Game Highlights | Nov 30, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "0O2Yp8SBB34",
+     "title": "Charlotte Hornets vs Washington Wizards Full Game Highlights - November 30, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "OVERTIME HIGHLIGHTS",
+     "id": "hZsvObGaVHM",
+     "title": "Coby White Drains 7 Threes! Hornets vs. Wizards Full Game Highlights | Nov. 30, 2026"
+    }
+   ],
    "blocked": [],
    "day": "20261130",
    "id": "80ZKyBS4hfM",
@@ -15996,6 +16037,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "ye_wBcFTfTc",
+     "title": "Cleveland Cavaliers vs Indiana Pacers Full Game Highlights - December 1, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "juergens88",
+     "id": "T3FLCWLp29s",
+     "title": "Cleveland Cavaliers vs Indiana Pacers Full Game Highlights | Dec 1, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "Everything Sports",
+     "id": "hup0wa_jqrM",
+     "title": "Pacers Vs. Cavaliers | FULL GAME HIGHLIGHTS | 12.01.26 \ud83c\udfc0 #NBA #basketball #Pacers #Cavaliers"
+    }
+   ],
    "blocked": [],
    "day": "20261201",
    "id": "N2wlTLvjpUk",
@@ -16032,6 +16093,28 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "bv93QgjKkkw",
+     "title": "Philadelphia 76ers vs Memphis Grizzlies Full Game Highlights - December 1, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "uJzIYS4DkBY",
+     "title": "Memphis Grizzlies vs Philadelphia 76ers - FULL GAME HIGHLIGHTS | December 1, 2026 NBA Season"
+    },
+    {
+     "blocked": [
+      "RU"
+     ],
+     "channel": "Clark",
+     "id": "HFo-WSyJVUs",
+     "title": "LEBRON CAN&#39;T BE STOPPED!!\ud83e\udd2f GRIZZLIES at 76ERS | FULL GAME HIGHLIGHTS | December 1, 2026"
+    }
    ],
    "blocked": [],
    "day": "20261201",
@@ -16412,6 +16495,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "cds87wqbHKs",
+     "title": "Detroit Pistons vs Memphis Grizzlies Full Game Highlights - December 2, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Detroit Pistons",
+     "id": "QuJLLexOM0k",
+     "title": "Another Win at Home | Detroit Pistons vs. Memphis Grizzlies Highlights | 12.02.26 #NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "Detroit Pistons",
+     "id": "9XItYpjSh0M",
+     "title": "2nd Quarter Highlights  l  Pistons vs Grizzlies  l 12.02.26 #NBA"
+    }
+   ],
    "blocked": [],
    "day": "20261202",
    "id": "BxCERFHfj1k",
@@ -16448,6 +16551,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "sfHiB1Kqx7A",
+     "title": "Philadelphia 76ers vs Denver Nuggets Full Game Highlights - December 2, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "8h-sitjXIOo",
+     "title": "Denver Nuggets vs Philadelphia 76ers - FULL GAME HIGHLIGHTS | December 2, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "NBC10 Philadelphia",
+     "id": "hIA-ZyRl4nk",
+     "title": "Watch highlights of the 76ers\u2019 win over the Nuggets"
+    }
    ],
    "blocked": [],
    "day": "20261202",
@@ -17121,5 +17244,5 @@
    "title": "JAZZ at TRAIL BLAZERS | FULL GAME HIGHLIGHTS | December 3, 2026"
   }
  },
- "updated": "2026-12-04T07:21:31+00:00"
+ "updated": "2026-12-04T16:10:42+00:00"
 }
