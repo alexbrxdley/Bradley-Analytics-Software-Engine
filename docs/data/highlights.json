@@ -67,7 +67,8 @@
   "20261130",
   "20261201",
   "20261202",
-  "20261203"
+  "20261203",
+  "20261204"
  ],
  "games": {
   "401909088": {
@@ -3868,6 +3869,63 @@
    ],
    "title": "76ERS at HAWKS | EMIRATES NBA CUP \ud83c\udfc6 | FULL GAME HIGHLIGHTS | December 4, 2026"
   },
+  "401909451": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "TYSfC6VP8pY",
+     "title": "San Antonio Spurs vs Dallas Mavericks Full Game Highlights - December 4, 2026 | Emirates NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "Prime Video Philippines",
+     "id": "xiWAqRm-Ws4",
+     "title": "SPURS VS. MAVERICKS FULL GAME HIGHLIGHTS - DECEMBER 5, 2026 | NBA on Prime Video PH"
+    },
+    {
+     "blocked": [],
+     "channel": "NotYourAverageFlight",
+     "id": "Ed74be1-OxE",
+     "title": "WEMBY 40 PTS! FlightReacts To SPURS at MAVERICKS EMIRATES NBA CUP \ud83c\udfc6 FULL HIGHLIGHTS | Dec 4, 2026!"
+    }
+   ],
+   "blocked": [],
+   "day": "20261204",
+   "id": "rfpn30Gjlas",
+   "published": "2026-12-05T05:42:43+00:00",
+   "teams": [
+    "SA",
+    "DAL"
+   ],
+   "title": "SPURS at MAVERICKS | EMIRATES NBA CUP \ud83c\udfc6 | FULL GAME HIGHLIGHTS | December 4, 2026"
+  },
   "401909834": {
    "allowed": [
     "AR",
@@ -5153,6 +5211,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Yellow",
+     "id": "qFCGAc6Zx5U",
+     "title": "Washington Wizards vs. Charlotte Hornets Full Game Highlights | Oct. 26 | 2026 NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "yei7tp1NhY4",
+     "title": "Charlotte Hornets vs Washington Wizards Full Game Highlights - October 26, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Charlotte Hornets",
+     "id": "KMm4PJGtBFs",
+     "title": "Game Highlights | Naz Reid 18 PTS and 12 REB as Hornets Take Down Wizards | 10/26/2026"
+    }
+   ],
    "blocked": [],
    "day": "20261026",
    "id": "kLAQRSIIDkQ",
@@ -5189,6 +5267,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "I2ii_nWYaBk",
+     "title": "Minnesota Timberwolves vs Cleveland Cavaliers - FULL GAME HIGHLIGHTS | October 26, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "V3picYquSBQ",
+     "title": "Minnesota Timberwolves vs Cleveland Cavaliers Full Game Highlights - October 26, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "NotYourAverageFlight",
+     "id": "npX9f9kysEk",
+     "title": "FlightReacts To TIMBERWOLVES at CAVALIERS | FULL GAME HIGHLIGHTS | October 26, 2026!"
+    }
    ],
    "blocked": [],
    "day": "20261026",
@@ -5227,6 +5325,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Yellow",
+     "id": "Qm9KpoRD6h0",
+     "title": "Chicago Bulls vs Boston Celtics Full Game Highlights | Oct 26 | 2026 NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "VtooTeATCt0",
+     "title": "Chicago Bulls vs Boston Celtics - FULL GAME HIGHLIGHTS | October 26, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "UugOZdscWWY",
+     "title": "Boston Celtics vs Chicago Bulls Full Game Highlights - October 26, 2026 | NBA Season"
+    }
+   ],
    "blocked": [],
    "day": "20261026",
    "id": "DTNqMLNVBC8",
@@ -5264,6 +5382,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "kGmtTKoPL98",
+     "title": "Dallas Mavericks vs Miami Heat - FULL GAME HIGHLIGHTS | October 26, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Yellow",
+     "id": "09UlQvV5w6s",
+     "title": "Miami Heat vs Dallas Mavericks FULL GAME Highlights | Oct 26 | 2026 NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "mSx0bLkFoxw",
+     "title": "Miami Heat vs Dallas Mavericks Full Game Highlights - October 26, 2026 | NBA Season"
+    }
+   ],
    "blocked": [],
    "day": "20261026",
    "id": "vDxNf1bBs6o",
@@ -5300,6 +5438,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "P0UqegdeNr8",
+     "title": "Indiana Pacers vs Milwaukee Bucks Full Game Highlights - October 26, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Indiana Pacers",
+     "id": "JhjXCgF4SK0",
+     "title": "Pascal Siakam&#39;s Double-Double Leads Pacers in Loss to Bucks | FULL HIGHLIGHTS"
+    },
+    {
+     "blocked": [],
+     "channel": "Milwaukee Bucks",
+     "id": "GDJRvncW0Jk",
+     "title": "Highlights: Bucks 110 - Pacers 102 | 10.26.26"
+    }
    ],
    "blocked": [],
    "day": "20261026",
@@ -17521,5 +17679,5 @@
    "title": "JAZZ at TRAIL BLAZERS | FULL GAME HIGHLIGHTS | December 3, 2026"
   }
  },
- "updated": "2026-12-05T04:25:10+00:00"
+ "updated": "2026-12-05T13:34:20+00:00"
 }
