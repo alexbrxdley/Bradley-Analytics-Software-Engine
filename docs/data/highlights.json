@@ -71,7 +71,8 @@
   "20261204",
   "20261205",
   "20261206",
-  "20261207"
+  "20261207",
+  "20261208"
  ],
  "games": {
   "401909088": {
@@ -100,6 +101,32 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [
+      "CN",
+      "TW"
+     ],
+     "channel": "Ximo Pierto",
+     "id": "mlawGzu5jA8",
+     "title": "Boston Celtics vs Detroit Pistons - FULL GAME HIGHLIGHTS | October 20, 2026 NBA Season"
+    },
+    {
+     "blocked": [
+      "CN",
+      "TW"
+     ],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "rnaXBrPMYgM",
+     "title": "Boston Celtics vs Detroit Pistons Full Game Highlights - October 20, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "NotYourAverageFlight",
+     "id": "urpu9QrEsEo",
+     "title": "PG DEBUT! FlightReacts To CELTICS at PISTONS | FULL GAME HIGHLIGHTS | October 20, 2026!"
+    }
    ],
    "blocked": [],
    "day": "20261020",
@@ -137,6 +164,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "FreeDawkins",
+     "id": "-tGq70njpwA",
+     "title": "New York Knicks vs Philadelphia 76ers Full Game Highlights | Oct 20, 2026 | FreeDawkins"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "hVWGPZ8bOQQ",
+     "title": "Philadelphia 76ers vs New York Knicks - FULL GAME HIGHLIGHTS | October 20, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "Nuo3EtthS7k",
+     "title": "Philadelphia 76ers vs New York Knicks Full Game Highlights - October 20, 2026 | NBA Season"
+    }
    ],
    "blocked": [],
    "day": "20261020",
@@ -18578,6 +18625,120 @@
    ],
    "title": "JAZZ at TRAIL BLAZERS | FULL GAME HIGHLIGHTS | December 3, 2026"
   },
+  "401937079": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "LUpPp9SEkzw",
+     "title": "Boston Celtics vs Atlanta Hawks Full Game Highlights - December 8, 2026 | Emirates NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "Hoaianh881",
+     "id": "VrOOOOVNLU8",
+     "title": "Boston Celtics vs Atlanta Hawks Full Game Highlights | Dec 8, 2026 | NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "Prime Video Singapore",
+     "id": "8IYAKNrA1so",
+     "title": "NBA | Boston Celtics vs. Atlanta Hawks Full Game Highlights - 9 Dec 2026 | Amazon Prime"
+    }
+   ],
+   "blocked": [],
+   "day": "20261208",
+   "id": "QxaZorP2dpg",
+   "published": "2026-12-09T02:52:06+00:00",
+   "teams": [
+    "BOS",
+    "ATL"
+   ],
+   "title": "CELTICS at HAWKS | EMIRATES NBA CUP \ud83c\udfc6  | FULL GAME HIGHLIGHTS | December 8, 2026"
+  },
+  "401937080": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "HyHcHGxpnv0",
+     "title": "San Antonio Spurs vs Memphis Grizzlies Full Game Highlights - December 8, 2026 | Emirates NBA Cup"
+    },
+    {
+     "blocked": [],
+     "channel": "Hoaianh881",
+     "id": "nCwZVEU-LOw",
+     "title": "San Antonio Spurs vs Memphis Grizzlies Full Game Highlights | Dec 8, 2026 | NBA Cup20261209122622"
+    },
+    {
+     "blocked": [],
+     "channel": "Prime Video Singapore",
+     "id": "usnxMkNpfTw",
+     "title": "NBA | San Antonio Spurs vs. Memphis Grizzlies Full Game Highlights - 9 Dec 2026 | Amazon Prime"
+    }
+   ],
+   "blocked": [],
+   "day": "20261208",
+   "id": "HBWn3zu58jo",
+   "published": "2026-12-09T05:40:10+00:00",
+   "teams": [
+    "SA",
+    "MEM"
+   ],
+   "title": "SPURS at GRIZZLIES | EMIRATES NBA CUP \ud83c\udfc6 | FULL GAME HIGHLIGHTS | December 8, 2026"
+  },
   "401937096": {
    "allowed": [
     "AR",
@@ -19206,5 +19367,5 @@
    "title": "WARRIORS at PELICANS | FULL GAME HIGHLIGHTS | December 7, 2026"
   }
  },
- "updated": "2026-12-08T19:53:05+00:00"
+ "updated": "2026-12-09T19:35:59+00:00"
 }
