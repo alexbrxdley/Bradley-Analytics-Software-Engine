@@ -1,0 +1,30 @@
+# Saves every season's player stats for the 82-0 Fantasy Draft (docs/data/seasons/), so the game loads seasons from
+# the website itself. Past seasons once, the current season every day. Also by hand (Actions > 82-0 seasons > Run workflow).
+name: 82-0 seasons
+
+on:
+  schedule:
+    - cron: "23 11 * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/fetch_fantasy_seasons.py
+
+permissions:
+  contents: write
+
+jobs:
+  seasons:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/fetch_fantasy_seasons.py
+      - run: |
+          git add -A docs/data/seasons
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "82-0 seasons: updated"
+          git pull --rebase --autostash || true
+          git push
