@@ -1,0 +1,74 @@
+# Puts the site's small server (worker/: the shared game leaderboards and the live game alerts) on Cloudflare and connects
+# the website to it, in one run. Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   CLOUDFLARE_API_TOKEN   a Cloudflare API token made from the "Edit Cloudflare Workers" template
+#   CLOUDFLARE_ACCOUNT_ID  your Cloudflare account ID (the Workers & Pages page shows it)
+# and, for alerts while the site is closed, optionally VAPID_PRIVATE_JWK (see worker/README.md).
+# Run it from Actions > Deploy server > Run workflow (again any time worker/ changes).
+name: Deploy server
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - worker/src/**
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      HAS_VAPID: ${{ secrets.VAPID_PRIVATE_JWK != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check the secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets first (see the top of this file)."
+            exit 1
+          fi
+      - name: Storage (the KV namespace)
+        working-directory: worker
+        run: |
+          npx --yes wrangler@3 kv namespace list > kv.json
+          ID=$(node -e 'const l=JSON.parse(require("fs").readFileSync("kv.json","utf8"));const k=l.find(x=>/ALERTS/.test(x.title));console.log(k?k.id:"")')
+          if [ -z "$ID" ]; then
+            npx --yes wrangler@3 kv namespace create ALERTS | tee kvnew.txt
+            ID=$(grep -oE '[0-9a-f]{32}' kvnew.txt | head -1)
+          fi
+          echo "KV namespace: $ID"
+          sed -i -E "s/^id = \"[^\"]*\"/id = \"$ID\"/" wrangler.toml
+          rm -f kv.json kvnew.txt
+      - name: Push key (optional)
+        if: ${{ env.HAS_VAPID == 'true' }}
+        working-directory: worker
+        env:
+          VAPID: ${{ secrets.VAPID_PRIVATE_JWK }}
+        run: printf '%s' "$VAPID" | npx --yes wrangler@3 secret put VAPID_PRIVATE_JWK
+      - name: Deploy
+        working-directory: worker
+        run: |
+          npx --yes wrangler@3 deploy | tee deploy.txt
+          URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.txt | head -1)
+          rm -f deploy.txt
+          if [ -z "$URL" ]; then echo "::error::Couldn't read the server's address from the deploy."; exit 1; fi
+          echo "Server: $URL"
+          curl -fsS "$URL/" && echo
+          sed -i -E "s#^push_worker_url: .*#push_worker_url: \"$URL\"#" ../docs/_config.yml
+      - name: Connect the website
+        run: |
+          git add worker/wrangler.toml docs/_config.yml
+          if git diff --cached --quiet; then echo "Already connected."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Server: deployed and connected"
+          git pull --rebase --autostash || true
+          git push
