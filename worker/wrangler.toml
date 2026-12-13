@@ -6,6 +6,12 @@ main = "src/index.js"
 
 compatibility_date = "2025-01-01"
 
+# the site's addresses: Cloudflare connects both to this Worker on every publish (and makes their DNS records itself)
+routes = [
+  { pattern = "www.bradley-analytics.com", custom_domain = true },
+  { pattern = "bradley-analytics.com", custom_domain = true },
+]
+
 # the pages: every file of the built site is served as it is; anything else (the leaderboards, alerts) goes to src/
 [assets]
 directory = "../_site"
