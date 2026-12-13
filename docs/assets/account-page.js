@@ -1,15 +1,15 @@
-/* The Account page (account.html): sign in or create an account (Google, or email and password), then your profile
-   (leaderboard name, favorite team), your live game alert settings and your saved game scores. Uses assets/account.js. */
+/* The Account page (account.html): sign in or create an account (Google, or email and password), then your profile:
+   your @username (shown on every leaderboard and everything you post), name, picture, bio and favorite team, your
+   live game alert settings, your teams and your game scores. Uses assets/account.js. */
 (function () {
   "use strict";
   var app = document.getElementById("acct-app");
   if (!app) return;
   var A = window.BAAccount;
-  var TEAMS = ["ATL","BOS","BKN","CHA","CHI","CLE","DAL","DEN","DET","GS","HOU","IND","LAC","LAL","MEM","MIA","MIL","MIN","NO","NY","OKC","ORL","PHI","PHX","POR","SAC","SA","TOR","UTAH","WSH"];
   var GAMES = { "todays-play": "Daily Play", "fantasy-draft": "82-0 Fantasy Draft", "gm-challenge": "GM Daily Challenge", "guess-the-analytics": "Guess the Analytics" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function msg(el, text, bad) { el.textContent = text; el.className = "acct-msg" + (bad ? " bad" : ""); }
-  var GOOGLE = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+  function msg(el, text, bad) { if (el) { el.textContent = text; el.className = "acct-msg" + (bad ? " bad" : ""); } }
+  var HANDLE = /^[a-z0-9._]{3,20}$/;
 
   if (!A || !A.configured) {
     app.innerHTML = '<div class="acct-card"><h2>Accounts are coming soon</h2><p class="acct-sub">Sign-in isn\'t switched on yet.</p></div>';
@@ -30,15 +30,17 @@
     if (!st.profile) { app.innerHTML = '<div class="acct-card acct-load">Loading your account&hellip;</div>'; return; }
     signedIn(st);
   }
+  function redraw() { drawn = null; draw({ user: A.user(), profile: A.profile() }); }
 
   // ------------------------------------------------------------ signed out: sign in / create an account
   function signedOut() {
     var mode = "in";
     app.innerHTML =
       '<div class="acct-card acct-auth">' +
-        '<h2>Your Bradley Analytics account</h2>' +
-        '<p class="acct-sub">Save your game scores, keep your leaderboard name and alert settings on every device.</p>' +
-        '<button type="button" class="acct-google">' + GOOGLE + '<span>Continue with Google</span></button>' +
+        '<img class="acct-brand" src="assets/footer-icon.png" alt="" onerror="this.remove()">' +
+        '<h2>Join Bradley Analytics</h2>' +
+        '<p class="acct-sub">Get your own @username for every leaderboard, a profile with all your game stats, your teams, and your alert settings on every device.</p>' +
+        '<div class="acct-gbox"></div>' +
         '<div class="acct-or"><span>or with email</span></div>' +
         '<div class="acct-tabs"><button type="button" data-m="in" class="on">Sign in</button><button type="button" data-m="up">Create account</button></div>' +
         '<form class="acct-form" novalidate>' +
@@ -51,10 +53,7 @@
         '<p class="acct-legal">By signing in you agree to the <a href="terms.html">Terms of Service</a> and <a href="privacy.html">Privacy Policy</a>.</p>' +
       '</div>';
     var f = app.querySelector(".acct-form"), m = f.querySelector(".acct-msg"), go = f.querySelector(".acct-btn");
-    app.querySelector(".acct-google").addEventListener("click", function () {
-      A.client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + "/account.html" } })
-        .then(function (r) { if (r.error) msg(m, r.error.message, true); });
-    });
+    A.googleButton(app.querySelector(".acct-gbox"), function (e) { msg(m, e, true); });
     app.querySelectorAll(".acct-tabs button").forEach(function (b) {
       b.addEventListener("click", function () {
         mode = b.getAttribute("data-m");
@@ -98,55 +97,170 @@
       if (f.pw.value.length < 8) return msg(m, "Passwords need at least 8 characters.", true);
       A.client.auth.updateUser({ password: f.pw.value }).then(function (r) {
         if (r.error) return msg(m, r.error.message, true);
-        A.recovering = false; drawn = null; draw({ user: A.user(), profile: A.profile() });
+        A.recovering = false; redraw();
       });
     });
   }
 
-  // ------------------------------------------------------------ signed in
+  // a suggested username from a name or email: lowercase, letters/numbers/dots/underscores
+  function suggestHandle(u) {
+    var meta = u.user_metadata || {}, base = String(meta.full_name || meta.name || (u.email || "").split("@")[0] || "player");
+    base = base.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, "").replace(/[^a-z0-9._]/g, "").slice(0, 20);
+    return base.length >= 3 ? base : (base + "player").slice(0, 20);
+  }
+
+  // ------------------------------------------------------------ signed in: your profile
   function signedIn(st) {
     var p = st.profile || {}, u = st.user, meta = u.user_metadata || {};
-    var suggest = p.username || String(meta.full_name || meta.name || "").trim().slice(0, 24);
+    var first = !p.username || !HANDLE.test(p.username);
+    var handle = HANDLE.test(p.username || "") ? p.username : suggestHandle(u);
+    var team = p.favorite_team || "";
     var notify = null; try { notify = JSON.parse(localStorage.getItem("ba-notify") || "null"); } catch (e) {}
     var alertsText = notify && notify.on ? "On" + ((notify.teams || []).length ? ", following " + notify.teams.length + " team" + (notify.teams.length === 1 ? "" : "s") : "") +
       ((notify.players || []).length ? " and " + notify.players.length + " player" + (notify.players.length === 1 ? "" : "s") : "") : "Off";
+    var pic = A.avatar(p, u);
+    var googlePic = meta.avatar_url || meta.picture || "";
     app.innerHTML =
+      (first ? '<div class="acct-card acct-welcome"><h2>Pick your @username</h2><p class="acct-sub">It\'s how you show up on every leaderboard, on your profile, and on everything you post. You can change it later.</p></div>' : "") +
       '<div class="acct-card">' +
-        '<div class="acct-head"><span class="acct-av">' + esc((suggest || u.email || "?").charAt(0).toUpperCase()) + '</span>' +
-          '<div><h2>' + esc(p.username || "Welcome") + '</h2><p class="acct-sub">' + esc(u.email || "") + '</p></div>' +
-          (p.is_admin ? '<a class="acct-btn acct-admin" href="admin.html">Admin</a>' : "") + '</div>' +
-        '<form class="acct-form acct-prof">' +
-          '<label>Leaderboard name<input name="username" maxlength="24" minlength="2" value="' + esc(suggest) + '" placeholder="e.g. Alex B." required></label>' +
-          '<label>Favorite team<select name="team"><option value="">None</option>' + TEAMS.map(function (t) { return '<option' + (p.favorite_team === t ? " selected" : "") + ">" + t + "</option>"; }).join("") + "</select></label>" +
-          '<button type="submit" class="acct-btn">Save</button><p class="acct-msg" aria-live="polite">' + (p.username ? "" : "Pick your leaderboard name to finish setting up your account.") + "</p>" +
-        "</form>" +
-      "</div>" +
-      '<div class="acct-card"><h3>Live game alerts</h3><p class="acct-sub">' + esc(alertsText) + '. Your alert settings are saved to your account, so they follow you to any device you sign in on.</p>' +
-        '<button type="button" class="acct-btn acct-ghost acct-alerts">Change alert settings</button></div>' +
-      '<div class="acct-card"><h3>Your game scores</h3><div class="acct-scores">Loading&hellip;</div></div>' +
+        '<div class="acct-head">' +
+          '<button type="button" class="acct-av acct-avbtn" title="Change your picture">' + (pic ? '<img alt="" src="' + esc(pic) + '" referrerpolicy="no-referrer">' : esc((handle || "?").charAt(0).toUpperCase())) + '<i>Edit</i></button>' +
+          '<div><h2>@' + esc(first ? handle : p.username) + '</h2><p class="acct-sub">' + esc(p.display_name || meta.full_name || "") + (p.display_name || meta.full_name ? " · " : "") + esc(u.email || "") + '</p>' +
+            (first ? "" : '<a class="acct-mini" href="profile.html?u=' + encodeURIComponent(p.username) + '">View my profile &rarr;</a>') + '</div>' +
+          (p.is_admin ? '<a class="acct-btn acct-admin" href="admin.html">Admin</a>' : "") +
+        '</div>' +
+        '<div class="acct-pic" hidden>' +
+          '<label class="acct-btn acct-ghost acct-file">Upload a picture<input type="file" accept="image/*" hidden></label>' +
+          (googlePic ? '<button type="button" class="acct-btn acct-ghost acct-gpic">Use my Google picture</button>' : "") +
+          (p.avatar_url ? '<button type="button" class="acct-link acct-nopic">Remove my picture</button>' : "") +
+          '<p class="acct-msg acct-picmsg"></p>' +
+        '</div>' +
+        '<form class="acct-form acct-prof" novalidate>' +
+          '<label>Username<span class="acct-at"><b>@</b><input name="username" maxlength="20" value="' + esc(handle) + '" autocomplete="username" spellcheck="false" autocapitalize="none"></span>' +
+            '<small class="acct-hint">3–20 characters: lowercase letters, numbers, dots and underscores.</small></label>' +
+          '<label>Name <span class="acct-opt">(optional, shown on your profile)</span><input name="display_name" maxlength="40" value="' + esc(p.display_name || meta.full_name || "") + '" autocomplete="name"></label>' +
+          '<label>Bio <span class="acct-opt">(optional)</span><textarea name="bio" maxlength="160" rows="2" placeholder="e.g. Celtics fan. Shot charts and 82-0 grinder.">' + esc(p.bio || "") + '</textarea></label>' +
+          '<div class="acct-teamlbl">Favorite team <span class="acct-opt">' + (team ? esc(A.teams[team] || team) : "None") + '</span></div>' +
+          '<div class="acct-teams" role="radiogroup" aria-label="Favorite team">' +
+            Object.keys(A.teams).map(function (t) {
+              return '<button type="button" role="radio" class="acct-team' + (t === team ? " on" : "") + '" data-t="' + t + '" aria-checked="' + (t === team) + '" title="' + esc(A.teams[t]) + '">' +
+                '<img alt="" loading="lazy" src="' + esc(A.teamLogo(t)) + '"><span>' + t + "</span></button>";
+            }).join("") +
+            '<button type="button" role="radio" class="acct-team acct-none' + (team ? "" : " on") + '" data-t="" aria-checked="' + !team + '">None</button>' +
+          '</div>' +
+          '<button type="submit" class="acct-btn">' + (first ? "Save my username" : "Save") + '</button><p class="acct-msg" aria-live="polite"></p>' +
+        '</form>' +
+      '</div>' +
+      (first ? "" :
+      '<div class="acct-grid">' +
+        '<div class="acct-card"><h3>Live game alerts</h3><p class="acct-sub">' + esc(alertsText) + '. Saved to your account, so they follow you to every device you sign in on.</p>' +
+          '<button type="button" class="acct-btn acct-ghost acct-alerts">Change alert settings</button></div>' +
+        '<div class="acct-card"><h3>Your teams</h3><div class="acct-myteams"><p class="acct-sub">Loading&hellip;</p></div></div>' +
+      '</div>' +
+      '<div class="acct-card"><h3>Your game scores <a class="acct-mini" href="profile.html?u=' + encodeURIComponent(p.username) + '">All your stats &rarr;</a></h3><div class="acct-scores">Loading&hellip;</div></div>') +
       '<div class="acct-card acct-row"><button type="button" class="acct-btn acct-ghost acct-out">Sign out</button></div>';
-    var f = app.querySelector(".acct-prof"), m = f.querySelector(".acct-msg");
-    f.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var name = f.username.value.trim().replace(/\s+/g, " ");
-      if (name.length < 2) return msg(m, "Your name needs at least 2 characters.", true);
-      msg(m, "Saving…");
-      A.client.from("profiles").update({ username: name, favorite_team: f.team.value || null }).eq("id", u.id).then(function (r) {
-        if (r.error) return msg(m, /duplicate|unique/i.test(r.error.message) ? "That name is taken. Try another one." : r.error.message, true);
-        try { localStorage.setItem("bag:name", JSON.stringify(name)); } catch (er) {}
-        A.refresh().then(function () { drawn = null; draw({ user: A.user(), profile: A.profile() }); });
+
+    // the favorite team grid
+    app.querySelectorAll(".acct-team").forEach(function (b) {
+      b.addEventListener("click", function () {
+        team = b.getAttribute("data-t");
+        app.querySelectorAll(".acct-team").forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); });
+        app.querySelector(".acct-teamlbl .acct-opt").textContent = team ? A.teams[team] : "None";
       });
     });
-    app.querySelector(".acct-alerts").addEventListener("click", function () { var b = document.querySelector(".ba-bell"); if (b && !b.hidden) b.click(); else location.href = "index.html"; });
+
+    // the username: checked while you type (format, then whether it's free)
+    var f = app.querySelector(".acct-prof"), m = f.querySelector(".acct-msg"), uin = f.username, checkT = 0, okName = true;
+    uin.addEventListener("input", function () {
+      var v = uin.value.toLowerCase().replace(/^@+/, "").replace(/\s+/g, "");
+      if (v !== uin.value) uin.value = v;
+      clearTimeout(checkT);
+      if (!HANDLE.test(v)) { okName = false; return msg(m, "3–20 characters: lowercase letters, numbers, dots and underscores.", true); }
+      if (v === p.username) { okName = true; return msg(m, ""); }
+      msg(m, "Checking @" + v + "…");
+      checkT = setTimeout(function () {
+        A.client.rpc("username_free", { u: v }).then(function (r) {
+          if (uin.value !== v) return;
+          okName = !!r.data;
+          msg(m, r.data ? "@" + v + " is available." : "@" + v + " is taken. Try another one.", !r.data);
+        });
+      }, 350);
+    });
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var name = uin.value.trim().toLowerCase();
+      if (!HANDLE.test(name)) return msg(m, "3–20 characters: lowercase letters, numbers, dots and underscores.", true);
+      if (!okName) return msg(m, "@" + name + " is taken. Try another one.", true);
+      msg(m, "Saving…");
+      A.client.from("profiles").update({ username: name, display_name: f.display_name.value.trim() || null, bio: f.bio.value.trim() || null, favorite_team: team || null })
+        .eq("id", u.id).then(function (r) {
+          if (r.error) return msg(m, /duplicate|unique/i.test(r.error.message) ? "@" + name + " is taken. Try another one." : r.error.message, true);
+          try { localStorage.setItem("bag:name", JSON.stringify("@" + name)); } catch (er) {}
+          A.refresh().then(redraw);
+        });
+    });
+
+    // your picture: upload one (cropped to a square and shrunk), use your Google one, or remove it
+    var picBox = app.querySelector(".acct-pic"), pm = app.querySelector(".acct-picmsg");
+    app.querySelector(".acct-avbtn").addEventListener("click", function () { picBox.hidden = !picBox.hidden; });
+    picBox.querySelector("input[type=file]").addEventListener("change", function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      msg(pm, "Uploading…");
+      squareJpeg(file, 320).then(function (blob) {
+        var path = u.id + "/avatar-" + Date.now() + ".jpg";
+        return A.client.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: true }).then(function (r) {
+          if (r.error) throw r.error;
+          var url = A.client.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+          return A.client.from("profiles").update({ avatar_url: url }).eq("id", u.id);
+        });
+      }).then(function () { return A.refresh(); }).then(redraw).catch(function (er) { msg(pm, (er && er.message) || "Couldn't upload that picture.", true); });
+    });
+    var gp = picBox.querySelector(".acct-gpic");
+    if (gp) gp.addEventListener("click", function () { A.client.from("profiles").update({ avatar_url: googlePic }).eq("id", u.id).then(function () { return A.refresh(); }).then(redraw); });
+    var np = picBox.querySelector(".acct-nopic");
+    if (np) np.addEventListener("click", function () { A.client.from("profiles").update({ avatar_url: null }).eq("id", u.id).then(function () { return A.refresh(); }).then(redraw); });
+
     app.querySelector(".acct-out").addEventListener("click", function () { A.signOut().then(function () { location.href = "index.html"; }); });
+    if (first) return;
+    app.querySelector(".acct-alerts").addEventListener("click", function () { var b = document.querySelector(".ba-bell"); if (b && !b.hidden) b.click(); else location.href = "index.html"; });
+
+    // your teams
+    A.client.from("team_members").select("role, teams(id, name, logo_url, color_primary, level)").eq("user_id", u.id).then(function (r) {
+      var box = app.querySelector(".acct-myteams"), rows = (r.data || []).filter(function (x) { return x.teams; });
+      box.innerHTML = (rows.length ? rows.map(function (x) {
+        var t = x.teams;
+        return '<a class="acct-tm" href="team.html?id=' + esc(t.id) + '" style="--tc:' + esc(t.color_primary) + '">' + (t.logo_url ? '<img alt="" src="' + esc(t.logo_url) + '">' : '<i>' + esc(t.name.charAt(0)) + "</i>") +
+          "<b>" + esc(t.name) + '</b><span>' + esc(x.role === "coach" ? "Coach" : "Player") + "</span></a>";
+      }).join("") : '<p class="acct-sub">You\'re not on a team yet.</p>') + '<a class="acct-btn acct-ghost acct-tmbtn" href="teams.html">' + (rows.length ? "All teams" : "Create or join a team") + "</a>";
+    });
+
+    // your recent game scores
     var since = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
-    A.client.from("game_scores").select("game,day,score,extra").eq("user_id", u.id).gte("day", since).order("day", { ascending: false }).limit(100).then(function (r) {
+    A.client.from("game_scores").select("game,day,score,extra").eq("user_id", u.id).gte("day", since).order("day", { ascending: false }).limit(20).then(function (r) {
       var box = app.querySelector(".acct-scores"), rows = (r.data || []).filter(function (x) { return x.game.indexOf("~") < 0; });
       if (!rows.length) { box.innerHTML = '<p class="acct-sub">No scores yet. <a href="games.html">Play a game</a> while you\'re signed in and your scores are saved here.</p>'; return; }
-      box.innerHTML = '<table class="acct-table"><thead><tr><th>Day</th><th>Game</th><th>Score</th></tr></thead><tbody>' + rows.map(function (x) {
+      box.innerHTML = '<table class="acct-table"><thead><tr><th>Day</th><th>Game</th><th class="num">Score</th></tr></thead><tbody>' + rows.map(function (x) {
         var ex = x.extra || {}, note = ex.record || ex.right || ex.grade || "";
-        return "<tr><td>" + esc(x.day) + "</td><td>" + esc(GAMES[x.game] || x.game) + "</td><td>" + esc(Number(x.score).toLocaleString()) + (note ? ' <span class="acct-note">' + esc(note) + "</span>" : "") + "</td></tr>";
+        return "<tr><td>" + esc(x.day) + "</td><td>" + esc(GAMES[x.game] || x.game) + '</td><td class="num">' + esc(Number(x.score).toLocaleString()) + (note ? ' <span class="acct-note">' + esc(note) + "</span>" : "") + "</td></tr>";
       }).join("") + "</tbody></table>";
     });
   }
+
+  // a picture cut to a centred square and shrunk to `size` pixels, as a JPEG
+  function squareJpeg(file, size) {
+    return new Promise(function (res, rej) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas");
+        c.width = c.height = size;
+        c.getContext("2d").drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? res(b) : rej(new Error("Couldn't read that picture.")); }, "image/jpeg", 0.9);
+      };
+      img.onerror = function () { rej(new Error("That file isn't a picture we can read.")); };
+      img.src = url;
+    });
+  }
+  window.BAAccountPage = { squareJpeg: squareJpeg };
 })();

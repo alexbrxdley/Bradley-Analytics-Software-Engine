@@ -65,6 +65,21 @@ async function last30(env, game, day) {
   return list.sort((a, c) => c.score - a.score || a.at - c.at).slice(0, 300);
 }
 
+// the username of the signed-in account a Supabase sign-in token belongs to (null if none, or accounts aren't set up)
+async function whoIs(env, token) {
+  if (!token || !env.SUPABASE_URL || !env.SUPABASE_KEY) return null;
+  try {
+    const base = String(env.SUPABASE_URL).replace(/^(https:\/\/[^/]+).*$/, "$1");
+    const h = { apikey: env.SUPABASE_KEY, Authorization: "Bearer " + token };
+    const u = await fetch(base + "/auth/v1/user", { headers: h });
+    if (!u.ok) return null;
+    const id = (await u.json()).id;
+    const p = await fetch(base + "/rest/v1/profiles?select=username&id=eq." + encodeURIComponent(id), { headers: h });
+    const rows = p.ok ? await p.json() : [];
+    return rows[0] && rows[0].username || null;
+  } catch { return null; }
+}
+
 function clean(s, n) { return String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n); }
 async function idOf(s) {
   const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
@@ -90,7 +105,14 @@ export async function handleGames(req, env, url, ctx) {
   if (req.method === "POST" && url.pathname === "/games/score") {
     let b;
     try { b = await req.json(); } catch { return [400, { error: "bad json" }]; }
-    const g = clean(b.game, 40), d = clean(b.day, 10), name = clean(b.name, 24) || "Anonymous";
+    const g = clean(b.game, 40), d = clean(b.day, 10);
+    let name = clean(b.name, 24).replace(/^@+/, "") || "Anonymous";
+    // an @username is only shown for its own signed-in account (checked with Supabase); anyone else's typed name is
+    // plain text without the @, so nobody can post as someone else's username
+    if (String(b.name || "").trim().charAt(0) === "@") {
+      const u = await whoIs(env, b.token);
+      if (u && u.toLowerCase() === name.toLowerCase()) name = "@" + u;
+    }
     const max = maxOf(g), score = Number(b.score);
     if (!max || !/^(\d{4}-\d{2}-\d{2}|all)$/.test(d) || !isFinite(score) || score < 0 || score > max) return [400, { error: "bad result" }];
     const detail = JSON.stringify(b.detail || {});

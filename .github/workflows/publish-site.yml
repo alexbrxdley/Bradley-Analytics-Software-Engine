@@ -50,9 +50,15 @@ jobs:
         env:
           SB_URL: ${{ secrets.SUPABASE_URL }}
           SB_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          G_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
         run: |
+          if [ -n "$G_ID" ]; then
+            sed -i -E "s#^google_client_id: .*#google_client_id: \"$G_ID\"#" docs/_config.yml
+            echo "Google sign-in on the site's own page: on"
+          fi
           if [ -n "$SB_URL" ] && [ -n "$SB_KEY" ]; then
-            SB_URL="${SB_URL%/}"
+            # (only the address itself: anything after .supabase.co, like /rest/v1, is dropped)
+            SB_URL=$(printf '%s' "$SB_URL" | sed -E 's#^(https://[^/]+).*$#\1#')
             sed -i -E "s#^supabase_url: .*#supabase_url: \"$SB_URL\"#; s#^supabase_anon_key: .*#supabase_anon_key: \"$SB_KEY\"#" docs/_config.yml
             echo "Accounts: on"
           else
@@ -80,7 +86,17 @@ jobs:
           rm -f kv.json kvnew.txt
       - name: Publish
         working-directory: worker
-        run: npx --yes wrangler@4 deploy
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          # (the server checks @usernames on game scores with Supabase, when accounts are set up)
+          if [ -n "$SB_URL" ] && [ -n "$SB_KEY" ]; then
+            SB_URL=$(printf '%s' "$SB_URL" | sed -E 's#^(https://[^/]+).*$#\1#')
+            npx --yes wrangler@4 deploy --var "SUPABASE_URL:$SB_URL" --var "SUPABASE_KEY:$SB_KEY"
+          else
+            npx --yes wrangler@4 deploy
+          fi
       - name: Push key (optional)
         if: ${{ env.HAS_VAPID == 'true' }}
         working-directory: worker

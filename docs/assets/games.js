@@ -142,6 +142,8 @@
       try { window.BAAccount.saveScore(game, d, r.score, r.extra || {}); } catch (e) {}
     }
     var entry = { game: game, day: d, name: r.name, score: r.score, extra: r.extra || {}, detail: r.detail || {} };
+    // (an @username is only accepted with its account's sign-in, which the server checks)
+    if (String(r.name || "").charAt(0) === "@" && window.BAAccount && window.BAAccount.token) entry.token = window.BAAccount.token();
     var local = function () {
       var b = localBoard(game, d), id = "me-" + (r.name || "").toLowerCase();
       var old = b.filter(function (x) { return x.id === id; })[0];
@@ -236,7 +238,7 @@
     el.innerHTML = (b.board.length ? '<table class="gm-board"><thead><tr><th>#</th><th class="l">Name</th>' + cols.map(function (c) { return "<th>" + esc(c[1]) + "</th>"; }).join("") +
       "<th>" + esc(sums ? "Total" : (opts.scoreLabel || "Score")) + "</th>" + (opts.onView && !long ? "<th></th>" : "") + "</tr></thead><tbody>" +
       b.board.slice(0, opts.limit || 25).map(function (r, i) {
-        return '<tr class="' + (String(r.name).toLowerCase() === me ? "me" : "") + '"><td>' + (i + 1) + '</td><td class="l">' + esc(r.name) + "</td>" +
+        return '<tr class="' + (String(r.name).toLowerCase() === me ? "me" : "") + '"><td>' + (i + 1) + '</td><td class="l">' + who(r.name) + "</td>" +
           cols.map(function (c) { var v = (r.extra || {})[c[0]]; return "<td>" + esc(v == null ? "–" : (c[2] ? c[2](v) : v)) + "</td>"; }).join("") +
           '<td class="s">' + esc(fmt(+r.score)) + "</td>" + (opts.onView ? '<td>' + (!long || r.bd || r.detail ? '<button type="button" class="gm-view" data-id="' + esc(r.id) + '">' + esc(opts.viewLabel || "View") + "</button>" : "") + "</td>" : "") + "</tr>";
       }).join("") + "</tbody></table>" : '<p class="gm-empty">No results ' + (period === "day" ? "yet today" : when.toLowerCase().replace("all time", "yet").replace("past 30 days", "in the past 30 days")) + ". Be the first.</p>") +
@@ -254,19 +256,26 @@
       });
     });
   }
+  // a name on a leaderboard: an @username links to that person's profile
+  function who(name) {
+    name = String(name || "");
+    if (/^@[a-z0-9._]{3,20}$/i.test(name)) return '<a class="gm-who" href="profile.html?u=' + encodeURIComponent(name.slice(1).toLowerCase()) + '">' + esc(name) + "</a>";
+    return esc(name);
+  }
   function askName() {
-    var acct = window.BAAccount && window.BAAccount.username && window.BAAccount.username();
-    if (acct) { store("bag:name", acct); return Promise.resolve(acct); }       // (signed in: your account's name)
+    var acct = window.BAAccount && window.BAAccount.handle && window.BAAccount.handle();
+    if (acct) { store("bag:name", acct); return Promise.resolve(acct); }       // (signed in: your @username)
     var n = store("bag:name");
+    if (n && String(n).charAt(0) === "@") n = null;                             // (signed out: never an @username)
     if (n) return Promise.resolve(n);
     return new Promise(function (resolve) {
       var shade = document.createElement("div");
       shade.className = "gm-shade";
       shade.innerHTML = '<form class="gm-namebox"><h3>Your name for the leaderboard</h3><input maxlength="24" required placeholder="e.g. Alex B." autocomplete="nickname"><div class="gm-row"><button type="submit" class="gm-btn">Save</button></div>' +
-        (window.BAAccount && window.BAAccount.configured ? '<p class="gm-namealt"><a href="account.html">Sign in</a> to keep your scores on your account</p>' : "") + "</form>";
+        (window.BAAccount && window.BAAccount.configured ? '<p class="gm-namealt"><a href="account.html">Sign in</a> to play as your @username and keep your scores on your profile</p>' : "") + "</form>";
       document.body.appendChild(shade);
       var f = shade.querySelector("form"), inp = f.querySelector("input"); inp.focus();
-      f.addEventListener("submit", function (e) { e.preventDefault(); var v = inp.value.trim().slice(0, 24); if (!v) return; store("bag:name", v); shade.remove(); resolve(v); });
+      f.addEventListener("submit", function (e) { e.preventDefault(); var v = inp.value.trim().replace(/^@+/, "").slice(0, 24); if (!v) return; store("bag:name", v); shade.remove(); resolve(v); });
     });
   }
 

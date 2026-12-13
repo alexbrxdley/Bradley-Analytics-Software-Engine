@@ -21,4 +21,5 @@ jobs:
       - name: Ask the database one question
         run: |
           if [ -z "$SB_URL" ] || [ -z "$SB_KEY" ]; then echo "Accounts aren't set up yet."; exit 0; fi
-          curl -fsS "${SB_URL%/}/rest/v1/profiles?select=id&limit=1" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" && echo
+          B=$(printf '%s' "$SB_URL" | sed -E 's#^(https://[^/]+).*$#\1#')
+          curl -fsS "$B/rest/v1/profiles?select=id&limit=1" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" && echo

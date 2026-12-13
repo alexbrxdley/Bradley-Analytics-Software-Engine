@@ -87,3 +87,85 @@
 .legal-date { color: #8a847a; font-size: 13px; }
 .acct-legal { margin: 16px 0 0; font-size: 12px; color: #6f6a62; text-align: center; }
 .acct-legal a { color: #a9a39a; }
+
+/* ---- accounts, part 2: pictures, @usernames, the team grid, profiles ---- */
+.ba-acct-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.ba-acct.in:has(.ba-acct-img) { background: none; border: 1px solid rgba(212,175,55,.7); padding: 1px; }
+.acct-brand { display: block; width: 54px; height: 54px; margin: 0 auto 10px; }
+.acct-auth h2 { text-align: center; }
+.acct-auth > .acct-sub { text-align: center; }
+.acct-gbox { display: flex; justify-content: center; margin: 18px 0 0; min-height: 44px; }
+.acct-gbox .acct-google { margin: 0; }
+.acct-welcome { border-color: rgba(212,175,55,.5); }
+.acct-avbtn { position: relative; border: 0; padding: 0; cursor: pointer; overflow: hidden; }
+.acct-av img, .acct-avbtn img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.acct-avbtn i { position: absolute; left: 0; right: 0; bottom: 0; font: 600 10px/1.8 Arial, sans-serif; font-style: normal; color: #fff; background: rgba(0,0,0,.6); opacity: 0; transition: opacity .15s; }
+.acct-avbtn:hover i, .acct-avbtn:focus-visible i { opacity: 1; }
+.acct-mini { font-size: 13px; color: #F5D370; text-decoration: none; font-weight: 600; letter-spacing: 0; text-transform: none; margin-left: auto; }
+.acct-mini:hover { text-decoration: underline; }
+.acct-head .acct-mini { display: inline-block; margin-top: 4px; }
+.acct-pic { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: -6px 0 16px; }
+.acct-pic[hidden] { display: none; }
+.acct-file { cursor: pointer; }
+.acct-at { display: flex; align-items: stretch; border: 1px solid #3a362e; border-radius: 9px; background: #0d0d0d; overflow: hidden; }
+.acct-at b { display: grid; place-items: center; padding: 0 4px 0 12px; color: #F5D370; font: 700 16px Arial, sans-serif; }
+.acct-at input { flex: 1; border: 0 !important; padding-left: 2px !important; min-width: 0; }
+.acct-at:focus-within { border-color: #D4AF37; }
+.acct-hint, .acct-opt { color: #6f6a62; font-size: 12px; font-weight: 400; }
+.acct-form textarea { padding: 11px 12px; border-radius: 9px; border: 1px solid #3a362e; background: #0d0d0d; color: #f0f0f0; font: 15px Arial, Helvetica, sans-serif; resize: vertical; }
+.acct-form textarea:focus { outline: none; border-color: #D4AF37; }
+.acct-teamlbl { font-size: 13px; color: #a9a39a; }
+.acct-teams { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.acct-team { display: grid; justify-items: center; gap: 4px; padding: 10px 4px 8px; border-radius: 10px; border: 1px solid #2c2923; background: #0f0e0d; color: #a9a39a; cursor: pointer;
+  font: 600 11px Arial, sans-serif; transition: border-color .15s, background .15s, transform .15s; }
+.acct-team img { width: 40px; height: 40px; object-fit: contain; }
+.acct-team:hover { border-color: #5a5448; transform: translateY(-1px); }
+.acct-team.on { border-color: #D4AF37; background: rgba(212,175,55,.12); color: #F5D370; box-shadow: 0 0 0 1px #D4AF37 inset; }
+.acct-none { grid-column: 1 / -1; padding: 12px; font-size: 14px; }
+.acct-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.acct-grid > .acct-card { margin: 0 0 16px; }
+.acct-tm { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #22201b; color: #eae6dd; text-decoration: none; }
+.acct-tm img, .acct-tm i { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; }
+.acct-tm i { display: grid; place-items: center; background: var(--tc, #D4AF37); color: #111; font: 700 16px Arial, sans-serif; font-style: normal; }
+.acct-tm span { color: #a9a39a; font-size: 12px; }
+.acct-tmbtn { margin-top: 12px; }
+@media (max-width: 640px) { .acct-teams { grid-template-columns: repeat(5, 1fr); } .acct-team img { width: 32px; height: 32px; } .acct-grid { grid-template-columns: 1fr; } }
+
+/* a profile page */
+.pf2-wrap { max-width: 900px; }
+.pf2-head { position: relative; overflow: hidden; display: grid; grid-template-columns: 112px 1fr auto; gap: 22px; align-items: center;
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tc, #D4AF37) 26%, transparent), transparent 60%), linear-gradient(160deg, #1b1916, #0c0b0a); }
+.pf2-teambg { position: absolute; right: -40px; top: -40px; width: 260px; opacity: .07; pointer-events: none; }
+.pf2-av { width: 112px; height: 112px; border-radius: 50%; padding: 3px; background: linear-gradient(135deg, #B8860B, #F5D370, #B8860B); }
+.pf2-av img, .pf2-av span { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: #111; color: #F5D370; font: 700 44px Arial, sans-serif; }
+.pf2-who h1 { margin: 0; font-size: 28px; color: #fff; }
+.pf2-name { margin: 2px 0 0; color: #F5D370; font-weight: 600; }
+.pf2-bio { margin: 8px 0 0; color: #d9d4ca; line-height: 1.5; }
+.pf2-meta { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0 0; color: #a9a39a; font-size: 13px; }
+.pf2-fav { display: inline-flex; align-items: center; gap: 6px; }
+.pf2-fav img { width: 20px; height: 20px; object-fit: contain; }
+.pf2-teams { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.pf2-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid #3a362e; font-size: 12px; }
+.pf2-chip img { width: 18px; height: 18px; object-fit: contain; }
+.pf2-chip i { color: #a9a39a; font-style: normal; }
+.pf2-acts { display: grid; gap: 8px; align-self: start; position: relative; }
+.pf2-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.pf2-kpi { text-align: center; padding: 16px 10px; }
+.pf2-kpi b { display: block; font: 700 30px "Roboto Condensed Numbers", Arial, sans-serif; color: #F5D370; }
+.pf2-kpi span { font-size: 12px; color: #a9a39a; }
+.pf2-games { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.pf2-game.off { opacity: .6; }
+.pf2-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pf2-row b { display: block; font: 700 24px "Roboto Condensed Numbers", Arial, sans-serif; color: #fff; }
+.pf2-row span { font-size: 12px; color: #a9a39a; }
+.pf2-spark { width: 100%; height: 48px; margin: 12px 0 4px; }
+.pf2-spark .a { fill: rgba(212,175,55,.12); }
+.pf2-spark .l { fill: none; stroke: #D4AF37; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pf2-spark .b { fill: #F5D370; }
+@media (max-width: 700px) {
+  .pf2-head { grid-template-columns: 1fr; text-align: center; justify-items: center; }
+  .pf2-meta, .pf2-teams { justify-content: center; }
+  .pf2-acts { grid-auto-flow: column; }
+  .pf2-kpis { grid-template-columns: repeat(2, 1fr); }
+  .pf2-games { grid-template-columns: 1fr; }
+}

@@ -17,3 +17,6 @@ push_public_key: "BD3TBooYVC-TW3CrWhCj5HEMQvIYvCjPn95Wf2QVj8qImMzQf0BbWrgUW1aJaD
 # what each visitor may do is decided by the database's own rules, supabase/schema.sql.)
 supabase_url: ""
 supabase_anon_key: ""
+# Google sign-in on the site's own page (so Google's sign-in window says bradley-analytics.com, not supabase.co).
+# Filled in by the "Publish site" job from the repo's GOOGLE_CLIENT_ID secret; without it, sign-in goes through Supabase.
+google_client_id: ""
