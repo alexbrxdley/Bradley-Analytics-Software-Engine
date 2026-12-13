@@ -8,7 +8,7 @@
   var A = window.BAAccount;
   var GAMES = { "todays-play": "Daily Play", "fantasy-draft": "82-0 Fantasy Draft", "gm-challenge": "GM Daily Challenge", "guess-the-analytics": "Guess the Analytics" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function msg(el, text, bad) { if (el) { el.textContent = text; el.className = "acct-msg" + (bad ? " bad" : ""); } }
+  function msg(el, text, bad) { if (el) { el.textContent = text; el.classList.add("acct-msg"); el.classList.toggle("bad", !!bad); } }
   var HANDLE = /^[a-z0-9._]{3,20}$/;
 
   if (!A || !A.configured) {
@@ -144,7 +144,7 @@
           '<div class="acct-teams" role="radiogroup" aria-label="Favorite team">' +
             Object.keys(A.teams).map(function (t) {
               return '<button type="button" role="radio" class="acct-team' + (t === team ? " on" : "") + '" data-t="' + t + '" aria-checked="' + (t === team) + '" title="' + esc(A.teams[t]) + '">' +
-                '<img alt="" loading="lazy" src="' + esc(A.teamLogo(t)) + '"><span>' + t + "</span></button>";
+                '<img alt="' + esc(A.teams[t]) + '" loading="lazy" src="' + esc(A.teamLogo(t)) + '"></button>';
             }).join("") +
             '<button type="button" role="radio" class="acct-team acct-none' + (team ? "" : " on") + '" data-t="" aria-checked="' + !team + '">None</button>' +
           '</div>' +
@@ -204,17 +204,26 @@
     var picBox = app.querySelector(".acct-pic"), pm = app.querySelector(".acct-picmsg");
     app.querySelector(".acct-avbtn").addEventListener("click", function () { picBox.hidden = !picBox.hidden; });
     picBox.querySelector("input[type=file]").addEventListener("change", function (e) {
-      var file = e.target.files && e.target.files[0];
+      var input = e.target, file = input.files && input.files[0];
+      input.value = "";                                  // so picking the same picture again still counts as a change
       if (!file) return;
-      msg(pm, "Uploading…");
+      var av = app.querySelector(".acct-avbtn");
+      msg(pm, "Uploading your picture…");
       squareJpeg(file, 320).then(function (blob) {
+        // show it right away while it uploads
+        var prev = URL.createObjectURL(blob);
+        av.innerHTML = '<img alt="" src="' + prev + '"><i>Edit</i>';
         var path = u.id + "/avatar-" + Date.now() + ".jpg";
-        return A.client.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: true }).then(function (r) {
-          if (r.error) throw r.error;
+        return A.client.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false }).then(function (r) {
+          if (r.error) throw new Error("The upload didn't go through (" + (r.error.message || r.error.error || "storage error") + ").");
           var url = A.client.storage.from("avatars").getPublicUrl(path).data.publicUrl;
-          return A.client.from("profiles").update({ avatar_url: url }).eq("id", u.id);
+          return A.client.from("profiles").update({ avatar_url: url }).eq("id", u.id).select("avatar_url").maybeSingle();
+        }).then(function (r) {
+          if (r.error) throw new Error("Your picture uploaded but couldn't be saved to your profile (" + r.error.message + ").");
+          if (!r.data || !r.data.avatar_url) throw new Error("Your picture uploaded but couldn't be saved to your profile.");
         });
-      }).then(function () { return A.refresh(); }).then(redraw).catch(function (er) { msg(pm, (er && er.message) || "Couldn't upload that picture.", true); });
+      }).then(function () { return A.refresh(); }).then(function () { redraw(); var m2 = app.querySelector(".acct-picmsg"), b2 = app.querySelector(".acct-pic"); if (b2) b2.hidden = false; msg(m2, "Picture saved."); })
+        .catch(function (er) { picBox.hidden = false; msg(pm, (er && er.message) || "Couldn't upload that picture.", true); });
     });
     var gp = picBox.querySelector(".acct-gpic");
     if (gp) gp.addEventListener("click", function () { A.client.from("profiles").update({ avatar_url: googlePic }).eq("id", u.id).then(function () { return A.refresh(); }).then(redraw); });
@@ -230,9 +239,9 @@
       var box = app.querySelector(".acct-myteams"), rows = (r.data || []).filter(function (x) { return x.teams; });
       box.innerHTML = (rows.length ? rows.map(function (x) {
         var t = x.teams;
-        return '<a class="acct-tm" href="team.html?id=' + esc(t.id) + '" style="--tc:' + esc(t.color_primary) + '">' + (t.logo_url ? '<img alt="" src="' + esc(t.logo_url) + '">' : '<i>' + esc(t.name.charAt(0)) + "</i>") +
+        return '<a class="acct-tm" href="dashboard.html?page=Your+Team&team=' + esc(t.id) + '" style="--tc:' + esc(t.color_primary) + '">' + (t.logo_url ? '<img alt="" src="' + esc(t.logo_url) + '">' : '<i>' + esc(t.name.charAt(0)) + "</i>") +
           "<b>" + esc(t.name) + '</b><span>' + esc(x.role === "coach" ? "Coach" : "Player") + "</span></a>";
-      }).join("") : '<p class="acct-sub">You\'re not on a team yet.</p>') + '<a class="acct-btn acct-ghost acct-tmbtn" href="teams.html">' + (rows.length ? "All teams" : "Create or join a team") + "</a>";
+      }).join("") : '<p class="acct-sub">You\'re not on a team yet.</p>') + '<a class="acct-btn acct-ghost acct-tmbtn" href="dashboard.html?page=Your+Team">' + (rows.length ? "All teams" : "Create or join a team") + "</a>";
     });
 
     // your recent game scores
@@ -249,18 +258,29 @@
 
   // a picture cut to a centred square and shrunk to `size` pixels, as a JPEG
   function squareJpeg(file, size) {
-    return new Promise(function (res, rej) {
-      var img = new Image(), url = URL.createObjectURL(file);
-      img.onload = function () {
-        var s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas");
-        c.width = c.height = size;
-        c.getContext("2d").drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
-        URL.revokeObjectURL(url);
-        c.toBlob(function (b) { b ? res(b) : rej(new Error("Couldn't read that picture.")); }, "image/jpeg", 0.9);
-      };
-      img.onerror = function () { rej(new Error("That file isn't a picture we can read.")); };
-      img.src = url;
-    });
+    var bad = function () { return new Error(/hei[cf]/i.test(file.type + file.name) ? "iPhone HEIC pictures can't be read in this browser. Save it as a JPG or PNG (or take a screenshot of it) and try again." : "That file isn't a picture we can read. Try a JPG or PNG."); };
+    var draw = function (src, w, h) {
+      var s = Math.min(w, h), c = document.createElement("canvas");
+      c.width = c.height = size;
+      var g = c.getContext("2d");
+      g.fillStyle = "#111"; g.fillRect(0, 0, size, size);
+      g.drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
+      return new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(bad()); }, "image/jpeg", 0.9); });
+    };
+    if (file.size > 25 * 1024 * 1024) return Promise.reject(new Error("That picture is over 25 MB. Try a smaller one."));
+    var viaImg = function () {
+      return new Promise(function (res, rej) {
+        var img = new Image(), url = URL.createObjectURL(file);
+        img.onload = function () { URL.revokeObjectURL(url); draw(img, img.naturalWidth, img.naturalHeight).then(res, rej); };
+        img.onerror = function () { URL.revokeObjectURL(url); rej(bad()); };
+        img.src = url;
+      });
+    };
+    // createImageBitmap keeps the phone's rotation (EXIF) and reads more formats; the <img> way is the fallback
+    if (window.createImageBitmap) {
+      return createImageBitmap(file, { imageOrientation: "from-image" }).then(function (bm) { return draw(bm, bm.width, bm.height); }, viaImg);
+    }
+    return viaImg();
   }
   window.BAAccountPage = { squareJpeg: squareJpeg };
 })();

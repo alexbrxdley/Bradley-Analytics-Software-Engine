@@ -115,13 +115,17 @@
 .acct-form textarea { padding: 11px 12px; border-radius: 9px; border: 1px solid #3a362e; background: #0d0d0d; color: #f0f0f0; font: 15px Arial, Helvetica, sans-serif; resize: vertical; }
 .acct-form textarea:focus { outline: none; border-color: #D4AF37; }
 .acct-teamlbl { font-size: 13px; color: #a9a39a; }
-.acct-teams { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
-.acct-team { display: grid; justify-items: center; gap: 4px; padding: 10px 4px 8px; border-radius: 10px; border: 1px solid #2c2923; background: #0f0e0d; color: #a9a39a; cursor: pointer;
-  font: 600 11px Arial, sans-serif; transition: border-color .15s, background .15s, transform .15s; }
-.acct-team img { width: 40px; height: 40px; object-fit: contain; }
-.acct-team:hover { border-color: #5a5448; transform: translateY(-1px); }
-.acct-team.on { border-color: #D4AF37; background: rgba(212,175,55,.12); color: #F5D370; box-shadow: 0 0 0 1px #D4AF37 inset; }
-.acct-none { grid-column: 1 / -1; padding: 12px; font-size: 14px; }
+.acct-teams { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px 8px; align-items: center; justify-items: center; }
+/* just the logos: no boxes, no names (the name shows when you point at one, and above the grid once picked) */
+.acct-team { display: grid; place-items: center; padding: 4px; border: 0; background: none; cursor: pointer; border-radius: 50%; transition: transform .15s, filter .15s, opacity .15s; }
+.acct-team img { width: 56px; height: 56px; object-fit: contain; display: block; }
+.acct-team:hover { transform: scale(1.12); }
+.acct-team.on:not(.acct-none) { transform: scale(1.15); filter: drop-shadow(0 0 10px rgba(245,211,112,.75)); }
+.acct-team:focus-visible { outline: 2px solid #D4AF37; outline-offset: 2px; }
+.acct-none { grid-column: 1 / -1; justify-self: stretch; width: 100%; padding: 12px; margin-top: 6px; border-radius: 10px; border: 1px solid #2c2923; background: #0f0e0d;
+  color: #a9a39a; font: 600 14px Arial, sans-serif; transition: border-color .15s, color .15s; }
+.acct-none:hover { transform: none; border-color: #5a5448; color: #eae6dd; }
+.acct-none.on { border-color: #D4AF37; color: #F5D370; background: rgba(212,175,55,.1); }
 .acct-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .acct-grid > .acct-card { margin: 0 0 16px; }
 .acct-tm { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid #22201b; color: #eae6dd; text-decoration: none; }
@@ -129,7 +133,7 @@
 .acct-tm i { display: grid; place-items: center; background: var(--tc, #D4AF37); color: #111; font: 700 16px Arial, sans-serif; font-style: normal; }
 .acct-tm span { color: #a9a39a; font-size: 12px; }
 .acct-tmbtn { margin-top: 12px; }
-@media (max-width: 640px) { .acct-teams { grid-template-columns: repeat(5, 1fr); } .acct-team img { width: 32px; height: 32px; } .acct-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .acct-teams { grid-template-columns: repeat(5, 1fr); } .acct-team img { width: 42px; height: 42px; } .acct-grid { grid-template-columns: 1fr; } }
 
 /* a profile page */
 .pf2-wrap { max-width: 900px; }
@@ -169,3 +173,13 @@
   .pf2-kpis { grid-template-columns: repeat(2, 1fr); }
   .pf2-games { grid-template-columns: 1fr; }
 }
+
+/* The site fades pictures, paragraphs and list items in as you scroll (site.css, html.bq-js-ready .page-content ...),
+   but only the ones on the page when it loads. Everything on the account and profile pages is drawn after that, so
+   those stayed invisible (your picture, the team logos). They're shown at once here. */
+html.bq-js-ready .page-content .acct-wrap img,
+html.bq-js-ready .page-content .acct-wrap p,
+html.bq-js-ready .page-content .acct-wrap pre,
+html.bq-js-ready .page-content .acct-wrap summary,
+html.bq-js-ready .page-content .acct-wrap li,
+html.bq-js-ready .page-content .ba-acct img { opacity: 1; transform: none; transition: none; }

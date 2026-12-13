@@ -88,7 +88,7 @@ Ask anything about basketball — stats, comparisons, history, rules — or abou
 - **Stat Formula Creator** — invent your own stat from any weighted mix of real stats and rank the league by it
 - **Tableau Dashboard** — combine up to six charts into one collage
 - **Community Uploads** — share charts and browse everyone else's
-- **Upload Stats** — upload a player's shots, a team's box scores or a whole league (CSV or Excel) and get the same analysis the dashboard runs on NBA data; files stay private to your session
+- **Your Team** — create a team or join one; upload a player's shots, a team's box scores or a whole league (CSV or Excel) and get the same analysis the dashboard runs on NBA data; files stay private to your session
 - **Glossary** — every stat and chart, defined in one place
 
 ### Bradley Analytics Invented Stats
@@ -217,7 +217,7 @@ Bradley Analytics Software Engine/
 │   ├── nba_data.py         NBA data, cached
 │   ├── ai_search.py        AI Search
 │   ├── criteria_tools.py   Search by Criteria
-│   ├── upload_stats.py     Upload Stats
+│   ├── upload_stats.py     Your Team (was Upload Stats)
 │   ├── cba_guide.py        the CBA guide
 │   └── ...                 teams, pickers, salary table and more
 │

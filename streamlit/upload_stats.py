@@ -1639,7 +1639,7 @@ def render_upload_stats_page(h):
     h.color_picker(key), h.resolve_color(text), h.league_shots(season), h.seasons.
     """
     import streamlit as st
-    st.title("Upload Stats")
+    st.title("Your Team")
     st.caption("Bring your own numbers - a player's shots, a team's box scores, or a whole league - and get the same analysis this dashboard runs on NBA data. "
                "CSV or Excel files up to 15 MB.")
     h.info_card("Your data stays private",

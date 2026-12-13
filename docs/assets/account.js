@@ -135,7 +135,7 @@
     });
   }
   // the Account page needs the client at once; every other page loads it once the page is idle
-  var urgent = /account|admin|profile|team/.test(location.pathname) || /access_token=|code=|type=recovery/.test(location.hash + location.search);
+  var urgent = /account|admin|profile|dashboard/.test(location.pathname) || /access_token=|code=|type=recovery/.test(location.hash + location.search);
   (urgent ? function (f) { f(); } : (window.requestIdleCallback ? function (f) { requestIdleCallback(f, { timeout: 4000 }); } : function (f) { setTimeout(f, 1500); }))(start);
 
   function start() {

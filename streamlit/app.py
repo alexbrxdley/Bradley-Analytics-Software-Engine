@@ -204,6 +204,7 @@ with open(_icon_path, "rb") as _f:
 # item whenever a category was added or moved.
 CATEGORIES = [
     "Home",
+    "Your Team",
     "AI Search",
     "Search by Player",
     "Search by Team",
@@ -215,7 +216,6 @@ CATEGORIES = [
     "Tableau Dashboard",
     "Community Uploads",
     "Glossary",
-    "Upload Stats",
 ]
 _DIVIDER_ABOVE_TOOLS = CATEGORIES.index("Search by Player") + 1    # 1-based nth-of-type
 _DIVIDER_ABOVE_ORG = CATEGORIES.index("Front Office") + 1
@@ -6949,7 +6949,7 @@ elif category == "Tableau Dashboard":
         st.caption("No charts added yet.")
     st.stop()
 
-elif category == "Upload Stats":
+elif category == "Your Team":
     import types
     import upload_stats
 
