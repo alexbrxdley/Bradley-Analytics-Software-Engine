@@ -11,3 +11,9 @@ behold_feed_id: "Rq8QG61lpJBRky8tKrdd"
 # pages on Cloudflare (.github/workflows/publish-site.yml), so it answers at the site's own address.
 push_worker_url: "https://www.bradley-analytics.com"
 push_public_key: "BD3TBooYVC-TW3CrWhCj5HEMQvIYvCjPn95Wf2QVj8qImMzQf0BbWrgUW1aJaDJlMFhtdL8BCr4PYPtMxI-Mz5M"
+
+# Accounts (Supabase). Left empty here on purpose: the "Publish site" job fills them in from the repo's secrets
+# SUPABASE_URL and SUPABASE_ANON_KEY when it builds the site. (The anon key is a public key, made to be in web pages;
+# what each visitor may do is decided by the database's own rules, supabase/schema.sql.)
+supabase_url: ""
+supabase_anon_key: ""

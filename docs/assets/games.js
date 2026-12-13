@@ -137,6 +137,10 @@
   function localKey(g, d) { return "bag:" + g + ":" + d; }
   function localBoard(g, d) { return store(localKey(g, d)) || []; }
   function submit(game, d, r) {
+    // signed in: the result is also kept on your account (assets/account.js)
+    if (window.BAAccount && window.BAAccount.user && window.BAAccount.user()) {
+      try { window.BAAccount.saveScore(game, d, r.score, r.extra || {}); } catch (e) {}
+    }
     var entry = { game: game, day: d, name: r.name, score: r.score, extra: r.extra || {}, detail: r.detail || {} };
     var local = function () {
       var b = localBoard(game, d), id = "me-" + (r.name || "").toLowerCase();
@@ -251,12 +255,15 @@
     });
   }
   function askName() {
+    var acct = window.BAAccount && window.BAAccount.username && window.BAAccount.username();
+    if (acct) { store("bag:name", acct); return Promise.resolve(acct); }       // (signed in: your account's name)
     var n = store("bag:name");
     if (n) return Promise.resolve(n);
     return new Promise(function (resolve) {
       var shade = document.createElement("div");
       shade.className = "gm-shade";
-      shade.innerHTML = '<form class="gm-namebox"><h3>Your name for the leaderboard</h3><input maxlength="24" required placeholder="e.g. Alex B." autocomplete="nickname"><div class="gm-row"><button type="submit" class="gm-btn">Save</button></div></form>';
+      shade.innerHTML = '<form class="gm-namebox"><h3>Your name for the leaderboard</h3><input maxlength="24" required placeholder="e.g. Alex B." autocomplete="nickname"><div class="gm-row"><button type="submit" class="gm-btn">Save</button></div>' +
+        (window.BAAccount && window.BAAccount.configured ? '<p class="gm-namealt"><a href="account.html">Sign in</a> to keep your scores on your account</p>' : "") + "</form>";
       document.body.appendChild(shade);
       var f = shade.querySelector("form"), inp = f.querySelector("input"); inp.focus();
       f.addEventListener("submit", function (e) { e.preventDefault(); var v = inp.value.trim().slice(0, 24); if (!v) return; store("bag:name", v); shade.remove(); resolve(v); });

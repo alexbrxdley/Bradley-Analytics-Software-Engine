@@ -8,7 +8,8 @@
 # Needs two repository secrets (Settings > Secrets and variables > Actions):
 #   CLOUDFLARE_API_TOKEN   a Cloudflare API token made from the "Edit Cloudflare Workers" template
 #   CLOUDFLARE_ACCOUNT_ID  your Cloudflare account ID (the Workers & Pages page shows it)
-# and, for game alerts while the site is closed, optionally VAPID_PRIVATE_JWK (see worker/README.md).
+# and, for game alerts while the site is closed, optionally VAPID_PRIVATE_JWK (see worker/README.md);
+# and, for accounts, SUPABASE_URL and SUPABASE_ANON_KEY (Supabase > Project Settings > API).
 name: Publish site
 
 on:
@@ -44,6 +45,18 @@ jobs:
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error::Add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets first (see the top of this file)."
             exit 1
+          fi
+      - name: Accounts (Supabase address and public key, from the repo's secrets)
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -n "$SB_URL" ] && [ -n "$SB_KEY" ]; then
+            SB_URL="${SB_URL%/}"
+            sed -i -E "s#^supabase_url: .*#supabase_url: \"$SB_URL\"#; s#^supabase_anon_key: .*#supabase_anon_key: \"$SB_KEY\"#" docs/_config.yml
+            echo "Accounts: on"
+          else
+            echo "Accounts: off (add the SUPABASE_URL and SUPABASE_ANON_KEY secrets to switch them on)"
           fi
       - name: Build the pages (Jekyll, as GitHub Pages did)
         uses: actions/jekyll-build-pages@v1

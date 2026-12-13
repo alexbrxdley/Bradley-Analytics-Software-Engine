@@ -441,3 +441,7 @@
 .fd-slot img, .fd-ghost img, .fd-card img { -webkit-user-drag: none; user-drag: none; -webkit-user-select: none; user-select: none; pointer-events: none; }
 .fd-slot.full { -webkit-user-select: none; user-select: none; }
 #fd-app img { -webkit-user-drag:none; user-drag:none; -webkit-user-select:none; user-select:none; }
+
+/* the name box's "Sign in to keep your scores" line */
+.gm-namealt { margin: 10px 0 0; font-size: 13px; color: #a9a39a; text-align: center; }
+.gm-namealt a { color: #F5D370; }

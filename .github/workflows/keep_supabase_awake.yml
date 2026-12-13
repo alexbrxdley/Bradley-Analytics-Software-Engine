@@ -1,0 +1,24 @@
+# Supabase pauses a free project after a week with too little activity. This asks the accounts database one small
+# question every day, so that never happens (it's skipped until the SUPABASE_URL and SUPABASE_ANON_KEY secrets are in).
+name: Keep accounts awake
+
+on:
+  schedule:
+    - cron: "41 14 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SB_URL: ${{ secrets.SUPABASE_URL }}
+      SB_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - name: Ask the database one question
+        run: |
+          if [ -z "$SB_URL" ] || [ -z "$SB_KEY" ]; then echo "Accounts aren't set up yet."; exit 0; fi
+          curl -fsS "${SB_URL%/}/rest/v1/profiles?select=id&limit=1" -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" && echo
