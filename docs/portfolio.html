@@ -1,0 +1,53 @@
+---
+layout: page
+title: Portfolio
+sidebar: portfolio
+---
+
+<p class="pg-lede bq-scroll-fade">Reports and work with NBA players, pitches, every team report in the Bradley Analytics Book, and the Instagram portfolio where it all started.</p>
+
+<section class="pf-section" id="oladipo">
+  <h2 class="bq-scroll-fade">Victor Oladipo Report - A Letter to NBA GM's</h2>
+  <div class="pf-soon bq-scroll-fade"><span class="pf-badge">Coming soon</span><p>This report will be posted here.</p></div>
+</section>
+
+<section class="pf-section" id="gardner">
+  <h2 class="bq-scroll-fade">Myron Gardner Report</h2>
+  <div class="pf-soon bq-scroll-fade"><span class="pf-badge">Coming soon</span><p>This report will be posted here.</p></div>
+</section>
+
+<section class="pf-section" id="launchpad">
+  <h2 class="bq-scroll-fade">NBA Launchpad Pitch - Future of Youth Basketball</h2>
+  <div class="pf-soon bq-scroll-fade"><span class="pf-badge">Coming soon</span><p>This pitch will be posted here.</p></div>
+</section>
+
+<section class="pf-section" id="book">
+  <h2 class="bq-scroll-fade">Bradley Analytics Book</h2>
+  <p class="bq-scroll-fade">Every Bradley Analytics team report in one book, starting with the Boston Celtics. Tap a page below to jump to it, or use the arrows.</p>
+  <!-- The live Google Slides deck (always the current version), sized to its 4:5 pages so there's no black space. Under it,
+       like the Photos app: a strip of every page, the one shown in the middle and bigger; tap or swipe through it to jump.
+       The pages' list (data/book.json) is kept in step with the deck by .github/workflows/book.yml. -->
+  <div class="pf-book bq-scroll-fade" data-deck="10oVZkR50QBvXiob5jMWr9oYAMjl61txyJMO19qY-wac">
+    <div class="pf-book-stage">
+      <img class="pf-shot a" alt="" decoding="async"><img class="pf-shot b" alt="" decoding="async">
+      <iframe title="The Bradley Analytics Book" loading="lazy" allowfullscreen data-src="https://docs.google.com/presentation/d/10oVZkR50QBvXiob5jMWr9oYAMjl61txyJMO19qY-wac/embed?start=false&amp;loop=false&amp;rm=minimal"></iframe>
+    </div>
+    <div class="pf-book-bar">
+      <button type="button" class="pf-bk" data-step="-1" aria-label="Previous page">&lsaquo;</button>
+      <div class="pf-strip" role="listbox" aria-label="Pages"></div>
+      <button type="button" class="pf-bk" data-step="1" aria-label="Next page">&rsaquo;</button>
+    </div>
+    <div class="pf-book-meta">
+      <span class="pf-count">Page <b class="pf-cur">1</b> of <span class="pf-total">149</span></span>
+      <a class="pf-book-link" href="https://docs.google.com/presentation/d/10oVZkR50QBvXiob5jMWr9oYAMjl61txyJMO19qY-wac/edit?usp=sharing" target="_blank" rel="noopener">Open in Google Slides</a>
+    </div>
+  </div>
+</section>
+
+<section class="pf-section" id="instagram">
+  <h2 class="bq-scroll-fade">Instagram</h2>
+  <div class="ba-insta" data-feed="{{ site.behold_feed_id }}" data-count="9"></div>
+</section>
+
+<script src="assets/instagram.js?v=4" defer></script>
+<script src="assets/book.js?v=1" defer></script>

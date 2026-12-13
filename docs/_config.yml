@@ -1,0 +1,13 @@
+title: Bradley Analytics Software Engine
+description: NBA analytics engine in Python and R
+markdown: kramdown
+
+# The Instagram block (Portfolio page and under the home page's video) shows the @bradleyanalytics profile and latest
+# posts from a Behold JSON feed: connect the account at behold.so, create a JSON feed, and paste its feed ID here.
+# Left empty, a link to the profile is shown instead.
+behold_feed_id: "Rq8QG61lpJBRky8tKrdd"
+
+# The site's small server (worker/: the shared game leaderboards and live game alerts). It's published together with the
+# pages on Cloudflare (.github/workflows/publish-site.yml), so it answers at the site's own address.
+push_worker_url: "https://www.bradley-analytics.com"
+push_public_key: "BD3TBooYVC-TW3CrWhCj5HEMQvIYvCjPn95Wf2QVj8qImMzQf0BbWrgUW1aJaDJlMFhtdL8BCr4PYPtMxI-Mz5M"

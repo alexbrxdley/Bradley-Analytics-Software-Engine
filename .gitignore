@@ -1,0 +1,9 @@
+# the built site (made by the Publish site job) and local-only files
+_site/
+.jekyll-cache/
+node_modules/
+__pycache__/
+.wrangler/
+.DS_Store
+streamlit/.streamlit/secrets.toml
+secrets.toml

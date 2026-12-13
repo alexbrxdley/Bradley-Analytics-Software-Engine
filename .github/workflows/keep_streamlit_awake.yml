@@ -1,0 +1,43 @@
+name: Keep Streamlit apps awake
+
+# Streamlit Community Cloud puts an app to sleep after 12 hours with no visitors.
+# This job visits each app in a real browser every 4 hours (so two runs can be
+# skipped or delayed -- GitHub's scheduler sometimes drops or delays runs -- and
+# the app still isn't at risk), wakes any app that is asleep, and FAILS if an
+# app doesn't come up, so a red run in the Actions tab means "look at this".
+# The minute is off the top of the hour on purpose: :00 is when GitHub's
+# scheduler is busiest. "Run workflow" on this page runs it on demand.
+#
+# If runs ever stop appearing: GitHub pauses scheduled workflows in a public
+# repo after 60 days with no repository activity. The Actions tab shows a
+# banner with an "Enable workflow" button when that happens.
+on:
+  schedule:
+    - cron: "23 */4 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-streamlit-awake
+  cancel-in-progress: false
+
+jobs:
+  keep-awake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright and its browser
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+
+      - name: Visit each app with a real browser
+        run: python scripts/keep_alive.py
