@@ -75,7 +75,8 @@
   "20261208",
   "20261209",
   "20261211",
-  "20261212"
+  "20261212",
+  "20261213"
  ],
  "games": {
   "401909088": {
@@ -19209,6 +19210,234 @@
    ],
    "title": "RAPTORS at THUNDER | FULL GAME HIGHLIGHTS | December 13, 2026"
   },
+  "401910100": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "AoSPmLmqtlA",
+     "title": "Detroit Pistons vs Indiana Pacers Full Game Highlights - December 13, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Bayezid Agro Farm",
+     "id": "ysnWkhFe6jc",
+     "title": "Detroit Pistons vs Indiana Pacers Full Game Highlights | Dec 13, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "Bayezid Agro Farm",
+     "id": "BnDYnYfzrFQ",
+     "title": "Detroit Pistons vs Indiana Pacers Game 1st Highlights | Dec 13, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261213",
+   "id": "r3zQfBB24wA",
+   "published": "2026-12-14T01:00:50+00:00",
+   "teams": [
+    "DET",
+    "IND"
+   ],
+   "title": "PISTONS at PACERS | FULL GAME HIGHLIGHTS | December 13, 2026"
+  },
+  "401910101": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "MIrxpgtt1iQ",
+     "title": "Houston Rockets vs Chicago Bulls Full Game Highlights - December 13, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Bayezid Agro Farm",
+     "id": "NM9e7oYtQt0",
+     "title": "Houston Rockets vs Chicago Bulls Full Game Highlights | Dec 13, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "Bayezid Agro Farm",
+     "id": "CXmYyvoSh4A",
+     "title": "Houston Rockets vs Chicago Bulls Game 1st Highlights | Dec 13, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261213",
+   "id": "9yarXauGyx8",
+   "published": "2026-12-14T01:42:48+00:00",
+   "teams": [
+    "HOU",
+    "CHI"
+   ],
+   "title": "ROCKETS at BULLS | FULL GAME HIGHLIGHTS | December 13, 2026"
+  },
+  "401910102": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Bayezid Agro Farm",
+     "id": "FVv_Ykc5aso",
+     "title": "San Antonio Spurs vs Los Angeles Clippers Full Game Highlights | Dec 13, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "u-mTwezJZws",
+     "title": "San Antonio Spurs vs Los Angeles Clippers Full Game Highlights - December 13, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Bayezid Agro Farm",
+     "id": "ohcwH-mZKEw",
+     "title": "San Antonio Spurs vs Los Angeles Clippers Game 1st+2nd Highlights | Dec 13, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261213",
+   "id": "W76rmrlQb4w",
+   "published": "2026-12-14T03:05:54+00:00",
+   "teams": [
+    "LAC",
+    "SA"
+   ],
+   "title": "CLIPPERS at SPURS | FULL GAME HIGHLIGHTS | December 13, 2026"
+  },
+  "401910103": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Bayezid Agro Farm",
+     "id": "ZKoWAwpYuf8",
+     "title": "Sacramento Kings vs New Orleans Pelicans Full Game Highlights | Dec 13, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "Sports Strom ",
+     "id": "m6KlP5uTZ78",
+     "title": "NEW ORLEANS PELICANS vs SACRAMENTO KINGS | Pelicans vs Kings | Full Game Highlights | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "gbmERYpYluA",
+     "title": "Sacramento Kings vs New Orleans Pelicans Full Game Highlights - December 13, 2026 | NBA Season"
+    }
+   ],
+   "blocked": [],
+   "day": "20261213",
+   "id": "clonUcfDs_Y",
+   "published": "2026-12-14T04:58:43+00:00",
+   "teams": [
+    "NO",
+    "SAC"
+   ],
+   "title": "PELICANS at KINGS | FULL GAME HIGHLIGHTS | December 13, 2026"
+  },
   "401937079": {
    "allowed": [
     "AR",
@@ -20196,6 +20425,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "sNijGhYgbok",
+     "title": "Golden State Warriors vs Denver Nuggets Full Game Highlights - December 10, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Gusik MC",
+     "id": "hMM0Jf-n9iM",
+     "title": "Golden State Warriors vs Denver Nuggets Full Game Highlights - December 10, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "Andy Tr\u1ea7n",
+     "id": "jVFAhtzpGKI",
+     "title": "Golden State Warriors vs Denver Nuggets Full Game Highlights - December 10,2026 | NBA"
+    }
+   ],
    "blocked": [],
    "day": "20261210",
    "id": "x2OmIEz5u3E",
@@ -20290,6 +20539,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "EB2mCxZVYLA",
+     "title": "Minnesota Timberwolves vs Sacramento Kings Full Game Highlights - December 10, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Gusik MC",
+     "id": "ryQL65pTsts",
+     "title": "Minnesota Timberwolves vs Sacramento Kings Full Game Highlights - December 10, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "OVERTIME HIGHLIGHTS",
+     "id": "ArcTxGZVYRY",
+     "title": "Kings Erase a 13-Point 4th-Quarter Deficit! | Timberwolves vs Kings Highlights | Dec. 10, 2026"
+    }
+   ],
    "blocked": [],
    "day": "20261210",
    "id": "jhrTh9xRZ_g",
@@ -20375,5 +20644,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-14T00:13:57+00:00"
+ "updated": "2026-12-14T14:23:22+00:00"
 }
