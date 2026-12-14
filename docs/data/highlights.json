@@ -74,7 +74,8 @@
   "20261207",
   "20261208",
   "20261209",
-  "20261211"
+  "20261211",
+  "20261212"
  ],
  "games": {
   "401909088": {
@@ -4212,6 +4213,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "huMcoh-fY3s",
+     "title": "San Antonio Spurs vs Boston Celtics Full Game Highlights - December 11 2026 | NBA Cup Finals"
+    },
+    {
+     "blocked": [],
+     "channel": "Haisen999",
+     "id": "GL7zx7sElFk",
+     "title": "San Antonio Spurs vs Boston Celtics Full Game Highlights | Dec 11, 2026 | NBA Cup - FINAL"
+    },
+    {
+     "blocked": [],
+     "channel": "Prime Video Singapore",
+     "id": "SqHp62qUzEM",
+     "title": "NBA | San Antonio Spurs vs. Boston Celtics Full Game Highlights - 12 Dec 2026 | Amazon Prime"
+    }
    ],
    "blocked": [],
    "day": "20261211",
@@ -18645,6 +18666,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Dinh-z5e",
+     "id": "KIYERsyZ2-w",
+     "title": "Milwaukee Bucks vs Memphis Grizzlies Full Game Highlights - December 12, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "2p44Oxd2Mfc",
+     "title": "Milwaukee Bucks vs Memphis Grizzlies Full Game Highlights - December 12, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Everything Sports",
+     "id": "Cln2eD3G5lg",
+     "title": "Bucks vs. Grizzlies | FULL GAME HIGHLIGHTS | 12/12/26 \ud83c\udfc0 #NBA #basketball #Bucks #Grizzlies"
+    }
+   ],
    "blocked": [],
    "day": "20261212",
    "id": "8TdsQeZZRo4",
@@ -18681,6 +18722,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "wtQSG9Y7Byc",
+     "title": "Charlotte Hornets vs Washington Wizards Full Game Highlights - December 12, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Everything Sports",
+     "id": "nFuxiGiN-aQ",
+     "title": "Hornets vs. Wizards | FULL GAME HIGHLIGHTS | 12.12.26 #NBA #basketball #Hornets"
+    },
+    {
+     "blocked": [],
+     "channel": "Haisen999",
+     "id": "pnmqTbc7sDI",
+     "title": "Charlotte Hornets vs Washington Wizards Full Game Highlights | Dec 12, 2026 | NBA Highlights"
+    }
    ],
    "blocked": [],
    "day": "20261212",
@@ -19033,6 +19094,120 @@
     "POR"
    ],
    "title": "HAWKS at TRAIL BLAZERS | FULL GAME HIGHLIGHTS | December 12, 2026"
+  },
+  "401910098": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "5BPbvZyNBD4",
+     "title": "Boston Celtics vs Brooklyn Nets Full Game Highlights - December 13, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Dinh-z5e",
+     "id": "E9rnkJ1FFL4",
+     "title": "Boston Celtics vs Brooklyn Nets Game 1st Highlights - December 13, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "Bayezid Agro Farm",
+     "id": "xn3Sh0Ya6ds",
+     "title": "Boston Celtics vs Brooklyn Nets Game 2nd Highlights | Dec 13, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261213",
+   "id": "kUCPP_FOoz0",
+   "published": "2026-12-13T23:01:12+00:00",
+   "teams": [
+    "BOS",
+    "BKN"
+   ],
+   "title": "CELTICS at NETS | FULL GAME HIGHLIGHTS | December 13, 2026"
+  },
+  "401910099": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Raptors Nation",
+     "id": "2aDBbymuU6s",
+     "title": "Toronto Raptors vs Oklahoma City Thunder - Full Game Highlights | Dec 13, 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "8yn8rQ_Yf-I",
+     "title": "Oklahoma City Thunder vs Toronto Raptors Full Game Highlights - December 13, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Dinh-z5e",
+     "id": "M_VeNpyBPQg",
+     "title": "Oklahoma City Thunder vs Toronto Raptors Game 1st Highlights - December 13, 2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261213",
+   "id": "BR3-PHbyNZw",
+   "published": "2026-12-13T23:26:51+00:00",
+   "teams": [
+    "TOR",
+    "OKC"
+   ],
+   "title": "RAPTORS at THUNDER | FULL GAME HIGHLIGHTS | December 13, 2026"
   },
   "401937079": {
    "allowed": [
@@ -20058,6 +20233,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "rwN_i_QiB3o",
+     "title": "Los Angeles Lakers vs Utah Jazz Full Game Highlights - December 10, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "FreeDawkins",
+     "id": "3Yuhfm33-F0",
+     "title": "Los Angeles Lakers vs Utah Jazz Full Game Highlights | Dec 10, 2026 | FreeDawkins"
+    },
+    {
+     "blocked": [],
+     "channel": "Gusik MC",
+     "id": "ZKi97_SiFBM",
+     "title": "Los Angeles Lakers vs Utah Jazz Full Game Highlights - December 10, 2026 | NBA"
+    }
+   ],
    "blocked": [],
    "day": "20261210",
    "id": "SieaDZD8-LM",
@@ -20180,5 +20375,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-13T09:04:27+00:00"
+ "updated": "2026-12-14T00:13:57+00:00"
 }
