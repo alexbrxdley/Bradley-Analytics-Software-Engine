@@ -134,5 +134,8 @@ if __name__ == "__main__":
         d, n, total = build_pyodide(out)
         print(f"{d}: {n} packages, {total / 1e6:.0f} MB")
     if "--no-home" not in sys.argv:
-        h = build_home(out)
-        print(f"{h}: {os.path.getsize(h) / 1e3:.0f} kB")
+        try:
+            h = build_home(out)
+            print(f"{h}: {os.path.getsize(h) / 1e3:.0f} kB")
+        except BaseException as e:  # noqa: BLE001 -- without it the dashboard still works, it just starts a little later
+            print(f"::warning::The Home page couldn't be drawn ahead of time ({type(e).__name__}: {e}); the dashboard draws it in the browser instead.")
