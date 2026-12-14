@@ -9,7 +9,10 @@
 #   CLOUDFLARE_API_TOKEN   a Cloudflare API token made from the "Edit Cloudflare Workers" template
 #   CLOUDFLARE_ACCOUNT_ID  your Cloudflare account ID (the Workers & Pages page shows it)
 # and, for game alerts while the site is closed, optionally VAPID_PRIVATE_JWK (see worker/README.md);
-# and, for accounts, SUPABASE_URL and SUPABASE_ANON_KEY (Supabase > Project Settings > API).
+# and, for accounts, SUPABASE_URL and SUPABASE_ANON_KEY (Supabase > Project Settings > API);
+# and, for the dashboard: NBA_PROXY_URL (the NBA stats site only answers through these), GROQ_API_KEY (AI Search) and
+# COMMUNITY_TOKEN (a GitHub token that can write this repo's contents: Community Uploads). They are handed to the
+# site's server as its own secrets and never reach any page.
 name: Publish site
 
 on:
@@ -69,6 +72,16 @@ jobs:
         with:
           source: ./docs
           destination: ./_site
+      - name: The dashboard (its Python code and data for the browser, and the Home page drawn ahead)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build the dashboard files
+        run: |
+          python -m pip install --quiet pandas==3.0.5 numpy matplotlib pillow requests scipy networkx openpyxl nba_api==1.11.4
+          python dashboard/build.py _site/dashboard
+          mkdir -p _site/data/dash
+          cp data/player_teams.json data/player_spans.json _site/data/dash/
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -97,6 +110,19 @@ jobs:
           else
             npx --yes wrangler@4 deploy
           fi
+      - name: The dashboard's private keys (to the site's server)
+        working-directory: worker
+        env:
+          NBA_PROXY_URL: ${{ secrets.NBA_PROXY_URL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          COMMUNITY_TOKEN: ${{ secrets.COMMUNITY_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          put() { if [ -n "$2" ]; then printf '%s' "$2" | npx --yes wrangler@4 secret put "$1" > /dev/null && echo "$1: set"; else echo "$1: not set (add the repository secret to switch it on)"; fi; }
+          put NBA_PROXY_URL "$NBA_PROXY_URL"
+          put GROQ_API_KEY "$GROQ_API_KEY"
+          put GITHUB_TOKEN "$COMMUNITY_TOKEN"
+          if [ -n "$COMMUNITY_TOKEN" ]; then put GITHUB_REPO "$REPO"; put GITHUB_BRANCH "community-data"; fi
       - name: Push key (optional)
         if: ${{ env.HAS_VAPID == 'true' }}
         working-directory: worker

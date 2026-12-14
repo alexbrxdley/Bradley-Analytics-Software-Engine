@@ -1,0 +1,44 @@
+---
+layout: null
+sitemap: false
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<title>Bradley Analytics Dashboard</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="streamlit.css?v=1">
+<link rel="stylesheet" href="dashboard.css?v=1">
+<script>window.BA_DASH_VERSION = "1"; window.BA_SUPABASE = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}" };</script>
+</head>
+<body class="embedded">
+<div id="root"></div>
+<script src="../assets/dash/st-tpl.js?v=1"></script>
+<script src="../assets/dash/st.js?v=1"></script>
+<script src="bridge.js?v=1"></script>
+<script>
+(function () {
+  // the signed-in account (the website's own sign-in, same site), handed to the Python side with every run
+  BADash.pageContext = function () {
+    var ctx = { origin: location.origin };
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (/^sb-.*-auth-token$/.test(k)) {
+          var s = JSON.parse(localStorage.getItem(k) || "null");
+          if (s && s.access_token) ctx.auth = { access_token: s.access_token, user_id: s.user && s.user.id, email_set: !!(s.user && s.user.email) };
+        }
+      }
+    } catch (e) {}
+    if (window.BA_SUPABASE_DEV) { ctx.auth = { access_token: "dev", user_id: "tester" }; ctx.supabase = { url: location.origin + "/__sb", key: "dev" }; return ctx; }
+    var sb = window.BA_SUPABASE;
+    if (sb && /^https:/.test(sb.url || "") && sb.key && sb.key.indexOf("{{") < 0) ctx.supabase = sb;
+    return ctx;
+  };
+  BADash.startDashboard(document.getElementById("root"));
+})();
+</script>
+</body>
+</html>

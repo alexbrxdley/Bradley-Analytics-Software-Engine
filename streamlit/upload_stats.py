@@ -1645,4 +1645,8 @@ def render_upload_stats_page(h):
     h.info_card("Your data stays private",
                 "Files are read in memory for this session only. They are never saved, never added to Community Uploads, and disappear when you close the tab.")
     who = st.radio("This data is for:", _AUDIENCES, horizontal=True, key="up_audience")
+    # first whose data it is: a team (or a player's profile, or a league) you created or joined; then the tools
+    import your_team
+    if your_team.gate(st, h, {"The Player": "player", "The Team": "team", "The League": "league"}[who]) is None:
+        return
     {"The Player": _player_tab, "The Team": _team_tab, "The League": _league_tab}[who](st, h)

@@ -3,6 +3,8 @@
 //
 //   POST /subscribe    { subscription, prefs }   a browser turns alerts on (or changes them)
 //   POST /unsubscribe  { endpoint }               a browser turns them off
+//   /nba/..., /img     NBA data and pictures for the website dashboard (src/nba.js)
+//   /ai/chat, /gh/...  the dashboard's AI Search and Community Uploads storage, with their private keys (src/site_api.js)
 //   every minute (cron): read ESPN's scoreboard, work out the alerts (src/alerts.js) and push each subscriber the ones
 //                        they asked for.
 //
@@ -11,6 +13,8 @@
 import { KINDS as KIND_LIST, TEAMS, detect, detectNews, detectHighlights, due, recapFor, reminder, allowed, gameDay, pictureFor } from "./alerts.js";
 import { sendPush } from "./webpush.js";
 import { handleGames } from "./games.js";
+import { handleNba, handleImg } from "./nba.js";
+import { handleAi, handleGh } from "./site_api.js";
 
 const SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=";
 const KINDS = KIND_LIST.map((k) => k[0]);
@@ -48,6 +52,10 @@ export default {
     const url = new URL(req.url), h = cors(req, env);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
     if (req.method === "GET" && url.pathname === "/") return json({ ok: true, service: "Bradley Analytics alerts and games" }, 200, h);
+    if (url.pathname.startsWith("/nba/")) return handleNba(req, env, url, ctx, h);
+    if (url.pathname === "/img") return handleImg(req, env, url, ctx);
+    if (url.pathname === "/ai/chat") return handleAi(req, env);
+    if (url.pathname.startsWith("/gh/")) return handleGh(req, env, url);
     if (url.pathname.startsWith("/games/")) {
       if (req.method === "POST" && !h["Access-Control-Allow-Origin"]) return json({ error: "origin not allowed" }, 403, h);
       const [status, body] = await handleGames(req, env, url, ctx);

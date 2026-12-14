@@ -1,13 +1,25 @@
 /* accounts: the account button in the menu bar, the Account page and the admin page (assets/account.js and friends) */
-.ba-acct { position: relative; order: 6; display: inline-grid; place-items: center; width: 38px; height: 38px; margin-left: 6px; border-radius: 50%;
-  border: 1px solid rgba(212,175,55,.45); background: rgba(0,0,0,.25); color: #F5D370; cursor: pointer; text-decoration: none; transition: border-color .2s, background .2s; }
-.ba-acct[hidden] { display: none; }
-.ba-acct:hover { border-color: #F5D370; background: rgba(212,175,55,.12); }
-.ba-acct.in { background: linear-gradient(135deg, #B8860B, #F5D370, #B8860B); border-color: transparent; color: #111; }
-.ba-acct-i { font: 700 16px/1 Arial, Helvetica, sans-serif; }
+/* the same circle as the alert bell next to it (pages.css .ba-bell): same size, ring, background and icon color, the icon
+   centered. ".site-nav" in front so the menu's own link styles (padding, corners) can't reshape it. */
+.site-nav .ba-acct { position: relative; order: 6; display: inline-grid; place-items: center; box-sizing: border-box; width: 38px; height: 38px; padding: 0;
+  margin-left: 6px; border-radius: 50%; border: 1px solid rgba(212,175,55,.45); background: rgba(0,0,0,.25); color: #F5D370; cursor: pointer;
+  text-decoration: none; line-height: 0; overflow: hidden; transition: border-color .2s, background .2s; }
+.site-nav .ba-acct::after { display: none; }
+.site-nav .ba-acct svg { display: block; width: 19px; height: 19px; }
+.site-nav .ba-acct[hidden] { display: none; }
+.site-nav .ba-acct:hover { border-color: #F5D370; background: rgba(212,175,55,.12); }
+/* signed in: your picture fills the circle; with no picture yet, a gold circle with a dark person */
+.site-nav .ba-acct.in { border-color: rgba(212,175,55,.45); background: #111; }
+.site-nav .ba-acct.in.nopic { background: linear-gradient(135deg, #B8860B, #F5D370, #B8860B); border-color: transparent; color: rgba(17,17,17,.78); }
+.site-nav .ba-acct.in:hover { border-color: #F5D370; }
+.site-nav .ba-acct .ba-acct-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+@media (min-width: 801px) {
+  .site-nav .ba-acct { width: 42px; height: 42px; }
+  .site-nav .ba-acct svg { width: 21px; height: 21px; }
+}
 @media (max-width: 800px) {
   /* phones: next to the alert bell, before the menu button */
-  .ba-acct { order: 2; width: 36px; height: 36px; margin-left: 4px; }
+  .site-nav .ba-acct { order: 2; width: 36px; height: 36px; margin-left: 4px; }
   .ba-bell[hidden] + .ba-acct { margin-left: auto; }
   .ba-acct:not([hidden]) ~ .hamburger-btn { margin-left: 4px; }
 }
@@ -89,8 +101,6 @@
 .acct-legal a { color: #a9a39a; }
 
 /* ---- accounts, part 2: pictures, @usernames, the team grid, profiles ---- */
-.ba-acct-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
-.ba-acct.in:has(.ba-acct-img) { background: none; border: 1px solid rgba(212,175,55,.7); padding: 1px; }
 .acct-brand { display: block; width: 54px; height: 54px; margin: 0 auto 10px; }
 .acct-auth h2 { text-align: center; }
 .acct-auth > .acct-sub { text-align: center; }

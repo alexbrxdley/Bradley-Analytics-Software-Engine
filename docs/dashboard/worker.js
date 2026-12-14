@@ -1,0 +1,89 @@
+/* The dashboard's Python side, in the visitor's browser: Pyodide (Python compiled for the web) runs the dashboard's
+   own code (streamlit/app.py and its modules, unchanged) with a small Streamlit stand-in (dashboard/py/streamlit),
+   in this Web Worker so the page never freezes while it works. Each interaction arrives as {type:"run"}; the
+   elements it draws go back as {type:"batch"} messages, then {type:"done"}. */
+// Python itself and its packages are served by the site (dashboard/build.py puts them in /dashboard/pyodide/)
+import { loadPyodide } from "./pyodide/pyodide.mjs";
+
+const HERE = new URL("./", self.location.href).href;               // .../dashboard/
+const VERSION = new URL(self.location.href).searchParams.get("v") || "1";
+const progress = (stage) => self.postMessage({ type: "progress", stage });
+
+let py = null, runJson = null, session = null, extras = null;
+
+async function boot() {
+  progress("python");
+  py = await loadPyodide({ indexURL: HERE + "pyodide/" });
+  progress("packages");
+  const app = fetch(HERE + "app.zip?v=" + VERSION).then((r) => { if (!r.ok) throw new Error("app.zip: HTTP " + r.status); return r.arrayBuffer(); });
+  await py.loadPackage(["numpy", "pandas", "matplotlib", "pillow", "requests", "pyodide-http", "micropip", "networkx", "python-dateutil", "pytz", "tzdata"]);
+  progress("app");
+  py.unpackArchive(await app, "zip", { extractDir: "/app" });
+  const wheels = await fetch(HERE + "pyodide/extra/wheels.json?v=" + VERSION).then((r) => r.json());
+  py.globals.set("BA_WHEELS", py.toPy(wheels.map((w) => HERE + "pyodide/extra/" + w)));
+  await py.runPythonAsync(`
+import os, sys
+os.environ["MPLBACKEND"] = "Agg"
+sys.path.insert(0, "/app/dashboard/py")
+import micropip
+await micropip.install(list(BA_WHEELS), deps=False)
+`);
+  progress("start");
+  py.globals.set("BA_ORIGIN", self.location.origin);
+  py.runPython(`
+import ba_runtime
+ba_session = ba_runtime.Session("/app", BA_ORIGIN)
+`);
+  runJson = py.globals.get("ba_runtime").run_json;
+  session = py.globals.get("ba_session");
+  // draw Home once, unseen: every module gets imported now, while the person looks at the page, not on their first click
+  progress("warm");
+  try { py.runPython("ba_session.warm()"); } catch (e) { console.warn("warm-up:", e); }
+  // the less common packages load while the first page is on screen
+  extras = py.loadPackage(["scipy"]).catch(() => {});
+}
+
+const booting = boot().then(
+  () => self.postMessage({ type: "ready" }),
+  (err) => { self.postMessage({ type: "boot-error", error: String(err && err.message || err) }); throw err; }
+);
+
+const queue = [];
+let busy = false, runs = 0;
+async function pump() {
+  if (busy) return;
+  busy = true;
+  try {
+    await booting;
+    while (queue.length) {
+      // several interactions waiting: one run with all of their changes (the page only shows the last anyway)
+      let m = queue.shift();
+      while (queue.length) {
+        const next = queue.shift(), a = JSON.parse(m.json), b = JSON.parse(next.json);
+        b.changes = Object.assign({}, a.changes || {}, b.changes || {});
+        if (!b.clicked && a.clicked) b.clicked = a.clicked;
+        if (a.query && !b.query) b.query = a.query;
+        self.postMessage({ type: "done", run: m.run, superseded: true });
+        m = { run: next.run, json: JSON.stringify(b) };
+      }
+      if (runs++ > 0 && extras) await extras;
+      const run = m.run;
+      try {
+        runJson(session, m.json, (json) => self.postMessage({ type: "batch", run, json }));
+        self.postMessage({ type: "done", run });
+      } catch (err) {
+        self.postMessage({ type: "done", run, error: String(err && err.message || err).slice(0, 2000) });
+      }
+      await new Promise((r) => setTimeout(r, 0));     // let interactions made meanwhile arrive
+    }
+  } catch (err) {
+    while (queue.length) self.postMessage({ type: "done", run: queue.shift().run, error: "The dashboard couldn't start: " + String(err && err.message || err) });
+  } finally {
+    busy = false;
+  }
+}
+
+self.onmessage = (e) => {
+  const m = e.data || {};
+  if (m.type === "run") { queue.push(m); pump(); }
+};

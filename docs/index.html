@@ -88,13 +88,11 @@
     padding: 0;
     background: transparent;
   }
-  /* The dashboard's window: a 1px gold-gradient hairline with rounded corners. Streamlit Cloud draws its own light
-     frame around every embedded app (2px on the top and sides, a 36px "Built with Streamlit / Fullscreen" footer), with
-     no setting to turn it off -- so the window shows only the app itself: the embed sits 2px up and to the left inside
-     a window that cuts off exactly that frame and footer. */
+  /* The dashboard's window: a thin gold-gradient outline with sharp corners, as tall as the dashboard's page (the
+     dashboard -- the site's own page, /dashboard/ -- reports its height whenever it changes). */
   .ba-dash-window {
     padding: 1px;
-    border-radius: 12px;
+    border-radius: 0;
     background: linear-gradient(135deg, #B8860B, #F5D370 50%, #B8860B);
   }
   /* the video under the dashboard: 3:4, in the same gold hairline as the dashboard's window */
@@ -108,18 +106,16 @@
   .ba-dash-crop {
     position: relative;
     overflow: hidden;
-    border-radius: 11px;
-    height: 762px;
-    background: #0b0b0b;
-    transition: height 0.25s ease;
+    border-radius: 0;
+    background: #0e1117;
   }
   .ba-dash-crop > iframe {
     display: block;
     border: none !important;
     outline: none !important;
-    margin: -2px 0 0 -2px;
-    width: calc(100% + 4px) !important;
-    height: 800px;
+    margin: 0;
+    width: 100% !important;
+    height: 762px;
     transition: height 0.25s ease;
   }
   /* Forces specific line breaks on mobile only -- invisible/inert on
@@ -282,7 +278,7 @@
   <!-- Live strip: auto-scrolling animated cards of the live / latest games (the most recent NBA Finals from the end
        of the Finals until opening night). Filled by assets/live-strip.js straight from ESPN's public NBA feed in the
        visitor's browser -- nothing to run or set up. Stays hidden only if no game data can be reached. -->
-  <section class="ls" id="live-strip" data-src="data/live/" data-dashboard="https://bradleyanalytics.streamlit.app/" aria-label="Latest NBA games" hidden>
+  <section class="ls" id="live-strip" data-src="data/live/" data-dashboard="/dashboard/lineups/" aria-label="Latest NBA games" hidden>
     <div class="ls-head">
       <span class="ls-head-l"><span class="ls-badge"><i></i><span>Latest games</span></span><span class="ls-daypick"></span><span class="ls-sub"></span></span>
       <button class="ls-full-btn" type="button" aria-label="Show every live game window full screen">
@@ -326,11 +322,11 @@
             id="ba-dashboard-iframe"
             scrolling="no"
             title="Bradley Analytics dashboard"
-            data-src="https://bradleyanalytics.streamlit.app/?embed=true">
+            data-src="/dashboard/?embed=true">
           </iframe>
         </div>
       </div>
-      <noscript><p style="padding:20px;"><a href="https://bradleyanalytics.streamlit.app/">Open the dashboard</a></p></noscript>
+      <noscript><p style="padding:20px;">The dashboard needs JavaScript.</p></noscript>
     </div>
   </div>
   <script>
@@ -354,7 +350,9 @@
     // Home then too). The dashboard itself also opens every new session on Home, whatever its address says.
     (function () {
       var f = document.getElementById('ba-dashboard-iframe');
-      function load() { f.src = f.getAttribute('data-src') + '&page=Home&v=' + Date.now().toString(36); }
+      // (a link to the dashboard on one of its sections: /?dash=Your+Team#dashboard)
+      var open = new URLSearchParams(location.search).get('dash');
+      function load() { f.src = f.getAttribute('data-src') + '&page=Home' + (open ? '&open=' + encodeURIComponent(open) : '') + '&v=' + Date.now().toString(36); }
       load();
       window.addEventListener('pageshow', function (e) { if (e.persisted) load(); });
     })();
@@ -381,17 +379,13 @@
         var vv = window.visualViewport;
         return !!vv && Math.abs(vv.scale - 1) > 0.02;
       }
-      // h is the height the dashboard needs. The embed is Streamlit Cloud's page: the app inside it, 2px down, and
-      // its 36px footer under that. The window shows exactly the app's own area (h - 38px of it, the same area that
-      // showed above the footer before), so nothing of Cloud's frame or footer is ever seen.
+      // h is the height the dashboard needs: the window is exactly that tall.
       var crop = document.getElementById('ba-dash-crop');
-      var CLOUD_FRAME = 38;
       function applyHeight(h) {
         if (iframe) iframe.style.height = h + 'px';
-        if (crop) crop.style.height = Math.max(0, h - CLOUD_FRAME) + 'px';
       }
       // True if the message came from the dashboard iframe or any window
-      // nested inside it -- Streamlit runs the app's own scripts in a
+      // nested inside it -- the dashboard runs its page scripts in a
       // nested iframe, so the sender is a grandchild of this page, not
       // iframe.contentWindow itself.
       function fromDashboard(source) {
@@ -510,7 +504,7 @@
       });
     })();
   </script>
-  <script src="assets/live-strip.js?v=35"></script>
+  <script src="assets/live-strip.js?v=36"></script>
   <script src="assets/live-boards.js?v=2"></script>
   <script src="assets/instagram.js?v=4" defer></script>
   <script src="assets/market-backdrop.js"></script>

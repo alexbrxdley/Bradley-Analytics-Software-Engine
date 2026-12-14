@@ -66,11 +66,11 @@
       if (state.user) {
         b.classList.add("in");
         var pic = avatarOf(state.profile, state.user);
-        b.innerHTML = pic ? '<img class="ba-acct-img" alt="" src="' + pic.replace(/"/g, "&quot;") + '" referrerpolicy="no-referrer">'
-          : '<span class="ba-acct-i">' + (name ? name.trim().charAt(0).toUpperCase() : "&#10003;") + "</span>";
+        b.classList.toggle("nopic", !pic);
+        b.innerHTML = pic ? '<img class="ba-acct-img" alt="" src="' + pic.replace(/"/g, "&quot;") + '" referrerpolicy="no-referrer">' : PERSON;
         b.title = "Your account" + (api.handle() ? " (" + api.handle() + ")" : "");
       } else {
-        b.classList.remove("in");
+        b.classList.remove("in", "nopic");
         b.innerHTML = PERSON;
         b.title = "Sign in";
       }

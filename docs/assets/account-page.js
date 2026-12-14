@@ -239,9 +239,9 @@
       var box = app.querySelector(".acct-myteams"), rows = (r.data || []).filter(function (x) { return x.teams; });
       box.innerHTML = (rows.length ? rows.map(function (x) {
         var t = x.teams;
-        return '<a class="acct-tm" href="dashboard.html?page=Your+Team&team=' + esc(t.id) + '" style="--tc:' + esc(t.color_primary) + '">' + (t.logo_url ? '<img alt="" src="' + esc(t.logo_url) + '">' : '<i>' + esc(t.name.charAt(0)) + "</i>") +
+        return '<a class="acct-tm" href="/?dash=Your+Team#dashboard" style="--tc:' + esc(t.color_primary) + '">' + (t.logo_url ? '<img alt="" src="' + esc(t.logo_url) + '">' : '<i>' + esc(t.name.charAt(0)) + "</i>") +
           "<b>" + esc(t.name) + '</b><span>' + esc(x.role === "coach" ? "Coach" : "Player") + "</span></a>";
-      }).join("") : '<p class="acct-sub">You\'re not on a team yet.</p>') + '<a class="acct-btn acct-ghost acct-tmbtn" href="dashboard.html?page=Your+Team">' + (rows.length ? "All teams" : "Create or join a team") + "</a>";
+      }).join("") : '<p class="acct-sub">You\'re not on a team yet.</p>') + '<a class="acct-btn acct-ghost acct-tmbtn" href="/?dash=Your+Team#dashboard">' + (rows.length ? "All teams" : "Create or join a team") + "</a>";
     });
 
     // your recent game scores

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Lineup numbers</title></head>
+<body>
+<script src="/assets/dash/nba.js?v=2"></script>
+<script>
+/* Season lineup numbers for the website's live game windows (live-strip.js opens this page hidden, as
+   /dashboard/lineups/?lineups=SAS&season=2025-26, and waits for the answer): every 2-, 3-, 4- and 5-man group of that
+   team with its net rating, minutes and games together -- the same numbers as the dashboard's On/Off Lineup Network.
+   (What streamlit/app.py's _website_lineups did; here it's done in the page itself, with no Python to load.) */
+(function () {
+  var N = window.BADash.nba;
+  var q = new URLSearchParams(location.search);
+  var tri = String(q.get("lineups") || "").toUpperCase(), season = String(q.get("season") || "");
+  function answer(a) { a.type = "ba-lineups"; a.team = tri; a.season = season; try { window.parent.postMessage(a, "*"); } catch (e) {} }
+  if (!/^[A-Z]{2,3}$/.test(tri) || !/^\d{4}-\d{2}$/.test(season)) { answer({ error: "bad request" }); return; }
+  function idList(g) { return String(g || "").replace(/^-+|-+$/g, "").split("-").filter(function (x) { return /^\d+$/.test(x.trim()); }).map(Number); }
+  N.teams().then(function (teams) {
+    var team = teams.filter(function (t) { return t.abbreviation === tri; })[0];
+    if (!team) throw new Error("unknown team " + tri);
+    var names = {};
+    return N.get_team_roster(team.id, season).then(function (r) { r.forEach(function (p) { names[String(+p.PLAYER_ID)] = String(p.PLAYER); }); }, function () {}).then(function () {
+      var groups = {};
+      return [2, 3, 4, 5].reduce(function (chain, size) {
+        return chain.then(function () {
+          return N.get_team_lineup_combos(team.id, season, size, "Advanced").then(function (adv) {
+            return N.get_team_lineup_combos(team.id, season, size, "Base").then(function (base) {
+              var m = {}; base.forEach(function (b) { m[idList(b.GROUP_ID).sort(function (x, y) { return x - y; }).join("-")] = Number(b.MIN); }); return m;
+            }, function () { return {}; }).then(function (minutes) {
+              var out = {};
+              adv.forEach(function (row) {
+                var ids = idList(row.GROUP_ID), net = Number(row.NET_RATING);
+                if (ids.length !== size || !isFinite(net) || row.NET_RATING === null) return;
+                String(row.GROUP_NAME || "").split(" - ").forEach(function (short, i) { if (ids[i] !== undefined && !(String(ids[i]) in names)) names[String(ids[i])] = short.trim(); });
+                var key = ids.slice().sort(function (x, y) { return x - y; }).join("-");
+                var mins = key in minutes ? minutes[key] : Number(row.MIN || 0);
+                out[key] = [Math.round(net * 10) / 10, Math.round((mins || 0) * 10) / 10, parseInt(row.GP || 0, 10) || 0];
+              });
+              groups[String(size)] = out;
+            });
+          });
+        });
+      }, Promise.resolve()).then(function () {
+        return N.players().then(function (ps) {
+          var byId = {}; ps.forEach(function (p) { byId[String(p.id)] = p.full_name; });
+          Object.keys(names).forEach(function (pid) { if (names[pid].indexOf(".") >= 0 && byId[pid]) names[pid] = byId[pid]; });
+          answer({ data: { season: season, team: tri, players: names, groups: groups } });
+        });
+      });
+    });
+  }).catch(function (e) { answer({ error: String(e && e.message || e).slice(0, 200) }); });
+})();
+</script>
+</body>
+</html>

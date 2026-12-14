@@ -1,0 +1,10 @@
+/* Additions to Streamlit's own styles (streamlit.css) for the website dashboard. */
+/* st.dataframe: Streamlit draws a canvas grid; this table has the same look */
+.bd-df{overflow:auto;border:1px solid rgba(250,250,250,.2);border-radius:.5rem}
+.bd-df table{border-collapse:collapse;width:100%;font-size:14px;font-family:"Source Sans",sans-serif}
+.bd-df th{position:sticky;top:0;background:rgb(26,28,36);color:rgba(250,250,250,.6);font-weight:400;text-align:left;padding:0 8px;height:35px;border-bottom:1px solid rgba(250,250,250,.1);border-right:1px solid rgba(250,250,250,.1);white-space:nowrap}
+.bd-df td{padding:0 8px;height:35px;border-bottom:1px solid rgba(250,250,250,.1);border-right:1px solid rgba(250,250,250,.1);color:rgb(250,250,250);white-space:nowrap}
+.bd-df .num{text-align:right}
+.bd-df td.bd-df-ix{color:rgba(250,250,250,.6)}
+.bd-df .bd-df-none{color:rgba(250,250,250,.4)}
+@media (max-width:640px){.bd-col{min-width:calc(100% - 1.5rem)}}

@@ -2018,12 +2018,13 @@
     body.appendChild(grid);
   }
 
-  // Season numbers come from the dashboard itself (streamlit/app.py, "lineup numbers for the website"): it's opened,
-  // hidden, as <dashboard>?lineups=SAS&season=2025-26 and posts back that team's season lineups -- every 2-, 3-, 4-
+  // Season numbers come from the dashboard's lineup page (dashboard/lineups/, the same numbers as app.py's "lineup
+  // numbers for the website"): it's opened, hidden, as /dashboard/lineups/?lineups=SAS&season=2025-26 and posts back
+  // that team's season lineups -- every 2-, 3-, 4-
   // and 5-man group with its net rating and minutes together, the same numbers as its On/Off Lineup Network page with
   // a minimum of 0 minutes. Kept for 6 hours in this browser so the next visit shows them at once. The NBA and ESPN
   // number players differently, so players are matched by name.
-  var DASHBOARD = (root.getAttribute("data-dashboard") || "https://bradleyanalytics.streamlit.app/").replace(/\/?$/, "/");
+  var DASHBOARD = (root.getAttribute("data-dashboard") || "/dashboard/lineups/").replace(/\/?$/, "/");
   var LINEUP_KEEP_MS = 6 * 3600 * 1000;
   var lineupFiles = {};
   function seasonOf(when) {
