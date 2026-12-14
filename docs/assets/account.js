@@ -79,11 +79,16 @@
   var PERSON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20c.9-3.6 3.9-5.6 7.5-5.6s6.6 2 7.5 5.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", paintButton); else paintButton();
 
-  // your picture: the one you uploaded, else your Google picture
+  // your picture: only the one you uploaded (never your Google picture), else the default. While your profile is
+  // still loading, the picture from your last visit is shown, so it doesn't flicker.
   function avatarOf(profile, user) {
-    if (profile && profile.avatar_url) return profile.avatar_url;
-    var m = (user || {}).user_metadata || {};
-    return m.avatar_url || m.picture || "";
+    var key = "ba:acctpic:" + ((user || {}).id || "");
+    if (profile) {
+      var pic = profile.avatar_url || "";
+      try { if (pic) localStorage.setItem(key, pic); else localStorage.removeItem(key); } catch (e) {}
+      return pic;
+    }
+    try { return localStorage.getItem(key) || ""; } catch (e) { return ""; }
   }
 
   // "Continue with Google". With the site's own Google client ID (GOOGLE_CLIENT_ID), Google's sign-in window opens on

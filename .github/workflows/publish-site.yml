@@ -20,7 +20,7 @@ on:
     branches: [main]
   workflow_dispatch:
   workflow_run:
-    workflows: ["Game highlights", "Book pages", "Lineups", "Logos", "Instagram posts", "82-0 seasons"]
+    workflows: ["Game highlights", "Book pages", "Lineups", "Logos", "Instagram posts", "82-0 seasons", "Database"]
     types: [completed]
 
 permissions:
@@ -34,7 +34,7 @@ jobs:
   publish:
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -84,6 +84,15 @@ jobs:
           python dashboard/build.py _site/dashboard
           mkdir -p _site/data/dash
           cp data/player_teams.json data/player_spans.json _site/data/dash/
+      - name: The Database pages (from the "database" branch, once the Database job has saved it)
+        run: |
+          if git ls-remote --exit-code --heads origin database >/dev/null; then
+            git fetch --depth 1 origin database
+            mkdir -p dbdata && git --work-tree=dbdata checkout FETCH_HEAD -- . && git reset -q
+            python scripts/make_database_pages.py dbdata _site
+          else
+            echo "No database yet: run Actions > Database first. (The Database page still opens; its stats fill in once it's saved.)"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 20

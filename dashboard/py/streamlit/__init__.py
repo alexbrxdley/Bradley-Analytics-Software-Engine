@@ -127,9 +127,22 @@ class _Runtime:
 
 
 
+_BIG = 6000
+
+
 def _emit(op, parent, **fields):
     d = {"op": op, "parent": parent}
     d.update(fields)
+    # long text the page already has (the app's style sheet, its page script...) is sent once per page, then by name
+    for f in ("body", "srcdoc"):
+        v = d.get(f)
+        if isinstance(v, str) and len(v) > _BIG:
+            h = hashlib.md5(v.encode("utf-8", "replace")).hexdigest()
+            d[f + "_ref"] = h
+            if h in _rt.sent:
+                d[f] = None
+            else:
+                _rt.sent.add(h)
     _rt.sink(d)
 
 
@@ -804,6 +817,10 @@ class DeltaGenerator:
             opts["height"] = height
         if horizontal:
             opts["horizontal"] = True
+            if vertical_alignment and vertical_alignment != "top":
+                opts["vertical_alignment"] = vertical_alignment
+        if width == "content":
+            opts["width"] = "content"
         return self._block("container", opts=opts)
 
     def empty(self):
@@ -1263,7 +1280,27 @@ def echo(*a, **k):
 
 
 # ======================================================================================== caching
+_SIGS = {}
+_SIMPLE = (str, int, float, bool, type(None), bytes)
+
+
+def _simple(v):
+    if isinstance(v, _SIMPLE):
+        return True
+    if isinstance(v, tuple):
+        return all(_simple(x) for x in v)
+    return False
+
+
 def _cache_key(func, args, kwargs, skip_underscore=True):
+    # the quick way (most calls): plain values only and no "_" parameters -- the values themselves are the key
+    code = getattr(func, "__code__", None)
+    names = _SIGS.get(code)
+    if names is None and code is not None:
+        names = _SIGS[code] = code.co_varnames[:code.co_argcount + code.co_kwonlyargcount]
+    if names is not None and not any(n.startswith("_") for n in names) and all(_simple(a) for a in args) \
+            and all(_simple(v) for v in kwargs.values()):
+        return (args, tuple(sorted(kwargs.items())))
     try:
         sig = inspect.signature(func)
         bound = sig.bind_partial(*args, **kwargs)
@@ -1325,6 +1362,8 @@ def _make_cache(kind):
                     for old in list(store)[: len(store) - max_entries]:
                         store.pop(old, None)
             if kind == "data":
+                if isinstance(value, _SIMPLE) or (isinstance(value, tuple) and _simple(value)):
+                    return value
                 try:
                     import pandas as pd
                     if isinstance(value, (pd.DataFrame, pd.Series)):

@@ -50,6 +50,7 @@ import stat_menus
 import ai_search
 import criteria_tools
 import home_tape
+import database
 _stats_config.refresh_seasons()   # the default season moves on by itself the day after each season opens
 import community_storage
 from visuals import (build_shot_chart, build_heat_map, build_hex_shot_chart, build_bar_chart,
@@ -213,6 +214,10 @@ CATEGORIES = [
     "Stat Formula Creator",
     "Front Office",
     "Coaching",
+    "Player Stats",
+    "Team Stats",
+    "Season Stats",
+    "Draft & Leaders",
     "Tableau Dashboard",
     "Community Uploads",
     "Glossary",
@@ -220,6 +225,7 @@ CATEGORIES = [
 _DIVIDER_ABOVE_TOOLS = CATEGORIES.index("Search by Player") + 1    # 1-based nth-of-type
 _DIVIDER_ABOVE_ORG = CATEGORIES.index("Front Office") + 1
 _DIVIDER_ABOVE_EXTRAS = CATEGORIES.index("Tableau Dashboard") + 1
+_DIVIDER_ABOVE_STATS = CATEGORIES.index("Player Stats") + 1
 
 st.markdown(f"""
 <svg width="0" height="0" style="position:absolute">
@@ -384,6 +390,14 @@ st.markdown(f"""
 
     /* Divider between the main tools group and the Tableau Dashboard / Community Uploads / Glossary group */
     section[data-testid="stSidebar"] label[data-testid="stRadioOption"]:nth-of-type({_DIVIDER_ABOVE_EXTRAS}) {{
+        border-top: 1px solid transparent;
+        border-image: {GOLD_GRADIENT} 1;
+        margin-top: 10px;
+        padding-top: 16px;
+    }}
+
+    /* Divider above the Stats group (Player / Team / Season Stats, Draft & Leaders: the Database) */
+    section[data-testid="stSidebar"] label[data-testid="stRadioOption"]:nth-of-type({_DIVIDER_ABOVE_STATS}) {{
         border-top: 1px solid transparent;
         border-image: {GOLD_GRADIENT} 1;
         margin-top: 10px;
@@ -2464,6 +2478,12 @@ def _load_all_players():
 ALL_PLAYER_NAMES, PLAYER_NAME_TO_RECORD = _load_all_players()
 
 
+def _preset_player_index():
+    """Search by Player opened from a Database page: that player already picked (else nobody)."""
+    name = _strip_accents(st.session_state.get("db_preset_player") or "")
+    return ALL_PLAYER_NAMES.index(name) if name in PLAYER_NAME_TO_RECORD else None
+
+
 @st.cache_data
 def _load_all_teams():
     all_teams = teams.get_teams()
@@ -2504,6 +2524,18 @@ _fresh_session = "_ba_session" not in st.session_state
 st.session_state["_ba_session"] = True
 if _fresh_session:
     st.session_state.pop("category_radio", None)
+    # ...except a link to a Database page (the website's /players/jayson-tatum opens ?db=players/jayson-tatum)
+    if database.page_for(st.query_params.get("db")):
+        database.go(st.query_params.get("db"))
+# the website's Database page asked for another page (its Back / Forward buttons, a link inside a Stats page)
+_db_nav = st.session_state.pop("_db_nav", None)
+if isinstance(_db_nav, dict):
+    if database.page_for(_db_nav.get("db")):
+        database.go(_db_nav["db"])
+    else:
+        st.session_state["db_path"] = ""
+        if _db_nav.get("page") in CATEGORIES:
+            st.session_state["pending_nav_target"] = _db_nav["page"]
 if st.session_state.get("pending_nav_target"):
     st.session_state["category_radio"] = st.session_state.pop("pending_nav_target")
 elif "category_radio" not in st.session_state and not _fresh_session and st.query_params.get("page") in CATEGORIES:
@@ -2520,6 +2552,26 @@ elif "category_radio" not in st.session_state and not _fresh_session and st.quer
 category = st.sidebar.radio("Category", CATEGORIES, label_visibility="collapsed", key="category_radio")
 if st.query_params.get("page") != category:
     st.query_params["page"] = category
+if category != "Search by Player":
+    st.session_state.pop("db_preset_player", None)      # (a player a Database page opened Search by Player on)
+    st.session_state.pop("db_preset_slug", None)
+
+
+def _tell_site(db_path="", title=None):
+    """Tells the website's Database page what is on screen, for its address (only the website's dashboard can)."""
+    if db_path:
+        if st.query_params.get("db") != db_path:
+            st.query_params["db"] = db_path
+    elif "db" in st.query_params:
+        del st.query_params["db"]
+    if hasattr(st, "_emit"):
+        st._emit("post", "main", data={"type": "ba-db", "db": db_path, "page": category, "title": title})
+
+
+if category not in database.CATEGORIES:
+    # (Search by Player's Shot Chart opened from a Database page keeps the address /shot-charts/<player>)
+    _tell_site(f"shot-charts/{st.session_state['db_preset_slug']}" if category == "Search by Player"
+               and st.session_state.get("db_preset_slug") and st.session_state.get("viz_select") == "Shot Chart" else "")
 
 
 def nav_to(target_category: str):
@@ -5172,11 +5224,8 @@ if category == "Home":
         with st.container(key="home_banner"):
             st.image(banner_src, use_container_width=True)
     st.subheader("Bradley Analytics Software Engine")
-    st.write(
-        "One dashboard for the whole NBA: shot charts and heat maps, advanced player and team charts, a league-wide "
-        "criteria search, lineup networks, front office and coaching tools, and an AI assistant - all running on "
-        "live NBA data."
-    )
+    # the search: any player or team in NBA history -> its Database page (database.home_search_html)
+    components.html(database.home_search_html(database._origin()), height=94)
     # The animated tape: one window per kind of visualization, each with buttons that open it (home_tape.py)
     home_tape.render(_tape_navigate)
     col1, col2, col3 = st.columns(3)
@@ -5751,6 +5800,12 @@ elif category == "Coaching":
             render_coaching_player_tendencies(_co_team)
         elif _co_tab == "Staff":
             org_sections.coming_soon("Staff")
+    st.stop()
+
+elif category in database.CATEGORIES:
+    # The Database (Stats): every player, team, season and draft since 1946-47 (database.py)
+    _db_shown, _db_title = database.render(category)
+    _tell_site(_db_shown, _db_title)
     st.stop()
 
 elif category == "On/Off Lineup Network":
@@ -7308,7 +7363,7 @@ if is_court_graph or is_animated:
         picked_name = st.selectbox(
             "Player:",
             ALL_PLAYER_NAMES,
-            index=None,
+            index=_preset_player_index(),
             placeholder="Enter player name.",
         )
 
@@ -7470,7 +7525,7 @@ elif is_line_chart:
     # player_id/picked_name aren't set by that block's own selectbox
     # for this branch.
     if mode == "player":
-        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=None, placeholder="Enter player name.")
+        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=_preset_player_index(), placeholder="Enter player name.")
         subject_id = PLAYER_NAME_TO_RECORD[picked_name]["id"] if picked_name else None
     else:
         picked_name = st.selectbox("Team:", ALL_TEAM_NAMES, index=None, placeholder="Enter team name.")
@@ -7572,7 +7627,7 @@ elif is_line_chart:
 elif is_waterfall_chart:
 
     if mode == "player":
-        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=None, placeholder="Enter player name.")
+        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=_preset_player_index(), placeholder="Enter player name.")
     else:
         picked_name = st.selectbox("Team:", ALL_TEAM_NAMES, index=None, placeholder="Enter team name.")
     season = st.selectbox("Season:", _seasons_for_dropdown(mode, picked_name), index=0)
@@ -7612,7 +7667,7 @@ elif is_waterfall_chart:
 elif is_combo_chart:
 
     if mode == "player":
-        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=None, placeholder="Enter player name.")
+        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=_preset_player_index(), placeholder="Enter player name.")
         subject_id = PLAYER_NAME_TO_RECORD[picked_name]["id"] if picked_name else None
     else:
         picked_name = st.selectbox("Team:", ALL_TEAM_NAMES, index=None, placeholder="Enter team name.")
@@ -7702,7 +7757,7 @@ elif is_combo_chart:
 elif is_tornado_chart:
 
     if mode == "player":
-        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=None, placeholder="Enter player name.")
+        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=_preset_player_index(), placeholder="Enter player name.")
     else:
         picked_name = st.selectbox("Team:", ALL_TEAM_NAMES, index=None, placeholder="Enter team name.")
     season = st.selectbox("Season:", _seasons_for_dropdown(mode, picked_name), index=0)
@@ -8098,7 +8153,7 @@ elif is_radar_chart:
 elif is_calendar_heat_map:
 
     if mode == "player":
-        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=None, placeholder="Enter player name.")
+        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=_preset_player_index(), placeholder="Enter player name.")
         subject_id = PLAYER_NAME_TO_RECORD[picked_name]["id"] if picked_name else None
     else:
         picked_name = st.selectbox("Team:", ALL_TEAM_NAMES, index=None, placeholder="Enter team name.")
@@ -8156,7 +8211,7 @@ elif is_calendar_heat_map:
 elif is_court_radar_hybrid:
 
     if mode == "player":
-        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=None, placeholder="Enter player name.")
+        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=_preset_player_index(), placeholder="Enter player name.")
         subject_id = PLAYER_NAME_TO_RECORD[picked_name]["id"] if picked_name else None
     else:
         picked_name = st.selectbox("Team:", ALL_TEAM_NAMES, index=None, placeholder="Enter team name.")
@@ -8199,7 +8254,7 @@ elif is_court_radar_hybrid:
 elif is_sankey_flow:
 
     if mode == "player":
-        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=None, placeholder="Enter player name.")
+        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=_preset_player_index(), placeholder="Enter player name.")
         subject_id = PLAYER_NAME_TO_RECORD[picked_name]["id"] if picked_name else None
     else:
         picked_name = st.selectbox("Team:", ALL_TEAM_NAMES, index=None, placeholder="Enter team name.")
@@ -8241,7 +8296,7 @@ elif is_sankey_flow:
 elif is_impact_clock:
 
     if mode == "player":
-        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=None, placeholder="Enter player name.")
+        picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=_preset_player_index(), placeholder="Enter player name.")
         subject_id = PLAYER_NAME_TO_RECORD[picked_name]["id"] if picked_name else None
     else:
         picked_name = st.selectbox("Team:", ALL_TEAM_NAMES, index=None, placeholder="Enter team name.")
@@ -8320,7 +8375,7 @@ elif is_court_connection and mode == "team":
 
 elif is_court_connection:
 
-    picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=None, placeholder="Enter player name.")
+    picked_name = st.selectbox("Player:", ALL_PLAYER_NAMES, index=_preset_player_index(), placeholder="Enter player name.")
     player_id = PLAYER_NAME_TO_RECORD[picked_name]["id"] if picked_name else None
     season = st.selectbox("Season:", _seasons_for_dropdown(mode, picked_name), index=0)
     top_n = st.number_input("Show top __ passing connections:", min_value=3, max_value=10, value=5)

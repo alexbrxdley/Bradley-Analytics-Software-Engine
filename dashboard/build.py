@@ -78,7 +78,27 @@ def build_pyodide(out_dir):
 LAZY_BYTES = 1_000_000      # bigger files (the CBA's PDF) are fetched only if the page asks for them
 
 
-def build_zip(out_dir):
+def build_logos():
+    """The 30 team logos as the logo grids use them (data URIs), fetched once here, so a visitor's browser doesn't fetch
+    and convert 30 pictures the first time it opens a page with a team grid."""
+    sys.path.insert(0, os.path.join(REPO, "dashboard", "py"))
+    sys.path.insert(0, os.path.join(REPO, "streamlit"))
+    here = os.getcwd()
+    try:
+        os.chdir(os.path.join(REPO, "streamlit"))
+        import team_grid
+        import teams
+        names = sorted(teams.team_records_by_name())
+        uris = team_grid._all_logo_uris(names)
+        return {n: u for n, u in uris.items() if team_grid._SOURCES.get(n, {}).get("kind") not in (None, "placeholder")}
+    except Exception as e:  # noqa: BLE001
+        print(f"::warning::Team logos couldn't be prepared ({type(e).__name__}: {e}); browsers will fetch them.")
+        return {}
+    finally:
+        os.chdir(here)
+
+
+def build_zip(out_dir, logos=None):
     import shutil
     path = os.path.join(out_dir, "app.zip")
     lazy = {}
@@ -94,6 +114,7 @@ def build_zip(out_dir):
                 continue
             z.write(src, name)
         z.writestr("dashboard/lazy.json", json.dumps(lazy))
+        z.writestr("dashboard/logo_uris.json", json.dumps(logos or {}))
     return path
 
 
@@ -128,7 +149,9 @@ def build_home(out_dir):
 if __name__ == "__main__":
     out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "_site", "dashboard"))
     os.makedirs(out, exist_ok=True)
-    z = build_zip(out)
+    logos = build_logos() if "--no-logos" not in sys.argv else {}
+    print(f"team logos: {len(logos)}")
+    z = build_zip(out, logos)
     print(f"{z}: {os.path.getsize(z) / 1e6:.1f} MB")
     if "--no-pyodide" not in sys.argv:
         d, n, total = build_pyodide(out)

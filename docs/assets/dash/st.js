@@ -80,7 +80,18 @@
   function Container(app, el, kind) { this.app = app; this.el = el; this.kind = kind || "block"; this.slots = []; this.cursor = 0; }
   Container.prototype._reset = function () { this.cursor = 0; this.app._touched.push(this); };
   // put one element in the next slot: reuse its node when the markup is unchanged
+  function inRow(h) {
+    if (/^<div class="stElementContainer[^"]*st-emotion-cache-3pwa5w/.test(h)) {
+      if (h.indexOf('data-testid="stHeading"') >= 0) return h.replace("st-emotion-cache-3pwa5w", "st-emotion-cache-mqgy1w").replace('class="st-emotion-cache-4cktc5 etxdrby0" data-testid="stMarkdownContainer"', 'class="st-emotion-cache-1ww58md etxdrby0" data-testid="stMarkdownContainer"');
+      return h.replace("st-emotion-cache-3pwa5w", "st-emotion-cache-17bqylz").replace('width="100%"', 'width="fit-content"');
+    }
+    return h.replace(/^(<div class="stElementContainer[^"]*)st-emotion-cache-zh2fnc/, "$1st-emotion-cache-vaeavp");
+  }
   Container.prototype._place = function (sig, make, after) {
+    if (this.horizontal) {
+      var mk = make;
+      make = typeof mk === "string" ? inRow(mk) : function () { var n = mk(); if (n && n.outerHTML && /^<div class="stElementContainer/.test(n.outerHTML)) { var t = document.createElement("div"); t.innerHTML = inRow(n.outerHTML); var m = t.firstChild; while (n.firstChild) n.removeChild(n.firstChild); n.className = m.className; if (m.getAttribute("width")) n.setAttribute("width", m.getAttribute("width")); } return n; };
+    }
     var app = this.app;
     if (app._gen !== app._runGen) throw new RerunNow();
     var i = this.cursor++, slot = this.slots[i];
@@ -128,9 +139,9 @@
   };
   Container.prototype._heading = function (tag, text, opts) {
     opts = opts || {};
-    var anchor = opts.anchor === false ? "" : (opts.anchor || slug(text));
+    var anchor = opts.anchor === false || !opts.anchor ? slug(text) : opts.anchor;
     var h = fill(TPL.heading, { TAG: tag, TEXT: inline(String(text), false), ANCHOR: esc(anchor) });
-    if (opts.anchor === false) h = h.replace(/<span data-testid="stHeaderActionElements"[\s\S]*?<\/span>(?=<\/h)/, "");
+    if (opts.anchor === false) h = h.replace(/<(h\d) id="([^"]*)"><span>([\s\S]*?)<\/span><span class="[^"]*" data-testid="stHeaderActionElements">[\s\S]*?<\/span><\/h\d>/, '<$1 id="$2">$3</$1>');
     if (opts.divider) {
       var col = { blue: "#1c83e1", green: "#21c354", orange: "#ff8700", red: "#ff2b2b", violet: "#803df5", gray: "#808495", grey: "#808495", yellow: "#ffe312" }[opts.divider] || "#ff8700";
       h = h.replace(/<\/div><\/div>$/, '</div><hr data-testid="stHeadingDivider" color="' + col + '" class="st-emotion-cache-1s9uv22 etxdrby4"></div>');
@@ -319,11 +330,15 @@
   Container.prototype.container = function (opts) {
     opts = opts || {};
     var cls = opts.border ? TPL.vb_border : TPL.vb_keyed;
-    var vb = '<div direction="' + (opts.horizontal ? "row" : "column") + '" overflow="visible" height="auto" class="stVerticalBlock' + (opts.key ? " st-key-" + keyCls(opts.key) : "") + " " + cls + ' elzidro3" data-testid="stVerticalBlock" data-test-scroll-behavior="normal"' +
-      (opts.height ? ' style="height:' + opts.height + 'px;overflow:auto"' : opts.horizontal ? ' style="flex-direction:row;flex-wrap:wrap"' : "") + "></div>";
-    var h = '<div data-testid="stLayoutWrapper" class="' + TPL.layout_wrap + ' elzidro4" width="100%" height="auto" overflow="visible">' + vb + "</div>";
+    var vb = opts.horizontal
+      ? '<div direction="row" overflow="visible" height="auto" class="stHorizontalBlock' + (opts.key ? " st-key-" + keyCls(opts.key) : "") + " " + (opts.vertical_alignment === "center" ? "st-emotion-cache-10eu8kb" : "st-emotion-cache-w7tqzm") + ' elzidro3" data-testid="stHorizontalBlock" data-test-scroll-behavior="normal"></div>'
+      : '<div direction="column" overflow="visible" height="auto" class="stVerticalBlock' + (opts.key ? " st-key-" + keyCls(opts.key) : "") + " " + cls + ' elzidro3" data-testid="stVerticalBlock" data-test-scroll-behavior="normal"' +
+        (opts.height ? ' style="height:' + opts.height + 'px;overflow:auto"' : "") + "></div>";
+    var fit = opts.width === "content";
+    var h = '<div data-testid="stLayoutWrapper" class="' + (fit ? "st-emotion-cache-6ka4iz" : TPL.layout_wrap) + ' elzidro4" width="' + (fit ? "fit-content" : "100%") + '" height="auto" overflow="visible">' + vb + "</div>";
     var slot = this._block("cont|" + h, h, function (n) { return [n.firstChild]; });
     slot.children[0]._isContainer = !opts.border && !opts.height;
+    slot.children[0].horizontal = !!opts.horizontal;
     return slot.children[0];
   };
   var EMPTY_HTML = '<div class="stElementContainer element-container st-emotion-cache-ow95j9 elzidro1" data-testid="stElementContainer" data-stale="false" width="auto" height="auto" overflow="visible"><div class="stEmpty" data-testid="stEmpty"></div></div>';
@@ -585,7 +600,8 @@
   Container.prototype.button = function (label, opts) {
     opts = opts || {};
     var w = this._widget("button", label, opts), app = this.app;
-    var h = fill(opts.type === "primary" ? TPL.button_primary : TPL.button, { LABEL: inline(String(label), false) }).replace('data-testid="stButton"', 'data-testid="stButton" data-bdk="' + esc(w.key) + '"');
+    var h = fill(opts.type === "primary" ? TPL.button_primary : TPL.button, { LABEL: String(label).trim() ? inline(String(label), false) : "" }).replace('data-testid="stButton"', 'data-testid="stButton" data-bdk="' + esc(w.key) + '"');
+    if (!String(label).trim()) h = h.replace(/<p>\s*<\/p>/, "");
     if (opts.disabled) h = h.replace("<button", "<button disabled");
     if (opts.help) h = h.replace("<button", '<button title="' + esc(opts.help) + '"');
     app._w[w.key] = { type: "button", on_click: opts.on_click, args: opts.args };
@@ -618,6 +634,57 @@
     this._place("fu|" + w.key + "|" + h, ec("full", h.replace('data-testid="stFileUploader"', 'data-testid="stFileUploader" data-bdk="' + esc(w.key) + '"'), w.userKey));
     return f;
   };
+
+  // the color picker: a shade square, the rainbow bar and the color code under it (no R/G/B boxes)
+  function hexToHsv(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return [0, 0, 1];
+    var n = parseInt(m[1], 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h = 0;
+    if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx];
+  }
+  function hsvToHex(h, sat, v) {
+    var c = v * sat, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c, r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+    return "#" + [r, g, b].map(function (q) { return ("0" + Math.round((q + m) * 255).toString(16)).slice(-2); }).join("").toUpperCase();
+  }
+  function openColorPicker(app, key, host) {
+    var doc = host.ownerDocument, old = doc.querySelector(".bd-cp"); if (old) old.remove();
+    var swatch = host.querySelector('[data-testid="stColorPickerBlock"]') || host;
+    var hsv = hexToHsv(app.state[key]), cur = String(app.state[key] || "#FFFFFF").toUpperCase();
+    var pop = doc.createElement("div"); pop.className = "bd-cp";
+    pop.innerHTML = '<div class="bd-cp-sv"><div class="bd-cp-w"></div><div class="bd-cp-b"></div><i class="bd-cp-dot"></i></div><div class="bd-cp-hue"><i class="bd-cp-knob"></i></div><input class="bd-cp-hex" maxlength="7" spellcheck="false" aria-label="Color code">';
+    doc.body.appendChild(pop);
+    var r = swatch.getBoundingClientRect(), win = doc.defaultView;
+    pop.style.left = Math.max(8, Math.min(r.left, win.innerWidth - 236)) + "px";
+    pop.style.top = (r.bottom + 6 + 230 > win.innerHeight ? Math.max(8, r.top - 236) : r.bottom + 6) + "px";
+    var sv = pop.querySelector(".bd-cp-sv"), hue = pop.querySelector(".bd-cp-hue"), inp = pop.querySelector(".bd-cp-hex");
+    function paint(fromInput) {
+      cur = hsvToHex(hsv[0], hsv[1], hsv[2]);
+      sv.style.background = "hsl(" + hsv[0] + ",100%,50%)";
+      pop.querySelector(".bd-cp-dot").style.cssText = "left:" + (hsv[1] * 100) + "%;top:" + ((1 - hsv[2]) * 100) + "%";
+      pop.querySelector(".bd-cp-knob").style.left = (hsv[0] / 360 * 100) + "%";
+      if (!fromInput) inp.value = cur;
+      swatch.style.backgroundColor = cur;
+    }
+    function drag(el, fn) {
+      var move = function (ev) { var b = el.getBoundingClientRect(), p = ev.touches ? ev.touches[0] : ev; fn(Math.min(1, Math.max(0, (p.clientX - b.left) / b.width)), Math.min(1, Math.max(0, (p.clientY - b.top) / b.height))); paint(); ev.preventDefault(); };
+      var up = function () { doc.removeEventListener("mousemove", move); doc.removeEventListener("mouseup", up); doc.removeEventListener("touchmove", move); doc.removeEventListener("touchend", up); };
+      var down = function (ev) { move(ev); doc.addEventListener("mousemove", move); doc.addEventListener("mouseup", up); doc.addEventListener("touchmove", move, { passive: false }); doc.addEventListener("touchend", up); };
+      el.addEventListener("mousedown", down); el.addEventListener("touchstart", down, { passive: false });
+    }
+    drag(sv, function (x, y) { hsv[1] = x; hsv[2] = 1 - y; });
+    drag(hue, function (x) { hsv[0] = Math.min(359.9, x * 360); });
+    inp.addEventListener("input", function () { var v = inp.value.trim(); if (!/^#/.test(v)) v = "#" + v; if (/^#[0-9a-f]{6}$/i.test(v)) { hsv = hexToHsv(v); paint(true); } });
+    function close() {
+      pop.remove(); doc.removeEventListener("mousedown", outside, true);
+      if (cur !== String(app.state[key] || "").toUpperCase()) app.changed(key, cur);
+    }
+    function outside(ev) { if (!pop.contains(ev.target)) close(); }
+    inp.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === "Escape") close(); });
+    setTimeout(function () { doc.addEventListener("mousedown", outside, true); }, 0);
+    paint();
+  }
   function sizeText(n) { if (n < 1024) return n.toFixed(1) + "B"; if (n < 1048576) return (n / 1024).toFixed(1) + "KB"; return (n / 1048576).toFixed(1) + "MB"; }
   Container.prototype.color_picker = function (label, opts) {
     opts = opts || {};
@@ -828,11 +895,8 @@
         var inp = root.querySelector('[data-bdk="' + cssEsc(key) + '"] input[type=file]');
         if (inp && (t.closest("button") || t.closest('[data-testid="stFileUploaderDropzone"]'))) inp.click();
       } else if (w.type === "color") {
-        var cpi = doc.createElement("input"); cpi.type = "color"; cpi.value = app.state[key];
-        cpi.style.cssText = "position:fixed;opacity:0;pointer-events:none;left:" + e.clientX + "px;top:" + e.clientY + "px";
-        doc.body.appendChild(cpi);
-        cpi.addEventListener("change", function () { app.changed(key, cpi.value); cpi.remove(); });
-        cpi.click();
+        if (t.closest(".bd-cp")) return;
+        openColorPicker(app, key, t.closest("[data-bdk]"));
       }
     });
     doc.addEventListener("click", function (e) { if (!e.target.closest("[data-bd-pop]")) closePopovers(root); if (!e.target.closest(".bd-dd") && !e.target.closest('[data-testid="stSelectbox"],[data-testid="stMultiSelect"]')) closeDropdown(app); });

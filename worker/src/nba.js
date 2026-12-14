@@ -59,7 +59,8 @@ function indexOfCRLF2(buf, from = 0) {
 }
 
 // one GET to https://<host><path> through an HTTP proxy: CONNECT, TLS, HTTP/1.1, read to the end
-export async function viaProxy(p, host, path, headers) {
+export async function viaProxy(p, host, path, headers, trace) {
+  trace = trace || {};
   const sock = connect({ hostname: p.host, port: p.port }, { secureTransport: "starttls", allowHalfOpen: false });
   try {
     let w = sock.writable.getWriter(), r = sock.readable.getReader();
@@ -76,13 +77,16 @@ export async function viaProxy(p, host, path, headers) {
       if (got.length > 8192) throw new Error("proxy sent a strange answer");
     }
     const status = dec.decode(got.subarray(0, got.indexOf(13)));
+    trace.connect = status.slice(0, 60);
     if (!/^HTTP\/1\.[01] 200/.test(status)) throw new Error("proxy refused: " + status);
+    if (got.length > indexOfCRLF2(got) + 4) trace.extra = got.length - indexOfCRLF2(got) - 4;
     w.releaseLock(); r.releaseLock();
     const tls = sock.startTls({ expectedServerHostname: host });
     w = tls.writable.getWriter(); r = tls.readable.getReader();
     const lines = [`GET ${path} HTTP/1.1`, `Host: ${host}`, "Connection: close", "Accept-Encoding: gzip"];
     for (const [k, v] of Object.entries(headers)) lines.push(`${k}: ${v}`);
     await w.write(enc.encode(lines.join("\r\n") + "\r\n\r\n"));
+    trace.sent = true;
     // the whole answer (Connection: close: the server closes when it's done)
     const parts = []; let total = 0;
     for (;;) {
@@ -91,6 +95,8 @@ export async function viaProxy(p, host, path, headers) {
       parts.push(value); total += value.length;
       if (total > 120 * 1024 * 1024) throw new Error("answer too big");
     }
+    trace.received = total;
+    if (total && indexOfCRLF2(concat(parts, total)) < 0) trace.head = dec.decode(concat(parts, total).subarray(0, 60));
     return parseHttp(concat(parts, total));
   } finally {
     try { sock.close(); } catch (e) { /* already closed */ }
@@ -145,7 +151,32 @@ async function statsFetch(env, path) {
   throw last;
 }
 
+// /nba/debug: what happens on the way to stats.nba.com, step by step (no secrets shown) -- for fixing problems
+async function debugNba(env) {
+  const path = "/stats/commonteamyears?LeagueID=00";
+  const out = { proxies: proxies(env).length, attempts: [] };
+  for (const p of shuffle(proxies(env)).slice(0, 3)) {
+    const a = { proxy: p.host.replace(/\.\d+$/, ".x") + ":" + p.port };
+    const t0 = Date.now();
+    try {
+      const res = await Promise.race([viaProxy(p, "stats.nba.com", path, STATS_HEADERS, a), timeout(25000, "attempt")]);
+      a.status = res.status; a.bytes = res.body.length; a.start = new TextDecoder().decode(res.body.subarray(0, 80));
+    } catch (e) { a.error = String(e && e.message || e); }
+    a.ms = Date.now() - t0;
+    out.attempts.push(a);
+  }
+  try {
+    const t0 = Date.now();
+    const r = await Promise.race([fetch("https://stats.nba.com" + path, { headers: STATS_HEADERS }), timeout(10000, "direct")]);
+    out.direct = { status: r.status, ms: Date.now() - t0 };
+  } catch (e) { out.direct = { error: String(e && e.message || e) }; }
+  return out;
+}
+
 export async function handleNba(req, env, url, ctx, cors) {
+  if (url.pathname === "/nba/debug") {
+    return new Response(JSON.stringify(await debugNba(env), null, 1), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors } });
+  }
   const m = url.pathname.match(/^\/nba\/(stats|pbp|cdn)\/([A-Za-z0-9_\-\/.]+)$/);
   if (!m || req.method !== "GET") return new Response(JSON.stringify({ error: "not found" }), { status: 404, headers: { "Content-Type": "application/json", ...cors } });
   const [, kind, rest] = m;

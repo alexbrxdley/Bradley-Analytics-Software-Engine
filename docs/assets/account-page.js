@@ -139,7 +139,7 @@
           '<label>Username<span class="acct-at"><b>@</b><input name="username" maxlength="20" value="' + esc(handle) + '" autocomplete="username" spellcheck="false" autocapitalize="none"></span>' +
             '<small class="acct-hint">3–20 characters: lowercase letters, numbers, dots and underscores.</small></label>' +
           '<label>Name <span class="acct-opt">(optional, shown on your profile)</span><input name="display_name" maxlength="40" value="' + esc(p.display_name || meta.full_name || "") + '" autocomplete="name"></label>' +
-          '<label>Bio <span class="acct-opt">(optional)</span><textarea name="bio" maxlength="160" rows="2" placeholder="e.g. Celtics fan. Shot charts and 82-0 grinder.">' + esc(p.bio || "") + '</textarea></label>' +
+          '<label>Bio <span class="acct-opt">(optional)</span><textarea name="bio" maxlength="160" rows="2" placeholder="A little about you">' + esc(p.bio || "") + '</textarea></label>' +
           '<div class="acct-teamlbl">Favorite team <span class="acct-opt">' + (team ? esc(A.teams[team] || team) : "None") + '</span></div>' +
           '<div class="acct-teams" role="radiogroup" aria-label="Favorite team">' +
             Object.keys(A.teams).map(function (t) {

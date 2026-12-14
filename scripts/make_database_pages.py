@@ -1,0 +1,690 @@
+"""Turns the saved NBA stats (the "database" branch, from scripts/fetch_database.py) into the website's Database pages,
+inside the built site: run by "Publish site" after Jekyll has built the Database page (database.html).
+
+    python3 scripts/make_database_pages.py <database folder> <_site>
+
+Every page is the Database page itself (the dashboard opened on that player, team, season...), with its stats
+written into it twice: as a readable table (for search engines and anyone without JavaScript) and as data the
+dashboard reads (so the dashboard needs no other request for it):
+
+  /players/<player>.html               a player's career
+  /teams/<team>.html                   a franchise: every season
+  /teams/<team>/<season>.html          one team-season: roster, schedule, team stats
+  /seasons/<season>.html               one season: standings, team stats, leaders, awards
+  /draft/<year>.html                   one draft
+  /leaders.html                        all-time leaders
+  /db/index.json                       every player, team and season (the dashboard's search)
+"""
+import html
+import json
+import math
+import os
+import re
+import sys
+import time
+import unicodedata
+
+# a player's season row, as saved (fetch_database.CAREER_COLS)
+SEASON, TID, ABBR, AGE, GP, GS, MIN, FGM, FGA, FG3M, FG3A, FTM, FTA, OREB, DREB, REB, AST, STL, BLK, TOV, PF, PTS = range(22)
+# a team's game, as saved (fetch_database.LOG_COLS)
+L_TID, L_ABBR, L_NAME, L_GID, L_DATE, L_MATCH, L_WL, L_MIN, L_FGM, L_FGA, L_FG3M, L_FG3A, L_FTM, L_FTA, L_OREB, L_DREB, \
+    L_REB, L_AST, L_STL, L_BLK, L_TOV, L_PF, L_PTS, L_PM = range(24)
+ADV = ["USG%", "AST%", "REB%", "STL%", "BLK%", "TOV%"]
+MAJOR_AWARDS = ["NBA Most Valuable Player", "NBA Finals Most Valuable Player", "NBA Rookie of the Year",
+                "NBA Defensive Player of the Year", "NBA Sixth Man of the Year", "NBA Most Improved Player",
+                "NBA Clutch Player of the Year", "NBA In-Season Tournament Most Valuable Player", "NBA Cup Most Valuable Player",
+                "NBA All-Star Most Valuable Player"]
+TEAM_AWARDS = ["All-NBA", "All-Defensive Team", "All-Rookie Team"]
+SKIP_AWARD = re.compile(r"of the (Week|Month)", re.I)
+
+
+def slugify(s):
+    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") or "x"
+
+
+def season_name(y):
+    return f"{y}-{str(y + 1)[2:]}"
+
+
+def season_of(season_id):
+    """'22023' (the NBA's season id) or '2023-24' -> '2023-24'."""
+    s = str(season_id)
+    if re.match(r"^\d{4}-\d{2}$", s):
+        return s
+    if re.match(r"^\d{5}$", s):
+        return season_name(int(s[1:]))
+    return s
+
+
+def n(v):
+    return v if isinstance(v, (int, float)) and not (isinstance(v, float) and math.isnan(v)) else None
+
+
+def div(a, b, scale=1.0, nd=1):
+    a, b = n(a), n(b)
+    if a is None or not b:
+        return None
+    return round(a / b * scale, nd)
+
+
+def load(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def esc(s):
+    return html.escape(str(s if s is not None else ""), quote=True)
+
+
+def fmt(v, nd=1):
+    if v is None:
+        return ""
+    if isinstance(v, float):
+        return f"{v:.{nd}f}"
+    return str(v)
+
+
+# ------------------------------------------------------------------------------------------------ reading everything
+class Db:
+    def __init__(self, folder):
+        self.folder = folder
+        self.meta = load(os.path.join(folder, "meta.json"), {}) or {}
+        self.seasons = {}
+        sdir = os.path.join(folder, "seasons")
+        for f in sorted(os.listdir(sdir)) if os.path.isdir(sdir) else []:
+            if f.endswith(".json"):
+                d = load(os.path.join(sdir, f))
+                if d and d.get("rs"):
+                    self.seasons[d["season"]] = d
+        self.players = {}
+        pdir = os.path.join(folder, "players")
+        for f in os.listdir(pdir) if os.path.isdir(pdir) else []:
+            if f.endswith(".json"):
+                d = load(os.path.join(pdir, f))
+                if d and d.get("id"):
+                    for k in ("rs", "po"):
+                        d[k] = [[season_of(r[0])] + list(r[1:]) for r in (d.get(k) or [])]
+                    self.players[int(d["id"])] = d
+        self.season_list = sorted(self.seasons)
+        self._teams()
+        self._slugs()
+
+    # ---- teams: a franchise is one TEAM_ID through all its names; its address uses its latest name
+    def _teams(self):
+        self.team_names = {}            # (tid, season) -> name, abbr
+        last = {}
+        for s in self.season_list:
+            for r in self.seasons[s]["rs"]:
+                tid = int(r[L_TID])
+                self.team_names[(tid, s)] = (r[L_NAME], r[L_ABBR])
+                last[tid] = (s, r[L_NAME], r[L_ABBR])
+        self.franchises = {}
+        used = set()
+        for tid, (s, name, abbr) in sorted(last.items(), key=lambda kv: (-int(kv[1][0][:4]), kv[0])):
+            slug = slugify(name)
+            if slug in used:
+                slug = slugify(f"{name} {abbr}")
+            used.add(slug)
+            seasons = [x for x in self.season_list if (tid, x) in self.team_names]
+            self.franchises[tid] = {"tid": tid, "name": name, "abbr": abbr, "slug": slug, "seasons": seasons}
+
+    def _slugs(self):
+        rows = self.meta.get("players") or [[p["id"], p.get("name"), p.get("from"), p.get("to"), p.get("active"), 0]
+                                            for p in self.players.values()]
+        self.index_players = {}
+        for r in rows:
+            pid = int(r[0])
+            self.index_players[pid] = {"id": pid, "name": r[1], "from": r[2], "to": r[3], "active": r[4]}
+        by = {}
+        for p in sorted(self.index_players.values(), key=lambda p: (p["from"] or 0, p["id"])):
+            base = slugify(p["name"])
+            k = by.get(base, 0)
+            p["slug"] = base if k == 0 else f"{base}-{k + 1}"
+            by[base] = k + 1
+
+    def pslug(self, pid):
+        p = self.index_players.get(int(pid))
+        return p["slug"] if p else None
+
+
+# ------------------------------------------------------------------------------------------------ the numbers
+def team_season_totals(db):
+    """(tid, season) -> sums of the team's and its opponents' regular-season box scores, games, wins, losses."""
+    out = {}
+    for s in db.season_list:
+        rows = db.seasons[s]["rs"]
+        by_game = {}
+        for r in rows:
+            by_game.setdefault(r[L_GID], []).append(r)
+        for r in rows:
+            k = (int(r[L_TID]), s)
+            t = out.setdefault(k, {"g": 0, "w": 0, "l": 0, "tm": [0.0] * 24, "op": [0.0] * 24, "has": [True] * 24})
+            t["g"] += 1
+            t["w"] += r[L_WL] == "W"
+            t["l"] += r[L_WL] == "L"
+            opp = next((o for o in by_game.get(r[L_GID], []) if o[L_TID] != r[L_TID]), None)
+            for i in range(7, 23):
+                if n(r[i]) is None or (opp is not None and n(opp[i]) is None):
+                    t["has"][i] = False
+                else:
+                    t["tm"][i] += r[i]
+                    if opp is not None:
+                        t["op"][i] += opp[i]
+    return out
+
+
+def poss(t, side="tm"):
+    v = t[side]
+    if not all(t["has"][i] for i in (L_FGA, L_FTA, L_OREB, L_TOV)):
+        return None
+    return v[L_FGA] + 0.44 * v[L_FTA] - v[L_OREB] + v[L_TOV]
+
+
+def advanced(r, t):
+    """USG%, AST%, REB%, STL%, BLK%, TOV% for one player row with his team's season sums (None where the league didn't
+    count what's needed yet)."""
+    out = [None] * 6
+    mp = n(r[MIN])
+    if not t or not mp or not t["has"][L_MIN]:
+        if n(r[FGA]) is not None and n(r[TOV]) is not None and n(r[FTA]) is not None:
+            d = r[FGA] + 0.44 * r[FTA] + r[TOV]
+            out[5] = div(r[TOV], d, 100) if d else None
+        return out
+    tm, op, has = t["tm"], t["op"], t["has"]
+    tmp5 = tm[L_MIN] / 5.0
+    if not tmp5:
+        return out
+    if n(r[TOV]) is not None and has[L_TOV]:
+        den = mp * (tm[L_FGA] + 0.44 * tm[L_FTA] + tm[L_TOV])
+        out[0] = round(100 * (r[FGA] + 0.44 * r[FTA] + r[TOV]) * tmp5 / den, 1) if den else None
+    den = (mp / tmp5) * tm[L_FGM] - (r[FGM] or 0)
+    out[1] = round(100 * r[AST] / den, 1) if den > 0 and n(r[AST]) is not None else None
+    if has[L_REB] and n(r[REB]) is not None:
+        den = mp * (tm[L_REB] + op[L_REB])
+        out[2] = round(100 * r[REB] * tmp5 / den, 1) if den else None
+    op_poss = poss(t, "op")
+    if op_poss and n(r[STL]) is not None and has[L_STL]:
+        out[3] = round(100 * r[STL] * tmp5 / (mp * op_poss), 1)
+    if n(r[BLK]) is not None and has[L_BLK] and has[L_FG3A]:
+        den = mp * (op[L_FGA] - op[L_FG3A])
+        out[4] = round(100 * r[BLK] * tmp5 / den, 1) if den else None
+    if n(r[TOV]) is not None:
+        d = r[FGA] + 0.44 * r[FTA] + r[TOV]
+        out[5] = round(100 * r[TOV] / d, 1) if d else None
+    return out
+
+
+def per_game(r):
+    gp = n(r[GP]) or 0
+    if not gp:
+        return {}
+    pg = lambda i: div(r[i], gp)  # noqa: E731
+    fga, fta = n(r[FGA]), n(r[FTA])
+    ts_den = 2 * ((fga or 0) + 0.44 * (fta or 0))
+    return {"MIN": pg(MIN), "PTS": pg(PTS), "REB": pg(REB), "AST": pg(AST), "STL": pg(STL), "BLK": pg(BLK), "TOV": pg(TOV),
+            "3PM": pg(FG3M), "FG%": div(r[FGM], fga, 100), "3P%": div(r[FG3M], r[FG3A], 100), "FT%": div(r[FTM], fta, 100),
+            "TS%": round(100 * r[PTS] / ts_den, 1) if ts_den and n(r[PTS]) is not None else None, "GP": gp}
+
+
+def season_rows(p, kind="rs"):
+    """One row per season (a traded player's TOT row, where there is one)."""
+    out = {}
+    for r in p.get(kind) or []:
+        s = r[SEASON]
+        if r[ABBR] == "TOT" or s not in out:
+            out[s] = r
+    return out
+
+
+def playoff_results(season):
+    """tid -> result text ("Won Finals 4-2 vs DAL"), and the champion's tid."""
+    games = season.get("po") or []
+    if not games:
+        return {}, None
+    by_game = {}
+    for r in games:
+        by_game.setdefault(r[L_GID], []).append(r)
+    series = {}
+    for gid, rs in by_game.items():
+        if len(rs) != 2:
+            continue
+        a, b = sorted(rs, key=lambda r: r[L_TID])
+        key = (a[L_TID], b[L_TID])
+        sr = series.setdefault(key, {"teams": key, "w": {a[L_TID]: 0, b[L_TID]: 0}, "first": a[L_DATE], "last": a[L_DATE],
+                                      "abbr": {a[L_TID]: a[L_ABBR], b[L_TID]: b[L_ABBR]}})
+        win = a if a[L_WL] == "W" else b
+        sr["w"][win[L_TID]] += 1
+        sr["first"], sr["last"] = min(sr["first"], a[L_DATE]), max(sr["last"], a[L_DATE])
+    order = sorted(series.values(), key=lambda s: s["first"])
+    played = {}
+    for s in order:
+        s["round"] = max(played.get(t, 0) for t in s["teams"]) + 1
+        for t in s["teams"]:
+            played[t] = s["round"]
+    if not order:
+        return {}, None
+    last_round = max(s["round"] for s in order)
+    year = int(season["season"][:4])
+
+    def rname(r):
+        back = last_round - r
+        if back == 0:
+            return "Finals"
+        if back == 1:
+            return "Conf. Finals" if year >= 1970 else "Semifinals"
+        if back == 2:
+            return "Conf. Semifinals" if year >= 1970 else "Quarterfinals"
+        return "First Round"
+
+    res, champ = {}, None
+    for s in order:
+        t1, t2 = s["teams"]
+        for me, op in ((t1, t2), (t2, t1)):
+            won = s["w"][me] > s["w"][op]
+            text = f"{'Won' if won else 'Lost'} {rname(s['round'])} {s['w'][me]}-{s['w'][op]} vs {s['abbr'][op]}"
+            if s["round"] == last_round and won:
+                champ = me
+            prev = res.get(me)
+            if not prev or s["round"] >= prev[0]:
+                res[me] = (s["round"], text)
+    return {k: v[1] for k, v in res.items()}, champ
+
+
+# ------------------------------------------------------------------------------------------------ the pages
+class Pages:
+    def __init__(self, db, site):
+        self.db, self.site = db, site
+        tpl_path = os.path.join(site, "database.html")
+        with open(tpl_path, encoding="utf-8") as f:
+            self.tpl = f.read()
+        self.count = 0
+
+    def write(self, rel, title, desc, body_html, data):
+        page = self.tpl
+        page = re.sub(r"<title>.*?</title>", f"<title>{esc(title)} - Bradley Analytics</title>"
+                      f'<meta name="description" content="{esc(desc)}">'
+                      f'<link rel="canonical" href="https://www.bradley-analytics.com/{esc(rel)}">', page, count=1, flags=re.S)
+        blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+        page = page.replace("<!--ba-db-->", body_html + f'<script type="application/json" id="ba-db-data">{blob}</script>', 1)
+        path = os.path.join(self.site, rel + ".html")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(page)
+        self.count += 1
+
+
+def table_html(head, rows):
+    return ("<table><thead><tr>" + "".join(f"<th>{esc(h)}</th>" for h in head) + "</tr></thead><tbody>"
+            + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows) + "</tbody></table>")
+
+
+def build(folder, site):
+    t0 = time.time()
+    db = Db(folder)
+    if not db.season_list:
+        print("No seasons saved yet: nothing to build.")
+        return
+    pages = Pages(db, site)
+    tots = team_season_totals(db)
+    cur = db.season_list[-1]
+
+    # ---- every player-season: per game numbers, advanced numbers, the qualified pool for percentiles and leaders
+    max_g = {s: max((t["g"] for (tid, ss), t in tots.items() if ss == s), default=82) for s in db.season_list}
+    pool = {s: [] for s in db.season_list}             # (pid, per-game dict, row)
+    for pid, p in db.players.items():
+        rows = season_rows(p)
+        for s, r in rows.items():
+            if s not in pool:
+                continue
+            pg = per_game(r)
+            if pg and (r[GP] or 0) >= 0.7 * max_g[s] * (0.8 if s == cur else 1) and (pg.get("MIN") is None or pg["MIN"] >= 12):
+                pool[s].append((pid, pg, r))
+    if pool.get(cur) is not None and len(pool[cur]) < 40:   # early in a season: everyone with 40% of the games
+        pool[cur] = [(pid, per_game(r), r) for pid, p in db.players.items() for s, r in season_rows(p).items()
+                     if s == cur and (r[GP] or 0) >= 0.4 * max_g[cur]]
+    PCT_STATS = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "FG%", "3P%", "FT%", "TS%", "MIN"]
+    dist = {s: {k: sorted(v[1][k] for v in pool[s] if v[1].get(k) is not None) for k in PCT_STATS + ["TOV"]} for s in pool}
+    lg_avg = {s: {k: round(sum(d) / len(d), 1) for k, d in dist[s].items() if d} for s in dist}
+
+    def pct(s, k, v):
+        d = dist.get(s, {}).get(k) or []
+        if v is None or len(d) < 10:
+            return None
+        import bisect
+        p = bisect.bisect_left(d, v) + 0.5 * (bisect.bisect_right(d, v) - bisect.bisect_left(d, v))
+        q = 100.0 * p / len(d)
+        return round(100 - q) if k == "TOV" else round(q)
+
+    # ---- awards by season
+    awards = {}
+    for pid, p in db.players.items():
+        for a in p.get("awards") or []:
+            s, desc, num = season_of(a[0]), a[1] or "", a[2]
+            if SKIP_AWARD.search(desc):
+                continue
+            awards.setdefault(s, []).append((desc, num, pid, a[4] if len(a) > 4 else ""))
+
+    # ---- career totals, all-time ranks
+    CAREER_STATS = {"PTS": PTS, "REB": REB, "AST": AST, "STL": STL, "BLK": BLK, "3PM": FG3M, "GP": GP, "MIN": MIN}
+    career = {}
+    for pid, p in db.players.items():
+        rows = season_rows(p).values()
+        career[pid] = {k: sum((r[i] or 0) for r in rows) for k, i in CAREER_STATS.items()}
+    ranks = {}
+    for k in CAREER_STATS:
+        order = sorted(career, key=lambda pid: -career[pid][k])
+        for i, pid in enumerate(order[:250]):
+            if career[pid][k] > 0:
+                ranks.setdefault(pid, {})[k] = i + 1
+
+    # ---- the index (the dashboard's search)
+    tslug = {tid: f["slug"] for tid, f in db.franchises.items()}
+    has_page = set(db.players)
+    index = {"p": sorted([[p["id"], p["name"], p["slug"], p["from"], p["to"], p["active"], 1 if p["id"] in has_page else 0]
+                          for p in db.index_players.values()], key=lambda r: r[1]),
+             "t": [[f["tid"], f["name"], f["slug"], f["abbr"], f["seasons"][0], f["seasons"][-1]]
+                   for f in sorted(db.franchises.values(), key=lambda f: f["name"])],
+             "s": db.season_list, "cur": cur, "u": time.strftime("%Y-%m-%d"),
+             "d": sorted({str(r[0]) for r in db.meta.get("draft") or []})}
+    os.makedirs(os.path.join(site, "db"), exist_ok=True)
+    with open(os.path.join(site, "db", "index.json"), "w", encoding="utf-8") as f:
+        json.dump(index, f, ensure_ascii=False, separators=(",", ":"))
+
+    # ---- players
+    for pid, p in db.players.items():
+        slug = db.pslug(pid)
+        if not slug:
+            continue
+        out_rows = {}
+        for kind in ("rs", "po"):
+            rows = []
+            for r in p.get(kind) or []:
+                t = tots.get((int(r[TID] or 0), r[SEASON])) if kind == "rs" else None
+                rows.append(list(r) + [advanced(r, t) if t else advanced(r, None)])
+            # a traded player's TOT row: his teams' advanced numbers, weighted by minutes
+            for r in rows:
+                if r[ABBR] == "TOT":
+                    parts = [x for x in rows if x[SEASON] == r[SEASON] and x[ABBR] != "TOT"]
+                    tot_min = sum((x[MIN] or 0) for x in parts)
+                    r[22] = [round(sum((x[22][i] or 0) * (x[MIN] or 0) for x in parts) / tot_min, 1)
+                             if tot_min and all(x[22][i] is not None for x in parts) else None for i in range(6)]
+            out_rows[kind] = rows
+        seasons = sorted({r[SEASON] for r in p.get("rs") or []})
+        tn = {}
+        for r in (p.get("rs") or []) + (p.get("po") or []):
+            tid = int(r[TID] or 0)
+            if tid and (tid, r[SEASON]) in db.team_names:
+                tn[f"{tid}|{r[SEASON]}"] = [tslug.get(tid), db.team_names[(tid, r[SEASON])][0]]
+        pct_by = {}
+        for s, r in season_rows(p).items():
+            pg = per_game(r)
+            pct_by[s] = {k: pct(s, k, pg.get(k)) for k in PCT_STATS + ["TOV"]}
+        aw = [[season_of(a[0]), a[1], a[2], a[3]] for a in p.get("awards") or [] if not SKIP_AWARD.search(a[1] or "")]
+        data = {"kind": "player", "id": pid, "name": p["name"], "slug": slug, "from": p.get("from"), "to": p.get("to"),
+                "active": p.get("active"), "info": p.get("info") or {}, "rs": out_rows["rs"], "po": out_rows["po"], "aw": aw,
+                "tn": tn, "pct": pct_by, "lg": {s: lg_avg.get(s, {}) for s in seasons}, "rank": ranks.get(pid, {}),
+                "career": career.get(pid, {})}
+        info = p.get("info") or {}
+        bits = [b for b in [info.get("pos"), info.get("height"), f"{info.get('weight')} lb" if info.get("weight") else None,
+                            f"{p.get('from')}-{p.get('to')}"] if b]
+        trs = []
+        for r in season_rows(p).values():
+            pg = per_game(r)
+            trs.append([esc(r[SEASON]), esc(r[ABBR]), fmt(r[GP]), fmt(pg.get("MIN")), fmt(pg.get("PTS")), fmt(pg.get("REB")),
+                        fmt(pg.get("AST")), fmt(pg.get("FG%")), fmt(pg.get("3P%")), fmt(pg.get("FT%"))])
+        c = career.get(pid, {})
+        gp = c.get("GP") or 0
+        desc = (f"{p['name']} career stats: {div(c.get('PTS'), gp)} points, {div(c.get('REB'), gp)} rebounds and "
+                f"{div(c.get('AST'), gp)} assists per game over {gp} games ({p.get('from')}-{p.get('to')}).") if gp else \
+            f"{p['name']} stats."
+        body = (f"<h1>{esc(p['name'])}</h1><p>{esc(' | '.join(str(b) for b in bits))}</p><p>{esc(desc)}</p>"
+                + table_html(["Season", "Team", "GP", "MIN", "PTS", "REB", "AST", "FG%", "3P%", "FT%"], trs))
+        pages.write(f"players/{slug}", f"{p['name']} Stats", desc, body, data)
+
+    # ---- team-seasons and franchises
+    roster_of = {}
+    for pid, p in db.players.items():
+        for kind in ("rs",):
+            for r in p.get(kind) or []:
+                if r[ABBR] == "TOT" or not r[TID]:
+                    continue
+                roster_of.setdefault((int(r[TID]), r[SEASON]), []).append((pid, r))
+    po_res, champs = {}, {}
+    for s in db.season_list:
+        res, champ = playoff_results(db.seasons[s])
+        po_res[s], champs[s] = res, champ
+
+    standings = {}
+    for s in db.season_list:
+        sd = db.seasons[s]
+        st_rows = []
+        conf = {}
+        for r in sd.get("standings") or []:
+            try:
+                conf[int(r[0])] = (r[3], r[4], r[5], r[6])
+            except (TypeError, ValueError):
+                pass
+        for (tid, ss), t in tots.items():
+            if ss != s:
+                continue
+            name, abbr = db.team_names[(tid, s)]
+            c = conf.get(tid, ("", "", None, None))
+            st_rows.append([tid, name, tslug.get(tid), abbr, c[0] or "", c[1] or "", t["w"], t["l"],
+                            round(t["w"] / max(1, t["w"] + t["l"]), 3), None, c[2]])
+        groups = {}
+        for r in st_rows:
+            groups.setdefault(r[4], []).append(r)
+        for g in groups.values():
+            g.sort(key=lambda r: (-r[8], -r[6]))
+            lw, ll = g[0][6], g[0][7]
+            for r in g:
+                r[9] = ((lw - r[6]) + (r[7] - ll)) / 2
+        standings[s] = sorted(st_rows, key=lambda r: (r[4], -r[8], -r[6]))
+
+    def team_stat_line(t, side="tm"):
+        v, g = t[side], max(1, t["g"])
+        has = t["has"]
+        pg = lambda i: round(v[i] / g, 1) if has[i] else None  # noqa: E731
+        pc = lambda a, b: round(100 * v[a] / v[b], 1) if has[a] and has[b] and v[b] else None  # noqa: E731
+        p_ = poss(t, side)
+        return {"PTS": pg(L_PTS), "REB": pg(L_REB), "OREB": pg(L_OREB), "DREB": pg(L_DREB), "AST": pg(L_AST),
+                "STL": pg(L_STL), "BLK": pg(L_BLK), "TOV": pg(L_TOV), "PF": pg(L_PF), "FGM": pg(L_FGM), "FGA": pg(L_FGA),
+                "FG%": pc(L_FGM, L_FGA), "3PM": pg(L_FG3M), "3PA": pg(L_FG3A), "3P%": pc(L_FG3M, L_FG3A), "FTM": pg(L_FTM),
+                "FTA": pg(L_FTA), "FT%": pc(L_FTM, L_FTA),
+                "PACE": round(p_ / g, 1) if p_ else None, "ORTG": round(100 * v[L_PTS] / p_, 1) if p_ else None}
+
+    team_lines = {}
+    for (tid, s), t in tots.items():
+        me, op = team_stat_line(t), team_stat_line(t, "op")
+        if me.get("ORTG") and op.get("ORTG"):
+            me["DRTG"], me["NET"] = op["ORTG"], round(me["ORTG"] - op["ORTG"], 1)
+        team_lines[(tid, s)] = (me, op)
+    LOWER = {"TOV", "PF", "DRTG"}
+    for s in db.season_list:
+        keys = [k for k in team_lines if k[1] == s]
+        stats = set().union(*[team_lines[k][0].keys() for k in keys]) if keys else set()
+        for stat in stats:
+            vals = sorted([team_lines[k][0].get(stat) for k in keys if team_lines[k][0].get(stat) is not None],
+                          reverse=stat not in LOWER)
+            for k in keys:
+                v = team_lines[k][0].get(stat)
+                if v is not None:
+                    team_lines[k][0].setdefault("_rank", {})[stat] = vals.index(v) + 1
+
+    for tid, fr in db.franchises.items():
+        fslug = fr["slug"]
+        rows_fr = []
+        for i, s in enumerate(fr["seasons"]):
+            t = tots[(tid, s)]
+            name, abbr = db.team_names[(tid, s)]
+            me, op = team_lines[(tid, s)]
+            seed = next((r[10] for r in standings[s] if r[0] == tid), None)
+            rows_fr.append([s, name, abbr, t["w"], t["l"], po_res[s].get(tid) or ("Missed playoffs" if db.seasons[s].get("po") else ""),
+                            me.get("PTS"), op.get("PTS"), me.get("NET"), seed, 1 if champs[s] == tid else 0])
+            # one team-season
+            ros = []
+            for pid, r in sorted(roster_of.get((tid, s), []), key=lambda x: -((x[1][PTS] or 0))):
+                ros.append([pid, db.players[pid]["name"], db.pslug(pid), r[AGE], r[GP], r[GS], r[MIN], r[FGM], r[FGA], r[FG3M],
+                            r[FG3A], r[FTM], r[FTA], r[OREB], r[DREB], r[REB], r[AST], r[STL], r[BLK], r[TOV], r[PF], r[PTS],
+                            advanced(r, t)])
+            games = []
+            for kind, rows in (("R", db.seasons[s]["rs"]), ("P", db.seasons[s].get("po") or [])):
+                by_game = {}
+                for r in rows:
+                    by_game.setdefault(r[L_GID], []).append(r)
+                for r in rows:
+                    if int(r[L_TID]) != tid:
+                        continue
+                    opp = next((o for o in by_game[r[L_GID]] if o[L_TID] != r[L_TID]), None)
+                    otid = int(opp[L_TID]) if opp else None
+                    games.append([r[L_DATE], r[L_GID], otid, tslug.get(otid), opp[L_ABBR] if opp else "", 0 if "@" in (r[L_MATCH] or "") else 1,
+                                  r[L_WL], r[L_PTS], opp[L_PTS] if opp else None, kind])
+            st_row = next((r for r in standings[s] if r[0] == tid), None)
+            data = {"kind": "team-season", "tid": tid, "slug": fslug, "season": s, "name": name, "abbr": abbr,
+                    "w": t["w"], "l": t["l"], "conf": st_row[4] if st_row else "", "div": st_row[5] if st_row else "",
+                    "seed": st_row[10] if st_row else None, "gb": st_row[9] if st_row else None,
+                    "po": po_res[s].get(tid), "champ": champs[s] == tid, "roster": ros, "games": games,
+                    "tm": {k: v for k, v in me.items() if k != "_rank"}, "rank": me.get("_rank", {}), "op": op,
+                    "n": len([k for k in team_lines if k[1] == s]), "lg": lg_avg.get(s, {}),
+                    "prev": fr["seasons"][i - 1] if i > 0 else None, "next": fr["seasons"][i + 1] if i + 1 < len(fr["seasons"]) else None,
+                    "franchise": fr["name"]}
+            trs = [[f'<a href="/players/{esc(x[2])}">{esc(x[1])}</a>', fmt(x[4]), fmt(div(x[21], x[4])), fmt(div(x[15], x[4])),
+                    fmt(div(x[16], x[4]))] for x in ros]
+            desc = f"{s} {name} roster, schedule and stats: {t['w']}-{t['l']}" + (f", {po_res[s][tid]}" if po_res[s].get(tid) else "") + "."
+            body = (f"<h1>{esc(s)} {esc(name)}</h1><p>{esc(desc)}</p>"
+                    + table_html(["Player", "GP", "PTS", "REB", "AST"], trs))
+            pages.write(f"teams/{fslug}/{s}", f"{s} {name} Roster and Stats", desc, body, data)
+        # the franchise
+        tot_w = sum(r[3] for r in rows_fr)
+        tot_l = sum(r[4] for r in rows_fr)
+        leaders = {}
+        fr_career = {}
+        for (t2, s), lst in roster_of.items():
+            if t2 != tid:
+                continue
+            for pid, r in lst:
+                c = fr_career.setdefault(pid, {"PTS": 0, "REB": 0, "AST": 0, "GP": 0, "STL": 0, "BLK": 0, "3PM": 0})
+                for k, i in (("PTS", PTS), ("REB", REB), ("AST", AST), ("GP", GP), ("STL", STL), ("BLK", BLK), ("3PM", FG3M)):
+                    c[k] += r[i] or 0
+        for k in ("PTS", "REB", "AST", "GP", "STL", "BLK", "3PM"):
+            leaders[k] = [[pid, db.players[pid]["name"], db.pslug(pid), v[k]]
+                          for pid, v in sorted(fr_career.items(), key=lambda kv: -kv[1][k])[:10] if v[k]]
+        data = {"kind": "team", "tid": tid, "slug": fslug, "name": fr["name"], "abbr": fr["abbr"], "seasons": rows_fr,
+                "w": tot_w, "l": tot_l, "titles": sum(r[10] for r in rows_fr), "leaders": leaders}
+        desc = (f"{fr['name']} history: every season since {fr['seasons'][0]}, {tot_w}-{tot_l} all-time, "
+                f"{data['titles']} championship{'s' if data['titles'] != 1 else ''}.")
+        trs = [[f'<a href="/teams/{esc(fslug)}/{esc(r[0])}">{esc(r[0])}</a>', esc(r[1]), f"{r[3]}-{r[4]}", esc(r[5])] for r in rows_fr]
+        body = f"<h1>{esc(fr['name'])}</h1><p>{esc(desc)}</p>" + table_html(["Season", "Team", "W-L", "Playoffs"], trs)
+        pages.write(f"teams/{fslug}", f"{fr['name']} Seasons and History", desc, body, data)
+
+    # ---- seasons
+    LEAD = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "FG%", "3P%", "FT%", "TS%", "MIN"]
+    for i, s in enumerate(db.season_list):
+        tg = max_g[s]
+        leaders = {}
+        for k in LEAD:
+            cand = []
+            for pid, pg, r in pool[s]:
+                v = pg.get(k)
+                if v is None:
+                    continue
+                if k == "FG%" and (r[FGM] or 0) < 300 * tg / 82:
+                    continue
+                if k == "3P%" and (r[FG3M] or 0) < 82 * tg / 82:
+                    continue
+                if k == "FT%" and (r[FTM] or 0) < 125 * tg / 82:
+                    continue
+                cand.append([pid, db.players[pid]["name"], db.pslug(pid), r[ABBR], v])
+            leaders[k] = sorted(cand, key=lambda x: -x[4])[:10]
+        aw = []
+        for desc, num, pid, team in sorted(awards.get(s, []), key=lambda a: (a[0], str(a[1] or ""))):
+            if desc in MAJOR_AWARDS or desc in TEAM_AWARDS or desc in ("NBA All-Star", "NBA Champion"):
+                aw.append([desc, num, pid, db.players[pid]["name"], db.pslug(pid), team])
+        teams = []
+        for (tid, ss), (me, op) in team_lines.items():
+            if ss == s:
+                name, abbr = db.team_names[(tid, s)]
+                t = tots[(tid, s)]
+                teams.append([tid, name, tslug.get(tid), abbr, t["w"], t["l"], {k: v for k, v in me.items() if k != "_rank"}, op])
+        ch = champs[s]
+        data = {"kind": "season", "season": s, "standings": standings[s], "teams": sorted(teams, key=lambda x: x[1]),
+                "leaders": leaders, "awards": aw, "lg": lg_avg.get(s, {}), "dist": dist.get(s, {}),
+                "champ": [ch, db.team_names[(ch, s)][0], tslug.get(ch)] if ch and (ch, s) in db.team_names else None,
+                "po": {str(k): v for k, v in po_res[s].items()},
+                "prev": db.season_list[i - 1] if i > 0 else None, "next": db.season_list[i + 1] if i + 1 < len(db.season_list) else None}
+        mvp = next((a for a in aw if a[0] == "NBA Most Valuable Player"), None)
+        desc = (f"{s} NBA season: standings, team stats, league leaders and awards"
+                + (f". Champion: {data['champ'][1]}" if data["champ"] else "") + (f". MVP: {mvp[3]}" if mvp else "") + ".")
+        trs = [[f'<a href="/teams/{esc(r[2])}/{esc(s)}">{esc(r[1])}</a>', f"{r[6]}-{r[7]}", esc(r[4])] for r in standings[s]]
+        body = f"<h1>{esc(s)} NBA Season</h1><p>{esc(desc)}</p>" + table_html(["Team", "W-L", "Conference"], trs)
+        pages.write(f"seasons/{s}", f"{s} NBA Season Standings, Leaders and Awards", desc, body, data)
+
+    # ---- drafts
+    by_year = {}
+    for r in db.meta.get("draft") or []:
+        by_year.setdefault(str(r[0]), []).append(r)
+    years = sorted(by_year)
+    for i, y in enumerate(years):
+        picks = []
+        for r in sorted(by_year[y], key=lambda r: (r[3] or 0)):
+            pid = int(r[4] or 0)
+            pc = career.get(pid, {})
+            gp = pc.get("GP") or 0
+            picks.append([r[1], r[2], r[3], pid, r[5], db.pslug(pid) if pid in db.players else None, r[6],
+                          f"{r[7] or ''} {r[8] or ''}".strip(), tslug.get(int(r[6] or 0)), r[10] or "",
+                          gp, div(pc.get("PTS"), gp), div(pc.get("REB"), gp), div(pc.get("AST"), gp)])
+        data = {"kind": "draft", "year": y, "picks": picks, "prev": years[i - 1] if i > 0 else None,
+                "next": years[i + 1] if i + 1 < len(years) else None, "years": years}
+        desc = f"The {y} NBA Draft: every pick" + (f", led by {picks[0][4]}" if picks else "") + ", and how their careers went."
+        trs = [[fmt(p[2]), (f'<a href="/players/{esc(p[5])}">{esc(p[4])}</a>' if p[5] else esc(p[4])), esc(p[7]), esc(p[9])] for p in picks]
+        body = f"<h1>{esc(y)} NBA Draft</h1><p>{esc(desc)}</p>" + table_html(["Pick", "Player", "Team", "From"], trs)
+        pages.write(f"draft/{y}", f"{y} NBA Draft", desc, body, data)
+
+    # ---- all-time leaders
+    lead = {"career": {}, "career_pg": {}, "season": {}, "active": {}}
+    for k in CAREER_STATS:
+        lead["career"][k] = [[pid, db.players[pid]["name"], db.pslug(pid), career[pid][k], db.players[pid].get("from"),
+                              db.players[pid].get("to")] for pid in sorted(career, key=lambda x: -career[x][k])[:100] if career[pid][k]]
+        lead["active"][k] = [[pid, db.players[pid]["name"], db.pslug(pid), career[pid][k]]
+                             for pid in sorted([x for x in career if db.players[x].get("active")], key=lambda x: -career[x][k])[:25]
+                             if career[pid][k]]
+    for k in ("PTS", "REB", "AST", "STL", "BLK", "3PM"):
+        cand = [(pid, career[pid][k] / career[pid]["GP"]) for pid in career if career[pid]["GP"] >= 400]
+        lead["career_pg"][k] = [[pid, db.players[pid]["name"], db.pslug(pid), round(v, 1)] for pid, v in sorted(cand, key=lambda x: -x[1])[:100]]
+    for k in LEAD:
+        cand = []
+        for s in db.season_list:
+            for pid, pg, r in pool[s]:
+                if pg.get(k) is not None and (k not in ("FG%", "3P%", "FT%", "TS%") or (r[FGA] or 0) >= 400):
+                    if k == "3P%" and (r[FG3M] or 0) < 82:
+                        continue
+                    if k == "FT%" and (r[FTM] or 0) < 125:
+                        continue
+                    cand.append([pid, db.players[pid]["name"], db.pslug(pid), s, pg[k], r[ABBR]])
+        lead["season"][k] = sorted(cand, key=lambda x: -x[4])[:100]
+    lead["kind"] = "leaders"
+    trs = [[str(i + 1), f'<a href="/players/{esc(r[2])}">{esc(r[1])}</a>', fmt(r[3])] for i, r in enumerate(lead["career"]["PTS"][:50])]
+    pages.write("leaders", "NBA All-Time Leaders", "The NBA's all-time leaders: career totals, career averages and the "
+                "best single seasons in points, rebounds, assists, steals, blocks and threes.",
+                "<h1>NBA All-Time Leaders</h1>" + table_html(["#", "Player", "Points"], trs), lead)
+
+    # ---- the list of pages for search engines
+    with open(os.path.join(site, "db", "sitemap.txt"), "w", encoding="utf-8") as f:
+        for root, _dirs, files in os.walk(site):
+            rel = os.path.relpath(root, site)
+            if rel.split(os.sep)[0] not in ("players", "teams", "seasons", "draft") and not (rel == "." and "leaders.html" in files):
+                continue
+            for fn in files:
+                if fn.endswith(".html") and (rel != "." or fn == "leaders.html"):
+                    path = (fn if rel == "." else f"{rel}/{fn}")[:-5]
+                    f.write(f"https://www.bradley-analytics.com/{path.replace(os.sep, '/')}\n")
+    print(f"{pages.count} Database pages written in {time.time() - t0:.0f}s "
+          f"({len(db.players)} players, {len(db.franchises)} teams, {len(db.season_list)} seasons).")
+
+
+if __name__ == "__main__":
+    build(sys.argv[1] if len(sys.argv) > 1 else "dbdata", sys.argv[2] if len(sys.argv) > 2 else "_site")

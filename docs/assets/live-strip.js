@@ -285,18 +285,14 @@
           var idx = { mode: "season", label: "", season: seasonText, days: found.map(function (x) { return x.day; }), dayGames: {},
                       seasonStart: String(season.startDate || "").slice(0, 10), seasonYear: season.year };
           found.forEach(function (x) { idx.dayGames[x.day] = x.games; });
-          // Past midnight, last night's games stay the day shown while any is still going, and for 6 hours after the
-          // last one ended (about 2.5 hours after its tip-off) -- unless one of today's games has already started.
-          // So overnight the page keeps last night's games, and by morning it shows today's.
+          // Past midnight, last night's games stay the day shown only while one of them is still being played. Once
+          // they've all ended, the day shown is the new day: TODAY'S GAMES are the games that tip off today, never
+          // last night's (those stay in ALL GAMES under their own day).
           var yday = addDays(today, -1), held = idx.dayGames[yday] || [];
-          if (held.length && !todays.some(started)) {
-            var lastTip = Math.max.apply(null, held.map(function (g) { return Date.parse(g.when) || 0; }));
-            var until = lastTip + (2.5 + 6) * 3600000;
-            if (held.some(function (g) { return g.live; }) || Date.now() < until) {
-              idx.holdUntil = until;
-              applyDay(idx, yday);
-              return stamp(idx);
-            }
+          if (held.length && !todays.some(started) && held.some(function (g) { return g.live; })) {
+            idx.holdUntil = Date.now() + 5 * 60000;           // (checked again in a few minutes)
+            applyDay(idx, yday);
+            return stamp(idx);
           }
           applyDay(idx, found[0].day);
           return stamp(idx);
@@ -1201,8 +1197,11 @@
         }
         var k = card.offsetWidth ? card.getBoundingClientRect().width / card.offsetWidth : 1, w = q.width / k, h = q.height / k;
         cl.setAttribute("xmlns", "http://www.w3.org/2000/svg"); cl.setAttribute("width", w); cl.setAttribute("height", h);
-        if (fontCss && cl.querySelector("text")) {                  // (the score font, so its numbers look the same)
-          var fs = document.createElementNS("http://www.w3.org/2000/svg", "style"); fs.textContent = fontCss; cl.insertBefore(fs, cl.firstChild);
+        if (cl.querySelector("text")) {                              // (the score font, so its numbers look the same)
+          var fs = document.createElementNS("http://www.w3.org/2000/svg", "style");
+          // (smoothed the way the page smooths text: otherwise a chart's numbers come out bolder in the picture)
+          fs.textContent = (fontCss || "") + " text { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }";
+          cl.insertBefore(fs, cl.firstChild);
         }
         var im = document.createElement("img");
         im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(cl));

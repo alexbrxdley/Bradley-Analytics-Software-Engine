@@ -1149,7 +1149,7 @@ TEMPLATES = {
 # =============================================================================
 import hashlib
 
-_AUDIENCES = ["The Player", "The Team", "The League"]
+_AUDIENCES = ["The Team", "The Player", "The League"]
 
 
 def _sig(*parts) -> str:

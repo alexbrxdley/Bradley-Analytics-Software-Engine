@@ -19,6 +19,25 @@ import streamlit as st
 _IN_BROWSER = sys.platform == "emscripten"
 
 
+def _seed_logos(app_root):
+    """The team logos prepared when the site was published (dashboard/build.py): the logo grids use them at once."""
+    path = os.path.join(app_root, "dashboard", "logo_uris.json")
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path) as f:
+            uris = json.load(f)
+        if not uris:
+            return
+        import team_grid
+        until = time.time() + 7 * 86400
+        for name, uri in uris.items():
+            team_grid._logo_cache[name] = (until, uri)
+            team_grid._SOURCES[name] = {"source": "site build", "kind": "png", "bytes": 0, "fallback": False}
+    except Exception:  # noqa: BLE001
+        pass
+
+
 class Session:
     def __init__(self, app_root, origin=""):
         self.app_root = os.path.abspath(app_root)
@@ -31,6 +50,7 @@ class Session:
         if _IN_BROWSER:
             import ba_browser
             ba_browser.install(origin, self.app_root)
+        _seed_logos(self.app_root)
         with open(self.script, encoding="utf-8") as f:
             self.code = compile(f.read(), self.script, "exec")
         self.first = True
@@ -49,13 +69,16 @@ class Session:
         rt.sink = sink
         if self.first or request.get("query") is not None:
             if self.first:
-                rt.query._d = {k: v for k, v in (request.get("query") or {}).items()}
+                object.__setattr__(rt.query, "_d", {k: v for k, v in (request.get("query") or {}).items()})
                 # a link to a section (the website's "?dash=Your+Team" -> the dashboard's ?open=...): app.py's own
                 # navigation, applied before its sidebar is drawn
                 if rt.query._d.get("open"):
                     rt.state._d["pending_nav_target"] = str(rt.query._d.pop("open"))
             self.first = False
         rt.context = request.get("context") or rt.context
+        if isinstance(request.get("nav"), dict):
+            # the website's Database page (Back / Forward) or a Database link on the page: app.py goes there
+            rt.state._d["_db_nav"] = request["nav"]
         if request.get("first"):
             rt.sent = set()                     # a freshly opened page has none of the pictures yet
         changes, clicked = request.get("changes") or {}, request.get("clicked")

@@ -23,7 +23,7 @@
 <title>Bradley Analytics Software Engine</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=10">
+<link rel="stylesheet" href="site.css?v=11">
 {% include head-extra.html %}
 <script>document.documentElement.classList.add('bq-js-ready');</script>
 <style>
@@ -103,6 +103,18 @@
   .ba-home-book .pf-book-stage, .ba-home-book .pf-book-meta { width: min(100%, 520px, calc(72vh * .8)); }
   .ba-home-book .pf-book-stage { box-shadow: 0 18px 50px rgba(0, 0, 0, .55); }
   .ba-reel video { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; border-radius: 13px; background: #0b0b0b; object-fit: cover; }
+  /* the two reels, side by side under Instagram (the same height; each at its own shape) */
+  .ba-reels { display: flex; justify-content: center; align-items: flex-end; gap: 16px; padding: 4px 24px 40px;
+    --rh: min(600px, calc((100vw - 64px) / 1.3125)); }
+  .ba-reels .ba-reel-frame { margin: 0; max-width: none; height: var(--rh); position: relative; }
+  .ba-reels .ba-reel-frame.r916 { aspect-ratio: 9 / 16; }
+  .ba-reels .ba-reel-frame.r34 { aspect-ratio: 3 / 4; }
+  .ba-reels video { display: block; width: 100%; height: 100%; border-radius: 13px; background: #0b0b0b; object-fit: cover; }
+  .ba-reel-snd { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; padding: 7px 11px;
+    border-radius: 999px; border: 1px solid rgba(212,175,55,.6); background: rgba(8,8,8,.72); color: #F5D370;
+    font: 700 12px Arial, Helvetica, sans-serif; letter-spacing: .04em; cursor: pointer; }
+  .ba-reel-snd[hidden] { display: none; }
+  @media (max-width: 640px) { .ba-reels { gap: 10px; padding: 4px 14px 32px; --rh: calc((100vw - 38px) / 1.3125); } .ba-reel-snd { font-size: 10px; padding: 5px 8px; right: 6px; bottom: 6px; } }
   .ba-dash-crop {
     position: relative;
     overflow: hidden;
@@ -452,6 +464,36 @@
     <div class="ba-insta" data-feed="{{ site.behold_feed_id }}" data-count="9"></div>
   </section>
 
+  <!-- The two reels, side by side: they play by themselves while on screen (the Kyrie one with its sound, once the
+       browser allows sound -- browsers only let a page play sound after a tap or click on it) -->
+  <section class="ba-reels bq-scroll-fade" aria-label="Bradley Analytics reels">
+    <div class="ba-reel-frame r916"><video src="assets/kyrie-mavs-reel.mp4" poster="assets/kyrie-mavs-reel.jpg" data-sound playsinline loop preload="metadata"></video>
+      <button type="button" class="ba-reel-snd" hidden>&#128263; Tap for sound</button></div>
+    <div class="ba-reel-frame r34"><video src="assets/bradley-analytics-reel.mp4" poster="assets/bradley-analytics-reel.jpg" muted playsinline loop preload="metadata"></video></div>
+  </section>
+  <script>
+    (function () {
+      var vids = document.querySelectorAll(".ba-reels video");
+      function start(v) {
+        var btn = v.parentNode.querySelector(".ba-reel-snd");
+        if (!v.hasAttribute("data-sound")) { v.muted = true; v.play().catch(function () {}); return; }
+        v.muted = false;
+        v.play().then(function () { if (btn) btn.hidden = true; }).catch(function () {
+          // no sound allowed yet: it plays silently, with a button to turn the sound on
+          v.muted = true; v.play().catch(function () {}); if (btn) btn.hidden = false;
+        });
+      }
+      vids.forEach(function (v) {
+        var btn = v.parentNode.querySelector(".ba-reel-snd");
+        if (btn) btn.addEventListener("click", function () { v.muted = false; v.play().catch(function () {}); btn.hidden = true; });
+        if (!("IntersectionObserver" in window)) { start(v); return; }
+        new IntersectionObserver(function (es) {
+          es.forEach(function (e) { if (e.intersectionRatio >= 0.5) start(v); else v.pause(); });
+        }, { threshold: [0, 0.5] }).observe(v);
+      });
+    })();
+  </script>
+
   <h2 class="section-heading bq-scroll-fade">Six engines,<br class="bq-mobile-break"> <span class="bq-gold-anim">one dashboard</span></h2>
 
   <div class="feature-grid">
@@ -504,7 +546,7 @@
       });
     })();
   </script>
-  <script src="assets/live-strip.js?v=36"></script>
+  <script src="assets/live-strip.js?v=37"></script>
   <script src="assets/live-boards.js?v=2"></script>
   <script src="assets/instagram.js?v=4" defer></script>
   <script src="assets/market-backdrop.js"></script>

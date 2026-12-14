@@ -446,4 +446,4 @@
 .gm-namealt { margin: 10px 0 0; font-size: 13px; color: #a9a39a; text-align: center; }
 .gm-namealt a { color: #F5D370; }
 .gm-board a.gm-who { color: #F5D370; text-decoration: none; font-weight: 700; }
-.gm-board a.gm-who:hover { text-decoration: underline; }
+.gm-board a.gm-who:hover { text-decoration: none; }

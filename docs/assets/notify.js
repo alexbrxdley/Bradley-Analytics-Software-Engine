@@ -236,7 +236,7 @@
       }).join("") + "</div>" +
       '<div class="nt-h">Teams</div><div class="nt-teams">' +
       TEAMS.map(function (t) { return '<button type="button" class="nt-team" data-team="' + t + '" aria-pressed="' + (p.teams.indexOf(t) >= 0) + '"><img alt="" loading="lazy" src="' + logo(t) + '">' + t + "</button>"; }).join("") + "</div>" +
-      '<div class="nt-h">Players</div><form class="nt-players"><input type="text" placeholder="e.g. Luka Doncic" autocomplete="off" aria-label="Player name"><button type="submit" class="nt-btn ghost">Add</button></form>' +
+      '<div class="nt-h">Players</div><form class="nt-players"><input type="text" placeholder="Player name" autocomplete="off" aria-label="Player name"><button type="submit" class="nt-btn ghost">Add</button></form>' +
       '<div class="nt-chips"></div><div class="nt-hint">Pick any mix of teams and players. Teams: everything about their games, plus their injuries and moves. Players: their big nights, injuries and moves. Nothing picked: every game (injury alerts need a pick).</div>' +
       '<div class="nt-row">' +
       (p.on ? '<button type="button" class="nt-btn nt-save">Save</button><button type="button" class="nt-btn ghost nt-test">Send a test</button><button type="button" class="nt-btn ghost nt-off">Turn off</button>'

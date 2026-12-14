@@ -271,7 +271,7 @@
     return new Promise(function (resolve) {
       var shade = document.createElement("div");
       shade.className = "gm-shade";
-      shade.innerHTML = '<form class="gm-namebox"><h3>Your name for the leaderboard</h3><input maxlength="24" required placeholder="e.g. Alex B." autocomplete="nickname"><div class="gm-row"><button type="submit" class="gm-btn">Save</button></div>' +
+      shade.innerHTML = '<form class="gm-namebox"><h3>Your name for the leaderboard</h3><input maxlength="24" required placeholder="Your name" autocomplete="nickname"><div class="gm-row"><button type="submit" class="gm-btn">Save</button></div>' +
         (window.BAAccount && window.BAAccount.configured ? '<p class="gm-namealt"><a href="account.html">Sign in</a> to play as your @username and keep your scores on your profile</p>' : "") + "</form>";
       document.body.appendChild(shade);
       var f = shade.querySelector("form"), inp = f.querySelector("input"); inp.focus();

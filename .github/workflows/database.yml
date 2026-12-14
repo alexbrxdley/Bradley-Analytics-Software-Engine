@@ -1,0 +1,52 @@
+# Saves the NBA's all-time stats for the Database pages (players, teams, seasons, the draft) on the repo's "database"
+# branch (scripts/fetch_database.py). Every night it refreshes this season; the first time, run it by hand
+# (Actions > Database > Run workflow) and again until its log ends with "Database complete." (each run works up to 5
+# hours). "Publish site" then turns it into the pages.
+# Uses the NBA_PROXY_URL repository secret (the same proxies as the dashboard).
+name: Database
+
+on:
+  schedule:
+    - cron: "23 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: database
+  cancel-in-progress: false
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - name: The database branch (made the first time)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin database >/dev/null; then
+            git fetch --depth 1 origin database
+            git worktree add dbdata FETCH_HEAD
+            cd dbdata && git checkout -B database
+          else
+            git worktree add --detach dbdata
+            cd dbdata && git checkout --orphan database && git rm -rf --quiet . && git clean -fdq
+            printf '# Database\nThe NBA stats behind the website'"'"'s Database pages (made by scripts/fetch_database.py on main).\n' > README.md
+          fi
+      - name: Fetch
+        env:
+          NBA_PROXY_URL: ${{ secrets.NBA_PROXY_URL }}
+        run: |
+          MIN=300
+          if [ "${{ github.event_name }}" = "schedule" ]; then MIN=60; fi
+          python3 scripts/fetch_database.py dbdata --minutes $MIN
+      - name: Save
+        working-directory: dbdata
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git commit -q -m "Database: updated"
+          git push -q origin database

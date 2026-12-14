@@ -16,7 +16,7 @@ import html
 import json
 import time
 
-LEVELS = ["High school", "College", "AAU / Club", "Middle school", "Rec / Adult", "Pro", "Other"]
+LEVELS = ["High School", "College / University", "AAU", "Little League", "Middle School", "Rec / Adult", "Pro", "Other"]
 NOUN = {"player": "Player Profile", "team": "Team", "league": "League"}
 FIELDS = "id,name,short_name,level,season,logo_url,color_primary,color_secondary,kind,player_code,coach_code"
 
@@ -107,12 +107,13 @@ def _season_now():
 
 # ----------------------------------------------------------------------------------------------------- the page
 def _badge(t):
-    c1, c2 = t.get("color_primary") or "#D4AF37", t.get("color_secondary") or "#111111"
-    short = html.escape((t.get("short_name") or t.get("name") or "?")[:4].upper())
-    logo = (f'<img src="{html.escape(t["logo_url"])}" alt="" style="width:100%;height:100%;object-fit:contain">'
-            if t.get("logo_url") else f'<span style="color:{c2};font-weight:700;font-size:.8rem">{short}</span>')
-    return (f'<span style="display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;'
-            f'border-radius:50%;background:{c1};border:2px solid {c2};overflow:hidden;flex:0 0 42px">{logo}</span>')
+    """The logo itself (no circle around it); without a logo, the abbreviation in the team's colors."""
+    if t.get("logo_url"):
+        return (f'<img src="{html.escape(t["logo_url"])}" alt="" '
+                f'style="width:46px;height:46px;object-fit:contain;flex:0 0 46px">')
+    c1 = t.get("color_primary") or "#FFFFFF"
+    short = html.escape((t.get("short_name") or t.get("name") or "?")[:6].upper())
+    return f'<span style="color:{c1};font-weight:700;font-size:1.05rem;letter-spacing:.04em;flex:0 0 auto">{short}</span>'
 
 
 def _card(st, t, kind):
@@ -177,14 +178,14 @@ def _refresh(st, kind, select=None):
 def _create_form(st, h, kind, noun):
     p = f"yt_new_{kind}"
     name = st.text_input(f"{noun} name:", key=f"{p}_name", max_chars=60,
-                         placeholder={"player": "e.g. Jordan Smith", "team": "e.g. Lincoln High Varsity", "league": "e.g. Metro Summer League"}[kind])
+                         placeholder={"player": "ex. Player Name", "team": "ex. High School Varsity Team", "league": "ex. Summer League"}[kind])
     c1, c2 = st.columns(2)
-    short = c1.text_input("Short name (up to 6 letters):", key=f"{p}_short", max_chars=6)
+    short = c1.text_input("Abbreviation:", key=f"{p}_short", max_chars=6)
     season = c2.text_input("Season:", value=_season_now(), key=f"{p}_season", max_chars=20)
     level = st.selectbox("Level:", LEVELS, key=f"{p}_level") if kind != "player" else "Other"
     c3, c4 = st.columns(2)
-    col1 = c3.color_picker("Main color:", "#7A1F2B", key=f"{p}_c1")
-    col2 = c4.color_picker("Second color:", "#F2C94C", key=f"{p}_c2")
+    col1 = c3.color_picker("Main color:", "#FFFFFF", key=f"{p}_c1")
+    col2 = c4.color_picker("Second color:", "#FFFFFF", key=f"{p}_c2")
     logo = st.file_uploader("Logo or picture (optional):", type=["png", "jpg", "jpeg", "webp", "svg"], key=f"{p}_logo")
     if st.button(f"Create {noun}", key=f"{p}_go", type="primary"):
         if len((name or "").strip()) < 2:

@@ -50,7 +50,13 @@
   font: 700 15px Arial, Helvetica, sans-serif; cursor: pointer; text-align: center; text-decoration: none; }
 .acct-btn:disabled { opacity: .6; cursor: default; }
 .acct-ghost { background: none; border: 1px solid rgba(212,175,55,.5); color: #F5D370; }
-.acct-link { background: none; border: 0; color: #a9a39a; font: 13px Arial, Helvetica, sans-serif; cursor: pointer; text-decoration: underline; justify-self: center; }
+.acct-link { position: relative; background: none; border: 0; padding: 0; color: #a9a39a; font: 13px Arial, Helvetica, sans-serif; cursor: pointer; text-decoration: none; justify-self: center; }
+.acct-link::after { content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 2px; background: var(--gold-gradient); transform: scaleX(0); transform-origin: left; transition: transform .3s ease; }
+.acct-link:hover::after { transform: scaleX(1); }
+/* buttons and team rows are links too, but they don't get an underline */
+.page-content .acct-wrap a:is(.acct-btn, .acct-tm, .acct-google)::after { display: none; }
+/* one underline only: no browser underline on top of the gold bar */
+.page-content .acct-wrap a, .page-content .acct-wrap a:hover { text-decoration: none; }
 .acct-msg { margin: 0; min-height: 1.2em; font-size: 13px; color: #a9a39a; }
 .acct-msg.bad { color: #ff7a6b; }
 .acct-head { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; }
@@ -112,7 +118,7 @@
 .acct-avbtn i { position: absolute; left: 0; right: 0; bottom: 0; font: 600 10px/1.8 Arial, sans-serif; font-style: normal; color: #fff; background: rgba(0,0,0,.6); opacity: 0; transition: opacity .15s; }
 .acct-avbtn:hover i, .acct-avbtn:focus-visible i { opacity: 1; }
 .acct-mini { font-size: 13px; color: #F5D370; text-decoration: none; font-weight: 600; letter-spacing: 0; text-transform: none; margin-left: auto; }
-.acct-mini:hover { text-decoration: underline; }
+.acct-mini:hover { text-decoration: none; }
 .acct-head .acct-mini { display: inline-block; margin-top: 4px; }
 .acct-pic { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: -6px 0 16px; }
 .acct-pic[hidden] { display: none; }

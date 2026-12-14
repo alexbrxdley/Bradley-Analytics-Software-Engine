@@ -61,6 +61,11 @@ export default {
       const [status, body] = await handleGames(req, env, url, ctx);
       return json(body, status, h);
     }
+    // a Database address that has no page of its own (yet): the Database page, which opens the dashboard there
+    if (req.method === "GET" && env.ASSETS && /^\/(players|teams|seasons|draft|leaders|shot-charts)(\/|$)/.test(url.pathname)) {
+      const page = await env.ASSETS.fetch(new Request(new URL("/database", url), { headers: req.headers }));
+      if (page.ok) return new Response(page.body, { status: 200, headers: page.headers });
+    }
     if (req.method !== "POST") return env.ASSETS ? env.ASSETS.fetch(req) : json({ error: "not found" }, 404, h);   // (a page that isn't there: the site's own answer)
     if (!h["Access-Control-Allow-Origin"]) return json({ error: "origin not allowed" }, 403, h);
     let body;

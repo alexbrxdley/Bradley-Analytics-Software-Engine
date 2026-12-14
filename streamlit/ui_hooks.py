@@ -348,6 +348,9 @@ def _route_selectbox(true_call, label, options, args, kwargs, container=None):
     elif _is_player_pool(label, options):
         keep = _filter_player_pool(options)
         _drop_stale(kwargs.get("key"), keep)
+        idx = kwargs.get("index")
+        if isinstance(idx, int) and 0 <= idx < len(options):     # (a player already picked: his place in the shorter list)
+            kwargs = dict(kwargs, index=keep.index(options[idx]) if options[idx] in keep else None)
         value = _call_word_prefix(true_call, label, keep, args, kwargs)
         if value:
             _ctx()["subject"] = value

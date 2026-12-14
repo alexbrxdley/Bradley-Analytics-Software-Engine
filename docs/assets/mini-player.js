@@ -50,6 +50,8 @@
     box.setAttribute("data-touch", "");                         // YouTube's own controls, on computers and phones alike
     // a computer: YouTube's controls and title only while the mouse is over the video (the player is made a little taller
     // than the box, so they sit just outside it until then -- the video itself stays exactly where it is)
+    // (a computer: YouTube's own title and controls appear and fade by themselves over the video; the player is never
+    // resized when the mouse moves in or out, which made the title jump)
     if (!TOUCH) box.setAttribute("data-desk", "");
     // black over the video until it's playing, so YouTube's title and big play button don't show first; if a phone won't
     // start it by itself (Low Power Mode), YouTube's play button shows after a moment so a tap starts it
@@ -375,6 +377,9 @@
         var tb = box.querySelector(".bam-t"); if (tb) tb.textContent = cur.title;
         box.removeAttribute("data-reveal");
         var bx = box; setTimeout(function () { if (box === bx) bx.setAttribute("data-reveal", ""); }, 4000);
+        // a phone: the player loads again told to start by itself (muted, as phones require), so it plays as soon as
+        // it shows -- asking a hidden, paused player to play was refused by some phones, and needed a tap
+        if (TOUCH && !bx.hasAttribute("data-started")) { var pf = bx.querySelector("iframe"); if (pf) pf.src = src(cur.vid, 0, true, false); }
         autoStart();
         watch(o.anchor);
         return;

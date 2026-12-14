@@ -74,8 +74,10 @@
   var started = false;
   function indexOpts(labels) { var o = []; for (var i = 0; i < labels.length; i++) o.push(i); return o; }
 
+  var texts = {};                                   // long texts by name (sent once, then by name only)
   function apply(app, ctx, d) {
     var op = d.op;
+    ["body", "srcdoc"].forEach(function (f) { var r = d[f + "_ref"]; if (!r) return; if (d[f] === null || d[f] === undefined) d[f] = texts[r] || ""; else texts[r] = d[f]; });
     if (op === "rerun") { app._seen = {}; app._w = {}; app._empties = []; ctx.reset(); return; }
     if (op === "query_params") {
       try { var u = new URL(location.href), keep = u.searchParams.get("dev"); u.search = ""; if (keep) u.searchParams.set("dev", keep);
@@ -84,6 +86,7 @@
       return;
     }
     if (op === "toast") return;
+    if (op === "post") { try { if (window.parent !== window) window.parent.postMessage(d.data, location.origin); } catch (e) {} return; }
     if (op === "clear") { var cc = ctx.get(d.parent); if (cc) cc._clear(); return; }
     var c = ctx.get(d.parent);
     if (!c) return;
@@ -167,8 +170,8 @@
       script: function (st) {
         if (fromSnapshot) {
           fromSnapshot = false;
-          var params = Object.keys(app.query_params).filter(function (k) { return ["page", "embed", "v", "dev"].indexOf(k) < 0; });
-          if (!params.length && !Object.keys(pending).length) {
+          var params = Object.keys(app.query_params).filter(function (k) { return ["page", "embed", "v", "dev", "bg"].indexOf(k) < 0; });
+          if (!params.length && !Object.keys(pending).length && !app._nav) {
             return snapshot.then(function (batches) {
               if (!batches) return realRun(st);
               var ctx = runContext(app);
@@ -182,6 +185,7 @@
     function realRun(st) {
         var request = { changes: pending, clicked: app._clicked || null, context: BA.pageContext ? BA.pageContext() : {} };
         if (app._chatSubmit) { request.changes[app._chatSubmit.key] = app._chatSubmit.text; }
+        if (app._nav) { request.nav = app._nav; app._nav = null; }
         if (!started) { request.query = app.query_params; request.first = true; started = true; }
         pending = {};
         var ctx = runContext(app), gen = app._gen, err = null;
@@ -194,6 +198,20 @@
         }).then(function () { if (err) throw err; if (gen !== app._gen) throw { name: "RerunNow" }; });
     }
     BA._app = app;
+    // the Database: a Stats page's links (data-db="players/jayson-tatum") open in place, and the website's Database
+    // page's Back / Forward come here too
+    BA.dbNav = function (db, page) { app._nav = { db: String(db || ""), page: page || "" }; app.rerun(); };
+    mount.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a[data-db]");
+      if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+      e.preventDefault();
+      BA.dbNav(a.getAttribute("data-db"));
+      try { window.parent.postMessage({ type: "ba-scroll-to", y: 0 }, location.origin); } catch (err) {}
+    }, true);
+    window.addEventListener("message", function (e) {
+      if (e.source !== window.parent || e.source === window || !e.data || e.data.type !== "ba-nav") return;
+      BA.dbNav(e.data.db, e.data.page);
+    });
     // what the person changed: remembered for the next run (st.js already stored it in app.state)
     var changed = app.changed;
     app.changed = function (key, value) {

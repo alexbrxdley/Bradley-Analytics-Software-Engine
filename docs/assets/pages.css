@@ -47,7 +47,7 @@ html.bq-js-ready .page-content :is(.game-card, .cs-card, .cs-steps, .cs-form, .p
   background: none; -webkit-background-clip: border-box; background-clip: border-box;
   color: inherit; -webkit-text-fill-color: currentColor; animation: none;
 }
-.page-content a:is(.game-card, .ig-card, .ig-post, .ig-more, .pf-book-link, .nt-link)::after,
+.page-content a:is(.game-card, .ig-card, .ig-post, .pf-book-link, .nt-link)::after,
 .page-content .pg-jump a::after { display: none; }
 /* the cards keep the gold border shimmer even though they are links */
 .page-content a.game-card, .page-content a.ig-card {
@@ -181,7 +181,9 @@ a.game-card:hover .blacktop-ball { animation-duration: .8s; }
 .ig-post:hover img { transform: scale(1.05); filter: brightness(.8); }
 .ig-kind { position: absolute; top: 7px; right: 8px; font-size: 14px; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
 .ig-more { display: block; text-align: center; margin-top: 12px; font-size: 15px; color: #F5D370; }
-.ig-more:hover { text-decoration: underline; }
+.ig-more { position: relative; }
+.ig-more::after { content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 2px; background: var(--gold-gradient); transform: scaleX(0); transform-origin: left; transition: transform .3s ease; }
+.ig-more:hover::after { transform: scaleX(1); display: block; }
 /* "@bradleyanalytics Instagram" under each feed: the site's animated gold gradient (on every page, page-content or not) */
 a.ig-more, .page-content a.ig-more {
   display: table; margin: 12px auto 0; font-weight: 700;

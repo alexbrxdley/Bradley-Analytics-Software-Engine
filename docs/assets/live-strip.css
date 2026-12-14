@@ -58,6 +58,9 @@
 .ls-snap .ls-dot { animation: none !important; transform: none !important; opacity: 1 !important; box-shadow: none !important; }
 /* (and nothing in it moving while it's pictured: a picture would catch a moving part mid-way) */
 .ls-snap *, .ls-snap *::before, .ls-snap *::after { animation: none !important; transition: none !important; }
+/* in a saved picture, gold gradient numbers are drawn heavier than on screen (the picture's text is smoothed
+   differently): one step lighter there, so they look the same as on the page */
+.ls-snap .ls-stats.gold b, .ls-snap .ls-tile.gold b { font-weight: 600 !important; -webkit-font-smoothing: antialiased; }
 @keyframes lsBreathe { 0%, 100% { transform: scale(.75); opacity: .55; box-shadow: 0 0 3px 0 rgba(255,75,58,.5); }
   50% { transform: scale(1.15); opacity: 1; box-shadow: 0 0 10px 3px rgba(255,75,58,.9); } }
 .ls-ticker .sep { color: #6f6a62; padding: 0 6px; font: 400 16px/1 "Roboto Condensed Numbers", Arial, Helvetica, sans-serif; }
@@ -682,7 +685,9 @@ a.ls-tk::after { display: none !important; }
 .ls-hdr-pick .ls-pick-btn { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 0; background-position: center; background-size: 12px 12px; background-color: transparent; cursor: pointer; }
 .ls-hdr-pick .ls-pick-btn:hover, .ls-hdr-pick .ls-pick-btn:focus-visible { background-color: transparent; border: 0; }
 .ls-badge.ls-badge-pick { cursor: pointer; }
-.ls-badge.ls-badge-pick:hover span { text-decoration: underline; text-decoration-color: rgba(212,175,55,.5); text-underline-offset: 3px; }
+.ls-badge.ls-badge-pick span { position: relative; }
+.ls-badge.ls-badge-pick span::after { content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 2px; background: linear-gradient(135deg, #B8860B, #F5D370, #B8860B); transform: scaleX(0); transform-origin: left; transition: transform .3s ease; }
+.ls-badge.ls-badge-pick:hover span::after { transform: scaleX(1); }
 .ls-hdr-pick .ls-pick-btn .v { display: none; }
 .ls-hdr-pick .ls-pick-list { left: 0; top: calc(100% + 6px); min-width: 0; width: max-content; max-width: calc(100vw - 32px); max-height: calc(8 * 26px + 8px); text-align: left; z-index: 30; overscroll-behavior: contain; }
 
@@ -704,8 +709,7 @@ a.ls-tk::after { display: none !important; }
 .bam-v { position: relative; aspect-ratio: 16 / 9; border-radius: 0 0 10px 10px; overflow: hidden; }
 .bam-v iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
 /* a computer: YouTube's title (top) and control bar (bottom) just outside the box until the mouse is over the video */
-.bam[data-desk] .bam-v iframe { inset: auto; left: 0; top: -60px; height: calc(100% + 120px); }
-.bam[data-desk].hov .bam-v iframe, .bam[data-desk] .bam-v:fullscreen iframe { top: 0; height: 100%; }
+.bam[data-desk] .bam-v iframe { inset: 0; top: 0; height: 100%; }
 .bam-e { display: none; position: absolute; z-index: 3; touch-action: none; }
 .bam.float .bam-e { display: block; }
 .bam-e.l { left: -9px; top: 30px; bottom: 0; width: 14px; cursor: ew-resize; } .bam-e.r { right: -9px; top: 30px; bottom: 0; width: 14px; cursor: ew-resize; }
