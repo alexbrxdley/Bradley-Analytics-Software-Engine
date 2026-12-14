@@ -21,6 +21,7 @@ import random
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -48,38 +49,57 @@ def current_start_year(today=None):
 
 
 # ------------------------------------------------------------------------------------------------ the NBA stats site
+SITE_ROUTE = os.environ.get("NBA_VIA", "https://www.bradley-analytics.com/nba/stats/")
+
+
 class Nba:
+    """Asks the website's own server first (it reaches stats.nba.com straight from Cloudflare, and keeps answers in
+    its cache), then each proxy in NBA_PROXY_URL, then stats.nba.com directly."""
     def __init__(self):
         raw = os.environ.get("NBA_PROXY_URL", "") + "," + os.environ.get("NBA_PROXY_URLS", "")
-        self.proxies = [p.strip() for p in raw.replace("\n", ",").split(",") if p.strip()] or [None]
+        self.proxies = [p.strip() for p in raw.replace("\n", ",").split(",") if p.strip()]
+        self.routes = ([("site", None)] if SITE_ROUTE else []) + [("proxy", p) for p in self.proxies] + [("direct", None)]
         self.dead = {}
         self.lock = threading.Lock()
         self.calls = self.fails = 0
+        self.last_errors = []
 
     def _opener(self, proxy):
         if not proxy:
             return urllib.request.build_opener()
         return urllib.request.build_opener(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
 
-    def get(self, endpoint, params, tries=5):
-        url = BASE + endpoint + "?" + urllib.parse.urlencode(params)
+    def get(self, endpoint, params, tries=6):
+        query = urllib.parse.urlencode(params)
         last = None
         for attempt in range(tries):
             with self.lock:
-                live = [p for p in self.proxies if self.dead.get(p, 0) < time.time()] or self.proxies
-                proxy = random.choice(live)
+                live = [r for r in self.routes if self.dead.get(r, 0) < time.time()] or self.routes
+                route = live[0] if live[0][0] == "site" or attempt == 0 else random.choice(live)
                 self.calls += 1
+            kind, proxy = route
             try:
-                req = urllib.request.Request(url, headers=HEADERS)
-                with self._opener(proxy).open(req, timeout=40) as r:
-                    data = json.loads(r.read().decode("utf-8"))
-                return data
+                if kind == "site":
+                    req = urllib.request.Request(SITE_ROUTE + endpoint + "?" + query,
+                                                 headers={"User-Agent": "BradleyAnalytics-Database/1.0", "Accept": "application/json"})
+                    opener = urllib.request.build_opener()
+                else:
+                    req = urllib.request.Request(BASE + endpoint + "?" + query, headers=HEADERS)
+                    opener = self._opener(proxy)
+                with opener.open(req, timeout=50) as r:
+                    return json.loads(r.read().decode("utf-8"))
+            except urllib.error.HTTPError as e:
+                last = e
+                if e.code in (400, 404):
+                    raise RuntimeError(f"{endpoint}: {e}")
             except Exception as e:  # noqa: BLE001
                 last = e
-                with self.lock:
-                    self.fails += 1
-                    self.dead[proxy] = time.time() + 20          # rest this proxy a little
-                time.sleep(1.5 * (attempt + 1))
+            with self.lock:
+                self.fails += 1
+                self.dead[route] = time.time() + (30 if kind != "site" else 8)
+                if len(self.last_errors) < 12:
+                    self.last_errors.append(f"{kind}: {str(last)[:120]}")
+            time.sleep(1.5 * (attempt + 1))
         raise RuntimeError(f"{endpoint}: {last}")
 
 
@@ -198,7 +218,15 @@ def run(folder, minutes):
     nba = Nba()
     cur = current_start_year()
     os.makedirs(folder, exist_ok=True)
-    meta = fetch_meta(nba, folder, cur)
+    try:
+        meta = fetch_meta(nba, folder, cur)
+    except Exception as e:  # noqa: BLE001
+        meta = load(os.path.join(folder, "meta.json"), None)
+        print("The list of players couldn't be read:", e, "| recent errors:", nba.last_errors)
+        if not meta:
+            print("::error::The NBA's stats site couldn't be reached at all, so nothing was saved. "
+                  "Check https://www.bradley-analytics.com/nba/debug and run this again.")
+            sys.exit(1)
     players = meta.get("players") or []
     print(f"{len(players)} players, {len(meta.get('draft') or [])} draft picks")
 
@@ -209,7 +237,7 @@ def run(folder, minutes):
         old = load(os.path.join(folder, "seasons", season_name(cur - 1) + ".json"), {}) or {}
         if time.time() - (old.get("t") or 0) > WEEK and dt.date.today().month in (6, 7, 8, 9, 10):
             todo.append(cur - 1)
-    with cf.ThreadPoolExecutor(6) as pool:
+    with cf.ThreadPoolExecutor(4) as pool:
         futs = {pool.submit(fetch_season, nba, folder, y): y for y in todo}
         for f in cf.as_completed(futs):
             try:
@@ -230,11 +258,11 @@ def run(folder, minutes):
 
     jobs = [(p, info_due(p)) for p in active] + [(p, True) for p in missing]
     done = failed = 0
-    with cf.ThreadPoolExecutor(8) as pool:
+    with cf.ThreadPoolExecutor(5) as pool:
         pending = set()
         it = iter(jobs)
         while True:
-            while len(pending) < 16 and time.time() < t_end:
+            while len(pending) < 10 and time.time() < t_end:
                 nxt = next(it, None)
                 if nxt is None:
                     break

@@ -2,7 +2,7 @@
 //
 //   GET /nba/stats/<endpoint>?<params>   stats.nba.com/stats/<endpoint> (the same calls nba_api made for the old
 //                                        Streamlit dashboard). stats.nba.com turns away cloud servers, so the call goes
-//                                        through one of the proxies in the NBA_PROXY_URL secret (comma separated
+//                                        straight from Cloudflare first; if that fails, through one of the proxies in the NBA_PROXY_URL secret (comma separated
 //                                        http://user:pass@host:port, the same value the Streamlit app used): a TCP
 //                                        tunnel (HTTP CONNECT) to stats.nba.com, then TLS inside it.
 //   GET /nba/pbp/<path>?<params>         api.pbpstats.com (passing and assist data), direct.
@@ -134,11 +134,13 @@ async function statsFetch(env, path) {
   const list = shuffle(proxies(env));
   const started = Date.now();
   let last = new Error("no NBA proxy set (NBA_PROXY_URL)");
-  if (!list.length) {
-    // no proxy: try directly (works from some networks)
-    const r = await fetch("https://stats.nba.com" + path, { headers: STATS_HEADERS });
-    return { status: r.status, type: r.headers.get("content-type") || "application/json", body: new Uint8Array(await r.arrayBuffer()) };
-  }
+  // first straight from Cloudflare (stats.nba.com answers it: /nba/debug showed 200 in ~130 ms), then the proxies
+  try {
+    const r = await Promise.race([fetch("https://stats.nba.com" + path, { headers: STATS_HEADERS }), timeout(15000, "stats.nba.com")]);
+    const res = { status: r.status, type: r.headers.get("content-type") || "application/json", body: new Uint8Array(await r.arrayBuffer()) };
+    if (res.status === 200 || res.status === 400 || res.status === 404 || !list.length) return res;
+    last = new Error("stats.nba.com answered " + res.status);
+  } catch (e) { last = e; if (!list.length) throw e; }
   for (const p of list.slice(0, 4)) {
     if (Date.now() - started > TOTAL_MS - 5000) break;
     try {

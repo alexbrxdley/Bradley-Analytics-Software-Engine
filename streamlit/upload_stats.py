@@ -1204,7 +1204,13 @@ def _show(st, h, fig, title, key, sig):
 
 
 def _get_input(st, k, label, sample_fn, sample_name, template_name, template_text, help_text=None):
-    """File uploader + 'use sample data' + blank template. Returns (bytes, filename) or (None, None)."""
+    """File uploader + 'use sample data' + blank template. Returns (bytes, filename) or (None, None).
+    A team's saved data (team_portal.set_presets) takes the place of the file."""
+    preset = (st.session_state.get("_up_preset") or {}).get(k)
+    if preset:
+        return preset
+    if st.session_state.get("_up_preset") is not None:
+        return None, None
     flag = f"up_sample_{k}"
     up = st.file_uploader(label, type=["csv", "tsv", "txt", "xlsx"], key=f"up_file_{k}", help=help_text)
     c1, c2 = st.columns(2)
@@ -1641,12 +1647,19 @@ def render_upload_stats_page(h):
     import streamlit as st
     st.title("Your Team")
     st.caption("Bring your own numbers - a player's shots, a team's box scores, or a whole league - and get the same analysis this dashboard runs on NBA data. "
-               "CSV or Excel files up to 15 MB.")
+               "Any file: Excel, CSV, exports from scorekeeping apps, PDFs, or photos of paper scoresheets.")
     h.info_card("Your data stays private",
-                "Files are read in memory for this session only. They are never saved, never added to Community Uploads, and disappear when you close the tab.")
+                "A team's uploads are saved to the team, and only its members see them (parents see their own child's stats and the team's). "
+                "Files for The Player or The League are read for this session only and disappear when you close the tab. Nothing is ever added to Community Uploads.")
+    st.session_state.pop("_up_preset", None)         # (a team's saved data only stands in for files inside its own pages)
     who = st.radio("This data is for:", _AUDIENCES, horizontal=True, key="up_audience")
     # first whose data it is: a team (or a player's profile, or a league) you created or joined; then the tools
     import your_team
-    if your_team.gate(st, h, {"The Player": "player", "The Team": "team", "The League": "league"}[who]) is None:
+    profile = your_team.gate(st, h, {"The Player": "player", "The Team": "team", "The League": "league"}[who])
+    if profile is None:
         return
-    {"The Player": _player_tab, "The Team": _team_tab, "The League": _league_tab}[who](st, h)
+    if who == "The Team":
+        import team_portal
+        team_portal.render(st, h, profile)       # the team's own space: coach / player / parent views
+        return
+    {"The Player": _player_tab, "The League": _league_tab}[who](st, h)

@@ -36,7 +36,7 @@ PYODIDE_CORE = ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_st
 PYODIDE_PACKAGES = ["numpy", "pandas", "matplotlib", "pillow", "requests", "pyodide-http", "micropip", "networkx",
                     "python-dateutil", "pytz", "tzdata", "scipy"]
 # pure-Python packages that aren't part of Pyodide (installed from these wheels, without their dependencies)
-EXTRA_WHEELS = ["nba_api==1.11.4", "openpyxl", "et_xmlfile"]
+EXTRA_WHEELS = ["nba_api==1.11.4", "openpyxl", "et_xmlfile", "pypdf"]
 
 
 def build_pyodide(out_dir):

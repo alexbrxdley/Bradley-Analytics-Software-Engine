@@ -2568,6 +2568,51 @@ def _tell_site(db_path="", title=None):
         st._emit("post", "main", data={"type": "ba-db", "db": db_path, "page": category, "title": title})
 
 
+# ---- Settings, at the bottom of the sidebar: whose data the dashboard shows -- the NBA's, or one of your teams'
+#      (team_portal.py). With a team, every section stays in the sidebar; the ones its data can't fill yet are dimmed,
+#      with what to upload when you hover them.
+def _settings_sidebar():
+    st.sidebar.markdown('<div class="bq-sidebar-rule" style="height:1px; background:' + GOLD_GRADIENT + '; margin:18px 0 12px;"></div>'
+                        '<div style="font:700 11px/1 \'Source Sans\',sans-serif;letter-spacing:.16em;text-transform:uppercase;'
+                        'color:#D4AF37;margin-bottom:8px">Settings</div>', unsafe_allow_html=True)
+    teams_ = []
+    try:
+        import your_team
+        acct_, sb_ = your_team._site()
+        if acct_ and sb_:
+            if "_yt_mine_team" not in st.session_state:
+                st.session_state["_yt_mine_team"] = your_team.my_profiles("team")
+            teams_ = st.session_state["_yt_mine_team"]
+    except Exception:  # noqa: BLE001
+        teams_ = []
+    names_ = ["NBA"] + [t["name"] for t in teams_]
+    if st.session_state.get("data_source") not in names_:
+        st.session_state["data_source"] = "NBA"
+    pick_ = st.sidebar.radio("Data:", names_, key="data_source",
+                             format_func=lambda n: "NBA data" if n == "NBA" else f"{n} (my team)")
+    if len(names_) == 1:
+        st.sidebar.caption("Create or join a team in Your Team to switch the dashboard to your own team's data.")
+    return next((t for t in teams_ if t["name"] == pick_), None)
+
+
+_team_src = _settings_sidebar()
+_team_frames = _team_meta = None
+if _team_src is not None:
+    import team_portal
+    try:
+        _team_frames, _team_meta = team_portal.load_frames(_team_src["id"])
+    except Exception as _e:  # noqa: BLE001
+        _team_frames, _team_meta = {}, []
+    _dimmed = team_portal.unavailable(_team_frames)
+    st.markdown(team_portal.sidebar_css(CATEGORIES, _dimmed), unsafe_allow_html=True)
+    if category in _dimmed:
+        st.session_state["_dim_msg"] = _dimmed[category]
+        st.session_state["pending_nav_target"] = st.session_state.get("_last_ok_category", "Home")
+        st.rerun()
+    st.session_state["_last_ok_category"] = category
+if st.session_state.get("_dim_msg"):
+    st.info(st.session_state.pop("_dim_msg"), icon="🔒")
+
 if category not in database.CATEGORIES:
     # (Search by Player's Shot Chart opened from a Database page keeps the address /shot-charts/<player>)
     _tell_site(f"shot-charts/{st.session_state['db_preset_slug']}" if category == "Search by Player"
@@ -5210,6 +5255,34 @@ def _tape_navigate(nav):
         st.session_state["crit_tool"] = criteria_tools.TOOLS[nav["tool"]]
 
 
+def _upload_helpers():
+    import types
+
+    @st.cache_data(show_spinner=False, ttl=3600, max_entries=2)
+    def _upload_league_shots(season):
+        # NBA reference data only (never anything the person uploaded) -- safe to share across sessions.
+        return get_league_shots(season)
+
+    return types.SimpleNamespace(
+        run_button=persistent_run_button,
+        loading=code_loading_animation,
+        tableau=add_to_tableau_dashboard,
+        info_card=info_card,
+        color_picker=lambda key: color_input_with_dropdown(key, default_team="Gold"),
+        resolve_color=resolve_color_input,
+        league_shots=_upload_league_shots,
+        seasons=ALL_SEASONS,
+    )
+
+
+# A team's own data (Settings at the bottom of the sidebar): its sections are drawn from what the team saved
+if _team_src is not None and category not in ("Your Team", "Tableau Dashboard", "Community Uploads", "Glossary"):
+    if category == "Home":
+        team_portal.team_home(st, _team_src, _team_frames, _team_meta)
+    else:
+        team_portal.render_section(st, _upload_helpers(), category, _team_src, _team_frames)
+    st.stop()
+
 if category == "Home":
     # Phones only: a breathing hint in the empty strip above the banner, beside the SIDE BAR button (tapping it opens
     # the sidebar, the same as the button)
@@ -7005,24 +7078,8 @@ elif category == "Tableau Dashboard":
     st.stop()
 
 elif category == "Your Team":
-    import types
     import upload_stats
-
-    @st.cache_data(show_spinner=False, ttl=3600, max_entries=2)
-    def _upload_league_shots(season):
-        # NBA reference data only (never anything the person uploaded) -- safe to share across sessions.
-        return get_league_shots(season)
-
-    upload_stats.render_upload_stats_page(types.SimpleNamespace(
-        run_button=persistent_run_button,
-        loading=code_loading_animation,
-        tableau=add_to_tableau_dashboard,
-        info_card=info_card,
-        color_picker=lambda key: color_input_with_dropdown(key, default_team="Gold"),
-        resolve_color=resolve_color_input,
-        league_shots=_upload_league_shots,
-        seasons=ALL_SEASONS,
-    ))
+    upload_stats.render_upload_stats_page(_upload_helpers())
     st.stop()
 
 elif category == "Community Uploads":

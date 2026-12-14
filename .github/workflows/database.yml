@@ -43,9 +43,11 @@ jobs:
           MIN=300
           if [ "${{ github.event_name }}" = "schedule" ]; then MIN=60; fi
           python3 scripts/fetch_database.py dbdata --minutes $MIN
-      - name: Save
+      - name: Save (also what a run that stopped early got done)
+        if: always()
         working-directory: dbdata
         run: |
+          [ -d . ] || exit 0
           git add -A
           if git diff --cached --quiet; then echo "No change."; exit 0; fi
           git commit -q -m "Database: updated"

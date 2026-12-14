@@ -10,7 +10,7 @@
 //
 // Both answer only the website's own pages (a page on another site can't use them).
 
-const MAX_AI_BODY = 400 * 1024;
+const MAX_AI_BODY = 4500 * 1024;     // (photos of paper scoresheets go to the AI too)
 const MAX_GH_BODY = 12 * 1024 * 1024;
 
 function sameSite(req, env) {

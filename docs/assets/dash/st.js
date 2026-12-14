@@ -97,8 +97,19 @@
     var i = this.cursor++, slot = this.slots[i];
     if (slot && slot.sig === sig) { slot.node.removeAttribute("data-stale"); if (after) after(slot.node, slot, true); return slot; }
     var node = typeof make === "string" ? html(make) : make();
+    // a box someone is typing in is redrawn: keep what they typed (not sent yet), the cursor and the focus
+    var act = document.activeElement, keep = null;
+    if (slot && act && (act.tagName === "INPUT" || act.tagName === "TEXTAREA") && slot.node.contains(act)) {
+      var holder = act.closest("[data-bdk]");
+      var shown = act.tagName === "TEXTAREA" ? act.defaultValue : act.getAttribute("value");
+      if (holder && act.value !== (shown || "")) keep = { k: holder.getAttribute("data-bdk"), v: act.value, s: act.selectionStart, e: act.selectionEnd };
+    }
     if (slot) { this.el.replaceChild(node, slot.node); }
     else this.el.appendChild(node);
+    if (keep) {
+      var ni = node.querySelector('[data-bdk="' + keep.k + '"] input, [data-bdk="' + keep.k + '"] textarea');
+      if (ni) { ni.value = keep.v; ni.focus(); try { ni.setSelectionRange(keep.s, keep.e); } catch (err) {} }
+    }
     slot = this.slots[i] = { sig: sig, node: node };
     if (after) after(node, slot, false);
     return slot;
@@ -625,12 +636,14 @@
     var w = this._widget("file_uploader", label, opts), app = this.app, S = app.state;
     if (!(w.key in S)) S[w.key] = null;
     var types = (opts.type || []).map(function (t) { return t.charAt(0) === "." ? t : "." + t; });
-    var accept = "application/streamlit" + (types.length ? "," + types.join(",") : "");
+    var accept = types.length ? "application/streamlit," + types.join(",") : "";
     var instr = "200MB per file" + (types.length ? " \u2022 " + types.map(function (t) { return t.slice(1).toUpperCase(); }).join(", ") : "");
     var f = S[w.key];
+    if (Array.isArray(f)) f = f.length ? { name: f[0].name + (f.length > 1 ? "  (+" + (f.length - 1) + " more)" : ""), size: f.reduce(function (a, x) { return a + (x.size || 0); }, 0) } : null;
     var h = f ? fill(TPL.file_uploader_with, { LABEL: labelHtml(label, opts.label_visibility, opts.help), ARIA: esc(label), ACCEPT: esc(accept), NAME: esc(f.name), SIZE: esc(sizeText(f.size)) })
       : fill(TPL.file_uploader, { LABEL: labelHtml(label, opts.label_visibility, opts.help), ARIA: esc(label), ACCEPT: esc(accept), INSTR: esc(instr) });
-    app._w[w.key] = { type: "file", on_change: opts.on_change, args: opts.args };
+    app._w[w.key] = { type: "file", on_change: opts.on_change, args: opts.args, multiple: !!opts.multiple };
+    if (opts.multiple) h = h.replace('type="file"/>', 'type="file" multiple=""/>');
     this._place("fu|" + w.key + "|" + h, ec("full", h.replace('data-testid="stFileUploader"', 'data-testid="stFileUploader" data-bdk="' + esc(w.key) + '"'), w.userKey));
     return f;
   };
@@ -775,7 +788,11 @@
     function run() {
       app._running = true;
       var gen = app._runGen = app._gen;
-      app._seen = {}; app._w = {}; app._touched = [];
+      var runClicked = app._clicked, runChat = app._chatSubmit;
+      // (what each widget is, from the last run, stays readable until this run draws it again: a click that lands
+      //  while a run is going still counts)
+      var lastW = {}; for (var wk in app._w) lastW[wk] = app._w[wk];
+      app._seen = {}; app._w = Object.create(lastW); app._touched = [];
       main._reset(); side._reset(); bottom._reset();
       var staleTimer = setTimeout(function () {
         if (gen !== app._runGen || !app._running) return;
@@ -784,7 +801,9 @@
       var done = function (finished) {
         clearTimeout(staleTimer);
         app._running = false;
-        var clicked = app._clicked; app._clicked = null; app._chatSubmit = null;
+        // (a click made while this run was going is kept for the next run)
+        if (app._clicked === runClicked) app._clicked = null;
+        if (app._chatSubmit === runChat) app._chatSubmit = null;
         if (gen !== app._gen) { run(); return; }      // something changed while it ran: run again
         if (finished) {
           app._touched.forEach(function (c) { c._prune(); });
@@ -915,6 +934,13 @@
       var key = keyOf(e.target); if (!key) return; var w = app._w[key];
       if (w && (w.type === "selectbox" || w.type === "multiselect") && app._dd && app._dd.key === key) { app._dd.filter = e.target.value; drawDropdown(app); }
     });
+    function readFiles(app, key, list) {
+      var files = [].slice.call(list || []); if (!files.length) return;
+      var w = app._w[key] || {};
+      if (!w.multiple) files = files.slice(0, 1);
+      Promise.all(files.map(function (f) { return f.arrayBuffer().then(function (buf) { return { name: f.name, size: f.size, type: f.type, bytes: buf, getvalue: function () { return buf; } }; }); }))
+        .then(function (got) { app.changed(key, w.multiple ? got : got[0]); });
+    }
     root.addEventListener("focusout", function (e) {
       var key = keyOf(e.target); if (!key) return; var w = app._w[key];
       if (w && (w.type === "text" || w.type === "number") && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) commitText(app, key, e.target);
@@ -922,15 +948,14 @@
     root.addEventListener("change", function (e) {
       var key = keyOf(e.target); if (!key) return; var w = app._w[key];
       if (w && w.type === "file" && e.target.type === "file") {
-        var f = e.target.files && e.target.files[0]; if (!f) return;
-        f.arrayBuffer().then(function (buf) { app.changed(key, { name: f.name, size: f.size, type: f.type, bytes: buf, getvalue: function () { return buf; } }); });
+        readFiles(app, key, e.target.files);
       }
     });
     root.addEventListener("dragover", function (e) { if (e.target.closest('[data-testid="stFileUploaderDropzone"]')) e.preventDefault(); });
     root.addEventListener("drop", function (e) {
       var z = e.target.closest('[data-testid="stFileUploaderDropzone"]'); if (!z) return; e.preventDefault();
-      var key = keyOf(z), f = e.dataTransfer.files[0]; if (!f || !key) return;
-      f.arrayBuffer().then(function (buf) { app.changed(key, { name: f.name, size: f.size, type: f.type, bytes: buf }); });
+      var key = keyOf(z); if (!key) return;
+      readFiles(app, key, e.dataTransfer.files);
     });
     // sliders: drag a thumb (or click the bar); the number above it follows, the value is committed on release
     root.addEventListener("pointerdown", function (e) {

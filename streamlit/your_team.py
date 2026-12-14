@@ -68,13 +68,17 @@ def _call(method, path, *, body=None, params=None, headers=None, raw=None, conte
 
 def my_profiles(kind):
     acct, _ = _site()
-    rows = _call("GET", "/rest/v1/team_members", params={"select": f"role,teams({FIELDS})", "user_id": f"eq.{acct['user_id']}"}) or []
+    try:
+        rows = _call("GET", "/rest/v1/team_members", params={"select": f"role,player_name,teams({FIELDS})", "user_id": f"eq.{acct['user_id']}"}) or []
+    except SiteError:       # (before supabase/schema-6.sql: no player_name yet)
+        rows = _call("GET", "/rest/v1/team_members", params={"select": f"role,teams({FIELDS})", "user_id": f"eq.{acct['user_id']}"}) or []
     out = []
     for r in rows:
         t = r.get("teams") or {}
         if t and (t.get("kind") or "team") == kind:
             t = dict(t)
             t["role"] = r.get("role")
+            t["player_name"] = r.get("player_name")
             out.append(t)
     return sorted(out, key=lambda t: t["name"].lower())
 
@@ -127,7 +131,7 @@ def _card(st, t, kind):
         f'<div class="bq-info-card" style="display:flex;gap:14px;align-items:center">{_badge(t)}<div>'
         f'<div class="bq-info-card-title" style="margin:0">{html.escape(t["name"])}</div>'
         f'<div class="bq-info-card-body" style="font-size:.85rem">{html.escape(" - ".join(bits) or NOUN[kind])}'
-        f'{" - " + ("Coach" if t.get("role") == "coach" else "Member")}</div>{codes}</div></div>',
+        f'{" - " + {"coach": "Coach / admin", "parent": "Parent"}.get(t.get("role"), "Player" if kind == "team" else "Member")}</div>{codes}</div></div>',
         unsafe_allow_html=True)
 
 
@@ -204,6 +208,13 @@ def _create_form(st, h, kind, noun):
 
 
 def _join_form(st, kind, noun):
+    if kind == "team":
+        as_ = st.radio("I'm joining as:", ["Coach / Admin", "Player", "Parent"], horizontal=True, key="yt_join_as")
+        if as_ == "Parent":
+            _parent_form(st)
+            return
+        st.caption({"Coach / Admin": "Use the team's coach code (any coach on the team sees it on the team's card).",
+                    "Player": "Use the team's player code - your coach has it."}[as_])
     code = st.text_input(f"{noun} code:", key=f"yt_join_{kind}", max_chars=12,
                          help=f"The {noun.lower()}'s coach or owner finds its codes on its card here. The player code "
                               "makes you a member; the coach code a coach.")
@@ -218,3 +229,32 @@ def _join_form(st, kind, noun):
             return
         st.session_state.pop(f"yt_join_{kind}", None)
         _refresh(st, kind, r.get("name"))
+
+
+def _parent_form(st):
+    """A parent asks to see their child's stats: the team's player code + the child's name; a coach approves it."""
+    st.caption("Parents see their child's stats and the team's stats (not the coach's assignments). Use the team's player code; "
+               "a coach approves you.")
+    code = st.text_input("Team's player code:", key="yt_par_code", max_chars=12)
+    child = st.text_input("Your child's name (as the team lists it):", key="yt_par_child", max_chars=60, placeholder="ex. Player Name")
+    note = st.text_input("A note for the coach (optional):", key="yt_par_note", max_chars=300)
+    if st.button("Ask to join", key="yt_par_go", type="primary"):
+        if not (code or "").strip() or not (child or "").strip():
+            st.error("Fill in the code and your child's name.")
+        else:
+            try:
+                import team_portal
+                r = team_portal.request_parent(code.strip(), child.strip(), (note or "").strip() or None)
+                st.success(f"Sent - a coach of {r.get('name', 'the team')} will approve you. The team shows up here once they do.")
+                for k in ("yt_par_code", "yt_par_child", "yt_par_note"):
+                    st.session_state.pop(k, None)
+            except SiteError as e:
+                st.error(str(e))
+    try:
+        import team_portal
+        mine = team_portal.my_requests()
+    except Exception:  # noqa: BLE001
+        mine = []
+    for r in mine:
+        st.markdown(f"- **{html.escape(r.get('team', ''))}** - parent of {html.escape(r.get('child', ''))}: "
+                    f"{ {'pending': 'waiting for the coach', 'approved': 'approved', 'denied': 'not approved'}.get(r.get('status'), r.get('status')) }")
