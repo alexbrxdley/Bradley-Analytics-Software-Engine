@@ -89,6 +89,13 @@
     if (op === "post") {
       // the Sourced Data bar's pick: kept for every dashboard window on the site (the home page's and the Database page's)
       if (d.data && d.data.type === "ba-src") { try { localStorage.setItem("ba:src", String(d.data.id || "NBA")); } catch (e) {} return; }
+      // signed in, but your profiles couldn't be read this run (the sign-in was still being refreshed): run again shortly,
+      // so the Sourced Data bar fills in without a click
+      if (d.data && d.data.type === "ba-retry") {
+        BA._retries = (BA._retries || 0) + 1;
+        if (BA._retries <= 6) setTimeout(function () { if (BA._app) BA._app.rerun(); }, 900 * BA._retries);
+        return;
+      }
       try { if (window.parent !== window) window.parent.postMessage(d.data, location.origin); } catch (e) {} return;
     }
     if (op === "clear") { var cc = ctx.get(d.parent); if (cc) cc._clear(); return; }

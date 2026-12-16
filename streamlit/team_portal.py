@@ -514,9 +514,50 @@ def _overview(st, h, team, frames, meta):
 
 
 # ----------------------------------------------------------------------------------------------------- Upload Data
+_FILM_CSS = """<style>
+.tp-film{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;border:1px solid #3A362E;border-radius:16px;padding:16px 18px;margin:4px 0 16px;
+  background:linear-gradient(135deg,rgba(212,175,55,.10),rgba(212,175,55,0) 60%)}
+.tp-film b{display:block;color:#fff;font:500 1.3rem/1.25 "Playfair Display",serif;margin-bottom:4px}
+.tp-film span{color:#C9C3B8;font-size:.86rem;line-height:1.5}
+.tp-film a.go{display:inline-block;white-space:nowrap;border-radius:999px;padding:10px 18px;font-weight:700;color:#111!important;text-decoration:none!important;
+  background:linear-gradient(135deg,#C9A23A,#F5D370 45%,#FFF0B8 70%,#F5D370)}
+.tp-films a{display:flex;justify-content:space-between;gap:10px;padding:9px 4px;border-bottom:1px solid #23211c;color:#E9E5DC!important;text-decoration:none!important}
+.tp-films a small{color:#8D877D}
+@media (max-width:640px){.tp-film{grid-template-columns:1fr}}
+</style>"""
+
+
+def _film_card(st, team, full=False):
+    """The Film Room (film.html): game and practice film tracked in the browser, for everyone on the team."""
+    import urllib.parse
+    url = "/film.html?team=" + urllib.parse.quote(str(team["id"]))
+    st.markdown(_FILM_CSS + f'''<div class="tp-film"><div><b>Film Room</b><span>Add a game or practice (a YouTube link or a video file) and it tracks every
+player, the ball, shots and makes, passes and assists, rebounds, distance and speed, heat maps, lineups and your plays and your opponent's, right in your
+browser. Everyone on {html.escape(team["name"])} can watch it.</span></div><a class="go" href="{url}" target="_top">Open the Film Room</a></div>''', unsafe_allow_html=True)
+    if not full:
+        return
+    try:
+        rows = yt._call("GET", "/rest/v1/film_sessions", params={"team_id": f"eq.{team['id']}", "select": "id,title,kind,played_on,opponent,summary",
+                                                               "order": "created_at.desc", "limit": "20"}) or []
+    except Exception:  # noqa: BLE001 -- (the Film Room's tables aren't set up yet)
+        rows = []
+    if not rows:
+        _empty(st, "No tracked film yet", "Open the Film Room to track your first game or practice.")
+        return
+    items = []
+    for r in rows:
+        sc = (r.get("summary") or {}).get("score") or {}
+        score = f' · {sc.get("A", 0)}-{sc.get("B", 0)}' if sc else ""
+        link = url + "&open=" + urllib.parse.quote(str(r["id"]))
+        items.append(f'<a href="{link}" target="_top"><span>{html.escape(r.get("title") or "Film")}</span><small>{html.escape(r.get("kind") or "")} · '
+                     f'{html.escape(str(r.get("played_on") or ""))}{html.escape(score)}</small></a>')
+    st.markdown('<div class="tp-films">' + "".join(items) + "</div>", unsafe_allow_html=True)
+
+
 def _upload(st, h, team, meta):
     import smart_upload as su
     import source_examples
+    _film_card(st, team)
     st.markdown(source_examples.chips_html(), unsafe_allow_html=True)
     files = st.file_uploader(f"Upload anything for {team['name']} - as many files as you like", accept_multiple_files=True, key="tp_upload",
                              help="Box scores, season stats, shot charts, lineups, rosters, schedules, league standings - from any app, "
@@ -825,6 +866,9 @@ def film_page(st, team):
     st.markdown(CSS, unsafe_allow_html=True)
     _section_title(st, "Film Room", team)
     tid = team["id"]
+    # the tracked film (film.html) first, then the links to other film
+    _film_card(st, team, full=True)
+    st.markdown('<div style="font:700 .78rem/1 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#D4AF37;margin:22px 0 10px">Film links</div>', unsafe_allow_html=True)
     items = _cached(st, f"_tp_film_{tid}", lambda: film(tid), [])
     if team.get("role") == "coach":
         with st.expander("Add a game or practice", expanded=not items):

@@ -149,9 +149,10 @@
     // (an @username is only accepted with its account's sign-in, which the server checks)
     if (String(r.name || "").charAt(0) === "@" && window.BAAccount && window.BAAccount.token) entry.token = window.BAAccount.token();
     var local = function () {
-      var b = localBoard(game, d), id = "me-" + (r.name || "").toLowerCase();
+      var multi = game === "fantasy-draft";                  // (82-0: every posted team is kept)
+      var b = localBoard(game, d), id = "me-" + (r.name || "").toLowerCase() + (multi ? "-" + Date.now().toString(36) : "");
       var old = b.filter(function (x) { return x.id === id; })[0];
-      if (!old || old.score < r.score) {
+      if (multi || !old || old.score < r.score) {
         b = b.filter(function (x) { return x.id !== id; }).concat([{ id: id, name: r.name, score: r.score, extra: r.extra || {}, at: Date.now(), detail: r.detail || {} }]);
         b.sort(function (a, c) { return c.score - a.score; });
         store(localKey(game, d), b.slice(0, 50));
@@ -261,7 +262,7 @@
           cols.map(function (c) { var v = (r.extra || {})[c[0]]; return "<td>" + esc(v == null ? "–" : (c[2] ? c[2](v) : v)) + "</td>"; }).join("") +
           '<td class="s">' + esc(fmt(+r.score)) + "</td>" + (opts.onView ? '<td>' + (!long || r.bd || r.detail ? '<button type="button" class="gm-view" data-id="' + esc(r.id) + '">' + esc(opts.viewLabel || "View") + "</button>" : "") + "</td>" : "") + "</tr>";
       }).join("") + "</tbody></table>" : '<p class="gm-empty">No results ' + (period === "day" ? "yet today" : when.toLowerCase().replace("all time", "yet").replace("past 30 days", "in the past 30 days")) + ". Be the first.</p>") +
-      '<p class="gm-board-note">' + (b.friends ? "Friends only (you and the people you follow who follow you back). " : "") + (b.shared ? when + (period === "day" ? ", " + esc(niceDay(d)) : "") + (sums ? ": every day's best score added up." : period === "all" || long ? ": each player's best." : ".")
+      '<p class="gm-board-note">' + (b.friends ? "Friends only (you and the people you follow who follow you back). " : "") + (b.shared ? when + (period === "day" ? ", " + esc(niceDay(d)) : "") + (sums ? ": every day's best score added up." : game === "fantasy-draft" ? ": every posted team." : period === "all" || long ? ": each player's best." : ".")
         : "Saved on this device. The shared leaderboard turns on once the site's server is connected.") + "</p>";
     // a week's, month's or all time's row opens that player's best day (the team he drafted, the plays he drew...)
     if (opts.onView) el.querySelectorAll(".gm-view").forEach(function (btn) {
@@ -271,6 +272,7 @@
         if (row.detail) { opts.onView(Object.assign({}, row, { score: row.top != null && row.top >= 0 ? row.top : row.score })); return; }
         if (!long) { entry(game, d, id).then(function (e) { if (e) opts.onView(e); }); return; }
         if (!row.bd) return;
+        if (row.eid) { entry(game, row.bd, row.eid).then(function (e) { if (e) opts.onView(e); }); return; }   // (82-0: that very team)
         dayIdOf(game, row.bd, row.name).then(function (did) { return entry(game, row.bd, did); }).then(function (e) { if (e) opts.onView(e); });
       });
     });

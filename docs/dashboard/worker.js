@@ -83,7 +83,20 @@ async function pump() {
     while (queue.length) self.postMessage({ type: "done", run: queue.shift().run, error: "The dashboard couldn't start: " + String(err && err.message || err) });
   } finally {
     busy = false;
+    idleWarm();
   }
+}
+
+// matplotlib is imported the first time a chart needs it (streamlit/lazy_mpl.py), so pages without charts open
+// seconds sooner; once the first page is on screen and nothing is waiting, it's imported here, unseen
+let mplWarm = false;
+function idleWarm() {
+  if (mplWarm || !py) return;
+  setTimeout(() => {
+    if (mplWarm || busy || queue.length) return;
+    mplWarm = true;
+    try { py.runPython("import matplotlib.pyplot"); } catch (e) { console.warn("matplotlib warm-up:", e); }
+  }, 1200);
 }
 
 self.onmessage = (e) => {

@@ -216,6 +216,8 @@ a.dbx-yr:hover{border-color:rgba(212,175,55,.6);color:#F5D370}
 .dbx-chart[data-ba-zoom]{cursor:zoom-in}
 .dbx-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin:6px 0 20px}
 .dbx-tiles.six{grid-template-columns:repeat(3,minmax(0,1fr));max-width:860px}
+.dbx-tiles.row{grid-template-columns:repeat(6,minmax(0,1fr))}
+.dbx-tiles.row .dbx-tile{min-width:0}
 .dbx-tile{border:1px solid #2a2823;border-radius:10px;padding:11px 13px;background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0))}
 .dbx-tile .k{font:700 10.5px/1 Helvetica Neue, Helvetica, Arial, sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8D877D}
 .dbx-tile .v{font-family:'Playfair Display',serif;font-size:1.65rem;color:#fff;margin-top:6px;line-height:1}
@@ -277,7 +279,7 @@ a.dbx-a.g{color:#F5D370}
 .dbx-note{color:#8D877D;font-size:.78rem;margin-top:6px}
 @media (max-width:900px){.dbx-phero{grid-template-columns:clamp(180px,42%,320px) minmax(0,1fr);gap:20px}}
 @media (max-width:700px){.dbx-name,.dbx-phero .dbx-name{font-size:2rem}.dbx-hero .dbx-face{width:150px}.dbx-phero .dbx-face{width:min(100%,420px)}.dbx-two{grid-template-columns:1fr}
-  .dbx-tiles.six{grid-template-columns:repeat(3,minmax(0,1fr))}.dbx-phero{grid-template-columns:1fr;justify-items:start}
+  .dbx-tiles.six,.dbx-tiles.row{grid-template-columns:repeat(2,minmax(0,1fr))}.dbx-phero{grid-template-columns:1fr;justify-items:start}
   .dbx-pct{grid-template-columns:92px 1fr 40px}}
 </style>
 """
@@ -303,8 +305,9 @@ def _html(s):
     st.markdown(s, unsafe_allow_html=True)
 
 
-def _tiles(items, six=False):
-    _html(f'<div class="dbx-tiles{" six" if six else ""}">' + "".join(
+def _tiles(items, six=False, row=False):
+    """Stat cards. six: a player's six (3 by 2; 2 by 3 on a phone). row: a team's six on one line (2 by 3 on a phone)."""
+    _html(f'<div class="dbx-tiles{" six" if six else ""}{" row" if row else ""}">' + "".join(
         f'<div class="dbx-tile"><div class="k">{esc(k)}</div><div class="v">{v}</div>'
         + (f'<div class="r">{r}</div>' if r else "") + '</div>' for k, v, r in items) + "</div>")
 
@@ -742,6 +745,41 @@ def _pos(p, height=None):
     return "/".join({"Guard": "G", "Forward": "F", "Center": "C"}.get(x, x) for x in parts)
 
 
+_POSTAB = None
+
+
+def _table_pos(name, season_end=None):
+    """The spots a player played, main one first, checked by hand (docs/data/positions.json, the 82-0 draft's table too):
+    LeBron James SF/PF/PG, Jayson Tatum SF/PF. None when he isn't in it."""
+    global _POSTAB
+    if _POSTAB is None:
+        import os
+        import unicodedata
+        _POSTAB = {}
+        here = os.path.dirname(os.path.abspath(__file__))
+        for path in (os.path.join(here, "..", "docs", "data", "positions.json"),):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    _POSTAB = json.load(f)
+                break
+            except Exception:  # noqa: BLE001
+                pass
+        _POSTAB["__nk"] = unicodedata
+    ud = _POSTAB.get("__nk")
+    n = str(name or "")
+    if ud:
+        n = "".join(c for c in ud.normalize("NFKD", n) if not ud.combining(c))
+    k = re.sub(r"\s+", " ", re.sub(r"\s+(jr|sr|ii|iii|iv)$", "", re.sub(r"[^a-z ]", "", n.lower().replace("-", " ")).strip()))
+    e = _POSTAB.get(k)
+    if isinstance(e, str):
+        return e
+    if isinstance(e, dict) and e:
+        keys = sorted(e, key=int)
+        pick = keys[-1] if season_end is None else next((x for x in reversed(keys) if int(x) <= season_end), keys[0])
+        return e[pick]
+    return None
+
+
 def _height(h):
     m = re.match(r"^(\d+)-(\d+)$", str(h or ""))
     return f"{m.group(1)}'{m.group(2)}" if m else str(h or "")
@@ -803,8 +841,9 @@ def render_player(d):
             team_txt = link(f"teams/{tn[0]}/{last_team[SEASON]}", esc(tn[1]), "dbx-a g")
     # SF/PF | 6'9, 250 lbs | 2003 Draft, round 1 pick 1 | St. Vincent-St. Mary HS (OH)
     bits = []
-    if info.get("pos"):
-        bits.append(f"<b>{esc(_pos(info['pos'], info.get('height')))}</b>")
+    tpos = _table_pos(d.get("name") or info.get("name"))
+    if tpos or info.get("pos"):
+        bits.append(f"<b>{esc(tpos or _pos(info['pos'], info.get('height')))}</b>")
     if info.get("height"):
         bits.append(f"<b>{esc(_height(info['height']))}</b>" + (f", {esc(info.get('weight'))} lbs" if info.get("weight") else ""))
     dy = str(info.get("draft_year") or "")
@@ -1083,7 +1122,7 @@ def render_team_season(d):
     _tiles([("Points", f1(tm.get("PTS")), rtxt("PTS")), ("Allowed", f1((d.get("op") or {}).get("PTS")), ""),
             ("Off Rating", f1(tm.get("ORTG")), rtxt("ORTG")), ("Def Rating", f1(tm.get("DRTG")), rtxt("DRTG")),
             ("Net Rating", (("+" if (tm.get("NET") or 0) > 0 else "") + f1(tm.get("NET"))) if tm.get("NET") is not None else "&ndash;", rtxt("NET")),
-            ("Pace", f1(tm.get("PACE")), rtxt("PACE"))])
+            ("Pace", f1(tm.get("PACE")), rtxt("PACE"))], row=True)
     tab = _seg("Show:", ["Roster", "Schedule", "Team Stats", "Visualizations"], "dbx_t_tab", "Roster")
     ros = d.get("roster") or []
     if tab == "Roster":

@@ -1,7 +1,8 @@
 // Scores (and drawn plays, moves and teams) for the website's games: Today's Play, GM Daily Challenge, Fantasy Draft and
 // Guess the Analytics.
 //
-//   POST /games/score   { game, day, name, score, extra, detail }   save a result (one per name per game per day: the best)
+//   POST /games/score   { game, day, name, score, extra, detail }   save a result (one per name per game per day: the best;
+//                                                                   for 82-0 every posted team is kept, each its own row)
 //   GET  /games/board?game=&day=[&period=day|week|month|all]        a leaderboard (no details): that day's (top 100), or
 //                                                                   the week's, the last 30 days' or all time's (top 300)
 //   GET  /games/entry?game=&day=&id=                                one result with its details (a drawn play, a move...)
@@ -15,6 +16,8 @@
 // secrets: games/<game>/<day>/<id>.json.
 const GAMES = { "todays-play": 100, "gm-challenge": 100, "fantasy-draft": 82, "guess-the-analytics": 100 };
 const SUMS = { "todays-play": true, "gm-challenge": true, "guess-the-analytics": true };   // the rest keep the best
+// 82-0: every team you post stays on the boards (as many as you like), each its own row
+const MULTI = { "fantasy-draft": true };
 // Today's Play also has a board for each matchup: "todays-play~<ESPN game id>" (that day only)
 function maxOf(g) { return GAMES[g] || (/^todays-play~\d{1,12}$/.test(g) ? 100 : 0); }
 
@@ -51,6 +54,11 @@ async function last30(env, game, day) {
   const end = new Date(day + "T12:00:00Z"), days = [];
   for (let i = 0; i < 30; i++) days.push(new Date(end - i * 864e5).toISOString().slice(0, 10));
   const boards = await Promise.all(days.map((d) => env.ALERTS.get("gb:" + game + ":" + d, "json").then((b) => [d, b || []])));
+  if (MULTI[game]) {
+    const all = [];
+    boards.forEach(([d, b]) => b.forEach((r) => all.push(Object.assign({}, r, { bd: d, eid: r.id, extra: Object.assign({}, r.extra, { days: 1 }) }))));
+    return all.sort((a, c) => c.score - a.score || a.at - c.at).slice(0, 300);
+  }
   const rows = {};
   boards.forEach(([d, b]) => b.forEach((r) => {
     const k = String(r.name || "").toLowerCase();
@@ -94,7 +102,7 @@ export async function handleGames(req, env, url, ctx) {
     // a longer board's row also says the day of that player's best score ("bd"), so the site can open that day's details
     const best = (days) => { let bd = null, top = -1; Object.keys(days || {}).forEach((k) => { if (days[k] > top) { top = days[k]; bd = k; } }); return bd; };
     if (period === "month" && day !== "all") return [200, { game, day, period, board: await last30(env, game, day) }];
-    const board = ((await env.ALERTS.get(periodKey(game, day, period), "json")) || []).map((r) => ({ id: r.id, name: r.name, score: r.score, extra: r.extra, at: r.at, bd: r.days ? best(r.days) : undefined }));
+    const board = ((await env.ALERTS.get(periodKey(game, day, period), "json")) || []).map((r) => ({ id: r.id, name: r.name, score: r.score, extra: r.extra, at: r.at, bd: r.bd || (r.days ? best(r.days) : undefined), eid: r.eid }));
     return [200, { game, day, period, board }];
   }
   if (req.method === "GET" && url.pathname === "/games/entry") {
@@ -119,12 +127,13 @@ export async function handleGames(req, env, url, ctx) {
     if (detail.length > 40000) return [413, { error: "too big" }];
     const extra = {};
     Object.keys(b.extra || {}).slice(0, 8).forEach((k) => { const v = b.extra[k]; extra[clean(k, 16)] = typeof v === "number" ? v : clean(v, 40); });
-    const id = await idOf(g + d + name.toLowerCase());
+    const multi = !!MULTI[g];
+    const id = await idOf(g + d + name.toLowerCase() + (multi ? ":" + Date.now() + ":" + Math.random() : ""));
     const entry = { id, name, score: Math.round(score * 10) / 10, extra, at: Date.now(), detail: JSON.parse(detail) };
     const bkey = "gb:" + g + ":" + d;
     const board = (await env.ALERTS.get(bkey, "json")) || [];
     const old = board.find((r) => r.id === id);
-    if (old && old.score >= entry.score) return [200, { ok: true, kept: true, rank: board.indexOf(old) + 1, board }];
+    if (old && old.score >= entry.score && !multi) return [200, { ok: true, kept: true, rank: board.indexOf(old) + 1, board }];
     const next = board.filter((r) => r.id !== id).concat([{ id, name, score: entry.score, extra, at: entry.at }])
       .sort((a, c) => c.score - a.score || a.at - c.at).slice(0, 100);
     await env.ALERTS.put("gs:" + g + ":" + d + ":" + id, JSON.stringify(entry));          // (kept forever)
@@ -133,7 +142,10 @@ export async function handleGames(req, env, url, ctx) {
       const pid = await idOf(g + "*" + name.toLowerCase());
       for (const period of ["week", "month", "all"]) {
         const key = periodKey(g, d, period), b2 = (await env.ALERTS.get(key, "json")) || [];
-        const n2 = addTo(b2, g, d, { id: pid, name, score: entry.score, extra, at: entry.at });
+        const n2 = multi
+          ? b2.concat([{ id, eid: id, bd: d, name, score: entry.score, extra: Object.assign({}, extra, { days: 1 }), at: entry.at }])
+              .sort((a, c) => c.score - a.score || a.at - c.at).slice(0, 300)
+          : addTo(b2, g, d, { id: pid, name, score: entry.score, extra, at: entry.at });
         if (n2) await env.ALERTS.put(key, JSON.stringify(n2));
       }
     }

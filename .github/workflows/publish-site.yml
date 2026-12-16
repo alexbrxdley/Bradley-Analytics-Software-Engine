@@ -80,6 +80,8 @@ jobs:
         run: |
           # (the page builder above runs as another user: make its output folder writable here)
           sudo chown -R "$(id -u):$(id -g)" _site
+          # the players' positions, with the ones filled in by hand (scripts/positions_by_hand.csv) on top
+          python scripts/make_positions.py && cp docs/data/positions.json _site/data/positions.json
           python -m pip install --quiet pandas==3.0.5 numpy matplotlib pillow requests scipy networkx openpyxl nba_api==1.11.4
           python dashboard/build.py _site/dashboard
           mkdir -p _site/data/dash

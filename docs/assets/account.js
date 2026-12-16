@@ -176,6 +176,7 @@
     isAdmin: function () { return !!(state.profile && state.profile.is_admin); },
     onChange: function (fn) { listeners.push(fn); try { fn(state); } catch (e) {} },
     saveScore: saveScore,
+    saveDraft: saveDraft,
     signOut: function () { return api.ready.then(function (c) { return c.auth.signOut(); }); },
     refresh: function () { return loadProfile(); },
     visitor: visitor
@@ -201,11 +202,16 @@
         var pic = avatarOf(state.profile, state.user);
         b.classList.toggle("nopic", !pic);
         b.innerHTML = pic ? '<img class="ba-acct-img" alt="" src="' + pic.replace(/"/g, "&quot;") + '" referrerpolicy="no-referrer">' : PERSON;
-        b.title = "Your account" + (api.handle() ? " (" + api.handle() + ")" : "");
+        b.title = "Your profile" + (api.handle() ? " (" + api.handle() + ")" : "");
+        // the picture opens your profile (Account is in its menu)
+        var un = api.username && api.username();
+        b.setAttribute("href", un ? "profile.html?u=" + encodeURIComponent(un) : "account.html");
+        b.setAttribute("aria-label", "Your profile");
       } else {
         b.classList.remove("in", "nopic");
         b.innerHTML = PERSON;
         b.title = "Sign in";
+        b.setAttribute("href", "account.html");
       }
     });
   }
@@ -384,6 +390,13 @@
       return c.from("game_scores").upsert({ user_id: state.user.id, game: game, day: day, score: score, extra: extra || {} }, { onConflict: "user_id,game,day" })
         .then(function (res) { if (first && !res.error && String(game).indexOf("~") < 0) toast("<b>+25 points</b> for finishing today's game"); return res; });
     }).catch(function () { return null; });
+  }
+
+  // every 82-0 team you post is kept on your account, and shows on your profile (supabase/schema-9.sql)
+  function saveDraft(day, wins, rec, rows) {
+    if (!state.user || !api.client) return Promise.resolve(null);
+    return api.client.from("fantasy_teams").insert({ user_id: state.user.id, day: day, wins: wins, record: rec, team: rows || [] })
+      .then(function (r) { return r; }).catch(function () { return null; });
   }
 
   // ------------------------------------------------------------ visitor numbers (the admin page)

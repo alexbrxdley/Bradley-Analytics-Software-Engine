@@ -1111,7 +1111,10 @@
     var bg = "#060606", PR = 3;
     return Promise.all([loadH2I(), loadFontCSS(), loadLogo()]).then(function (got) {
       var H = got[0], css = got[1], logo = got[2];
-      var opts = { pixelRatio: PR, backgroundColor: bg, cacheBust: false, imagePlaceholder: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+      // (includeQueryParams: the site's picture copies are all "/img?u=<the picture>": without it the renderer took them
+      // all for one picture, so every logo in the saved picture came out as the first one it fetched -- a Cavaliers logo
+      // next to SAS)
+      var opts = { pixelRatio: PR, backgroundColor: bg, cacheBust: false, includeQueryParams: true, imagePlaceholder: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
         fontEmbedCSS: css || "", skipFonts: !css, fetchRequestInit: { mode: "cors", cache: "force-cache" },
         style: { borderRadius: "0", margin: "0", transform: "none", background: "linear-gradient(160deg, #11100e 0%, #050505 80%)",
                  webkitFontSmoothing: "antialiased", textRendering: "geometricPrecision" },
@@ -1220,8 +1223,7 @@
           x.fillText(g.t, gx, gy + asc * (gh / (asc + des)));
           x.restore();
         });
-        vivid(out);
-        return new Promise(function (res) { out.toBlob(function (bl) { res(bl); }, "image/png"); });
+        return vivid(out).then(function () { return new Promise(function (res) { out.toBlob(function (bl) { res(bl); }, "image/png"); }); });
       });
     });
   }
@@ -1275,10 +1277,23 @@
   }
   // a little more colour in the team colours, so the picture pops on social media. The site's gold, the text, the greys
   // and the dark background stay exactly as they are (no added contrast: it made the text look bolder)
+  // (done a slice at a time, so the page never freezes while a picture is finished)
   function vivid(cv) {
-    try {
-      var x = cv.getContext("2d"), im = x.getImageData(0, 0, cv.width, cv.height), d = im.data, S = 1.25;
-      for (var i = 0; i < d.length; i += 4) {
+    var x, im, d, S = 1.25, i = 0;
+    try { x = cv.getContext("2d"); im = x.getImageData(0, 0, cv.width, cv.height); d = im.data; } catch (e) { return Promise.resolve(); }
+    return new Promise(function (done) {
+      (function slice() {
+        var t0 = performance.now();
+        try { while (i < d.length && performance.now() - t0 < 10) { vividRun(d, i, Math.min(d.length, i + 4 * 40000), S); i += 4 * 40000; } } catch (e) { i = d.length; }
+        if (i < d.length) { setTimeout(slice, 0); return; }
+        try { x.putImageData(im, 0, 0); } catch (e) {}
+        done();
+      })();
+    });
+  }
+  function vividRun(d, from, to, S) {
+    {
+      for (var i = from; i < to; i += 4) {
         var R = d[i], G = d[i + 1], Bb = d[i + 2], mx = Math.max(R, G, Bb), mn = Math.min(R, G, Bb);
         if (mx - mn < 24) continue;                                   // greys, white, black
         var h;                                                         // the hue, in degrees
@@ -1288,8 +1303,7 @@
         var L = 0.299 * R + 0.587 * G + 0.114 * Bb;
         d[i] = L + (R - L) * S; d[i + 1] = L + (G - L) * S; d[i + 2] = L + (Bb - L) * S;
       }
-      x.putImageData(im, 0, 0);
-    } catch (e) {}
+    }
   }
   var queue = Promise.resolve();
   function prerender(card, force) {

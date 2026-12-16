@@ -45,10 +45,13 @@
     Object.keys(e).sort().forEach(function (k) { if (!best || +k <= y) best = e[k]; });
     return best ? best.split("/") : null;
   }
+  // his spots, main one first (LeBron James: SF/PF/PG)
   function positions(p, y) {
     var t = tablePos(p, y || (p && p.year) || (state.spin && state.spin.year));
-    if (t) return ORDER.filter(function (x) { return t.indexOf(x) >= 0; });
-    var k = String((p && p.pos) || "").toUpperCase().replace(/[^A-Z]/g, ""), base = POS[k] || (k ? [] : ["PG", "SG", "SF", "PF"]), out = {};
+    if (t) return t.filter(function (x) { return ORDER.indexOf(x) >= 0; });
+    var raw = String((p && p.pos) || "").toUpperCase();
+    if (raw.indexOf("/") > 0) return raw.split("/").filter(function (x) { return ORDER.indexOf(x) >= 0; });   // (the older seasons' files)
+    var k = raw.replace(/[^A-Z]/g, ""), base = POS[k] || (k ? [] : ["PG", "SG", "SF", "PF"]), out = {};
     base.forEach(function (x) { out[x] = 1; });
     return ORDER.filter(function (x) { return out[x]; });
   }
@@ -232,9 +235,9 @@
       '<div class="fd-top"><div><span class="gm-k">Pick ' + Math.min(8, state.pick + 1) + " of 8</span><div class=\"fd-day\">" + (state.pick < 8 ? "Spin, then draft" : "Your eight") + "</div></div>" + meter(rec) + "</div>" +
       '<div class="fd-grid"><div class="fd-draft">' +
         (state.pick < 8 ? '<div class="fd-spin">' + (sp ? logoImg(sp.team, sp.year) + '<div class="fd-sn"><span class="gm-k">This spin</span><b>' + B.esc(teamName(sp.team, sp.year)) + '</b><em>' + decadeLabel(sp.decade) + " · " + season(sp.year) + '</em><small class="fd-era">' + (Math.abs(era(sp.year) - 1) < 0.02 ? "Average scoring era" : (era(sp.year) > 1 ? "Low-scoring era: points count " : "High-scoring era: points count ") + "×" + era(sp.year).toFixed(2)) + "</small></div>" : '<div class="fd-sn"><b>Spinning…</b></div>') +
-          '<div class="fd-re"><button type="button" class="gm-btn ghost fd-rs"' + (state.free && sp ? "" : " disabled") + ">Respin season · " + (state.free ? "free" : "used") + '</button>' +
+          '<div class="fd-re"><button type="button" class="gm-btn ghost fd-rt"' + (state.respin.team && sp ? "" : " disabled") + ">Respin team · " + state.respin.team + ' left</button>' +
           '<button type="button" class="gm-btn ghost fd-rd"' + (state.respin.decade && sp ? "" : " disabled") + ">Respin decade · " + state.respin.decade + ' left</button>' +
-          '<button type="button" class="gm-btn ghost fd-rt"' + (state.respin.team && sp ? "" : " disabled") + ">Respin team · " + state.respin.team + " left</button></div></div>" +
+          '<button type="button" class="gm-btn ghost fd-rs"' + (state.free && sp ? "" : " disabled") + ">Respin season · " + (state.free ? "free" : "used") + "</button></div></div>" +
           '<div class="fd-table" role="table">' + (sp ? '<div class="fd-th" role="row"><span>Player</span><span>PTS</span><span>REB</span><span>AST</span><span>STL</span><span>BLK</span><span title="PTS (era-adjusted) + REB + AST + STL + BLK">Value</span><span>Draft</span></div>' +
             sp.team.players.map(function (p) {
               var y = sp.year, can = targets(p, state.team), taken = state.team.some(function (x) { return x && x.name === p.name; });
@@ -301,6 +304,7 @@
           rows: state.team.map(function (p, i) { return { s: SLOTS[i][0], n: p.name, t: p.tri, y: p.year, l: p.logo || "" }; }), fit: rec.fit.map(function (x) { return x.k + " " + (x.w > 0 ? "+" : "") + x.w; }) };
       B.askName().then(function (n) {
         var e = { name: n, score: rec.wins, extra: { rec: rec.wins + "-" + (82 - rec.wins), tot: rec.total.toFixed(1) }, detail: detail };
+        try { if (window.BAAccount && window.BAAccount.saveDraft) window.BAAccount.saveDraft(DAY, rec.wins, e.extra.rec, detail.rows); } catch (er) {}
         return B.submit(GAME, DAY, e).then(function (r) { return [r]; });
       }).then(function (r) { root.querySelector(".fd-saved").textContent = r[0].rank ? "Posted: #" + r[0].rank + " today." : "Saved."; boards(); });
     });

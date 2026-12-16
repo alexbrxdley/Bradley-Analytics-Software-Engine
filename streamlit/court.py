@@ -8,8 +8,10 @@ directly onto this court with no additional scaling.
 """
 
 import numpy as np
-import matplotlib.pyplot as plt
-from matplotlib.patches import Rectangle, Arc
+from lazy_mpl import lazy as _lazy_mod, lazy_class as _lazy_class   # matplotlib, imported when first used (lazy_mpl.py)
+plt = _lazy_mod("matplotlib.pyplot")
+Rectangle = _lazy_class("matplotlib.patches", "Rectangle")
+Arc = _lazy_class("matplotlib.patches", "Arc")
 
 
 def draw_court(ax, color="white", lw=1.2):

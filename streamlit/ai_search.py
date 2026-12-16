@@ -27,7 +27,8 @@ import time
 import unicodedata
 import uuid
 
-import matplotlib.pyplot as plt
+from lazy_mpl import lazy as _lazy_mod
+plt = _lazy_mod("matplotlib.pyplot")   # (imported when first used: lazy_mpl.py)
 import numpy as np
 import pandas as pd
 import streamlit as st

@@ -10,13 +10,11 @@ import os
 import math
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-import matplotlib.text
-import matplotlib.colors
-import matplotlib.lines
-import matplotlib.patches
-import matplotlib.collections
-from matplotlib.offsetbox import OffsetImage, AnnotationBbox
+from lazy_mpl import lazy as _lazy_mod, lazy_class as _lazy_class   # matplotlib, imported when first used (lazy_mpl.py)
+plt = _lazy_mod("matplotlib.pyplot")
+matplotlib = _lazy_mod("matplotlib")
+OffsetImage = _lazy_class("matplotlib.offsetbox", "OffsetImage")
+AnnotationBbox = _lazy_class("matplotlib.offsetbox", "AnnotationBbox")
 import urllib.request
 import io
 from PIL import Image

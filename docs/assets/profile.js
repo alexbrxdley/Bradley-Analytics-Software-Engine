@@ -159,11 +159,28 @@
           "<div><b>" + n(g.avg) + "</b><span>average</span></div><div><b>" + n(g.plays) + "</b><span>played</span></div></div>" +
           spark((byGame[G[0]] || []).slice(-30)) + '<p class="acct-note">Last played ' + esc(nice(g.last)) + "</p></div>";
       }).join("") + "</div>" +
+      drafts(d) +
       '<div class="acct-card"><h3>Posted scores</h3>' + (recent.length ? '<table class="acct-table"><thead><tr><th>Day</th><th>Game</th><th class="num">Score</th></tr></thead><tbody>' +
         recent.slice(0, 30).map(function (r) {
           var ex = r.extra || {}, note = ex.record || ex.right || ex.grade || "";
           return "<tr><td>" + esc(nice(r.day)) + "</td><td>" + esc(gname(r.game)) + '</td><td class="num">' + n(r.score) + (note ? ' <span class="acct-note">' + esc(note) + "</span>" : "") + "</td></tr>";
         }).join("") + "</tbody></table>" : '<p class="acct-sub">No scores posted yet.</p>') + "</div>";
+  }
+  // every 82-0 team posted: its record, then its eight players (with the team and season each came from)
+  function drafts(d) {
+    var list = d.drafts || [];
+    if (!list.length) return "";
+    var SL = ["PG", "SG", "SF", "PF", "C", "6th", "7th", "8th"];
+    return '<div class="acct-card pf3-drafts"><h3>82-0 teams <span class="acct-note">' + list.length + " posted</span></h3>" +
+      list.slice(0, 30).map(function (t) {
+        var rows = t.team || [];
+        return '<details class="pf3-draft"><summary><b>' + esc(t.record || (t.wins + "-" + (82 - t.wins))) + "</b><span>" + esc(nice(t.day)) + "</span>" +
+          '<span class="pf3-draft-logos">' + rows.slice(0, 8).map(function (r) { return r.l ? '<img alt="" loading="lazy" src="' + esc(r.l) + '">' : ""; }).join("") + "</span></summary>" +
+          '<table class="acct-table"><tbody>' + rows.map(function (r, i) {
+            var yr = r.y ? (r.y - 1) + "-" + String(r.y).slice(2) : "";
+            return "<tr><td>" + esc(r.s || SL[i] || "") + "</td><td>" + esc(r.n || "") + '</td><td class="num">' + (r.l ? '<img class="pf3-dl" alt="" src="' + esc(r.l) + '"> ' : "") + esc((r.t || "") + " " + yr) + "</td></tr>";
+          }).join("") + "</tbody></table></details>";
+      }).join("") + "</div>";
   }
   // friends (you follow each other): your best and average next to theirs, game by game
   function compareWith(d) {

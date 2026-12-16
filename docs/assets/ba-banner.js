@@ -262,7 +262,7 @@
   }
   Banner.prototype.measure = function () {
     var r = this.cv.getBoundingClientRect(), cssW = r.width || this.cv.parentNode.clientWidth || W;
-    var dpr = Math.min(window.devicePixelRatio || 1, cssW < 700 ? 3 : 2);
+    var dpr = Math.min(window.devicePixelRatio || 1, cssW < 700 ? 2 : 1.5);   // (the animated layer: its letters are drawn sharp on their own)
     var w = Math.min(4096, Math.max(320, Math.round(cssW * dpr)));
     return { cssW: cssW, w: w, h: Math.round(w * H / W), logoPx: Math.round(LOGO.size * w / W) };
   };
@@ -777,7 +777,7 @@
     this.resize();
     this.time = this.opts.startAt || 0;
     if (this.opts.time !== undefined || reduce) { this.render(this.opts.time !== undefined ? this.opts.time : 6.5); this.onFirst(); return; }
-    var last = null, slow = 0, minGap = 0, drawn = 0;
+    var last = null, slow = 0, minGap = 31, drawn = 0;
     var tick = function (now) {
       requestAnimationFrame(tick);
       if (last === null) last = now;
@@ -789,7 +789,7 @@
       self.render(self.time);
       var cost = performance.now() - c0;
       slow = slow * 0.95 + (cost > 14 ? 0.05 : 0);    // a slow device draws every other frame instead of stuttering
-      minGap = slow > 0.5 ? 30 : 0;
+      minGap = slow > 0.5 ? 45 : 31;                    // 30 frames a second is smooth for the plays, at half the work
       if (!self.shown) self.onFirst();
     };
     requestAnimationFrame(tick);

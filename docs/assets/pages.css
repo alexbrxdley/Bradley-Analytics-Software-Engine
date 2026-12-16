@@ -69,7 +69,7 @@ html.bq-js-ready .page-content :is(.game-card, .cs-card, .cs-steps, .cs-form, .p
 .page-content h1.group-title ~ h1.group-title { margin-top: 84px; }
 .page-content h1.group-title::after {
   content: ""; display: block; width: 120px; height: 2px; margin: 14px auto 0;
-  background: var(--pg-gold); background-size: 320px 100%; animation: bq-brand-shimmer 7s linear infinite;
+  background: var(--pg-gold); background-size: 320px 100%; animation: bq-brand-shimmer 7s steps(210) infinite;
 }
 .page-content :is(h2, h3, a[id]) { scroll-margin-top: 96px; }
 .with-sidebar .page-content :is(h1, h2) { scroll-margin-top: 96px; }
@@ -116,12 +116,12 @@ a.game-card:hover .blacktop-ball { animation-duration: .8s; }
 .game-title { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font: 800 26px/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .14em; color: #fff;
   text-shadow: 0 3px 12px rgba(0,0,0,.8); }
 .game-title em { font-style: normal; background: var(--pg-gold); background-size: 320px 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
-  -webkit-text-fill-color: transparent; animation: bq-brand-shimmer 7s linear infinite; }
+  -webkit-text-fill-color: transparent; animation: bq-brand-shimmer 7s steps(210) infinite; }
 .game-meta { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px 18px; flex: 1; }
 .game-name { font-family: "Playfair Display", serif; font-size: 22px; color: #fff; }
 .game-desc { font-size: 15px; line-height: 1.5; color: #c9c3b8; flex: 1; }
 .game-play { align-self: flex-start; margin-top: 8px; padding: 7px 16px; border-radius: 999px; font: 700 13px/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase;
-  color: #111; background: var(--pg-gold); background-size: 320px 100%; animation: bq-brand-shimmer 7s linear infinite; }
+  color: #111; background: var(--pg-gold); background-size: 320px 100%; animation: bq-brand-shimmer 7s steps(210) infinite; }
 .game-card.soon { opacity: .78; }
 .soon-art { display: flex; align-items: center; justify-content: center; background:
   repeating-linear-gradient(135deg, rgba(212,175,55,.05) 0 12px, rgba(0,0,0,0) 12px 24px), #0d0d0f; }
@@ -157,7 +157,7 @@ a.game-card:hover .blacktop-ball { animation-duration: .8s; }
 .cs-form :is(input, select, textarea):focus { border-color: #D4AF37; box-shadow: 0 0 0 3px rgba(212,175,55,.18); }
 .cs-form textarea { resize: vertical; min-height: 110px; }
 .cs-send { align-self: flex-start; border: 0; cursor: pointer; padding: 12px 26px; border-radius: 999px; font: 700 14px/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .08em;
-  text-transform: uppercase; color: #111; background: var(--pg-gold); background-size: 320px 100%; animation: bq-brand-shimmer 7s linear infinite; }
+  text-transform: uppercase; color: #111; background: var(--pg-gold); background-size: 320px 100%; animation: bq-brand-shimmer 7s steps(210) infinite; }
 .cs-send:hover { filter: brightness(1.08); }
 .cs-note { margin: 0 !important; font-size: 14px; color: var(--pg-muted); }
 .cs-note.err { color: #ff8b7d; }
@@ -167,14 +167,14 @@ a.game-card:hover .blacktop-ball { animation-duration: .8s; }
 .ba-insta { max-width: 940px; margin: 0 auto; }
 .ba-insta-home { max-width: 940px; margin: 34px auto 10px; padding: 0 24px; }
 .ig-card { display: flex; align-items: center; gap: 16px; padding: 16px 18px; color: #ECECEA; text-decoration: none; text-align: left; }
-.ig-avatar { flex: 0 0 auto; width: 64px; height: 64px; border-radius: 50%; padding: 2px; background: var(--pg-gold); background-size: 320px 100%; animation: bq-brand-shimmer 7s linear infinite; }
+.ig-avatar { flex: 0 0 auto; width: 64px; height: 64px; border-radius: 50%; padding: 2px; background: var(--pg-gold); background-size: 320px 100%; animation: bq-brand-shimmer 7s steps(210) infinite; }
 .ig-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; background: #0d0d0d; border: 2px solid #0d0d0d; }
 .ig-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .ig-who b { font-size: 18px; color: #fff; }
 .ig-who span { font-size: 14px; color: var(--pg-muted); }
 .ig-who i { font-style: normal; color: #ECECEA; font-weight: 700; }
 .ig-follow { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 999px; font: 700 13px/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .06em; color: #111;
-  background: var(--pg-gold); background-size: 320px 100%; animation: bq-brand-shimmer 7s linear infinite; white-space: nowrap; }
+  background: var(--pg-gold); background-size: 320px 100%; animation: bq-brand-shimmer 7s steps(210) infinite; white-space: nowrap; }
 .ig-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
 .ig-post { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 6px; background: #151515; }
 .ig-post img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .35s ease, filter .35s ease; }
@@ -190,7 +190,7 @@ a.ig-more, .page-content a.ig-more {
   background: linear-gradient(90deg, #8a6410 0%, #D4AF37 18%, #FFF0B8 34%, #F5D370 50%, #D4AF37 66%, #B8860B 82%, #8a6410 100%);
   background-size: 320px 100%; background-repeat: repeat-x;
   -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
-  animation: bq-brand-shimmer 7s linear infinite;
+  animation: bq-brand-shimmer 7s steps(210) infinite;
 }
 @media (prefers-reduced-motion: reduce) { a.ig-more, .page-content a.ig-more { animation: none; } }
 @media (max-width: 640px) {
@@ -310,7 +310,7 @@ a.ig-more, .page-content a.ig-more {
 .nt-chip button { width: 20px; height: 20px; border-radius: 50%; border: 0; background: #2a2723; color: #ddd; cursor: pointer; line-height: 1; }
 .nt-hint { font-size: 12.5px; color: #8d877d; margin-top: 6px; }
 .nt-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer; padding: 11px 20px; border-radius: 999px; font: 700 13.5px/1 Helvetica Neue, Helvetica, Arial, sans-serif;
-  letter-spacing: .07em; text-transform: uppercase; color: #111; background: linear-gradient(90deg, #B8860B, #F5D370, #FFF0B8, #F5D370, #B8860B); background-size: 320px 100%; animation: bq-brand-shimmer 7s linear infinite; }
+  letter-spacing: .07em; text-transform: uppercase; color: #111; background: linear-gradient(90deg, #B8860B, #F5D370, #FFF0B8, #F5D370, #B8860B); background-size: 320px 100%; animation: bq-brand-shimmer 7s steps(210) infinite; }
 .nt-btn.ghost { background: #151515; color: #ddd; border: 1px solid #34302a; animation: none; }
 .nt-btn.ghost:hover { border-color: #D4AF37; color: #F5D370; }
 .nt-btn:disabled { opacity: .5; cursor: default; }
@@ -479,7 +479,7 @@ a.ig-more, .page-content a.ig-more {
 .bt-title { position: absolute; left: 0; right: 0; top: 52%; transform: translateY(-50%); text-align: center; pointer-events: none; }
 .bt-title span { display: inline-block; font: 900 clamp(38px, 9vw, 92px)/1 "Playfair Display", serif; letter-spacing: .14em; padding-left: .14em;
   background: linear-gradient(90deg, #8a6410 0%, #D4AF37 18%, #FFF0B8 34%, #F5D370 50%, #D4AF37 66%, #B8860B 82%, #8a6410 100%); background-size: 320px 100%;
-  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; animation: bq-brand-shimmer 7s linear infinite;
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; animation: bq-brand-shimmer 7s steps(210) infinite;
   filter: drop-shadow(0 6px 18px rgba(0,0,0,.85)); }
 .bt-meta { gap: 12px; }
 .bt-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
@@ -499,7 +499,7 @@ html.bq-js-ready .page-content .gm-back, html.bq-js-ready .page-content :is(.gm-
 .gm-empty { text-align: center; color: #9d988f; padding: 24px 6px; margin: 0; }
 .gm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .gm-btn { border: 0; cursor: pointer; padding: 11px 22px; border-radius: 999px; font: 700 13.5px/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .07em; text-transform: uppercase; color: #111;
-  background: linear-gradient(90deg, #B8860B, #F5D370, #FFF0B8, #F5D370, #B8860B); background-size: 320px 100%; animation: bq-brand-shimmer 7s linear infinite; }
+  background: linear-gradient(90deg, #B8860B, #F5D370, #FFF0B8, #F5D370, #B8860B); background-size: 320px 100%; animation: bq-brand-shimmer 7s steps(210) infinite; }
 .gm-btn.ghost { background: #151515; color: #ddd; border: 1px solid #34302a; animation: none; }
 .gm-btn:disabled { opacity: .45; cursor: default; }
 .gm-note { font-size: 13.5px; color: #a9a39a; margin: 0; }

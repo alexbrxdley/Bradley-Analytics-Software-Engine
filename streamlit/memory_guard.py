@@ -21,7 +21,8 @@ import os
 import threading
 import time
 
-import matplotlib.pyplot as plt
+from lazy_mpl import lazy as _lazy_mod
+plt = _lazy_mod("matplotlib.pyplot")   # (imported when first used: lazy_mpl.py)
 
 _LOCK = threading.Lock()
 _STATE = {"last_clear": 0.0, "limit": None}

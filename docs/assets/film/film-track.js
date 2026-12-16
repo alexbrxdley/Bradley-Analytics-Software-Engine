@@ -1,0 +1,248 @@
+/* Bradley Analytics Film Room: multi-object tracking (runs in the film worker, film-worker.js).
+
+   The same family of trackers SportsLabKit and Ultralytics ship (SORT -> ByteTrack -> BoT-SORT), written for basketball
+   film in the browser, plus what sports film needs that they leave out:
+     * ByteTrack's two-stage association: confident detections first, then the low-confidence ones (a player half hidden
+       behind another) keep their tracks alive instead of starting new ones
+     * BoT-SORT's camera-motion compensation (GMC): a panning broadcast camera moves every box; the camera's own motion,
+       measured from the floor and the crowd (film-worker.js), is taken out before matching
+     * appearance (jersey colours, as a small colour histogram of each player's torso) fused with box overlap, so two
+       players crossing don't swap identities
+     * re-identification across long gaps: a player who leaves the picture (or the court) and comes back gets his old
+       identity back when his jersey and position agree, instead of a new one -- the thing broadcast film needs most
+     * a Kalman filter per box edge, as ByteTrack's (constant velocity, noise scaled to the box's size)
+   All boxes are [x1, y1, x2, y2] in the frame's pixels. */
+(function (root) {
+  "use strict";
+
+  // ------------------------------------------------------------------ Kalman filter (centre x, centre y, aspect, height)
+  // ByteTrack's filter, with its noise model (position noise 1/20 of the height, velocity 1/160), kept as four
+  // independent position/velocity pairs: the same answers for its diagonal noise, a fraction of the arithmetic.
+  var WP = 1 / 20, WV = 1 / 160;
+  function xyah(b) { var w = b[2] - b[0], h = b[3] - b[1]; return [b[0] + w / 2, b[1] + h / 2, w / Math.max(1, h), h]; }
+  function box(m) { var h = m[3], w = m[2] * h; return [m[0] - w / 2, m[1] - h / 2, m[0] + w / 2, m[1] + h / 2]; }
+  function KF(meas) {
+    var h = meas[3];
+    this.x = [meas[0], meas[1], meas[2], meas[3]];
+    this.v = [0, 0, 0, 0];
+    var sp = [2 * WP * h, 2 * WP * h, 1e-2, 2 * WP * h], sv = [10 * WV * h, 10 * WV * h, 1e-5, 10 * WV * h];
+    // covariance per dimension: [pp, pv, vv]
+    this.P = [0, 1, 2, 3].map(function (i) { return [sp[i] * sp[i], 0, sv[i] * sv[i]]; });
+  }
+  KF.prototype.predict = function () {
+    var h = this.x[3];
+    var qp = [WP * h, WP * h, 1e-2, WP * h], qv = [WV * h, WV * h, 1e-5, WV * h];
+    for (var i = 0; i < 4; i++) {
+      this.x[i] += this.v[i];
+      var P = this.P[i];
+      // F P F^T + Q, F = [[1,1],[0,1]]
+      var pp = P[0] + 2 * P[1] + P[2] + qp[i] * qp[i], pv = P[1] + P[2], vv = P[2] + qv[i] * qv[i];
+      this.P[i] = [pp, pv, vv];
+    }
+    if (this.x[3] < 2) this.x[3] = 2;
+  };
+  KF.prototype.update = function (meas) {
+    var h = this.x[3], r = [WP * h, WP * h, 1e-1, WP * h];
+    for (var i = 0; i < 4; i++) {
+      var P = this.P[i], S = P[0] + r[i] * r[i], k0 = P[0] / S, k1 = P[1] / S, y = meas[i] - this.x[i];
+      this.x[i] += k0 * y; this.v[i] += k1 * y;
+      this.P[i] = [(1 - k0) * P[0], (1 - k0) * P[1], P[2] - k1 * P[1]];
+    }
+  };
+  // the camera moved (an affine map of the picture, [a, b, c, d, e, f]: x' = a x + b y + c, y' = d x + e y + f): move the
+  // track with it (BoT-SORT's GMC)
+  KF.prototype.warp = function (A) {
+    var x = this.x[0], y = this.x[1];
+    this.x[0] = A[0] * x + A[1] * y + A[2];
+    this.x[1] = A[3] * x + A[4] * y + A[5];
+    var vx = this.v[0], vy = this.v[1];
+    this.v[0] = A[0] * vx + A[1] * vy; this.v[1] = A[3] * vx + A[4] * vy;
+    var s = Math.sqrt(Math.abs(A[0] * A[4] - A[1] * A[3])) || 1;
+    this.x[3] *= s; this.v[3] *= s;
+  };
+
+  // ------------------------------------------------------------------ matching
+  function iou(a, b) {
+    var ix = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])), iy = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+    var I = ix * iy, U = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - I;
+    return U > 0 ? I / U : 0;
+  }
+  function cosd(a, b) {
+    if (!a || !b) return 0.5;
+    var s = 0;
+    for (var i = 0; i < a.length; i++) s += a[i] * b[i];
+    return Math.max(0, Math.min(1, 1 - s));
+  }
+  // Hungarian algorithm (minimum cost assignment) for an n x m cost matrix; returns [[row, col], ...] under `thresh`
+  function hungarian(C, thresh) {
+    var n = C.length, m = n ? C[0].length : 0;
+    if (!n || !m) return [];
+    var N = Math.max(n, m), INF = 1e9, big = thresh + 1;
+    var a = [], i, j;
+    for (i = 0; i < N; i++) { a.push(new Float64Array(N)); for (j = 0; j < N; j++) a[i][j] = i < n && j < m ? Math.min(C[i][j], big) : big; }
+    var u = new Float64Array(N + 1), v = new Float64Array(N + 1), p = new Int32Array(N + 1), way = new Int32Array(N + 1);
+    for (i = 1; i <= N; i++) {
+      p[0] = i; var j0 = 0, minv = new Float64Array(N + 1).fill(INF), used = new Uint8Array(N + 1);
+      do {
+        used[j0] = 1; var i0 = p[j0], delta = INF, j1 = 0;
+        for (j = 1; j <= N; j++) if (!used[j]) {
+          var cur = a[i0 - 1][j - 1] - u[i0] - v[j];
+          if (cur < minv[j]) { minv[j] = cur; way[j] = j0; }
+          if (minv[j] < delta) { delta = minv[j]; j1 = j; }
+        }
+        for (j = 0; j <= N; j++) { if (used[j]) { u[p[j]] += delta; v[j] -= delta; } else minv[j] -= delta; }
+        j0 = j1;
+      } while (p[j0] !== 0);
+      do { var jj = way[j0]; p[j0] = p[jj]; j0 = jj; } while (j0);
+    }
+    var out = [];
+    for (j = 1; j <= N; j++) { var r = p[j] - 1, c = j - 1; if (r < n && c < m && C[r][c] <= thresh) out.push([r, c]); }
+    return out;
+  }
+
+  // ------------------------------------------------------------------ the tracker
+  var NEW = 0, TRACKED = 1, LOST = 2, REMOVED = 3;
+  function Tracker(opt) {
+    opt = opt || {};
+    this.fps = opt.fps || 10;                          // frames a second given to the tracker
+    this.high = opt.high || 0.35;                      // ByteTrack's track_thresh (lower than its 0.5: players far
+    this.low = opt.low || 0.1;                         // from a broadcast camera are small and score lower)
+    this.newThresh = opt.newThresh || 0.42;
+    this.match = opt.match || 0.8;
+    this.buffer = Math.round((opt.bufferSec || 2.5) * this.fps);       // a lost track is kept this many frames
+    this.reidSec = opt.reidSec || 12;                                  // ...and can be re-identified for this long after
+    this.appW = opt.appearanceWeight == null ? 0.35 : opt.appearanceWeight;
+    this.tracks = []; this.archive = []; this.nextId = 1; this.frame = 0;
+  }
+  function Track(det, id, frame) {
+    this.kf = new KF(xyah(det.box));
+    this.id = id; this.state = NEW; this.start = frame; this.last = frame; this.hits = 1; this.score = det.score;
+    this.emb = det.emb ? det.emb.slice() : null; this.nEmb = det.emb ? 1 : 0;
+    this.box = det.box.slice(); this.kps = det.kps || null;
+  }
+  Track.prototype.feed = function (det, frame) {
+    this.kf.update(xyah(det.box)); this.last = frame; this.hits++; this.score = det.score;
+    this.box = box(this.kf.x); this.kps = det.kps || null;
+    // the jersey: a running average of the torso colours (seen clearly: confident, not overlapping anyone)
+    if (det.emb && det.clean) {
+      if (!this.emb) { this.emb = det.emb.slice(); this.nEmb = 1; }
+      else {
+        var a = Math.min(0.9, 1 - 1 / (this.nEmb + 1)), s = 0, i;
+        for (i = 0; i < this.emb.length; i++) { this.emb[i] = a * this.emb[i] + (1 - a) * det.emb[i]; s += this.emb[i] * this.emb[i]; }
+        s = Math.sqrt(s) || 1; for (i = 0; i < this.emb.length; i++) this.emb[i] /= s;
+        this.nEmb++;
+      }
+    }
+  };
+
+  Tracker.prototype.update = function (dets, motion) {
+    var self = this, f = ++this.frame;
+    // every detection is marked "clean" when it's confident and overlaps nobody (its colours are the player's own)
+    dets.forEach(function (d, i) {
+      var maxo = 0;
+      dets.forEach(function (e, j) { if (i !== j) maxo = Math.max(maxo, iou(d.box, e.box)); });
+      d.clean = d.score > 0.45 && maxo < 0.1;
+    });
+    var high = dets.filter(function (d) { return d.score >= self.high; }), low = dets.filter(function (d) { return d.score < self.high && d.score >= self.low; });
+    var live = this.tracks.filter(function (t) { return t.state !== REMOVED; });
+    live.forEach(function (t) { if (motion) t.kf.warp(motion); t.kf.predict(); t.box = box(t.kf.x); });
+    var confirmed = live.filter(function (t) { return t.state === TRACKED || t.state === LOST; }), unconf = live.filter(function (t) { return t.state === NEW; });
+
+    // 1) confirmed and lost tracks <-> confident detections: overlap and jersey together
+    var cost = confirmed.map(function (t) {
+      return high.map(function (d) {
+        var ov = iou(t.box, d.box), c = 1 - ov;
+        if (ov <= 0.02) {
+          // no overlap: only a lost track's prediction that drifted, near enough, with the same jersey
+          var cx = (t.box[0] + t.box[2]) / 2 - (d.box[0] + d.box[2]) / 2, cy = (t.box[1] + t.box[3]) / 2 - (d.box[1] + d.box[3]) / 2;
+          var dist = Math.sqrt(cx * cx + cy * cy) / Math.max(20, t.box[3] - t.box[1]);
+          if (t.state !== LOST || dist > 1.2) return 9;
+          c = 0.75 + 0.2 * dist;
+        }
+        var ap = cosd(t.emb, d.emb);
+        if (ap > 0.55 && t.nEmb > 3 && d.clean) return 9;              // clearly a different jersey
+        return (1 - self.appW) * c + self.appW * ap * (ov > 0.02 ? 1 : 0.6);
+      });
+    });
+    var m1 = hungarian(cost, this.match), usedT = {}, usedD = {};
+    m1.forEach(function (rc) { var t = confirmed[rc[0]]; t.feed(high[rc[1]], f); t.state = TRACKED; usedT[t.id] = 1; usedD[rc[1]] = 1; });
+    var restHigh = high.filter(function (d, i) { return !usedD[i]; });
+
+    // 2) the tracks still unmatched <-> the low-confidence detections (ByteTrack's second pass: overlap only)
+    var rest = confirmed.filter(function (t) { return !usedT[t.id] && t.state === TRACKED; });
+    var cost2 = rest.map(function (t) { return low.map(function (d) { return 1 - iou(t.box, d.box); }); });
+    hungarian(cost2, 0.5).forEach(function (rc) { var t = rest[rc[0]]; t.feed(low[rc[1]], f); t.state = TRACKED; usedT[t.id] = 1; });
+
+    // 3) tracks only just started <-> the confident detections left
+    var cost3 = unconf.map(function (t) { return restHigh.map(function (d) { return 1 - iou(t.box, d.box); }); });
+    var usedR = {};
+    hungarian(cost3, 0.7).forEach(function (rc) { var t = unconf[rc[0]]; t.feed(restHigh[rc[1]], f); usedT[t.id] = 1; usedR[rc[1]] = 1; if (t.hits >= 3) t.state = TRACKED; });
+    unconf.forEach(function (t) { if (!usedT[t.id]) t.state = REMOVED; });           // a start seen once: noise
+
+    // lost and removed
+    confirmed.forEach(function (t) {
+      if (usedT[t.id]) return;
+      if (t.state === TRACKED) t.state = LOST;
+      if (f - t.last > self.buffer) { t.state = REMOVED; self.archive.push(t); }
+    });
+
+    // 4) new tracks -- or, when one matches a player seen before (same jersey, plausibly where he could be by now),
+    // his old identity back
+    restHigh.forEach(function (d, i) {
+      if (usedR[i] || d.score < self.newThresh) return;
+      var t = self.reid(d, f) || new Track(d, self.nextId++, f);
+      if (t.state === REMOVED) { t.kf = new KF(xyah(d.box)); t.feed(d, f); t.state = TRACKED; t.hits = Math.max(t.hits, 3); t.reborn = (t.reborn || 0) + 1; self.archive = self.archive.filter(function (a) { return a !== t; }); }
+      if (self.tracks.indexOf(t) < 0) self.tracks.push(t);
+    });
+    this.archive = this.archive.filter(function (a) { return f - a.last <= self.reidSec * self.fps; });
+    this.tracks = this.tracks.filter(function (t) { return t.state !== REMOVED; });
+    return this.tracks.filter(function (t) { return t.state === TRACKED && t.last === f; });
+  };
+  // an archived player whose jersey matches a new detection's, close enough to where he was given how long ago
+  Tracker.prototype.reid = function (d, f) {
+    if (!d.emb || !d.clean) return null;
+    var best = null, bc = 0.22;
+    this.archive.forEach(function (t) {
+      if (!t.emb || t.nEmb < 4) return;
+      var gap = (f - t.last), h = Math.max(20, t.box[3] - t.box[1]);
+      var cx = (t.box[0] + t.box[2]) / 2 - (d.box[0] + d.box[2]) / 2, cy = (t.box[3]) - (d.box[3]);
+      var dist = Math.sqrt(cx * cx + cy * cy) / h, reach = 1.5 + gap * 0.25;     // (in body heights)
+      if (dist > reach) return;
+      var c = cosd(t.emb, d.emb) + 0.02 * dist;
+      if (c < bc) { bc = c; best = t; }
+    });
+    return best;
+  };
+  Tracker.prototype.all = function () { return this.tracks.concat(this.archive); };
+
+  // ------------------------------------------------------------------ the ball: one object, its own simple filter
+  // The ball is small, fast and often hidden; COCO's "sports ball" class finds it in good frames. The track keeps the
+  // detection nearest the prediction (a constant-velocity filter), widening its search the longer the ball is unseen.
+  function BallTracker(fps) { this.fps = fps || 10; this.p = null; this.v = [0, 0]; this.miss = 99; this.size = 12; }
+  BallTracker.prototype.update = function (balls, motion) {
+    if (this.p && motion) {
+      var x = this.p[0], y = this.p[1];
+      this.p = [motion[0] * x + motion[1] * y + motion[2], motion[3] * x + motion[4] * y + motion[5]];
+    }
+    var pred = this.p ? [this.p[0] + this.v[0], this.p[1] + this.v[1]] : null, best = null, bd = 1e9;
+    var gate = this.size * (6 + 4 * Math.min(this.miss, 8));
+    balls.forEach(function (b) {
+      var cx = (b.box[0] + b.box[2]) / 2, cy = (b.box[1] + b.box[3]) / 2;
+      var d = pred ? Math.hypot(cx - pred[0], cy - pred[1]) - b.score * 40 : -b.score;
+      if ((!pred || d < gate) && d < bd) { bd = d; best = b; }
+    });
+    if (!best && balls.length && this.miss > 6) best = balls.reduce(function (a, b) { return b.score > a.score ? b : a; });
+    if (best) {
+      var c = [(best.box[0] + best.box[2]) / 2, (best.box[1] + best.box[3]) / 2];
+      if (this.p && this.miss < 4) this.v = [0.6 * (c[0] - this.p[0]) / (this.miss + 1) + 0.4 * this.v[0], 0.6 * (c[1] - this.p[1]) / (this.miss + 1) + 0.4 * this.v[1]];
+      else this.v = [0, 0];
+      this.p = c; this.miss = 0; this.size = Math.max(6, ((best.box[2] - best.box[0]) + (best.box[3] - best.box[1])) / 2);
+      return { x: c[0], y: c[1], r: this.size / 2, score: best.score, seen: true };
+    }
+    this.miss++;
+    if (pred && this.miss <= 3) { this.p = pred; return { x: pred[0], y: pred[1], r: this.size / 2, score: 0, seen: false }; }
+    return null;
+  };
+
+  root.BAFilmTrack = { Tracker: Tracker, BallTracker: BallTracker, iou: iou, hungarian: hungarian, cosd: cosd };
+})(typeof self !== "undefined" ? self : this);

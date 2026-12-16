@@ -1,0 +1,11 @@
+Bradley Analytics Film Room - third-party parts
+
+models/yolo11n.onnx, models/yolo11n-pose.onnx
+  Ultralytics YOLO11 (https://github.com/ultralytics/ultralytics), exported to ONNX.
+  License: AGPL-3.0 (https://www.ultralytics.com/license). The Film Room's own code is public in this site's repository.
+
+ort/ (ort.webgpu.min.js, ort-wasm-simd-threaded.jsep.mjs, ort-wasm-simd-threaded.jsep.wasm)
+  ONNX Runtime Web 1.22.0 (https://github.com/microsoft/onnxruntime). License: MIT.
+
+Tracking methods follow published work: ByteTrack (Zhang et al., 2022), BoT-SORT camera-motion compensation (Aharon et
+al., 2022), and SportsLabKit's design (https://github.com/AtomScott/SportsLabKit); written from scratch for the browser.

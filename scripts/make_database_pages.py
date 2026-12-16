@@ -709,23 +709,42 @@ ESPN_CODE = {1610612737: "ATL", 1610612738: "BOS", 1610612751: "BKN", 1610612766
 FANTASY_FIRST, FANTASY_ESPN = 1960, 1997
 
 
-def _fantasy_pos(pos, height):
-    """The NBA's Guard / Forward / Center listing -> the draft's position codes (PG, SG, G, SF, F, PF, C, GF, FC)."""
-    parts = [x.strip() for x in str(pos or "").split("-") if x.strip()]
+def _fantasy_pos(pos, height, ast=0.0, reb=0.0, blk=0.0):
+    """The NBA's Guard / Forward / Center listing, his height and that season's box score -> the spots he could play,
+    main one first ("SF/PF"). (docs/data/positions.json, checked by hand, wins over this for the players in it.)"""
+    raw = str(pos or "")
+    parts = [x.strip() for x in raw.split("-") if x.strip()]
     m = re.match(r"^(\d+)-(\d+)$", str(height or ""))
     inches = int(m.group(1)) * 12 + int(m.group(2)) if m else None
     key = frozenset(parts)
     if key == {"Guard"}:
-        return "G" if inches is None else ("PG" if inches <= 74 else "G" if inches <= 76 else "SG")
+        if inches is None:
+            return "PG/SG" if ast >= 5 else "SG/PG"
+        if inches <= 74:
+            return "PG" if ast >= 6 else "PG/SG"
+        if inches <= 76:
+            return "PG/SG" if ast >= 5 else "SG/PG"
+        return "SG/PG/SF" if ast >= 6 else "SG/SF"
     if key == {"Forward"}:
-        return "F" if inches is None else ("SF" if inches <= 79 else "F" if inches <= 81 else "PF")
+        if inches is None:
+            return "PF/SF" if reb >= 8 or blk >= 1.2 else "SF/PF"
+        if inches <= 78:
+            return "SF/SG"
+        if inches <= 79:
+            return "SF/PF"
+        if inches <= 81:
+            return "PF/SF" if reb >= 8 or blk >= 1.2 else "SF/PF"
+        return "PF/SF" if ast >= 4 else "PF/C"
     if key == {"Center"}:
-        return "C"
+        return "C" if (inches or 0) >= 83 or blk >= 1.5 else "C/PF"
     if key == {"Guard", "Forward"}:
-        return "GF"
+        first = parts[0]
+        if first == "Forward" or (inches or 0) >= 79:
+            return "SF/SG"
+        return "SG/SF"
     if key == {"Forward", "Center"}:
-        return "FC"
-    return "F"
+        return "C/PF" if parts[0] == "Center" else "PF/C"
+    return "SF/PF"
 
 
 def fantasy_seasons(db, site):
@@ -734,7 +753,7 @@ def fantasy_seasons(db, site):
     by_year = {}
     for pid, p in db.players.items():
         info = p.get("info") or {}
-        pos = _fantasy_pos(info.get("pos"), info.get("height"))
+        height = info.get("height")
         for r in p.get("rs") or []:
             try:
                 year = int(str(r[SEASON])[:4]) + 1
@@ -746,6 +765,7 @@ def fantasy_seasons(db, site):
                 continue
             name, _abbr = db.team_names.get((int(r[TID]), r[SEASON]), (code, code))
             pg = lambda k: round((n(r[k]) or 0) / gp, 2)          # noqa: E731
+            pos = _fantasy_pos(info.get("pos"), height, pg(AST), pg(REB), pg(BLK))
             by_year.setdefault(year, []).append(
                 ["n" + str(pid), p["name"], pos, gp, pg(PTS), pg(REB), pg(AST), pg(STL), pg(BLK),
                  [[code, name, f"https://a.espncdn.com/i/teamlogos/nba/500/{code.lower()}.png"]]])

@@ -28,7 +28,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__)))
 import streamlit as st
 import streamlit.components.v1 as components
 import pandas as pd
-import matplotlib.pyplot as plt
+from lazy_mpl import lazy as _lazy_mod
+plt = _lazy_mod("matplotlib.pyplot")   # (imported when first used: lazy_mpl.py)
 
 from nba_data import (get_player_shots, get_team_shots, get_league_shots, get_player_stats,
                        get_team_stats, get_player_bio_stats, get_player_career_seasons,
@@ -2532,8 +2533,14 @@ def _source_bar():
     profs = your_team.profiles(st)
     if profs is None:                     # couldn't be read this time (an expired sign-in): keep the last list
         profs = st.session_state.get("_yt_last", [])
+        if hasattr(st, "_emit"):          # ...and run again in a moment, once the page has a fresh sign-in
+            st._emit("post", "main", data={"type": "ba-retry"})
     else:
         st.session_state["_yt_last"] = profs
+        # none found right as the page opened (a sign-in still being set up reads as "no profiles"): look twice more
+        if not profs and st.session_state.get("_yt_empty_checks", 0) < 2 and hasattr(st, "_emit"):
+            st.session_state["_yt_empty_checks"] = st.session_state.get("_yt_empty_checks", 0) + 1
+            st._emit("post", "main", data={"type": "ba-retry"})
     ids = ["NBA"] + [p_["id"] for p_ in profs]
     pend = st.session_state.pop("_pending_source", None)
     # every dashboard window on the site shares the bar's pick (the home page's window and the Database page): one
@@ -5372,7 +5379,7 @@ if category == "Home":
         '<style>.ba-home-title,.stMarkdown h1.ba-home-title{text-align:center;font-family:"Playfair Display",serif!important;font-weight:500!important;'
         'font-size:clamp(2rem,3.6vw,3.1rem)!important;line-height:1.15!important;letter-spacing:normal!important;margin:10px 0 4px!important;'
         'padding:0!important;color:#fff;white-space:nowrap;'
-        'filter:drop-shadow(0 0 .4px #FFF0B8) drop-shadow(0 0 1px rgba(245,211,112,.7)) drop-shadow(0 0 5px rgba(245,211,112,.25))}'
+        'filter:drop-shadow(0 0 .5px #FFF0B8) drop-shadow(0 0 1.2px #F5D370) drop-shadow(0 0 2.6px rgba(212,175,55,.85)) drop-shadow(0 0 9px rgba(245,211,112,.42)) drop-shadow(0 0 18px rgba(245,211,112,.18))}'
         '.ba-home-title span{background:linear-gradient(135deg,#B8860B,#F5D370 45%,#FFF0B8 55%,#B8860B);-webkit-background-clip:text;'
         'background-clip:text;color:transparent}'
         '@media (max-width:640px){.ba-home-title,.stMarkdown h1.ba-home-title{font-size:1.85rem!important;white-space:normal}.ba-home-title span{display:block}}'
