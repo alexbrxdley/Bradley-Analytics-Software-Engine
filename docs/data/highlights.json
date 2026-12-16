@@ -78,7 +78,8 @@
   "20261210",
   "20261211",
   "20261212",
-  "20261213"
+  "20261213",
+  "20261214"
  ],
  "games": {
   "401909088": {
@@ -19467,6 +19468,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "Y7hNUjGIGVw",
+     "title": "Toronto Raptors vs Charlotte Hornets Full Game Highlights - December 14, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Charlotte Hornets",
+     "id": "FuSK2tSk72s",
+     "title": "Game Highlights | Hornets Get It Done Against Raptors | 12/14/2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Toronto Raptors",
+     "id": "ggC0R-MZUXg",
+     "title": "Raptors at Hornets Game Highlights | December 14, 2026"
+    }
+   ],
    "blocked": [],
    "day": "20261214",
    "id": "8xT629voTIs",
@@ -19503,6 +19524,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Sports Strom ",
+     "id": "RavYN61wV7o",
+     "title": "BROOKLYN NETS vs DETROIT PISTONS \ud83d\udd25 |Nets vs Pistons | 108-106 | NBA Full Game Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "n_zfIF03KL8",
+     "title": "Detroit Pistons vs Brooklyn Nets Full Game Highlights - December 14, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Detroit Pistons",
+     "id": "lpYt_HfX5Y0",
+     "title": "Close Call at Home | Detroit Pistons vs. Brooklyn Nets Highlights | 12.14.26 #NBA"
+    }
    ],
    "blocked": [],
    "day": "20261214",
@@ -19541,6 +19582,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "bVgoJ6q1XlY",
+     "title": "Philadelphia 76ers vs Orlando Magic Full Game Highlights - December 14, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Clark",
+     "id": "3QNVomBIuoU",
+     "title": "SIXERS LOSE 4 STRAIGHT! LEBRON NO MORE GOLF\ud83d\ude45\ud83c\udffd\u200d\u2642\ufe0f| 76ERS at MAGIC | FULL GAME HIGHLIGHTS"
+    },
+    {
+     "blocked": [],
+     "channel": "Orlando Magic",
+     "id": "KP5VJCzb4rs",
+     "title": "FULL GAME HIGHLIGHTS: PHILADELPHIA 76ERS VS. ORLANDO MAGIC 12.14.26"
+    }
+   ],
    "blocked": [],
    "day": "20261214",
    "id": "FiPwHVAIS8Y",
@@ -19577,6 +19638,20 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "XCiBkJnDc4o",
+     "title": "Boston Celtics vs Washington Wizards Full Game Highlights - December 14, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Washington Wizards",
+     "id": "9j54vpmZvXU",
+     "title": "Highlights: Washington Wizards at Boston Celtics"
+    }
    ],
    "blocked": [],
    "day": "20261214",
@@ -19929,6 +20004,120 @@
     "UTAH"
    ],
    "title": "TIMBERWOLVES at JAZZ | FULL GAME HIGHLIGHTS | December 14, 2026"
+  },
+  "401910114": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "6bCY1t7PcQM",
+     "title": "Los Angeles Lakers vs New Orleans Pelicans Full Game Highlights - December 14, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Sports Strom ",
+     "id": "GEVseiYWqaA",
+     "title": "NEW ORLEANS PELICANS vs LOS ANGELES LAKERS \ud83d\udd25 | Pelicans vs Lakers| Full Game Highlights | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "LakeShow Highlights",
+     "id": "BrpsT01OrXQ",
+     "title": "Lakers vs Pelicans | Lakers Highlights | December 14, 2026"
+    }
+   ],
+   "blocked": [],
+   "day": "20261214",
+   "id": "oCJ2zlMeXH8",
+   "published": "2026-12-15T05:51:33+00:00",
+   "teams": [
+    "NO",
+    "LAL"
+   ],
+   "title": "PELICANS at LAKERS | FULL GAME HIGHLIGHTS | December 14, 2026"
+  },
+  "401910115": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Sports Strom ",
+     "id": "YCa3u8qSo-Y",
+     "title": "SAN ANTONIO SPURS vs CLEVELAND CAVALIERS | Spurs vs Cavaliers |117-113 | Full Game Highlights | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "oVbh0ujW4sc",
+     "title": "San Antonio Spurs vs Cleveland Cavaliers Full Game Highlights - December 15, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Cheffy",
+     "id": "1Qb_ajK5p1I",
+     "title": "San Antonio Spurs Vs Cleveland Cavaliers LIVE Play-By-Play Reaction | Highlights, Scoreboard, Stats"
+    }
+   ],
+   "blocked": [],
+   "day": "20261215",
+   "id": "vRX9vIsr50w",
+   "published": "2026-12-16T04:15:04+00:00",
+   "teams": [
+    "SA",
+    "CLE"
+   ],
+   "title": "SPURS at CAVALIERS | FULL GAME HIGHLIGHTS | December 15, 2026"
   },
   "401937079": {
    "allowed": [
@@ -21136,5 +21325,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-15T11:36:16+00:00"
+ "updated": "2026-12-16T05:13:27+00:00"
 }
