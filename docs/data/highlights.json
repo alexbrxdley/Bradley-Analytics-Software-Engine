@@ -79,7 +79,8 @@
   "20261211",
   "20261212",
   "20261213",
-  "20261214"
+  "20261214",
+  "20261215"
  ],
  "games": {
   "401909088": {
@@ -20119,6 +20120,63 @@
    ],
    "title": "SPURS at CAVALIERS | FULL GAME HIGHLIGHTS | December 15, 2026"
   },
+  "401910116": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "d3NzlbcMZKY",
+     "title": "Denver Nuggets vs Portland Trail Blazers Full Game Highlights - December 15, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Denver Nuggets",
+     "id": "BFJ4wH5rVKg",
+     "title": "Denver Nuggets vs. Portland Trail Blazers Full Game Highlights \ud83d\udcfa"
+    },
+    {
+     "blocked": [],
+     "channel": "Portland Trail Blazers",
+     "id": "jHf69xD_ZUA",
+     "title": "Game Highlights: Portland Trail Blazers 111, Denver Nuggets 120 | Dec. 15, 2026"
+    }
+   ],
+   "blocked": [],
+   "day": "20261215",
+   "id": "pUZyUhQgXNI",
+   "published": "2026-12-16T07:19:21+00:00",
+   "teams": [
+    "DEN",
+    "POR"
+   ],
+   "title": "NUGGETS at TRAIL BLAZERS | FULL GAME HIGHLIGHTS | December 15, 2026"
+  },
   "401937079": {
    "allowed": [
     "AR",
@@ -20958,6 +21016,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "CiwVcF4_L8k",
+     "title": "Brooklyn Nets vs New Orleans Pelicans Full Game Highlights - December 10, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Pelicans Digest",
+     "id": "B8rD4CQBj8c",
+     "title": "PELICANS vs NETS LIVE \ud83d\udd34 NBA Scoreboard, Free Play-By-Play &amp; Highlights | Watch Along"
+    },
+    {
+     "blocked": [],
+     "channel": "New Orleans Pelicans",
+     "id": "s2EC4cd3Bbs",
+     "title": "Pelicans First Half Highlights vs. Nets 12/10/2026"
+    }
+   ],
    "blocked": [],
    "day": "20261210",
    "id": "sUgk0WL2Xe8",
@@ -20994,6 +21072,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Gusik MC",
+     "id": "2kMnNVffu0k",
+     "title": "Miami Heat vs Cleveland Cavaliers Full Game Highlights - December 10, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "T521Kj0K_ww",
+     "title": "Miami Heat vs Cleveland Cavaliers Full Game Highlights - December 10, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Gusik MC",
+     "id": "kwEl6Pm8q8E",
+     "title": "Miami Heat vs Cleveland Cavaliers Game 2nd Highlights - December 10, 2026 | NBA"
+    }
    ],
    "blocked": [],
    "day": "20261210",
@@ -21032,6 +21130,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Raptors Nation",
+     "id": "T5nmUmtT7IM",
+     "title": "Toronto Raptors vs Milwaukee Bucks - Full Game Highlights | Dec 10, 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Gusik MC",
+     "id": "-ZOx_hCCFuc",
+     "title": "Milwaukee Bucks vs Toronto Raptors Full Game Highlights - December 10, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "7ElEx9szLL4",
+     "title": "Milwaukee Bucks vs Toronto Raptors Full Game Highlights - December 10, 2026 | NBA Season"
+    }
+   ],
    "blocked": [],
    "day": "20261210",
    "id": "ZPnoLuaKMKU",
@@ -21068,6 +21186,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "lHig3WTF0DQ",
+     "title": "Oklahoma City Thunder vs Phoenix Suns Full Game Highlights - December 10, 2026 | NBA Season9"
+    },
+    {
+     "blocked": [],
+     "channel": "Gusik MC",
+     "id": "_SvC7cAj1OQ",
+     "title": "Oklahoma City Thunder vs Phoenix Suns Full Game Highlights - December 10, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "Gusik MC",
+     "id": "2VW3_iYId40",
+     "title": "Oklahoma City Thunder vs Phoenix Suns Game 1st Highlights - December 10, 2026 | NBA"
+    }
    ],
    "blocked": [],
    "day": "20261210",
@@ -21314,6 +21452,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "3hSeWoLDTsw",
+     "title": "Dallas Mavericks vs Portland Trail Blazers Full Game Highlights - December 10, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "STANTMC",
+     "id": "4lGghN53ZHM",
+     "title": "Dallas Mavericks vs Portland Trail Blazers Full Game Highlights | Dec 10, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "DADABUCKETS",
+     "id": "7YBNDFSsxC4",
+     "title": "BLOWOUT Dallas Mavericks vs Portland Trail Blazers Full Game Highlights - December 10, 2026 | NBA"
+    }
+   ],
    "blocked": [],
    "day": "20261210",
    "id": "x9aN7xeQvCE",
@@ -21325,5 +21483,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-16T05:13:27+00:00"
+ "updated": "2026-12-16T16:03:21+00:00"
 }
