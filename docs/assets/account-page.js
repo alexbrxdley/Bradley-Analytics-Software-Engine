@@ -44,7 +44,7 @@
         '<div class="acct-or"><span>or with email</span></div>' +
         '<div class="acct-tabs"><button type="button" data-m="in" class="on">Sign in</button><button type="button" data-m="up">Create account</button></div>' +
         '<form class="acct-form" novalidate>' +
-          '<label>Email<input type="email" name="email" autocomplete="email" required></label>' +
+          '<label><span class="acct-idlab">Username or email</span><input type="text" name="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>' +
           '<label>Password<input type="password" name="pw" autocomplete="current-password" minlength="8" required></label>' +
           '<button type="submit" class="acct-btn">Sign in</button>' +
           '<button type="button" class="acct-link acct-forgot">Forgot your password?</button>' +
@@ -61,17 +61,33 @@
         go.textContent = mode === "in" ? "Sign in" : "Create account";
         f.pw.setAttribute("autocomplete", mode === "in" ? "current-password" : "new-password");
         f.querySelector(".acct-forgot").hidden = mode !== "in";
+        // signing in takes your @username or your email; a new account is made with an email
+        f.querySelector(".acct-idlab").textContent = mode === "in" ? "Username or email" : "Email";
+        f.email.setAttribute("type", mode === "in" ? "text" : "email");
+        f.email.setAttribute("autocomplete", mode === "in" ? "username" : "email");
         msg(m, mode === "up" ? "Passwords need at least 8 characters." : "");
       });
     });
     f.addEventListener("submit", function (e) {
       e.preventDefault();
       var email = f.email.value.trim(), pw = f.pw.value;
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return msg(m, "Enter your email address.", true);
+      var isEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
+      if (mode === "up" && !isEmail) return msg(m, "Enter your email address.", true);
+      if (mode === "in" && !isEmail && !/^@?[A-Za-z0-9._]{3,20}$/.test(email)) return msg(m, "Enter your username or your email.", true);
       if (pw.length < 8) return msg(m, "Passwords need at least 8 characters.", true);
       go.disabled = true; msg(m, mode === "in" ? "Signing in…" : "Creating your account…");
-      var p = mode === "in" ? A.client.auth.signInWithPassword({ email: email, password: pw })
-        : A.client.auth.signUp({ email: email, password: pw, options: { emailRedirectTo: location.origin + "/account.html" } });
+      // a username: the account's email comes back only when the password is right (supabase/schema-10.sql)
+      var who = mode === "in" && !isEmail
+        ? A.client.rpc("email_for_signin", { u: email.replace(/^@/, ""), pw: pw }).then(function (r) {
+            if (r.error) throw new Error(/function|schema cache/i.test(r.error.message) ? "Signing in with a username isn't switched on yet. Use your email for now." : r.error.message);
+            if (!r.data) throw new Error("That username and password don't match.");
+            return r.data;
+          })
+        : Promise.resolve(email);
+      var p = who.then(function (addr) {
+        return mode === "in" ? A.client.auth.signInWithPassword({ email: addr, password: pw })
+          : A.client.auth.signUp({ email: addr, password: pw, options: { emailRedirectTo: location.origin + "/account.html" } });
+      }).catch(function (e) { return { error: { message: e && e.message || "Couldn't sign in." } }; });
       p.then(function (r) {
         go.disabled = false;
         if (r.error) return msg(m, r.error.message, true);
@@ -80,7 +96,7 @@
     });
     f.querySelector(".acct-forgot").addEventListener("click", function () {
       var email = f.email.value.trim();
-      if (!email) return msg(m, "Type your email above first, then click this again.", true);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return msg(m, "Type your email above (not your username) first, then click this again.", true);
       A.client.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/account.html" }).then(function (r) {
         msg(m, r.error ? r.error.message : "We sent you an email with a link to choose a new password.", !!r.error);
       });

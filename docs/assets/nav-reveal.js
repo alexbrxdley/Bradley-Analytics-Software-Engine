@@ -9,12 +9,20 @@
   var nav, ph, glass = false, leaving = null, T = 1e9, ticking = false;
   var GAP = 39;                     // the home page's banner starts this far below the bar
 
+  // the bar turns to glass as the banner's top edge slides under it (on the home page); every other page turns at
+  // the same scroll distance (kept from the home page when you've been there)
   function threshold() {
     var b = document.querySelector(".ba-banner, #ba-banner, .ba-banner-still");
-    var top = glass && ph ? ph.getBoundingClientRect().top + window.pageYOffset : nav.getBoundingClientRect().top + window.pageYOffset;
-    var h = glass && ph ? ph.offsetHeight : nav.offsetHeight;
-    if (b && b.offsetParent !== null) return Math.max(1, b.getBoundingClientRect().top + window.pageYOffset);
-    return Math.max(1, top + h + GAP);
+    var el = glass && ph ? ph : nav;
+    var bottom = el.getBoundingClientRect().top + window.pageYOffset + el.offsetHeight;
+    var phone = document.documentElement.clientWidth <= 800, key = "ba:glassT" + (phone ? "m" : "d");
+    if (b && b.offsetParent !== null) {
+      var t = Math.max(1, Math.round(b.getBoundingClientRect().top + window.pageYOffset - bottom));
+      try { localStorage.setItem(key, String(t)); } catch (e) {}
+      return t;
+    }
+    var kept = 0; try { kept = +localStorage.getItem(key) || 0; } catch (e) {}
+    return Math.max(1, (kept > 0 && kept < 400 ? kept : GAP) + Math.max(0, bottom - el.offsetHeight));
   }
   function measure() { T = threshold(); }
 
@@ -56,7 +64,7 @@
     var w = document.documentElement.clientWidth, phone = w <= 800;
     var acct = nav.querySelector(".ba-acct:not([hidden])"), ham = nav.querySelector(".hamburger-btn");
     var right = phone ? ham : (acct || nav.querySelector(".ba-bell:not([hidden])"));
-    var size = right && !phone ? Math.round(right.getBoundingClientRect().height) || 42 : 38;
+    var size = phone ? 38 : 40;
     nav.style.setProperty("--glass-logo", size + "px");
     if (phone) {
       nav.style.setProperty("--glass-x", "10px");
@@ -65,13 +73,14 @@
     }
     var pad = 8;
     nav.style.setProperty("--glass-pad", pad + "px");
-    var need = size + 10 + pad * 2;
+    // what's in the pill, side by side on one line, plus a little air at each end
+    var need = size + 6 + pad * 2;
     [].forEach.call(nav.children, function (c) {
       if (c.classList.contains("brand-dropdown") || c.offsetParent === null || getComputedStyle(c).position === "absolute") return;
       if (c.classList.contains("nav-links")) [].forEach.call(c.children, function (a) { if (a.offsetParent !== null) need += a.getBoundingClientRect().width + 2; });
-      else need += c.getBoundingClientRect().width + 8;
+      else need += size + 6;
     });
-    var pill = Math.min(w - 48, Math.max(520, need + 56));
+    var pill = Math.min(w - 32, Math.max(480, Math.ceil(need + 40)));
     nav.style.setProperty("--glass-x", Math.max(24, Math.round((w - pill) / 2)) + "px");
     return { w: pill, h: size + pad * 2 };
   }
@@ -96,7 +105,7 @@
         leaving = null; glass = false;
         nav.classList.remove("nav-glass", "nav-glass-out", "nav-glass-start", "nav-lens");
         if (ph) ph.classList.remove("on");
-      }, 440);
+      }, 560);
     }
   }
 
@@ -122,6 +131,13 @@
     var links = nav.querySelector(".nav-links");
     if (links && window.MutationObserver) new MutationObserver(function () { nav.classList.toggle("menu-open", links.classList.contains("nav-open")); })
       .observe(links, { attributes: true, attributeFilter: ["class"] });
+    // phones: the page you tap in the menu turns gold, with its gold underline, while the next page opens
+    if (links) links.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a[href]");
+      if (!a || document.documentElement.clientWidth > 800) return;
+      [].forEach.call(links.querySelectorAll("a.active, a.ba-tapped"), function (x) { if (x !== a) x.classList.remove("active", "ba-tapped"); });
+      a.classList.add("active", "ba-tapped");
+    });
     // the page from before still uses this to close the menu
     window.baCloseNav = window.baCloseNav || function () { if (links) links.classList.remove("nav-open"); };
     update();

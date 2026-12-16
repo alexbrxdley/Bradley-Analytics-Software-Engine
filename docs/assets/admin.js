@@ -10,7 +10,7 @@
   var GAMES = { "todays-play": "Daily Play", "fantasy-draft": "82-0 Fantasy Draft", "gm-challenge": "GM Daily Challenge", "guess-the-analytics": "Guess the Analytics" };
   var PAGES = { "/": "Home", "/games.html": "Games", "/todays-play.html": "Daily Play", "/fantasy-draft.html": "82-0 Fantasy Draft",
     "/gm-challenge.html": "GM Daily Challenge", "/guess-the-analytics.html": "Guess the Analytics", "/portfolio.html": "Portfolio",
-    "/consulting.html": "Consulting", "/overview.html": "Overview", "/author.html": "Author", "/account.html": "Account",
+    "/consulting.html": "Consulting", "/overview.html": "Website Overview and Coding", "/author.html": "Author", "/account.html": "Account",
     "/app-game.html": "App: game", "/app/": "App" };
   function pageName(p) { return PAGES[p] || (/^\/games\//.test(p) ? "Blacktop" : p); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }

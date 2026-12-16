@@ -1,6 +1,7 @@
 ---
 layout: page
-title: Overview
+title: Website Overview and Coding
+section: portfolio
 sidebar: overview
 hide_title: true
 ---

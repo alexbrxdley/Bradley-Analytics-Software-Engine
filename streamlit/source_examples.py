@@ -22,7 +22,7 @@ def _table(cls, head=_H, rows=_ROWS, letters=False):
 
 def _film():
     # the Film Room's own demo: game film tracked into players, the ball, the play-by-play, the box score and the set
-    return ("<div class='mk film'><video src='/assets/film/film-demo.mp4' poster='/assets/film/film-demo.jpg' autoplay muted loop playsinline "
+    return ("<div class='mk film'><video src='/assets/film/film-demo.mp4?v=2' poster='/assets/film/film-demo.jpg?v=2' autoplay muted loop playsinline "
             "preload='none'></video></div>")
 
 

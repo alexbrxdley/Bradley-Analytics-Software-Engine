@@ -27,11 +27,9 @@
     <span class="divider">|</span>
     <a href="database.html"{% if page.title == "Database" %} class="active"{% endif %}>Database</a>
     <span class="divider">|</span>
-    <a href="portfolio.html"{% if page.title == "Portfolio" %} class="active"{% endif %}>Portfolio</a>
+    <a href="portfolio.html"{% if page.title == "Portfolio" or page.section == "portfolio" %} class="active"{% endif %}>Portfolio</a>
     <span class="divider">|</span>
     <a href="consulting.html"{% if page.title == "Consulting" %} class="active"{% endif %}>Consulting</a>
-    <span class="divider">|</span>
-    <a href="overview.html"{% if page.title == "Overview" %} class="active"{% endif %}>Overview</a>
     <span class="divider">|</span>
     <a href="author.html"{% if page.title == "Author" %} class="active"{% endif %}>Author</a>
   </div>

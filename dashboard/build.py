@@ -156,6 +156,14 @@ if __name__ == "__main__":
     if "--no-pyodide" not in sys.argv:
         d, n, total = build_pyodide(out)
         print(f"{d}: {n} packages, {total / 1e6:.0f} MB")
+    # bytecode made here, once, instead of in every visitor's browser (needs the site's Python version: 3.14)
+    import shutil
+    import subprocess
+    py314 = os.environ.get("BA_PY314") or shutil.which("python3.14")
+    if py314:
+        subprocess.run([py314, os.path.join(REPO, "dashboard", "pycompile.py"), out], check=True)
+    else:
+        print("::warning::Python 3.14 isn't installed, so the dashboard's Python wasn't compiled ahead of time (it still works, it just starts slower).")
     if "--no-home" not in sys.argv:
         try:
             h = build_home(out)

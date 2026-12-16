@@ -226,8 +226,23 @@
       "display:flex;align-items:center;gap:9px;padding:0 14px;white-space:nowrap;overflow:hidden;font:500 11px/1 'Helvetica Neue',Helvetica,Arial,sans-serif;color:#C9C3B8");
     var kept = [];
     try { kept = (JSON.parse(localStorage.getItem("ba:profiles") || "null") || {}).list || []; } catch (e) {}
-    d.innerHTML = 'Sourced Data: <b style="font-weight:700;color:' + (!src || src === "NBA" ? "#F5D370" : "#6f6a62") + '">NBA</b>' +
-      kept.map(function (p) { var nm = p.label || p.short_name || p.name || ""; return '<b style="font-weight:600;color:' + (src === p.id ? "#F5D370" : "#6f6a62") + '">' + String(nm).replace(/[<>&"]/g, "") + "</b>"; }).join("");
+    var item = function (id, nm) {
+      return '<b data-src="' + String(id).replace(/[<>&"]/g, "") + '" role="button" tabindex="0" style="font-weight:600;cursor:pointer;padding:5px 2px;color:' +
+        ((src || "NBA") === id ? "#F5D370" : "#8a847a") + '">' + String(nm).replace(/[<>&"]/g, "") + "</b>";
+    };
+    d.innerHTML = "Sourced Data: " + item("NBA", "NBA") +
+      kept.map(function (p) { return item(p.id, p.label || p.short_name || p.name || ""); }).join("");
+    // clickable straight away: the choice is kept and the dashboard opens on it as soon as Python is ready
+    var pick = function (e) {
+      var b = e.target.closest && e.target.closest("[data-src]");
+      if (!b || (e.type === "keydown" && e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      var id = b.getAttribute("data-src");
+      try { localStorage.setItem("ba:src", id); } catch (err) {}
+      [].forEach.call(d.querySelectorAll("[data-src]"), function (x) { x.style.color = x === b ? "#F5D370" : "#8a847a"; });
+      if (BA._app) BA._app.rerun();
+    };
+    d.addEventListener("click", pick); d.addEventListener("keydown", pick);
     sb.appendChild(d);
     var hd = sb.querySelector('[data-testid="stSidebarHeader"]'); if (hd) hd.style.setProperty("padding-top", "34px", "important");
   }
@@ -258,7 +273,11 @@
         var request = { changes: pending, clicked: app._clicked || null, context: BA.pageContext ? BA.pageContext() : {} };
         if (app._chatSubmit) { request.changes[app._chatSubmit.key] = app._chatSubmit.text; }
         if (app._nav) { request.nav = app._nav; app._nav = null; }
-        if (!started) { request.query = app.query_params; request.first = true; started = true; }
+        if (!started) {
+          request.query = app.query_params; request.first = true; started = true;
+          // signed in: the Sourced Data bar (with your profiles, clickable) shows while Python starts, on every page
+          if (request.context.auth && request.context.supabase) srcPlaceholder(mount, request.context.source);
+        }
         pending = {};
         var ctx = runContext(app), gen = app._gen, err = null;
         return backend.run(request, function (batch) {

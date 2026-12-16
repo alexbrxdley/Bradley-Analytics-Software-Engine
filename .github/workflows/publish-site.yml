@@ -75,7 +75,10 @@ jobs:
       - name: The dashboard (its Python code and data for the browser, and the Home page drawn ahead)
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          # 3.14 (the browser's Python version) compiles the dashboard's code ahead of time; 3.13 runs everything else
+          python-version: |
+            3.14
+            3.13
       - name: Build the dashboard files
         run: |
           # (the page builder above runs as another user: make its output folder writable here)

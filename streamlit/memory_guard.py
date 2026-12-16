@@ -69,6 +69,9 @@ def close_figures(force=False):
     """Closes every registered matplotlib figure when there are more than a handful (or always with force). Safe for
     other visitors' runs: nothing here draws through pyplot's "current figure", and a closed figure can still be
     saved and shown."""
+    import sys
+    if "matplotlib.pyplot" not in sys.modules:      # no chart drawn yet: nothing to close (and pyplot stays unloaded)
+        return False
     try:
         if force or len(plt.get_fignums()) > _MAX_OPEN_FIGURES:
             plt.close("all")

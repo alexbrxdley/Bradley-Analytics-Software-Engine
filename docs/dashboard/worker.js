@@ -11,22 +11,37 @@ const progress = (stage) => self.postMessage({ type: "progress", stage });
 
 let py = null, runJson = null, session = null, extras = null;
 
+const PACKAGES = ["numpy", "pandas", "matplotlib", "pillow", "requests", "pyodide-http", "networkx", "python-dateutil", "pytz", "tzdata"];
+
+// every file the start needs is requested at once, while Python itself is still loading (the browser keeps them, so
+// Pyodide's own requests for them a moment later are answered at once instead of one after another)
+const lock = fetch(HERE + "pyodide/pyodide-lock.json").then((r) => r.json()).catch(() => null);
+const app = fetch(HERE + "app.zip?v=" + VERSION).then((r) => { if (!r.ok) throw new Error("app.zip: HTTP " + r.status); return r.arrayBuffer(); });
+const wheels = fetch(HERE + "pyodide/extra/wheels.json?v=" + VERSION).then((r) => r.json())
+  .then((list) => Promise.all(list.map((w) => fetch(HERE + "pyodide/extra/" + w).then((r) => { if (!r.ok) throw new Error(w + ": HTTP " + r.status); return r.arrayBuffer(); }))));
+app.catch(() => {}); wheels.catch(() => {});
+lock.then((l) => {
+  if (!l || !l.packages) return;
+  const need = new Set(), todo = PACKAGES.slice();
+  while (todo.length) { const n = todo.pop(); if (need.has(n) || !l.packages[n]) continue; need.add(n); todo.push(...(l.packages[n].depends || [])); }
+  need.forEach((n) => fetch(HERE + "pyodide/" + l.packages[n].file_name).catch(() => {}));
+});
+
 async function boot() {
   progress("python");
-  py = await loadPyodide({ indexURL: HERE + "pyodide/" });
+  py = await loadPyodide({ indexURL: HERE + "pyodide/", lockFileURL: HERE + "pyodide/pyodide-lock.json" });
   progress("packages");
-  const app = fetch(HERE + "app.zip?v=" + VERSION).then((r) => { if (!r.ok) throw new Error("app.zip: HTTP " + r.status); return r.arrayBuffer(); });
-  await py.loadPackage(["numpy", "pandas", "matplotlib", "pillow", "requests", "pyodide-http", "micropip", "networkx", "python-dateutil", "pytz", "tzdata"]);
+  await py.loadPackage(PACKAGES, { messageCallback: () => {} });
   progress("app");
   py.unpackArchive(await app, "zip", { extractDir: "/app" });
-  const wheels = await fetch(HERE + "pyodide/extra/wheels.json?v=" + VERSION).then((r) => r.json());
-  py.globals.set("BA_WHEELS", py.toPy(wheels.map((w) => HERE + "pyodide/extra/" + w)));
-  await py.runPythonAsync(`
+  // the pure-Python packages that aren't part of Pyodide (nba_api, openpyxl, ...): unpacked straight into place
+  const site = py.runPython("import sysconfig; sysconfig.get_paths()['purelib']");
+  for (const buf of await wheels) py.unpackArchive(buf, "wheel", { extractDir: site });
+  py.runPython(`
 import os, sys
 os.environ["MPLBACKEND"] = "Agg"
 sys.path.insert(0, "/app/dashboard/py")
-import micropip
-await micropip.install(list(BA_WHEELS), deps=False)
+import importlib; importlib.invalidate_caches()
 `);
   progress("start");
   py.globals.set("BA_ORIGIN", self.location.origin);

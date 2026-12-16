@@ -556,3 +556,16 @@ html.bq-js-ready .page-content .gm-back, html.bq-js-ready .page-content :is(.gm-
 .tp-mini svg { width: 100%; height: auto; border-radius: 8px; }
 
 .pf-book.pf-soft .pf-shot.on { filter: blur(.4px); }
+
+/* ---------------------------------------------------------- Portfolio: the "Website Overview and Coding" link under the intro
+   (same font and size as the intro line above it, in animated gradient gold) */
+.pg-lede.pf-overview-link { margin-top: -18px !important; }
+.pf-gold-link {
+  font: inherit; text-decoration: none;
+  background: linear-gradient(90deg, #8a6410 0%, #D4AF37 18%, #FFF0B8 34%, #F5D370 50%, #D4AF37 66%, #B8860B 82%, #8a6410 100%);
+  background-size: 320px 100%; background-repeat: repeat-x;
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  animation: bq-brand-shimmer 7s steps(210) infinite;
+}
+.pf-gold-link:hover { filter: drop-shadow(0 0 6px rgba(212, 175, 55, .45)); }
+@media (prefers-reduced-motion: reduce) { .pf-gold-link { animation: none; } }

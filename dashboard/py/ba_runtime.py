@@ -38,6 +38,22 @@ def _seed_logos(app_root):
         pass
 
 
+def _app_code(script):
+    """app.py's compiled code: from the bytecode made ahead of time (dashboard/pycompile.py) when it's there and for
+    this Python, otherwise compiled from the source now."""
+    try:
+        import importlib.util
+        import marshal
+        with open(importlib.util.cache_from_source(script), "rb") as f:
+            data = f.read()
+        if data[:4] == importlib.util.MAGIC_NUMBER:
+            return marshal.loads(data[16:])
+    except Exception:  # noqa: BLE001
+        pass
+    with open(script, encoding="utf-8") as f:
+        return compile(f.read(), script, "exec")
+
+
 class Session:
     def __init__(self, app_root, origin=""):
         self.app_root = os.path.abspath(app_root)
@@ -51,8 +67,7 @@ class Session:
             import ba_browser
             ba_browser.install(origin, self.app_root)
         _seed_logos(self.app_root)
-        with open(self.script, encoding="utf-8") as f:
-            self.code = compile(f.read(), self.script, "exec")
+        self.code = _app_code(self.script)
         self.first = True
         self.first_run = True
 

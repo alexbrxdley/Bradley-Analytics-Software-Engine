@@ -59,7 +59,7 @@
       '<p class="fr-sub">Track your games and practices from the film itself: every player\'s movement, the ball, shots and makes, passes and assists, ' +
       'rebounds, turnovers, distance and speed, heat maps, lineups, and your team\'s plays (and your opponent\'s), rebuilt from the film. ' +
       'It all runs on this device, in the browser, with YOLO11 and a multi-player tracker: the film never has to be uploaded to be tracked.</p></div>' +
-      '<video class="fr-demo" src="assets/film/film-demo.mp4" poster="assets/film/film-demo.jpg" autoplay muted loop playsinline aria-label="What the Film Room does"></video></div>' +
+      '<video class="fr-demo" src="assets/film/film-demo.mp4?v=2" poster="assets/film/film-demo.jpg?v=2" autoplay muted loop playsinline aria-label="What the Film Room does"></video></div>' +
       (teams.length ? '<div class="fr-top"><label style="margin:0">Team</label><select class="fr-team">' + teams.map(function (t) {
         return '<option value="' + esc(t.id) + '"' + (team && t.id === team.id ? " selected" : "") + ">" + esc(t.name) + (t.kind === "player" ? " (player profile)" : "") + "</option>";
       }).join("") + '</select><button class="fr-btn fr-add" type="button">+ Add film</button></div>' : '<div class="fr-empty"><b>You\'re not on a team yet.</b><p>Create or join a team (or your player profile) in My Team, then come back to add film.</p><a class="fr-btn" href="database.html?page=My%20Team">Open My Team</a></div>') +
@@ -500,14 +500,42 @@
     return o;
   }
   // the boxes over the film: each player in his team's colour with his name or number, the ball in red
-  function drawBoxes(cx, res, an, scale) {
-    var names = {}, teamOf = {};
-    if (an) { an.players.forEach(function (p) { (p.pieces || [p.id]).forEach(function (id) { names[id] = p.name || "#" + p.id; teamOf[id] = p.team; }); }); }
+  function drawBoxes(cx, res, an, scale, opt) {
+    var names = {}, teamOf = {}, owner = {};
+    opt = opt || {};
+    if (an) { an.players.forEach(function (p) { (p.pieces || [p.id]).forEach(function (id) { names[id] = p.name || "#" + p.id; teamOf[id] = p.team; owner[id] = p.id; }); }); }
     var lw = Math.max(2, cx.canvas.width / 600);
+    // one player in focus: the rest of the picture dimmed, a spotlight on him
+    if (opt.focus != null) {
+      var fq = (res.P || []).filter(function (q) { return owner[q[0]] === opt.focus; })[0];
+      cx.save(); cx.fillStyle = "rgba(0,0,0,.5)"; cx.fillRect(0, 0, cx.canvas.width, cx.canvas.height);
+      if (fq) {
+        var fx = (fq[1] + fq[3]) / 2 * scale, fy = (fq[2] + fq[4]) / 2 * scale, fr = Math.max((fq[3] - fq[1]), (fq[4] - fq[2])) * scale * 0.9 + 20;
+        var g = cx.createRadialGradient(fx, fy, fr * 0.5, fx, fy, fr);
+        g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(1, "rgba(0,0,0,0)");
+        cx.globalCompositeOperation = "destination-out"; cx.fillStyle = g; cx.beginPath(); cx.arc(fx, fy, fr, 0, 7); cx.fill();
+      }
+      cx.restore();
+    }
+    // the trail of the player under the pointer (or in focus)
+    if (opt.trail && opt.trail.length > 1) {
+      for (var k = 1; k < opt.trail.length; k++) {
+        cx.strokeStyle = "rgba(245,211,112," + (0.85 * k / opt.trail.length).toFixed(2) + ")"; cx.lineWidth = lw * (0.6 + 1.6 * k / opt.trail.length);
+        cx.beginPath(); cx.moveTo(opt.trail[k - 1][0] * scale, opt.trail[k - 1][1] * scale); cx.lineTo(opt.trail[k][0] * scale, opt.trail[k][1] * scale); cx.stroke();
+      }
+    }
     cx.lineWidth = lw; cx.font = "600 " + Math.max(11, cx.canvas.width / 85) + "px Helvetica, Arial, sans-serif";
     (res.P || []).forEach(function (q) {
       var tm = an ? (an.teamOf[q[0]] || "x") : null;
       if (an && (tm === "x")) return;
+      if (opt.show && !opt.show(tm, owner[q[0]])) return;
+      var hot = opt.hot != null && owner[q[0]] === opt.hot, foc = opt.focus != null && owner[q[0]] === opt.focus;
+      if (hot || foc) {                                  // the player under the pointer / in focus: a glowing gold ring
+        var hx1 = q[1] * scale, hx2 = q[3] * scale, hy2 = q[4] * scale;
+        cx.save(); cx.shadowColor = "rgba(245,211,112,.9)"; cx.shadowBlur = 14; cx.strokeStyle = "#F5D370"; cx.lineWidth = lw * 2;
+        cx.beginPath(); cx.ellipse((hx1 + hx2) / 2, hy2, (hx2 - hx1) * 0.7, (hx2 - hx1) * 0.24, 0, 0, 7); cx.stroke(); cx.restore();
+        cx.lineWidth = lw;
+      }
       var col = tm === "A" ? "#F5D370" : tm === "B" ? "#8fb3ff" : tm === "ref" ? "#9a9a9a" : "rgba(245,211,112,.9)";
       cx.strokeStyle = col;
       var x1 = q[1] * scale, y1 = q[2] * scale, x2 = q[3] * scale, y2 = q[4] * scale;
@@ -722,15 +750,90 @@
     var frames = d.frames, times = frames.map(function (f) { return f.t; });
     function frameAt(t) { var lo = 0, hi = times.length - 1; while (lo < hi) { var mid = (lo + hi) >> 1; if (times[mid] < t) lo = mid + 1; else hi = mid; } return lo; }
     var teamCol = { A: "#F5D370", B: "#8fb3ff", ref: "#777" };
+    // who's shown on the film (everyone, one team, one player), the player under the pointer, and a player in focus
+    var vis = { mode: "all", one: null, hot: null, focus: null, fi: 0 };
+    var owners = {}; R.players.forEach(function (p) { (p.pieces || [p.id]).forEach(function (id) { owners[id] = p; }); });
+    var bar = document.createElement("div"); bar.className = "fr-filter";
+    bar.innerHTML = '<span class="fr-note">Show</span><button data-m="all" class="on">Everyone</button><button data-m="A">' + esc(teamName("A")) + '</button><button data-m="B">' + esc(teamName("B")) + '</button>' +
+      '<select class="vw-one"><option value="">One player…</option>' + R.players.filter(function (p) { return !p.minor && (p.team === "A" || p.team === "B"); })
+        .map(function (p) { return '<option value="' + p.id + '">' + esc(p.name || "#" + p.id) + " (" + esc(teamName(p.team)) + ")</option>"; }).join("") + "</select>" +
+      '<span class="fr-note vw-tip-hint">Point at a player for his numbers; click him to follow him.</span>';
+    stage.parentNode.insertBefore(bar, stage);
+    $$("button", bar).forEach(function (b) { b.addEventListener("click", function () {
+      vis.mode = b.getAttribute("data-m"); vis.one = null; $(".vw-one", bar).value = "";
+      $$("button", bar).forEach(function (x) { x.classList.toggle("on", x === b); });
+    }); });
+    $(".vw-one", bar).addEventListener("change", function (e) {
+      vis.one = e.target.value ? +e.target.value : null; vis.mode = vis.one != null ? "one" : "all"; vis.focus = vis.one;
+      $$("button", bar).forEach(function (x) { x.classList.toggle("on", !vis.one && x.getAttribute("data-m") === "all"); });
+    });
+    function shown(tm, pid) {
+      if (tm === "ref") return vis.mode === "all";
+      if (vis.mode === "A" || vis.mode === "B") return tm === vis.mode;
+      if (vis.mode === "one") return pid === vis.one;
+      return true;
+    }
+    var tip = document.createElement("div"); tip.className = "fr-tip fr-hidden"; stage.appendChild(tip);
+    function under(e) {                                  // the player whose box is under the pointer, on the frame shown
+      var f = frames[vis.fi]; if (!f || !ov.width) return null;
+      var r = ov.getBoundingClientRect(), x = (e.clientX - r.left) * ov.width / r.width, y = (e.clientY - r.top) * ov.height / r.height, best = null, bd = 1e9;
+      (f.P || []).forEach(function (q) {
+        var p = owners[q[0]]; if (!p || p.minor || !shown(p.team, p.id)) return;
+        if (x < q[1] - 8 || x > q[3] + 8 || y < q[2] - 8 || y > q[4] + 8) return;
+        var dd = Math.abs(x - (q[1] + q[3]) / 2) + Math.abs(y - (q[2] + q[4]) / 2);
+        if (dd < bd) { bd = dd; best = p; }
+      });
+      return best;
+    }
+    function tipHtml(p) {
+      var b = p.box || {};
+      return '<b style="color:' + (teamCol[p.team] || "#fff") + '">' + esc(p.name || "#" + p.id) + "</b><span class='fr-note'>" + esc(teamName(p.team)) + "</span>" +
+        '<div class="fr-tip-g"><div><i>' + (b.pts || 0) + "</i>PTS</div><div><i>" + (b.fgm || 0) + "/" + (b.fga || 0) + "</i>FG</div><div><i>" + (b.reb || 0) + "</i>REB</div><div><i>" + (b.ast || 0) + "</i>AST</div>" +
+        "<div><i>" + (b.dist_ft != null ? Math.round(b.dist_ft) : "–") + "</i>FEET</div><div><i>" + (b.top_mph != null ? b.top_mph : "–") + "</i>TOP MPH</div><div><i>" + (b.touches || 0) + "</i>TOUCHES</div><div><i>" + (b.pm != null ? (b.pm > 0 ? "+" : "") + b.pm : "–") + "</i>+/-</div></div>" +
+        "<span class='fr-note'>" + (vis.focus === p.id ? "Click again to stop following" : "Click to follow him") + "</span>";
+    }
+    stage.addEventListener("pointermove", function (e) {
+      var p = under(e);
+      vis.hot = p ? p.id : null;
+      stage.style.cursor = p ? "pointer" : "";
+      if (!p) { tip.classList.add("fr-hidden"); return; }
+      tip.innerHTML = tipHtml(p); tip.classList.remove("fr-hidden");
+      var r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      tip.style.left = Math.min(r.width - 230, x + 16) + "px"; tip.style.top = Math.max(6, Math.min(r.height - 150, y - 20)) + "px";
+    });
+    stage.addEventListener("pointerleave", function () { vis.hot = null; tip.classList.add("fr-hidden"); });
+    stage.addEventListener("click", function (e) {
+      var p = under(e); if (!p) return;
+      e.preventDefault(); e.stopPropagation();
+      vis.focus = vis.focus === p.id ? null : p.id;
+      tip.innerHTML = tipHtml(p);
+    }, true);
+    function trailOf(pid, fi) {                          // the last ~2 seconds of a player's feet on the film
+      if (pid == null) return null;
+      var out = [], n = Math.round(2 * (d.meta.fps || 10));
+      for (var k = Math.max(0, fi - n); k <= fi; k++) {
+        var q = (frames[k].P || []).filter(function (x) { return owners[x[0]] && owners[x[0]].id === pid; })[0];
+        if (frames[k].cut) out = [];
+        if (q) out.push([(q[1] + q[3]) / 2, q[4]]);
+      }
+      return out;
+    }
     (function loop() {
       if (!view || !view.alive) return;
       var t = view.time ? view.time() : 0, fi = frameAt(t), f = frames[fi];
-      if (f && ov.width) { var cx = ov.getContext("2d"); cx.clearRect(0, 0, ov.width, ov.height); if (Math.abs(f.t - t) < 0.6) drawBoxes(cx, f, R, 1); }
+      vis.fi = fi;
+      if (f && ov.width) {
+        var cx = ov.getContext("2d"); cx.clearRect(0, 0, ov.width, ov.height);
+        var who = vis.focus != null ? vis.focus : vis.hot;
+        if (Math.abs(f.t - t) < 0.6) drawBoxes(cx, f, R, 1, { show: shown, hot: vis.hot, focus: vis.focus, trail: trailOf(who, fi) });
+      }
       while (mg.firstChild) mg.removeChild(mg.firstChild);
       var H = R.Hs[fi];
       if (H && f) (f.P || []).forEach(function (q) {
         var tm = R.teamOf[q[0]]; if (!tm || tm === "x") return;
+        var pp = owners[q[0]]; if (!shown(tm, pp && pp.id)) return;
         var c = FA.apply(H, [(q[1] + q[3]) / 2, q[4]]);
+        if (pp && (pp.id === vis.hot || pp.id === vis.focus)) FC.dot(mg, c[0], c[1], 2.1, "none", { stroke: "#F5D370", "stroke-width": 0.45 });
         if (Math.abs(c[0]) > C.L / 2 + 3 || Math.abs(c[1]) > C.W / 2 + 3) return;
         FC.dot(mg, c[0], c[1], tm === "ref" ? 0.6 : 1, teamCol[tm] || "#fff", { stroke: R.hold && R.hold[fi] != null && R.players.some(function (p) { return p.id === R.hold[fi] && p.pieces.indexOf(q[0]) >= 0; }) ? "#ff4b3a" : "none", "stroke-width": 0.5 });
       });

@@ -952,17 +952,16 @@ html.bq-no-transition *::after {
   top: calc(12px + env(safe-area-inset-top, 0px)); left: var(--glass-x, 12px); right: var(--glass-x, 12px);
   padding: var(--glass-pad, 8px); gap: 4px 2px; flex-wrap: nowrap;
   border-bottom-color: transparent; border-radius: 999px;
-  transition: top .62s cubic-bezier(.34, 1.36, .5, 1), left .62s cubic-bezier(.34, 1.25, .5, 1), right .62s cubic-bezier(.34, 1.25, .5, 1),
-              padding .45s cubic-bezier(.3, 1.2, .5, 1), border-radius .5s cubic-bezier(.3, .9, .3, 1), transform .62s cubic-bezier(.34, 1.4, .5, 1);
-  animation: navGlassIn .8s cubic-bezier(.3, .9, .3, 1);
+  transition: top .7s cubic-bezier(.22, 1, .36, 1), left .7s cubic-bezier(.22, 1, .36, 1), right .7s cubic-bezier(.22, 1, .36, 1),
+              padding .7s cubic-bezier(.22, 1, .36, 1), border-radius .7s cubic-bezier(.22, 1, .36, 1);
 }
 /* the two ends of the transitions: the pill starts (and ends, scrolling back up) as the full-width rectangle at the top */
 .site-nav.nav-glass.nav-glass-start, .site-nav.nav-glass.nav-glass-out {
   top: 0; left: 0; right: 0; border-radius: 0; padding: var(--rect-pad, 18px 16px);
 }
-.site-nav.nav-glass.nav-glass-out { animation: navGlassOut .5s cubic-bezier(.3, .9, .3, 1);
-  transition: top .42s cubic-bezier(.4, 0, .2, 1), left .42s cubic-bezier(.4, 0, .2, 1), right .42s cubic-bezier(.4, 0, .2, 1),
-              padding .42s ease, border-radius .38s ease; }
+.site-nav.nav-glass.nav-glass-out {
+  transition: top .55s cubic-bezier(.65, 0, .35, 1), left .55s cubic-bezier(.65, 0, .35, 1), right .55s cubic-bezier(.65, 0, .35, 1),
+              padding .55s cubic-bezier(.65, 0, .35, 1), border-radius .55s cubic-bezier(.65, 0, .35, 1); }
 .site-nav.nav-glass::before {
   border-radius: inherit;
   background:
@@ -977,7 +976,7 @@ html.bq-no-transition *::after {
     inset 0 0 14px rgba(255, 255, 255, 0.07),
     inset 0 -8px 16px -12px rgba(255, 255, 255, 0.22),
     0 10px 34px rgba(0, 0, 0, 0.38), 0 1px 3px rgba(0, 0, 0, 0.25);
-  transition: border-radius .5s ease, background .4s ease;
+  transition: border-radius .7s cubic-bezier(.22, 1, .36, 1), background .6s ease;
 }
 .site-nav.nav-glass.nav-lens::before {
   -webkit-backdrop-filter: url(#ba-glass-lens) blur(1.4px) saturate(190%) brightness(1.05) contrast(1.05);
@@ -989,22 +988,22 @@ html.bq-no-transition *::after {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; overflow: hidden;
   background: linear-gradient(105deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.22) 46%, rgba(255, 255, 255, 0.05) 52%, rgba(255, 255, 255, 0) 64%)
     no-repeat; background-size: 260% 100%; background-position: 130% 0; opacity: 0;
-  animation: navGlassGlint 1.1s .18s cubic-bezier(.3, .6, .3, 1);
+  animation: navGlassGlint 1.3s .2s cubic-bezier(.45, 0, .25, 1);
 }
-.site-nav.nav-glass.nav-glass-out::after { animation: navGlassGlintOut .5s cubic-bezier(.3, .6, .3, 1); }
+.site-nav.nav-glass.nav-glass-out::after { animation: navGlassGlintOut .55s cubic-bezier(.45, 0, .25, 1); }
 /* what's inside the bar settles in with it: a quick dip and spring back, the pages fanning in from the middle */
 .site-nav.nav-glass:not(.nav-glass-out) > .brand-dropdown, .site-nav.nav-glass:not(.nav-glass-out) > .ba-bell,
-.site-nav.nav-glass:not(.nav-glass-out) > .ba-acct, .site-nav.nav-glass:not(.nav-glass-out) > .hamburger-btn { animation: navGlassKids .62s cubic-bezier(.34, 1.5, .5, 1) both; }
-@media (min-width: 801px) { .site-nav.nav-glass:not(.nav-glass-out) .nav-links > *:not(.active) { animation: navGlassLinks .62s cubic-bezier(.34, 1.4, .5, 1) both; } }
-.site-nav.nav-glass.nav-glass-out > *:not(.nav-links) { animation: navGlassKidsOut .42s ease both; }
-@keyframes navGlassKids { 0% { transform: scale(.82); opacity: .35; } 100% { transform: none; opacity: 1; } }
-@keyframes navGlassLinks { 0% { transform: scaleX(.88) translateY(3px); opacity: .25; letter-spacing: -.02em; } 100% { transform: none; opacity: 1; } }
-@keyframes navGlassKidsOut { 0% { opacity: 1; transform: none; } 40% { opacity: .55; transform: scaleX(1.03); } 100% { opacity: 1; transform: none; } }
+.site-nav.nav-glass:not(.nav-glass-out) > .ba-acct, .site-nav.nav-glass:not(.nav-glass-out) > .hamburger-btn { animation: navGlassKids .7s cubic-bezier(.22, 1, .36, 1) both; }
+@media (min-width: 801px) { .site-nav.nav-glass:not(.nav-glass-out) .nav-links > *:not(.active) { animation: navGlassLinks .7s cubic-bezier(.22, 1, .36, 1) both; } }
+.site-nav.nav-glass.nav-glass-out > *:not(.nav-links) { animation: navGlassKidsOut .55s cubic-bezier(.65, 0, .35, 1) both; }
+@keyframes navGlassKids { 0% { transform: scale(.9); opacity: .5; } 100% { transform: none; opacity: 1; } }
+@keyframes navGlassLinks { 0% { opacity: .4; } 100% { opacity: 1; } }
+@keyframes navGlassKidsOut { 0% { opacity: 1; } 50% { opacity: .7; } 100% { opacity: 1; } }
 @keyframes navGlassGlintOut { 0% { opacity: 1; background-position: -40% 0; } 85% { opacity: 1; } 100% { opacity: 0; background-position: 130% 0; } }
 .site-nav.nav-glass .brand-text, .site-nav.nav-glass .brand-caret { display: none; }
 .site-nav.nav-glass .nav-glass-logo { display: block; width: var(--glass-logo, 42px); height: var(--glass-logo, 42px); border-radius: 50%;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2), 0 2px 8px rgba(0, 0, 0, 0.45); animation: navGlassLogo .7s cubic-bezier(.34, 1.56, .64, 1) both; }
-.site-nav.nav-glass.nav-glass-out .nav-glass-logo { animation: navGlassLogoOut .3s ease both; }
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2), 0 2px 8px rgba(0, 0, 0, 0.45); animation: navGlassLogo .7s cubic-bezier(.22, 1, .36, 1) both; }
+.site-nav.nav-glass.nav-glass-out .nav-glass-logo { animation: navGlassLogoOut .45s cubic-bezier(.65, 0, .35, 1) both; }
 .site-nav.nav-glass { align-items: center; }
 .site-nav.nav-glass .brand-dropdown { flex: 0 0 auto; display: flex; align-items: center; align-self: center; margin: 0; }
 .site-nav.nav-glass .brand-trigger { padding: 0; margin: 0 6px 0 0; display: flex; align-items: center; line-height: 0; height: var(--glass-logo, 42px); }
@@ -1012,21 +1011,19 @@ html.bq-no-transition *::after {
 .site-nav.nav-glass .nav-links a:not(.active) { color: #E6E6EA; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
 .site-nav.nav-glass .nav-links a.active { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.6)); }
 .site-nav.nav-glass .nav-links .divider { color: rgba(255, 255, 255, 0.32); }
-@keyframes navGlassIn {
-  0% { transform: scale(1, 1); }
-  30% { transform: scale(0.97, 0.84); }
-  55% { transform: scale(1.012, 1.07); }
-  75% { transform: scale(0.997, 0.985); }
-  100% { transform: scale(1, 1); }
-}
-@keyframes navGlassOut {
-  0% { transform: scale(1, 1); }
-  45% { transform: scale(1.01, 0.9); }
-  100% { transform: scale(1, 1); }
-}
 @keyframes navGlassGlint { 0% { opacity: 1; background-position: 130% 0; } 85% { opacity: 1; } 100% { opacity: 0; background-position: -40% 0; } }
-@keyframes navGlassLogo { from { opacity: 0; transform: scale(.4) rotate(-50deg); } to { opacity: 1; transform: none; } }
-@keyframes navGlassLogoOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.5) rotate(40deg); } }
+@keyframes navGlassLogo { from { opacity: 0; transform: scale(.6) rotate(-30deg); } to { opacity: 1; transform: none; } }
+@keyframes navGlassLogoOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.7) rotate(20deg); } }
+/* computers: one line in the pill -- the logo, the bell and your picture the same size, all centred on the pages' text */
+@media (min-width: 801px) {
+  .site-nav.nav-glass { --glass-logo: 40px; }
+  .site-nav.nav-glass .nav-links { flex-wrap: nowrap; flex: 1 1 auto; min-width: 0; align-self: center; }
+  .site-nav.nav-glass .nav-links > * { flex: 0 0 auto; }
+  .site-nav.nav-glass .nav-links a { padding-top: 4px; padding-bottom: 4px; line-height: 1.2; }
+  .site-nav.nav-glass .nav-links .divider { padding-top: 0; padding-bottom: 0; line-height: 1.2; }
+  .site-nav.nav-glass .nav-glass-logo { flex: none; min-width: var(--glass-logo); max-width: none; max-height: none; }
+  .site-nav.nav-glass .ba-bell, .site-nav.nav-glass .ba-acct { flex: none; width: var(--glass-logo); height: var(--glass-logo); margin-left: 6px; }
+}
 @media (max-width: 800px) {
   /* phones: the bar stays at the top (the rectangle) until it turns into the pill: the logo, then the alert bell, your
      picture and the menu button */
@@ -1063,7 +1060,9 @@ html.bq-no-transition *::after {
   }
   .site-nav .nav-links.nav-open { display: flex; animation: navMenuIn .34s cubic-bezier(.22, .9, .3, 1) both; }
   .site-nav .nav-links a { border-radius: 16px; padding: 12px 14px; transition: background .2s, box-shadow .2s; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75); }
-  .site-nav .nav-links a:not(.active):hover, .site-nav .nav-links a:not(.active):active { background: rgba(255, 255, 255, 0.1); }
+  .site-nav .nav-links a:not(.active):hover, .site-nav .nav-links a:not(.active):active { text-shadow: none; }
+  .site-nav .nav-links a.ba-tapped { text-shadow: none; }
+  .site-nav .nav-links a.ba-tapped::after, .site-nav .nav-links a:active::after { transform: scaleX(1); }
   .site-nav .nav-links a.active { text-shadow: none; box-shadow: inset 0 0 0 1px rgba(245, 211, 112, 0.5), inset 0 0 18px rgba(212, 175, 55, 0.16); }
   .site-nav .nav-links.nav-open a { animation: navMenuItem .3s cubic-bezier(.2, .9, .3, 1) both; }
   .site-nav .nav-links.nav-open a.active { animation: navMenuItem .3s cubic-bezier(.2, .9, .3, 1) both, bq-brand-shimmer 7s steps(210) infinite; }

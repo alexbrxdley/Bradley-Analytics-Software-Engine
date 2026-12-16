@@ -294,6 +294,13 @@
             applyDay(idx, yday);
             return stamp(idx);
           }
+          // today before its first tip-off: YESTERDAY'S GAMES (the last game day) is the day shown; today's games
+          // can be picked from the date menu, and the windows move to them by themselves at the first tip-off
+          if (found[0].day === today && !todays.some(started) && found[1]) {
+            idx.autoToday = today;
+            applyDay(idx, found[1].day);
+            return stamp(idx);
+          }
           applyDay(idx, found[0].day);
           return stamp(idx);
         }
@@ -335,7 +342,7 @@
     var cards = games;
     // before a day's first tip-off (tomorrow's games, or today's before the first one starts), the windows keep
     // showing the last games played; they move to the day's games when its first game goes live (applyBoard)
-    if ((day >= today || idx.cardsFallback) && !games.some(started)) {
+    if ((day > today || idx.cardsFallback) && !games.some(started)) {
       var k = idx.days.indexOf(day), prev = idx.days[k + 1];
       if (idx.cardsFallback) cards = idx.cardsFallback;            // the day before opening night: the last Finals
       else if (prev && (idx.dayGames[prev] || []).length) cards = idx.dayGames[prev];
@@ -364,6 +371,7 @@
       return { badge: "Today's games", sub: "", live: false };
     }
     if (index.day > today) return { badge: "Upcoming games", sub: "", live: false };
+    if (index.day === addDays(today, -1)) return { badge: "Yesterday's games", sub: "", live: false };
     return { badge: longDay(index.day + "T12:00:00-05:00"), sub: "", live: false, date: true };
   }
   function clockLeft(v) {
@@ -1067,7 +1075,7 @@
     return fontCSS;
   }
   // everything a picture needs, fetched while the page is idle, so the first tap is quick too
-  (window.requestIdleCallback || function (f) { return setTimeout(f, 2500); })(function () { loadH2I().catch(function () {}); loadFontCSS(); }, { timeout: 6000 });
+  (window.requestIdleCallback || function (f) { return setTimeout(f, 2500); })(function () { loadH2I().catch(function () {}); loadFontCSS(); setTimeout(warmPictures, 4000); }, { timeout: 6000 });
   // the button: a gold arrow over a flat slab (the tray it saves into), in a thin grey ring that breathes (live-strip.css)
   var SAVE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="lsSvG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F5D370"/><stop offset=".5" stop-color="#D4AF37"/><stop offset="1" stop-color="#9C7A1E"/></linearGradient></defs>' +
     '<g class="ls-sv-ar"><path d="M12 2.5v11M6.8 9L12 14l5.2-5" fill="none" stroke="url(#lsSvG)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>' +
@@ -1107,6 +1115,61 @@
   }
   var WEBKIT = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|CriOS|Android/.test(navigator.userAgent), warmed = false;
   var FRESH = 30000;                                            // a ready picture this recent is used as it is
+  // ---- pictures as data (for the saved pictures)
+  var picData = {};                                             // picture address -> a promise of its data: URL
+  function picURL(src) {
+    if (!src || /^(data:|blob:)/.test(src)) return null;
+    var abs; try { abs = new URL(src, location.href).href; } catch (e) { return null; }
+    if (abs.indexOf(location.origin) === 0) return abs;
+    return location.origin + "/img?u=" + encodeURIComponent(abs);      // (the site's own copy of an outside picture)
+  }
+  function picDataOf(src) {
+    var u = picURL(src);
+    if (!u) return Promise.resolve(null);
+    if (!picData[u]) picData[u] = fetch(u, { cache: "force-cache" }).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) {
+      if (!b || !b.size) return null;
+      return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = function () { res(null); }; fr.readAsDataURL(b); });
+    }).catch(function () { return null; }).then(function (d) { if (!d) delete picData[u]; return d; });
+    return picData[u];
+  }
+  function inlinePictures(card, pics) {
+    var jobs = [], within = function (pr, ms) { return Promise.race([pr, new Promise(function (res) { setTimeout(res, ms); })]); };
+    [].forEach.call(card.querySelectorAll("img"), function (im) {
+      var src = im.getAttribute("src") || "";
+      if (!src || /^(data:|blob:)/.test(src) || im.closest(".ls-pick-list") || im.closest(".ls-save")) return;
+      jobs.push(picDataOf(src).then(function (d) {
+        if (!d) return;
+        pics.push([im, "src", src, im.getAttribute("loading")]);
+        im.removeAttribute("loading"); im.src = d;
+        return im.decode ? im.decode().catch(function () {}) : null;
+      }));
+    });
+    [].forEach.call(card.querySelectorAll("svg image"), function (si) {
+      var src = si.getAttribute("href") || si.getAttribute("xlink:href") || "";
+      if (!src || /^data:/.test(src)) return;
+      jobs.push(picDataOf(src).then(function (d) { if (d) { pics.push([si, "href", src]); si.setAttribute("href", d); } }));
+    });
+    [].forEach.call(card.querySelectorAll("[style*='background-image']"), function (n) {
+      var m = /url\(["']?([^"')]+)["']?\)/.exec(n.style.backgroundImage || "");
+      if (!m || /^data:/.test(m[1])) return;
+      jobs.push(picDataOf(m[1]).then(function (d) { if (d) { pics.push([n, "bg", n.style.backgroundImage]); n.style.backgroundImage = 'url("' + d + '")'; } }));
+    });
+    return within(Promise.all(jobs), 4000);
+  }
+  function restorePictures(pics) {
+    pics.forEach(function (p) {
+      if (p[1] === "href") p[0].setAttribute("href", p[2]);
+      else if (p[1] === "bg") p[0].style.backgroundImage = p[2];
+      else { p[0].src = p[2]; if (p[3]) p[0].setAttribute("loading", p[3]); }
+    });
+  }
+  // the pictures in the windows are read ahead of time while the page is idle, so the first save is quick too
+  function warmPictures() {
+    if (!root.querySelectorAll) return;
+    var srcs = {};
+    [].forEach.call(root.querySelectorAll(".ls-card img"), function (im) { var s0 = im.getAttribute("src"); if (s0) srcs[s0] = 1; });
+    Object.keys(srcs).slice(0, 80).forEach(picDataOf);
+  }
   function renderCard(card) {
     // the picture is made for social media: a darker background than on the page, colours a little more vivid, and 3x
     // sharp (PR); the red live dot is drawn still, its glow right behind it (ls-snap)
@@ -1154,33 +1217,14 @@
                      fs: parseFloat(cs.fontSize), al: cs.textAlign, pad: (parseFloat(cs.paddingLeft) || 0) });
       });
       var swaps = [], pics = [];
-      // the team logos and player pictures come from ESPN / the NBA, which don't let a picture be made from them; the
-      // site's own copy (/img) of each one is used for the picture instead
-      var ready = Promise.all([].slice.call(card.querySelectorAll("img")).map(function (im) {
-        var src = im.getAttribute("src") || "";
-        if (!/^https:\/\/(a\.espncdn\.com|cdn\.nba\.com|www\.2kratings\.com)\//.test(src)) return null;
-        pics.push([im, src]);
-        return new Promise(function (res) {
-          var t = setTimeout(res, 2500);
-          im.onload = im.onerror = function () { clearTimeout(t); res(); };
-          im.crossOrigin = "anonymous"; im.src = location.origin + "/img?u=" + encodeURIComponent(src);
-        });
-      })).then(function () {
-        // (an SVG's own logos too: each one becomes a picture the renderer can draw)
-        return Promise.all([].slice.call(card.querySelectorAll("svg image")).map(function (si) {
-          var src = si.getAttribute("href") || si.getAttribute("xlink:href") || "";
-          if (!/^https?:/.test(src) || src.indexOf(location.origin) === 0) return null;
-          var u = /^https:\/\/(a\.espncdn\.com|cdn\.nba\.com|www\.2kratings\.com)\//.test(src) ? location.origin + "/img?u=" + encodeURIComponent(src) : src;
-          return fetch(u).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) {
-            if (!b) return;
-            return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { pics.push([si, src, "href"]); si.setAttribute("href", fr.result); res(); }; fr.onerror = res; fr.readAsDataURL(b); });
-          }).catch(function () {});
-        }));
-      }).then(function () { swaps = svgSwap(card, css); });
+      // every picture in the window (team logos, player photos, an SVG's logos, a CSS background photo) goes into the
+      // picture as data the renderer already has: nothing is fetched while it draws (fetching each one, lazily, is what
+      // made a picture slow and left logos out of it). Each is read once and kept for the next picture.
+      var ready = inlinePictures(card, pics).then(function () { swaps = svgSwap(card, css); });
       var first = ready.then(function () { return (WEBKIT && !warmed) ? go().then(function () { warmed = true; return go(); }) : go(); });
       var done = function () {
         card._baRendering = false; card.classList.remove("ls-snap"); svgUnswap(swaps);
-        pics.forEach(function (p) { if (p[2]) p[0].setAttribute("href", p[1]); else { p[0].removeAttribute("crossorigin"); p[0].src = p[1]; } });
+        restorePictures(pics);
         unsnap.forEach(function (f) { try { f(); } catch (e) {} });
         var pend = card._baHeld; card._baHeld = null;
         if (pend && card._liveUpdate) card._liveUpdate(pend[0], pend[1]);              // (catch up with the game)
@@ -3168,8 +3212,9 @@
   function forEachCard(fn) { Array.prototype.forEach.call(root.querySelectorAll(".ls-card"), fn); }
   // a day picked in ALL GAMES: during the season the tape and every window move to that day; during the Finals and
   // the offseason the tape keeps every Finals game and the windows switch to that day's game
-  function setDay(day) {
+  function setDay(day, auto) {
     if (!index || !day) return Promise.resolve();
+    if (!auto) index.autoToday = null;                   // a day picked by hand stays picked
     if (index.mode !== "season") {
       var g = index.games.filter(function (x) { return x.day === day; })[0];
       if (g) selectGame(g.id);
@@ -3563,11 +3608,12 @@
   function needsRefresh() {
     if (!index || source !== "espn") return false;
     if (anyLive()) return true;
+    if (index.autoToday) return true;                  // (watching for today's first tip-off)
     return index.mode === "season" && index.day === etDay(new Date().toISOString()) && !index.games.every(function (g) { return g.final; });
   }
   function pollGap() {
     if (!anyLive()) {
-      var soon = index.games.some(function (g) { return g.pre && Date.parse(g.when) - Date.now() < 10 * 60000; });
+      var soon = index.games.concat(index.autoToday && index.dayGames[index.autoToday] || []).some(function (g) { return g.pre && Date.parse(g.when) - Date.now() < 10 * 60000; });
       return soon ? 5000 : 30000;
     }
     return onScreen ? 1000 : 10000;
@@ -3629,6 +3675,13 @@
     var byId = {};
     events.forEach(function (e) { var g = brief(e); byId[g.id] = g; });
     liveBoard = { day: today, events: events, games: byId };
+    // showing yesterday until today's first tip-off: the moment one of today's games starts, the tape and the windows
+    // move to today
+    if (index.autoToday && index.autoToday === today && index.day !== today && events.some(function (e) { var g = byId[brief(e).id]; return g && started(g); })) {
+      index.autoToday = null;
+      setDay(today, true);
+      return;
+    }
     var seen = {};
     index.games.concat(index.cardGames || []).forEach(function (g) {
       if (seen[g.id] || !byId[g.id]) return;

@@ -109,3 +109,21 @@
 .fr-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 470px); gap: 24px; align-items: center; margin-bottom: 6px; }
 .fr-demo { width: 100%; border-radius: 14px; border: 1px solid #2a2823; box-shadow: 0 14px 40px rgba(0,0,0,.5); background: #000; }
 @media (max-width: 900px) { .fr-hero { grid-template-columns: 1fr; } }
+
+/* the saved film: who's shown, and a card for the player under the pointer */
+.fr-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+.fr-filter button { border: 1px solid #3a362e; background: #14130f; color: #C9C3B8; border-radius: 999px; padding: 6px 12px; font: 600 12px/1 Helvetica Neue, Helvetica, Arial, sans-serif; cursor: pointer; transition: border-color .2s, color .2s; }
+.fr-filter button:hover { border-color: #D4AF37; color: #F5D370; }
+.fr-filter button.on { border-color: #D4AF37; color: #111; background: linear-gradient(135deg, #F5D370, #D4AF37); }
+.fr-filter select { border: 1px solid #3a362e; background: #14130f; color: #C9C3B8; border-radius: 999px; padding: 6px 10px; font: 600 12px/1 Helvetica Neue, Helvetica, Arial, sans-serif; }
+.fr-filter .vw-tip-hint { margin-left: auto; }
+.fr-tip { position: absolute; z-index: 5; width: 214px; padding: 10px 12px; border-radius: 12px; pointer-events: none;
+  background: rgba(10, 10, 9, .86); border: 1px solid rgba(212, 175, 55, .45); box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font: 12px/1.35 Helvetica Neue, Helvetica, Arial, sans-serif; color: #ECECEA;
+  animation: frTipIn .16s ease-out; }
+.fr-tip b { display: block; font-size: 14px; }
+.fr-tip .fr-note { display: block; font-size: 11px; }
+.fr-tip-g { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; margin: 8px 0; text-align: center; font-size: 9px; letter-spacing: .08em; color: #8D877D; }
+.fr-tip-g i { display: block; font-style: normal; font-size: 15px; font-weight: 700; color: #F5D370; letter-spacing: 0; }
+@keyframes frTipIn { from { opacity: 0; transform: translateY(4px); } }
+@media (max-width: 640px) { .fr-filter .vw-tip-hint { display: none; } }
