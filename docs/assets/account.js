@@ -104,7 +104,9 @@
       "border:1px solid rgba(212,175,55,.35);box-shadow:0 18px 44px rgba(0,0,0,.6);opacity:0;transform:translateY(-6px);pointer-events:none;" +
       "transition:opacity .16s ease,transform .16s ease;font:300 14px/1.35 Helvetica Neue,Helvetica,Arial,sans-serif;color:#ECECEA;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}" +
       ".ba-dd.open{opacity:1;transform:none;pointer-events:auto}" +
-      ".ba-dd-h{display:flex;align-items:center;gap:10px;padding:8px 10px 10px;border-bottom:1px solid #2C2923;margin-bottom:6px}" +
+      ".ba-dd a.ba-dd-h,.ba-dd-h{display:flex!important;align-items:center;justify-content:flex-start;gap:10px;padding:8px 10px 10px;border-bottom:1px solid #2C2923;margin-bottom:6px;" +
+      "text-align:left!important;text-decoration:none;color:inherit;border-radius:10px 10px 0 0}.ba-dd a.ba-dd-h:hover{background:rgba(212,175,55,.08)}" +
+      ".ba-dd-h > div{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-width:0}" +
       ".ba-dd-h img,.ba-dd-h .av{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#1A1A1A;display:grid;place-items:center;color:#D4AF37;font-weight:700}" +
       ".ba-dd-h b{display:block;font-weight:700}.ba-dd-h small{color:#8D877D}" +
       ".ba-dd-pts{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 10px 10px;border-bottom:1px solid #2C2923;margin-bottom:6px}" +
@@ -218,8 +220,8 @@
         '<div class="ba-dd-note">Your own @username on every leaderboard, a profile, points and your teams.</div>';
       return;
     }
-    dd.innerHTML = '<div class="ba-dd-h">' + (pic ? '<img alt="" src="' + e(pic) + '" referrerpolicy="no-referrer">' : '<span class="av">' + e((u || "?").charAt(0).toUpperCase()) + "</span>") +
-      "<div><b" + (u ? ' data-ba-user="' + e(u) + '"' : "") + ">" + (u ? "@" + e(u) : "Your account") + "</b><small>" + e((state.profile || {}).display_name || "") + "</small></div></div>" +
+    dd.innerHTML = '<a class="ba-dd-h" href="' + (u ? "profile.html?u=" + encodeURIComponent(u) : "account.html") + '">' + (pic ? '<img alt="" src="' + e(pic) + '" referrerpolicy="no-referrer">' : '<span class="av">' + e((u || "?").charAt(0).toUpperCase()) + "</span>") +
+      "<div><b" + (u ? ' data-ba-user="' + e(u) + '"' : "") + ">" + (u ? "@" + e(u) : "Your account") + "</b><small>" + e((state.profile || {}).display_name || "") + "</small></div></a>" +
       '<div class="ba-dd-pts"><span class="ba-pts">' + window.BACoin.html(22) + '<span class="n">' + (state.points != null ? Number(state.points).toLocaleString() : "&hellip;") + "</span></span><small>points</small></div>" +
       (u ? '<a href="profile.html?u=' + encodeURIComponent(u) + '" data-nv="1">Profile</a>' : "") +
       '<a href="account.html">Account</a><a href="database.html?page=My%20Team">My Team</a><a href="account.html#settings">Settings</a>' +
@@ -347,7 +349,7 @@
       if (r.error || !r.data) return;
       store(key, day);
       state.points = r.data.total;
-      if (r.data.new && r.data.earned) toast("<b>+" + r.data.earned + " points</b> for today's visit" + (r.data.streak >= 2 ? " · " + r.data.streak + "-day streak" : ""));
+      // (no message: the login points are added quietly; only finishing a game says so)
     });
   }
   function toast(html) {
@@ -378,7 +380,9 @@
     var c = api.client;
     return c.from("game_scores").select("score").eq("user_id", state.user.id).eq("game", game).eq("day", day).maybeSingle().then(function (r) {
       if (r.data && Number(r.data.score) >= score) return null;
-      return c.from("game_scores").upsert({ user_id: state.user.id, game: game, day: day, score: score, extra: extra || {} }, { onConflict: "user_id,game,day" });
+      var first = !r.data;
+      return c.from("game_scores").upsert({ user_id: state.user.id, game: game, day: day, score: score, extra: extra || {} }, { onConflict: "user_id,game,day" })
+        .then(function (res) { if (first && !res.error && String(game).indexOf("~") < 0) toast("<b>+25 points</b> for finishing today's game"); return res; });
     }).catch(function () { return null; });
   }
 

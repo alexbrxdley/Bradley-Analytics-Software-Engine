@@ -361,12 +361,7 @@
       dd.innerHTML = '<div class="ba-dd-k">Live game alerts</div>' +
         '<label class="ba-dd-sw"><span><b>Alerts</b></span><input type="checkbox" data-all' + (p.on ? " checked" : "") + '><i></i></label>' +
         (p.on ? "" : '<div class="ba-dd-note">Turn alerts on to get tip-offs, finals, close games and big nights.</div>') +
-        '<div class="sep"></div>' +
-        TYPES.map(function (t) {
-          return '<label class="ba-dd-sw' + (p.on ? "" : " dim") + '" title="' + e(t[2]) + '"><span>' + e(t[1]) + '</span><input type="checkbox" data-type="' + e(t[0]) + '"' +
-            (p.types[t[0]] ? " checked" : "") + "><i></i></label>";
-        }).join("") +
-        '<div class="sep"></div><button type="button" class="it" data-more>Teams, players and more settings</button>';
+        '<div class="sep"></div><button type="button" class="it" data-more>More alert settings</button>';
       dd.querySelector("[data-all]").addEventListener("change", function (ev) {
         var q = prefs();
         if (ev.target.checked) { ev.target.checked = false; dd.classList.remove("open"); panel(); return; }   // (turning on asks the browser first)
@@ -374,12 +369,6 @@
         if (was === "push") unsubscribe();
         if (watching) { clearInterval(watching); watching = 0; }
         refreshBell(); dd.classList.remove("open");
-      });
-      dd.querySelectorAll("[data-type]").forEach(function (c) {
-        c.addEventListener("change", function () {
-          var q = prefs(); q.types[c.getAttribute("data-type")] = c.checked; save(STORE, q);
-          if (q.on && q.mode === "push" && CAN_PUSH) subscribe(q).catch(function () {});
-        });
       });
       dd.querySelector("[data-more]").addEventListener("click", function () { dd.classList.remove("open"); panel(); });
     });

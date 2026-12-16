@@ -9,15 +9,17 @@ sitemap: false
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>Bradley Analytics Dashboard</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="streamlit.css?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="streamlit.css?v=4">
 <link rel="stylesheet" href="dashboard.css?v=3">
-<script>window.BA_DASH_VERSION = "5"; window.BA_SUPABASE = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}" };</script>
+<script>window.BA_DASH_VERSION = "6"; window.BA_SUPABASE = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}" };</script>
 </head>
 <body class="embedded">
 <script>if (/[?&]bg=none\b/.test(location.search)) { document.documentElement.className += " bg-none"; document.documentElement.style.colorScheme = "dark"; }</script>
 <div id="root"></div>
 <script src="../assets/dash/st-tpl.js?v=2"></script>
-<script src="../assets/dash/st.js?v=5"></script>
+<script src="../assets/dash/st.js?v=6"></script>
 <script src="bridge.js?v=4"></script>
 <script>
 (function () {

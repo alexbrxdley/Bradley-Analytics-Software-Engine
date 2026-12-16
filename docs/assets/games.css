@@ -313,6 +313,7 @@
 
 /* 82-0: the slot reels */
 .fd-slots { flex: 1; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 10px; min-width: 0; }
+.fd-slots.three { grid-template-columns: minmax(0, 1.7fr) minmax(0, .8fr) minmax(0, 1fr); }
 .fd-reel { position: relative; height: 64px; overflow: hidden; border-radius: 10px; background: #0d0c0e; border: 1px solid #3A362E;
   box-shadow: inset 0 10px 14px -8px rgba(0,0,0,.9), inset 0 -10px 14px -8px rgba(0,0,0,.9); }
 .fd-reel::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(13,12,14,.85), transparent 28%, transparent 72%, rgba(13,12,14,.85)); }
@@ -358,6 +359,7 @@
   .fd-spin .fd-logo { width: 46px; height: 46px; } .fd-sn { min-width: 0; } .fd-sn b { font-size: 22px; }
   .fd-re { flex-direction: row; width: 100%; } .fd-re .gm-btn { flex: 1; padding: 9px 8px; font-size: 10.5px; }
   .fd-slots { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 6px; }
+  .fd-slots.three { grid-template-columns: minmax(0, 1.5fr) minmax(0, .8fr) minmax(0, 1fr); }
   .fd-reel, .fd-ri { height: 54px; } .fd-ri img { width: 32px; height: 32px; } .fd-ri b { font-size: 15px; } .fd-ri em { font-size: 16px; }
   .fd-tr { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 10px; align-items: start; }
   .fd-tr > span:not(.fd-pl):not(.fd-to) { font-size: 13px; }

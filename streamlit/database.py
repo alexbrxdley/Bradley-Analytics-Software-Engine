@@ -201,11 +201,11 @@ CSS = """
 .dbx-chip.dim{color:#C9C3B8;border-color:#3A362E;background:transparent}
 .dbx-top{height:22px}
 .dbx-center{text-align:center;margin:6px auto 8px;max-width:760px}
-.dbx-phero{display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:26px}
-.dbx-phero .dbx-face{width:290px}
+.dbx-phero{display:grid;grid-template-columns:clamp(220px,40%,430px) minmax(0,1fr);align-items:center;gap:30px}
+.dbx-phero .dbx-face{width:100%}
 .dbx-phero .dbx-name{font-size:3.1rem}
 .dbx-bar{color:#6F6A62;padding:0 2px}
-.dbx-acc{display:flex;flex-wrap:wrap;justify-content:flex-end;align-content:flex-start;gap:5px;align-self:start;margin:0;max-width:380px}
+.dbx-acc{display:flex;flex-wrap:wrap;justify-content:flex-start;align-content:flex-start;gap:5px;margin:16px 0 0;max-width:620px}
 .dbx-acc .dbx-chip{padding:5px 8px;border-radius:3px;border:1px solid rgba(212,175,55,.45);background:linear-gradient(#1d1b16,#121110);
   font:700 12px/1.15 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:0;text-transform:none;color:#F5D370;white-space:nowrap;
   box-shadow:inset 0 1px 0 rgba(255,240,184,.08)}
@@ -215,7 +215,7 @@ a.dbx-yr:hover{border-color:rgba(212,175,55,.6);color:#F5D370}
 .dbx-pic img{display:block;width:100%;max-width:640px;margin:0 auto;cursor:zoom-in}
 .dbx-chart[data-ba-zoom]{cursor:zoom-in}
 .dbx-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin:6px 0 20px}
-.dbx-tiles.six{grid-template-columns:repeat(6,minmax(0,1fr))}
+.dbx-tiles.six{grid-template-columns:repeat(3,minmax(0,1fr));max-width:860px}
 .dbx-tile{border:1px solid #2a2823;border-radius:10px;padding:11px 13px;background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0))}
 .dbx-tile .k{font:700 10.5px/1 Helvetica Neue, Helvetica, Arial, sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8D877D}
 .dbx-tile .v{font-family:'Playfair Display',serif;font-size:1.65rem;color:#fff;margin-top:6px;line-height:1}
@@ -230,6 +230,7 @@ table.dbx-t{border-collapse:collapse;width:auto;font-size:.84rem;font-variant-nu
 .dbx-t th{position:sticky;top:0;background:#14130f;color:#8D877D;font:700 10.5px/1 Helvetica Neue, Helvetica, Arial, sans-serif;letter-spacing:.1em;
   text-transform:uppercase;text-align:right;padding:10px 9px;border-bottom:1px solid #2e2b25}
 .dbx-t td{text-align:right;padding:8px 9px;color:#ECECEA;border-bottom:1px solid #1d1c18}
+.dbx-t img,.dbx-t svg{max-width:none!important;flex:none}
 .dbx-t th:first-child,.dbx-t td:first-child{text-align:left;position:sticky;left:0;background:#0f0f0d;z-index:1}
 .dbx-t th:first-child{background:#14130f;z-index:2}
 .dbx-t td.l,.dbx-t th.l{text-align:left}
@@ -242,7 +243,7 @@ table.dbx-t{border-collapse:collapse;width:auto;font-size:.84rem;font-variant-nu
 a.dbx-a{color:#ececea;text-decoration:none;position:relative}
 a.dbx-a:hover{color:#F5D370}
 a.dbx-a.g{color:#F5D370}
-.dbx-face-s{width:34px;height:25px;object-fit:cover;object-position:top;vertical-align:middle;margin-right:8px}
+.dbx-face-s{width:34px;min-width:34px;max-width:none!important;height:25px;object-fit:cover;object-position:top;vertical-align:middle;margin-right:8px;display:inline-block}
 .dbx-logo{display:inline-block;vertical-align:middle;object-fit:contain}
 .dbx-abbr{display:inline-flex!important;align-items:center;justify-content:center;border-radius:50%;border:1px solid #3A362E;
   color:#C9C3B8;font-weight:700;letter-spacing:.04em}
@@ -274,8 +275,8 @@ a.dbx-a.g{color:#F5D370}
 .dbx-two{display:grid;grid-template-columns:1fr 1fr;gap:26px}
 .dbx-nav{display:flex;justify-content:space-between;gap:10px;font-size:.84rem;margin:-6px 0 8px}
 .dbx-note{color:#8D877D;font-size:.78rem;margin-top:6px}
-@media (max-width:900px){.dbx-phero{grid-template-columns:auto 1fr}.dbx-acc{grid-column:1/-1;max-width:none;justify-content:flex-start}}
-@media (max-width:700px){.dbx-name,.dbx-phero .dbx-name{font-size:2rem}.dbx-hero .dbx-face,.dbx-phero .dbx-face{width:150px}.dbx-two{grid-template-columns:1fr}
+@media (max-width:900px){.dbx-phero{grid-template-columns:clamp(180px,42%,320px) minmax(0,1fr);gap:20px}}
+@media (max-width:700px){.dbx-name,.dbx-phero .dbx-name{font-size:2rem}.dbx-hero .dbx-face{width:150px}.dbx-phero .dbx-face{width:min(100%,420px)}.dbx-two{grid-template-columns:1fr}
   .dbx-tiles.six{grid-template-columns:repeat(3,minmax(0,1fr))}.dbx-phero{grid-template-columns:1fr;justify-items:start}
   .dbx-pct{grid-template-columns:92px 1fr 40px}}
 </style>
@@ -645,10 +646,11 @@ def _bar_list(rows, fmt="{:.1f}", total=None):
 
 # ------------------------------------------------------------------------------------------------ the searches
 # ------------------------------------------------------------------------------------------------ the search bar
-def search_bar(key="dbx_search"):
-    """The same glowing gold search bar as the dashboard's Home (players and teams; nothing shows until you type)."""
+def search_bar(value=""):
+    """The same glowing gold search bar as the dashboard's Home (players and teams; nothing shows until you type). On a
+    player's or team's page it shows that player's or team's name."""
     import streamlit.components.v1 as components
-    components.html(home_search_html(_origin()), height=94)
+    components.html(home_search_html(_origin(), value), height=94)
 
 
 # ------------------------------------------------------------------------------------------------ Player Stats
@@ -720,9 +722,24 @@ def _award_marks(aw, seasons):
     return {i: sorted(ks, key=PRIORITY.index) for i, ks in by.items()}
 
 
-def _pos(p):
-    m = {"Guard": "G", "Forward": "F", "Center": "C"}
-    return "/".join(m.get(x.strip(), x.strip()) for x in str(p or "").split("-") if x.strip())
+def _pos(p, height=None):
+    """The NBA lists only Guard / Forward / Center (and pairs of them); this gives the usual positions, the way
+    basketball-reference shows them (LeBron, a 6'9 forward: SF/PF), from the listed position and the height."""
+    parts = [x.strip() for x in str(p or "").split("-") if x.strip()]
+    m = re.match(r"^(\d+)-(\d+)$", str(height or ""))
+    inches = int(m.group(1)) * 12 + int(m.group(2)) if m else None
+    key = frozenset(parts)
+    if key == {"Guard"}:
+        return "G" if inches is None else ("PG" if inches <= 74 else "PG/SG" if inches <= 76 else "SG")
+    if key == {"Forward"}:
+        return "F" if inches is None else ("SF" if inches <= 79 else "SF/PF" if inches <= 81 else "PF")
+    if key == {"Center"}:
+        return "C"
+    if key == {"Guard", "Forward"}:
+        return "SG/SF"
+    if key == {"Forward", "Center"}:
+        return "PF/C"
+    return "/".join({"Guard": "G", "Forward": "F", "Center": "C"}.get(x, x) for x in parts)
 
 
 def _height(h):
@@ -787,7 +804,7 @@ def render_player(d):
     # SF/PF | 6'9, 250 lbs | 2003 Draft, round 1 pick 1 | St. Vincent-St. Mary HS (OH)
     bits = []
     if info.get("pos"):
-        bits.append(f"<b>{esc(_pos(info['pos']))}</b>")
+        bits.append(f"<b>{esc(_pos(info['pos'], info.get('height')))}</b>")
     if info.get("height"):
         bits.append(f"<b>{esc(_height(info['height']))}</b>" + (f", {esc(info.get('weight'))} lbs" if info.get("weight") else ""))
     dy = str(info.get("draft_year") or "")
@@ -798,15 +815,13 @@ def render_player(d):
         bits.append("Undrafted")
     if info.get("school"):
         bits.append(esc(info["school"]))
-    if info.get("born"):
-        bits.append("Born " + esc(info["born"]))
     chips = _accolades(d.get("aw") or [], info)
     chip_html = "".join(f'<span class="dbx-chip" title="{esc(", ".join(x for x in ss if x))}">{c}</span>' for c, ss in chips[:14])
     eyebrow = ("Active" if d.get("active") else "Career") + f" &middot; {esc(d.get('from'))}&ndash;{esc(d.get('to'))}" + \
         (f" &middot; {team_txt}" if team_txt and d.get("active") else "")
     _html(f'<div class="dbx-hero dbx-phero">{headshot(d["id"])}<div class="dbx-hero-t"><div class="dbx-eyebrow">{eyebrow}</div>'
-          f'<h1 class="dbx-name">{esc(d["name"])}</h1><div class="dbx-sub">{" <span class=dbx-bar>|</span> ".join(bits)}</div></div>'
-          f'<div class="dbx-chips dbx-acc">{chip_html}</div></div>')
+          f'<h1 class="dbx-name">{esc(d["name"])}</h1><div class="dbx-sub">{" <span class=dbx-bar>|</span> ".join(bits)}</div>'
+          f'<div class="dbx-chips dbx-acc">{chip_html}</div></div></div>')
     rank = d.get("rank") or {}
     _tiles([("Points", f1(cpg.get("PTS")), f"#{rank['PTS']} all-time" if rank.get("PTS") else f"{fi(tot[PTS])} total"),
             ("Rebounds", f1(cpg.get("REB")), f"#{rank['REB']} all-time" if rank.get("REB") else f"{fi(tot[REB])} total"),
@@ -852,6 +867,15 @@ def render_player(d):
         ctot.append(tot[ADVR] if kind == "Regular Season" else [None] * 6)
         cv = _derived(ctot, mode)
         foot = ["Career", "", "", fi(ctot[GP]), fi(ctot[GS])] + [_cell(k, cv.get(k), mode) for k in cols]
+        # the latest season on top (a traded season keeps its TOT row first, then each team's)
+        seasons_ = []
+        for r, o, c in zip(rows_src, out, cls):
+            if not seasons_ or seasons_[-1][0] != r[SEASON]:
+                seasons_.append((r[SEASON], []))
+            seasons_[-1][1].append((o, c))
+        seasons_.reverse()
+        out = [o for _s, g in seasons_ for o, _c in g]
+        cls = [c for _s, g in seasons_ for _o, c in g]
         _table(["Season", "Team", "Age", "GP", "GS"] + cols, out, cls, foot, left=(0, 1), sharp=True)
         st.caption("Gold = his best season in that column. PPS = points per shot (points / field goal attempts). " + (
             "Advanced: TS% true shooting, eFG% effective FG%, 3PAr/FTr 3-point/free-throw attempt rates, USG% share of team plays "
@@ -1367,8 +1391,18 @@ def render(category):
     idx = index()
     _css()
     _html('<div class="dbx-top"></div>')
-    search_bar()
     kind = path.split("/")[0] if path else ""
+    # the search bar shows whose page this is (the full name that was picked, not what was typed)
+    shown = ""
+    if kind in ("players", "teams"):
+        try:
+            d0 = page(path) or {}
+            shown = d0.get("name") or d0.get("team") or ""
+            if d0.get("kind") == "team-season":
+                shown = d0.get("team_name") or d0.get("name") or shown
+        except Exception:  # noqa: BLE001
+            shown = ""
+    search_bar(shown)
     if kind == "players":
         d = page(path)
         if not d:
@@ -1431,7 +1465,7 @@ def render_player_landing(idx):
 
 
 # ------------------------------------------------------------------------------------------------ Home: the search bar
-def home_search_html(origin=""):
+def home_search_html(origin="", value=""):
     """The glowing gold search bar for the dashboard's Home: types and deletes "LeBron James" -> "Michael Jordan" ->
     "Boston Celtics" until clicked; suggestions from /db/index.json; a player opens his page, a team its seasons."""
     return """
@@ -1466,7 +1500,8 @@ html,body{margin:0;background:transparent;font-family:"Source Sans","Source Sans
  function tick(){ if(!typing){ph.textContent='';return;} var w=words[wi];
    if(!del){ci++; ph.textContent=w.slice(0,ci); if(ci>=w.length){del=true; tm=setTimeout(tick,1500); return;} tm=setTimeout(tick,85+Math.random()*60);}
    else {ci--; ph.textContent=w.slice(0,ci); if(ci<=0){del=false; wi=(wi+1)%words.length; tm=setTimeout(tick,380); return;} tm=setTimeout(tick,40);} }
- tick();
+ var INIT=__INIT__;
+ if(INIT){ q.value=INIT; typing=false; ph.textContent=''; ph.style.display='none'; } else tick();
  var idx=null,items=[],sel=-1;
  function load(){ if(idx) return Promise.resolve(idx); return fetch(ORIGIN+'/db/index.json').then(function(r){return r.json();}).then(function(d){idx=d;return d;}).catch(function(){return null;}); }
  function norm(s){return String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();}
@@ -1482,7 +1517,7 @@ html,body{margin:0;background:transparent;font-family:"Source Sans","Source Sans
    sg.classList.toggle('on',items.length>0); fit(); }
  function open(it){ if(!it) return; try{ if(window.parent && window.parent.BADash && window.parent.BADash.dbNav){ window.parent.BADash.dbNav(it.p); return; } }catch(e){}
    window.top.location.href='https://www.bradley-analytics.com/'+it.p; }
- q.addEventListener('focus',function(){typing=false; clearTimeout(tm); ph.textContent=''; ph.style.display='none'; load().then(show);});
+ q.addEventListener('focus',function(){typing=false; clearTimeout(tm); ph.textContent=''; ph.style.display='none'; if(INIT && q.value===INIT) q.select(); load().then(show);});
  q.addEventListener('blur',function(){ setTimeout(function(){ if(!q.value){ typing=true; ph.style.display=''; ci=0; del=false; tick(); } sg.classList.remove('on'); fit(); },180); });
  q.addEventListener('input',function(){ load().then(show); });
  q.addEventListener('keydown',function(e){ if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); sel=Math.max(0,Math.min(items.length-1,sel+(e.key==='ArrowDown'?1:-1)));
@@ -1492,4 +1527,4 @@ html,body{margin:0;background:transparent;font-family:"Source Sans","Source Sans
  fit();
 })();
 </script>
-""".replace("__ORIGIN__", json.dumps(origin or ""))
+""".replace("__ORIGIN__", json.dumps(origin or "")).replace("__INIT__", json.dumps(value or ""))

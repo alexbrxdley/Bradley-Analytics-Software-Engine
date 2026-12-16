@@ -1,8 +1,9 @@
-/* 82-0 Fantasy Draft, after 82-0.com: eight picks. Each pick spins a random team and a random season (1996-97 to
-   2025-26); you draft one player off that team's roster that season, into an open spot: five starters (PG, SG, SF, PF, C)
+/* 82-0 Fantasy Draft, after 82-0.com: eight picks. Each pick spins a random team, a random decade (the 1960s to the 2020s)
+   and a random season in that decade; you draft one player off that team's roster that season, into an open spot: five starters (PG, SG, SF, PF, C)
    and three bench spots (a PG/SG, a SG/SF/PF and a PF/C). A player goes where he played (a listed SF can also play SG or PF, and so on): his position
-   buttons put him there, and a drafted player can be dragged to any other open spot he can play (or swapped with one who can). One respin of the team and one of the season per
-   draft. Every spin is random (two slot reels, the team and the season, spin and land); the daily leaderboard keeps
+   buttons put him there, and a drafted player can be dragged to any other open spot he can play (or swapped with one who can). Every
+   spin comes with one free respin of the season (another season in the same decade); one respin of the team and one of the
+   decade for the whole draft. Every spin is random (three slot reels, the team, the decade and the season, spin and land); the daily leaderboard keeps
    each player's best record of the day.
 
    The record: each player's value is his points (era-adjusted: scoring is worth more in the low-scoring years around
@@ -11,12 +12,13 @@
    more is about a win, and 82-0 takes eight near-MVP seasons), plus or minus the fit of the eight: a playmaker, a rim
    protector, rebounding, a go-to scorer, defensive hands, and not too many players who need the ball.
 
-   Stats: ESPN, by season. */
+   Stats: ESPN, by season (1996-97 on); before that the site's own Database (the NBA's numbers), back to 1959-60 (the NBA
+   kept no steals or blocks before 1973-74). */
 (function () {
   "use strict";
   var B = window.BAG, root = document.getElementById("fd-app");
   if (!B || !root) return;
-  var GAME = "fantasy-draft", DAY = B.day(), FIRST = 1997, LAST = 2026;
+  var GAME = "fantasy-draft", DAY = B.day(), FIRST = 1961, LAST = 2026;
   // [key, name, weight, positions it takes, label]
   var SLOTS = [["PG", "Point guard", 1, ["PG"], "PG"], ["SG", "Shooting guard", 1, ["SG"], "SG"], ["SF", "Small forward", 1, ["SF"], "SF"], ["PF", "Power forward", 1, ["PF"], "PF"], ["C", "Center", 1, ["C"], "C"],
     ["B1", "Bench guard", 0.7, ["PG", "SG"], "PG/SG"], ["B2", "Bench wing", 0.7, ["SG", "SF", "PF"], "SG/SF/PF"], ["B3", "Bench big", 0.7, ["PF", "C"], "PF/C"]];
@@ -54,12 +56,18 @@
   function canPlay(i, p) { return SLOTS[i][3].some(function (x) { return positions(p).indexOf(x) >= 0; }); }
   function season(y) { return (y - 1) + "-" + String(y).slice(2); }
   // league scoring per team per game, by season (the year it ended): an approximate table for the era adjustment
-  var PPG = { 1997: 96.9, 1998: 95.6, 1999: 91.6, 2000: 97.5, 2001: 94.8, 2002: 95.5, 2003: 95.1, 2004: 93.4, 2005: 97.2, 2006: 97.0, 2007: 98.7,
+  var PPG = { 1960: 115.3, 1961: 118.1, 1962: 118.8, 1963: 115.3, 1964: 111.0, 1965: 110.6, 1966: 115.5, 1967: 117.4, 1968: 116.6,
+    1969: 112.3, 1970: 116.7, 1971: 112.4, 1972: 110.2, 1973: 107.6, 1974: 105.7, 1975: 102.6, 1976: 104.5, 1977: 106.5, 1978: 108.5,
+    1979: 110.3, 1980: 109.3, 1981: 108.6, 1982: 108.6, 1983: 108.5, 1984: 110.1, 1985: 110.8, 1986: 110.2, 1987: 109.9, 1988: 108.2,
+    1989: 109.2, 1990: 107.0, 1991: 106.3, 1992: 105.3, 1993: 105.3, 1994: 101.5, 1995: 101.4, 1996: 99.5,
+    1997: 96.9, 1998: 95.6, 1999: 91.6, 2000: 97.5, 2001: 94.8, 2002: 95.5, 2003: 95.1, 2004: 93.4, 2005: 97.2, 2006: 97.0, 2007: 98.7,
     2008: 99.9, 2009: 100.0, 2010: 100.4, 2011: 99.6, 2012: 96.3, 2013: 98.1, 2014: 101.0, 2015: 100.0, 2016: 102.7, 2017: 105.6, 2018: 106.3,
     2019: 111.2, 2020: 111.8, 2021: 112.1, 2022: 110.6, 2023: 114.7, 2024: 114.2, 2025: 113.8, 2026: 114.5 };
   function era(y) { return 104 / (PPG[y] || 104); }
   function apts(p, y) { return p.pts * era(y || p.year); }
-  function line(p, y) { return apts(p, y) + p.reb + p.ast + p.stl + p.blk; }
+  // (before 1996-97 rebounds are era-adjusted too: the fast 1960s had far more missed shots to rebound)
+  function areb(p, y) { y = y || p.year; return y && y < 1997 ? p.reb * Math.min(1, era(y)) : p.reb; }
+  function line(p, y) { return apts(p, y) + areb(p, y) + p.ast + p.stl + p.blk; }
   var AVG = 160 / 7.1;                                        // an average player's value in one spot
   function fit(team) {                                       // what the eight has, and what it's missing
     var t = team.filter(Boolean), st = team.slice(0, 5).filter(Boolean), out = [];
@@ -99,7 +107,7 @@
 
   // ------------------------------------------------------------ spins: the same for everyone today
   var rnd, state;
-  function reset() { rnd = Math.random; state = { team: Array(8).fill(null), pick: 0, spin: null, respin: { team: 1, year: 1 }, picks: [] }; }
+  function reset() { rnd = Math.random; state = { team: Array(8).fill(null), pick: 0, spin: null, respin: { team: 1, decade: 1 }, free: 1, picks: [] }; }
   var seasons = {};
   function loadSeason(y) {
     if (!seasons[y]) seasons[y] = B.players(y).then(function (list) {
@@ -116,35 +124,61 @@
     seasons[y].catch(function () { delete seasons[y]; });       // (a season that didn't load is tried afresh next time)
     return seasons[y];
   }
-  function spinYear() { return FIRST + Math.floor(rnd() * (LAST - FIRST + 1)); }
-  function spin(keepYear) {
-    var y = keepYear || spinYear(), r = rnd();
-    return loadSeason(y).then(function (teams) {
-      var keys = Object.keys(teams).sort(); if (!keys.length) throw new Error("no teams");
-      var t = teams[keys[Math.floor(r * keys.length)]];
-      return { year: y, team: t, teams: teams };
-    });
+  // each franchise's first season in the NBA (the year it ended), under today's codes
+  var ALLTRI = ["ATL", "BOS", "BKN", "CHA", "CHI", "CLE", "DAL", "DEN", "DET", "GS", "HOU", "IND", "LAC", "LAL", "MEM", "MIA", "MIL", "MIN", "NO", "NY", "OKC", "ORL", "PHI", "PHX", "POR", "SAC", "SA", "TOR", "UTAH", "WSH"];
+  var FOUNDED = { ATL: 1950, BOS: 1947, BKN: 1977, CHA: 1989, CHI: 1967, CLE: 1971, DAL: 1981, DEN: 1977, DET: 1949, GS: 1947, HOU: 1968,
+    IND: 1977, LAC: 1971, LAL: 1949, MEM: 1996, MIA: 1989, MIL: 1969, MIN: 1990, NO: 2003, NY: 1947, OKC: 1968, ORL: 1990, PHI: 1950,
+    PHX: 1969, POR: 1971, SAC: 1949, SA: 1977, TOR: 1996, UTAH: 1975, WSH: 1962 };
+  function pickOne(a) { return a[Math.floor(rnd() * a.length)]; }
+  function decadesOf(tri) { var f = Math.max(FIRST, FOUNDED[tri] || FIRST), out = []; for (var d = 1960; d < LAST; d += 10) if (d + 10 >= f) out.push(d); return out; }   // (the 1960s: 1960-61 to 1969-70, by the year each ended)
+  function yearsIn(tri, d) {
+    var out = []; for (var y = Math.max(d + 1, FIRST, FOUNDED[tri] || FIRST); y <= Math.min(d + 10, LAST); y++) if (!(tri === "CHA" && (y === 2003 || y === 2004))) out.push(y);
+    return out;
   }
+  function decadeLabel(d) { return d + "s"; }
   // franchises under their old ESPN codes (Nets in New Jersey, Sonics -> Thunder, Grizzlies in Vancouver...)
   var FR = { NJ: "BKN", NJN: "BKN", SEA: "OKC", VAN: "MEM", CHH: "CHA", NOH: "NO", NOK: "NO", NOP: "NO", GSW: "GS", SAS: "SA", NYK: "NY", UTA: "UTAH", WAS: "WSH", PHO: "PHX" };
   function fr(t) { return FR[t] || t; }
-  function respinYear() {
-    var keep = state.spin.team, y0 = state.spin.year, tries = 0;
-    function go() {
-      tries++;
-      var y = spinYear(); if (y === y0) y = y < LAST ? y + 1 : y - 1;
+  // lands a spin: that team in that season; a season it didn't play (or that won't load) gives way to another season of
+  // the same decade, then to another decade
+  function land(tri, dec, year, avoid) {
+    var tried = {}, decs = [dec].concat(decadesOf(tri).filter(function (d) { return d !== dec; }));
+    function tryYear(di) {
+      if (di >= decs.length) return Promise.reject(new Error("no season"));
+      var d = decs[di], ys = yearsIn(tri, d).filter(function (y) { return !tried[y] && y !== avoid; });
+      if (!ys.length) return tryYear(di + 1);
+      var y = (di === 0 && year && !tried[year]) ? year : pickOne(ys);
+      tried[y] = 1;
       return loadSeason(y).then(function (teams) {
-        var k = Object.keys(teams).filter(function (t) { return fr(t) === fr(keep.tri); })[0];
-        if (k) return { year: y, team: teams[k], teams: teams };
-        if (tries < 25) return go();
-        return { year: y0, team: keep, teams: state.spin.teams };
-      }, function () { if (tries < 25) return go(); throw new Error("no season"); });
+        var k = Object.keys(teams).filter(function (t) { return fr(t) === tri; })[0];
+        if (k) return { year: y, decade: d, tri: tri, team: teams[k], teams: teams };
+        return tryYear(di);
+      }, function () { return tryYear(di); });
     }
-    return go();
+    return tryYear(0);
   }
+  function spin() {
+    var tri = pickOne(ALLTRI), dec = pickOne(decadesOf(tri));
+    return land(tri, dec, pickOne(yearsIn(tri, dec)));
+  }
+  // the free respin every spin has: another season of the same team in the same decade
+  function respinSeason() {
+    var sp = state.spin, ys = yearsIn(sp.tri, sp.decade).filter(function (y) { return y !== sp.year; });
+    if (!ys.length) return Promise.reject(new Error("only season"));
+    return land(sp.tri, sp.decade, pickOne(ys), sp.year).then(function (s) { if (s.decade !== sp.decade) throw new Error("left the decade"); return s; });
+  }
+  // once a draft: another decade for the same team (any season in it)
+  function respinDecade() {
+    var sp = state.spin, ds = decadesOf(sp.tri).filter(function (d) { return d !== sp.decade; });
+    if (!ds.length) return Promise.reject(new Error("only decade"));
+    var d = pickOne(ds);
+    return land(sp.tri, d, pickOne(yearsIn(sp.tri, d)));
+  }
+  // once a draft: another team (in the same decade if it played then, else another one)
   function respinTeam() {
-    var y = state.spin.year, r = rnd();
-    return loadSeason(y).then(function (teams) { var keys = Object.keys(teams).sort().filter(function (k) { return k !== state.spin.team.tri; }); return { year: y, team: teams[keys[Math.floor(r * keys.length)]], teams: teams }; });
+    var sp = state.spin, tri = pickOne(ALLTRI.filter(function (t) { return t !== sp.tri; }));
+    var dec = decadesOf(tri).indexOf(sp.decade) >= 0 ? sp.decade : pickOne(decadesOf(tri));
+    return land(tri, dec, pickOne(yearsIn(tri, dec)));
   }
 
   // ------------------------------------------------------------ the screen
@@ -172,7 +206,7 @@
   function oldLogo(era) { return OLDLOGO[era] || ""; }
   function teamLogo(p) { var e = eraTeam(p.tri, p.year, p.logo); return e ? oldLogo(e) : (p.logo || B.logo(p.tri)); }
   function eraAttr(p) { var e = eraTeam(p.tri, p.year, p.logo); return e ? ' data-era="' + e + '"' : ""; }
-  function teamName(t, year) { var e = eraTeam(t.tri, year, t.logo); return e ? ERANAME[e] : t.name; }
+  function teamName(t, year) { var e = eraTeam(t.tri, year, t.logo); return year && year < 1997 ? t.name : e ? ERANAME[e] : t.name; }   // (before 1996-97 the file has the name it had then)
   function initials(p) { return p.name.split(" ").map(function (x) { return x.charAt(0); }).join("").slice(0, 2); }
   function yy(y) { return String((y - 1) % 100).padStart(2, "0") + "-" + String(y % 100).padStart(2, "0"); }   // 2024 -> "23-24"
   // corners: the spot (gold) top-left, his own positions top-right; beside his ears: his rating (left) and his team's
@@ -197,8 +231,10 @@
     root.innerHTML = '<div class="fd">' +
       '<div class="fd-top"><div><span class="gm-k">Pick ' + Math.min(8, state.pick + 1) + " of 8</span><div class=\"fd-day\">" + (state.pick < 8 ? "Spin, then draft" : "Your eight") + "</div></div>" + meter(rec) + "</div>" +
       '<div class="fd-grid"><div class="fd-draft">' +
-        (state.pick < 8 ? '<div class="fd-spin">' + (sp ? logoImg(sp.team, sp.year) + '<div class="fd-sn"><span class="gm-k">This spin</span><b>' + B.esc(teamName(sp.team, sp.year)) + '</b><em>' + season(sp.year) + '</em><small class="fd-era">' + (Math.abs(era(sp.year) - 1) < 0.02 ? "Average scoring era" : (era(sp.year) > 1 ? "Low-scoring era: points count " : "High-scoring era: points count ") + "×" + era(sp.year).toFixed(2)) + "</small></div>" : '<div class="fd-sn"><b>Spinning…</b></div>') +
-          '<div class="fd-re"><button type="button" class="gm-btn ghost fd-rt"' + (state.respin.team && sp ? "" : " disabled") + ">Respin team · " + state.respin.team + ' left</button><button type="button" class="gm-btn ghost fd-ry"' + (state.respin.year && sp ? "" : " disabled") + ">Respin season · " + state.respin.year + " left</button></div></div>" +
+        (state.pick < 8 ? '<div class="fd-spin">' + (sp ? logoImg(sp.team, sp.year) + '<div class="fd-sn"><span class="gm-k">This spin</span><b>' + B.esc(teamName(sp.team, sp.year)) + '</b><em>' + decadeLabel(sp.decade) + " · " + season(sp.year) + '</em><small class="fd-era">' + (Math.abs(era(sp.year) - 1) < 0.02 ? "Average scoring era" : (era(sp.year) > 1 ? "Low-scoring era: points count " : "High-scoring era: points count ") + "×" + era(sp.year).toFixed(2)) + "</small></div>" : '<div class="fd-sn"><b>Spinning…</b></div>') +
+          '<div class="fd-re"><button type="button" class="gm-btn ghost fd-rs"' + (state.free && sp ? "" : " disabled") + ">Respin season · " + (state.free ? "free" : "used") + '</button>' +
+          '<button type="button" class="gm-btn ghost fd-rd"' + (state.respin.decade && sp ? "" : " disabled") + ">Respin decade · " + state.respin.decade + ' left</button>' +
+          '<button type="button" class="gm-btn ghost fd-rt"' + (state.respin.team && sp ? "" : " disabled") + ">Respin team · " + state.respin.team + " left</button></div></div>" +
           '<div class="fd-table" role="table">' + (sp ? '<div class="fd-th" role="row"><span>Player</span><span>PTS</span><span>REB</span><span>AST</span><span>STL</span><span>BLK</span><span title="PTS (era-adjusted) + REB + AST + STL + BLK">Value</span><span>Draft</span></div>' +
             sp.team.players.map(function (p) {
               var y = sp.year, can = targets(p, state.team), taken = state.team.some(function (x) { return x && x.name === p.name; });
@@ -239,7 +275,7 @@
         var p = state.spin.team.players.filter(function (x) { return x.name === name; })[0];
         state.team[slot] = { id: p.id, name: p.name, pos: p.pos, pts: p.pts, reb: p.reb, ast: p.ast, stl: p.stl, blk: p.blk, from: teamName(state.spin.team, state.spin.year) + " · " + season(state.spin.year), tri: state.spin.team.tri, year: state.spin.year, logo: state.spin.team.logo || "" };
         var before = record(state.team.map(function (x, k) { return k === slot ? null : x; })).wins;
-        state.pick++; state.spin = null;
+        state.pick++; state.spin = null; state.free = 1;
         var after = record(state.team).wins, dw = after - before;
         if (state.pick >= 8) { done(); draw(); simulate(); return; }
         draw(); next();
@@ -247,9 +283,17 @@
       });
     });
     dragSlots();
-    var rt = root.querySelector(".fd-rt"), ry = root.querySelector(".fd-ry");
-    if (rt) rt.addEventListener("click", function () { state.respin.team--; var keep = state.spin; state.spin = null; draw(); state.spin = keep; respinTeam().then(function (s) { state.spin = null; reels(s, "team", function () { show(s); }); }).catch(function () { state.respin.team++; show(keep); }); });
-    if (ry) ry.addEventListener("click", function () { state.respin.year--; var keep = state.spin; state.spin = null; draw(); state.spin = keep; respinYear().then(function (s) { state.spin = null; reels(s, "year", function () { show(s); }); }).catch(function () { state.respin.year++; show(keep); }); });
+    // the respins: each takes its turn (used up first, given back if it can't land anywhere new)
+    function respin(btn, use, giveBack, fn, which) {
+      if (!btn) return;
+      btn.addEventListener("click", function () {
+        use(); var keep = state.spin; state.spin = null; draw(); state.spin = keep;
+        fn().then(function (s) { state.spin = null; reels(s, which, function () { show(s); }); }).catch(function () { giveBack(); show(keep); });
+      });
+    }
+    respin(root.querySelector(".fd-rs"), function () { state.free = 0; }, function () { state.free = 1; }, respinSeason, "year");
+    respin(root.querySelector(".fd-rd"), function () { state.respin.decade--; }, function () { state.respin.decade++; }, respinDecade, "decade");
+    respin(root.querySelector(".fd-rt"), function () { state.respin.team--; }, function () { state.respin.team++; }, respinTeam, "team");
     var post = root.querySelector(".fd-post");
     if (post) post.addEventListener("click", function () {
       post.disabled = true;
@@ -340,23 +384,30 @@
   }
   function done() { var rec = record(state.team), best = B.store("fd2:best"); if (best == null || rec.wins > best) B.store("fd2:best", rec.wins); }
   // the two slot reels: teams and seasons blur past and land on the spin (both reels, or just the one respun)
-  var ALLTRI = ["ATL", "BOS", "BKN", "CHA", "CHI", "CLE", "DAL", "DEN", "DET", "GS", "HOU", "IND", "LAC", "LAL", "MEM", "MIA", "MIL", "MIN", "NO", "NY", "OKC", "ORL", "PHI", "PHX", "POR", "SAC", "SA", "TOR", "UTAH", "WSH"];
+  // the three slot reels: teams, decades and seasons blur past and land on the spin (all three, or just what was respun:
+  // a new team spins all three, a new decade the decade and the season, the free respin just the season)
   function reels(s, which, done) {
     var box = root.querySelector(".fd-spin");
     var quick = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!box || quick) { done(); return; }
-    var N = 26, tris = [], yrs = [];
-    for (var k = 0; k < N; k++) { tris.push(ALLTRI[Math.floor(Math.random() * ALLTRI.length)]); yrs.push(FIRST + Math.floor(Math.random() * (LAST - FIRST + 1))); }
-    tris.push(s.team.tri); yrs.push(s.year);
-    var spinT = which !== "year", spinY = which !== "team";
+    var N = 26, tris = [], decs = [], yrs = [];
+    for (var k = 0; k < N; k++) {
+      tris.push(ALLTRI[Math.floor(Math.random() * ALLTRI.length)]);
+      decs.push(1960 + 10 * Math.floor(Math.random() * 7));
+      yrs.push(s.decade + 1 + Math.floor(Math.random() * 10));
+    }
+    tris.push(s.team.tri); decs.push(s.decade); yrs.push(s.year);
+    var spinT = which === "both" || which === "team", spinD = spinT || which === "decade", spinY = true;
     var tItems = (spinT ? tris : [s.team.tri]).map(function (t, k, a) {
       var last = k === a.length - 1, lp = { tri: s.team.tri, year: s.year, logo: s.team.logo }, logo = last ? teamLogo(lp) : B.logo(t);
       return '<div class="fd-ri"><img alt="" draggable="false"' + (last ? eraAttr(lp) : "") + ' src="' + B.esc(logo) + '" onerror="this.style.visibility=\'hidden\'"><b>' + B.esc(last ? teamName(s.team, s.year) : (B.names[t] || t)) + "</b></div>";
     }).join("");
-    var yItems = (spinY ? yrs : [s.year]).map(function (y) { return '<div class="fd-ri"><em>' + season(y) + "</em></div>"; }).join("");
-    box.innerHTML = '<div class="fd-slots" aria-live="polite"><div class="fd-reel t"><div class="fd-strip">' + tItems + '</div></div><div class="fd-reel y"><div class="fd-strip">' + yItems + "</div></div></div>";
-    var left = 2;
-    [[".fd-reel.t .fd-strip", spinT, 1500], [".fd-reel.y .fd-strip", spinY, 1950]].forEach(function (r) {
+    var dItems = (spinD ? decs : [s.decade]).map(function (d) { return '<div class="fd-ri"><em>' + decadeLabel(d) + "</em></div>"; }).join("");
+    var yItems = yrs.map(function (y) { return '<div class="fd-ri"><em>' + season(Math.min(y, LAST)) + "</em></div>"; }).join("");
+    box.innerHTML = '<div class="fd-slots three" aria-live="polite"><div class="fd-reel t"><div class="fd-strip">' + tItems + '</div></div><div class="fd-reel d"><div class="fd-strip">' + dItems +
+      '</div></div><div class="fd-reel y"><div class="fd-strip">' + yItems + "</div></div></div>";
+    var left = 3;
+    [[".fd-reel.t .fd-strip", spinT, 1500], [".fd-reel.d .fd-strip", spinD, 1800], [".fd-reel.y .fd-strip", spinY, 2150]].forEach(function (r) {
       var st = box.querySelector(r[0]), n = st.children.length, h = st.children[0].offsetHeight || 56;
       if (!r[1] || n < 2) { st.parentNode.classList.add("landed"); if (--left === 0) setTimeout(done, 300); return; }
       st.style.transform = "translateY(0)";

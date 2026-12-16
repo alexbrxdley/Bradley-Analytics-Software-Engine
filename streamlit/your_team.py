@@ -108,15 +108,20 @@ def profiles(st, refresh=False):
     acct, sb = _site()
     if not acct or not sb:
         return []
+    import time as _time
     key = "_yt_all_" + str(acct.get("user_id"))
     if refresh:
         st.session_state.pop(key, None)
-    if key not in st.session_state:
+    got = st.session_state.get(key)
+    # read again when there's nothing yet, when the last read found none (a sign-in that wasn't ready yet reads as
+    # "no profiles"), and every 2 minutes (a team just joined or created somewhere else)
+    if not got or not got[1] or _time.time() - got[0] > 120:
         try:
-            st.session_state[key] = all_profiles()
-        except Exception:  # noqa: BLE001 -- not cached: the next run tries again (an expired sign-in is refreshed by the page)
-            return None
-    return st.session_state[key]
+            got = (_time.time(), all_profiles())
+            st.session_state[key] = got
+        except Exception:  # noqa: BLE001 -- not kept: the next run tries again (an expired sign-in is refreshed by the page)
+            return got[1] if got else None
+    return got[1]
 
 
 def forget_profiles(st):

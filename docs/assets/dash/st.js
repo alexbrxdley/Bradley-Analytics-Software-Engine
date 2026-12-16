@@ -857,13 +857,28 @@
     });
     if (window.matchMedia && window.matchMedia("(max-width: 640px)").matches) app.setSidebar(false);   // Streamlit's "auto": closed on phones
     // a phone: a tap anywhere outside the open sidebar closes it (Streamlit does the same), and so does picking a section
+    var phone = function () { return window.matchMedia && window.matchMedia("(max-width: 800px)").matches; };
+    var openNow = function () { return sec.getAttribute("aria-expanded") === "true"; };
     root.addEventListener("click", function (e) {
-      if (!(window.matchMedia && window.matchMedia("(max-width: 640px)").matches)) return;
-      if (sec.getAttribute("aria-expanded") !== "true") return;
+      if (!phone() || !openNow()) return;
       if (e.target.closest('[data-testid="stExpandSidebarButton"]')) return;
       if (!sec.contains(e.target)) { app.setSidebar(false); return; }
       if (e.target.closest('label[data-testid="stRadioOption"]') && e.target.closest(".st-key-category_radio")) setTimeout(function () { app.setSidebar(false); }, 150);
     }, true);
+    // ...and so does a tap inside one of the page's own frames (the search bar, charts): those taps never reach this
+    // page, so each frame is watched itself, and focus moving into a frame (typing in the search bar) counts too
+    var watchFrame = function (f) {
+      if (f._baSbWatch || sec.contains(f)) return; f._baSbWatch = 1;
+      var hook = function () { try { f.contentDocument.addEventListener("pointerdown", function () { if (phone() && openNow()) app.setSidebar(false); }, true); } catch (e) {} };
+      hook(); f.addEventListener("load", hook);
+    };
+    root.querySelectorAll("iframe").forEach(watchFrame);
+    var frameQ = 0;
+    new MutationObserver(function () { if (frameQ) return; frameQ = setTimeout(function () { frameQ = 0; root.querySelectorAll("iframe").forEach(watchFrame); }, 400); })
+      .observe(root, { childList: true, subtree: true });
+    window.addEventListener("blur", function () {
+      setTimeout(function () { var a = document.activeElement; if (a && a.tagName === "IFRAME" && !sec.contains(a) && phone() && openNow()) app.setSidebar(false); }, 0);
+    });
   }
 
   // ------------------------------------------------------------------ events (one listener for the whole app)
@@ -1068,34 +1083,46 @@
     var w = app._w[dd.key], multi = w.type === "multiselect", cur = app.state[dd.key];
     var items = matchList(w, dd.filter, multi, multi ? cur : []);
     dd.items = items;
-    var r = dd.widget.querySelector('[role="group"]').getBoundingClientRect();
+    var grp = dd.widget.querySelector('[role="group"]'), host = grp.parentElement || dd.widget;
+    var r = grp.getBoundingClientRect();
     var rowH = 40, height = Math.min(items.length, 7) * rowH || rowH;
-    // Always drops down from the box, like Streamlit's own. Near the bottom of the page there isn't room below it, so
-    // the page is made taller for as long as the list is open (inside the website the frame grows with it).
-    var need = Math.min(Math.max(height, rowH), 300), below = window.innerHeight - r.bottom - 8, place = "bottom";
+    // Drops down right under its box (inside it, so it can never land anywhere else), styled like the home search's
+    // list. Near the bottom of the page the page is made taller for as long as the list is open.
+    var need = Math.min(Math.max(height, rowH), 300) + 12, below = window.innerHeight - r.bottom - 8;
     var sp = document.getElementById("bd-dd-space");
     if (below < need) {
       if (!sp) { sp = document.createElement("div"); sp.id = "bd-dd-space"; (document.querySelector('[data-testid="stMainBlockContainer"]') || document.body).appendChild(sp); }
       sp.style.height = (Math.ceil(need - below) + 16 + (parseFloat(sp.style.height) || 0)) + "px";
       if (window.__bqReportHeight) try { window.__bqReportHeight(); } catch (e) {}
     }
-    // (at most about 7 rows, like Streamlit's own)
-    var maxH = need;
-    var html_ = '<div class="bd-dd" style="display: contents;"><div data-testid="' + (multi ? "stMultiSelectDropdown" : "stSelectboxVirtualDropdown") + '" dir="ltr" class="' + TPL.dd_class + '" style="position: fixed; z-index: 100000; max-height: ' + maxH + "px; width: " + r.width + "px; left: " + r.left + "px; " +
-      (place === "bottom" ? "top: " + (r.bottom + 4) + "px;" : "bottom: " + (window.innerHeight - r.top + 4) + "px;") + '" data-placement="' + place + '"><div class="' + TPL.dd_listbox_class + '" role="listbox" style="max-height:' + maxH + 'px;overflow:auto">' +
+    var maxH = Math.min(Math.max(height, rowH), 300);
+    if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    var html_ = '<div class="bd-dd" style="position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:1000"><div data-testid="' + (multi ? "stMultiSelectDropdown" : "stSelectboxVirtualDropdown") + '" dir="ltr" class="bd-ddl" ' +
+      'style="position:static!important;max-height:' + maxH + 'px;border-radius:14px!important;overflow:hidden;border:1px solid #2a2823!important;background:#0f0f0d!important;' +
+      'box-shadow:0 14px 34px rgba(0,0,0,.55)" data-placement="bottom"><div role="listbox" style="max-height:' + maxH + 'px;overflow:auto;padding:4px 0">' +
       (items.length ? items.map(function (x, k) {
         var sel = !multi && x.o === cur;
-        return '<div class="' + TPL.dd_option_class + '" role="option" data-bd-o="' + x.i + '" aria-selected="' + sel + '"' + (sel ? ' data-selected="true"' : "") + (k === dd.active ? ' data-focused="true"' : "") + ' style="height:' + rowH + 'px"><div class="' + TPL.dd_option_inner_class + '">' + esc(x.l) + "</div></div>";
-      }).join("") : '<div class="' + TPL.dd_option_class + '" style="height:' + rowH + 'px;opacity:.6"><div class="' + TPL.dd_option_inner_class + '">No results</div></div>') +
+        return '<div class="bd-ddo' + (k === dd.active ? " on" : "") + '" role="option" data-bd-o="' + x.i + '" aria-selected="' + sel + '"' + (sel ? ' data-selected="true"' : "") + (k === dd.active ? ' data-focused="true"' : "") + '>' + esc(x.l) + "</div>";
+      }).join("") : '<div class="bd-ddo" style="opacity:.6;cursor:default">No results</div>') +
       "</div></div></div>";
     if (dd.el) dd.el.remove();
     dd.el = html(html_);
-    dd.el.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    dd.el.addEventListener("mousedown", function (e) { e.preventDefault(); e.stopPropagation(); });
     dd.el.addEventListener("click", function (e) {
+      e.stopPropagation();
       var o = e.target.closest("[data-bd-o]"); if (!o) return;
       choose(app, +o.getAttribute("data-bd-o"));
     });
-    app.mount.ownerDocument.body.appendChild(dd.el);
+    host.appendChild(dd.el);
+    if (!document.getElementById("bd-dd-css")) {
+      var cs = document.createElement("style"); cs.id = "bd-dd-css";
+      cs.textContent = '.bd-ddo{display:flex;align-items:center;min-height:38px;padding:8px 14px;cursor:pointer;color:#ececea!important;font-size:15px;line-height:1.25;' +
+        'background:transparent!important}.bd-ddo:hover,.bd-ddo.on{background:#1a1913!important;color:#ececea!important}' +
+        '.bd-ddo[data-selected="true"]{color:#F5D370!important;font-weight:600}.bd-ddl [role=listbox]::-webkit-scrollbar{width:6px}' +
+        '.bd-ddl [role=listbox]::-webkit-scrollbar-thumb{background:#3A362E;border-radius:3px}';
+      document.head.appendChild(cs);
+    }
+    var on_ = dd.el.querySelector(".bd-ddo.on"); if (on_) on_.scrollIntoView({ block: "nearest" });
   }
   function choose(app, i) {
     var dd = app._dd, w = app._w[dd.key], key = dd.key, o = w.options[i];

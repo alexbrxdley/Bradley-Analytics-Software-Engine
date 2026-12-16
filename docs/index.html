@@ -23,7 +23,7 @@
 <title>Bradley Analytics Software Engine</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=12">
+<link rel="stylesheet" href="site.css?v=13">
 {% include head-extra.html %}
 <script>document.documentElement.classList.add('bq-js-ready');</script>
 <style>
@@ -481,10 +481,11 @@
     <div class="ba-insta" data-feed="{{ site.behold_feed_id }}" data-count="9"></div>
   </section>
 
-  <!-- The two reels, side by side: they play by themselves while on screen (the Kyrie one with its sound, once the
-       browser allows sound -- browsers only let a page play sound after a tap or click on it) -->
+  <!-- The two reels, side by side: they play by themselves while on screen (the first one with its sound, once the
+       browser allows sound -- browsers only let a page play sound after a tap or click on it). Hovering one (or tapping it
+       on a phone) shows the device's own video controls: the scrub bar, pause and mute. -->
   <section class="ba-reels bq-scroll-fade" aria-label="Bradley Analytics reels">
-    <div class="ba-reel-frame r916"><video src="assets/kyrie-mavs-reel.mp4" poster="assets/kyrie-mavs-reel.jpg" data-sound playsinline loop preload="metadata"></video>
+    <div class="ba-reel-frame r916"><video src="assets/ba-reel-2.mp4" poster="assets/ba-reel-2.jpg" data-sound playsinline loop preload="metadata"></video>
       <button type="button" class="ba-reel-snd" hidden>&#128263; Tap for sound</button></div>
     <div class="ba-reel-frame r34"><video src="assets/bradley-analytics-reel.mp4" poster="assets/bradley-analytics-reel.jpg" muted playsinline loop preload="metadata"></video></div>
   </section>
@@ -503,6 +504,12 @@
       vids.forEach(function (v) {
         var btn = v.parentNode.querySelector(".ba-reel-snd");
         if (btn) btn.addEventListener("click", function () { v.muted = false; v.play().catch(function () {}); btn.hidden = true; });
+        // the device's own controls (scrub bar, pause, mute: Apple's on an iPhone or a Mac) while a mouse is over it
+        var fr = v.parentNode, hideT = 0;
+        fr.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") { clearTimeout(hideT); v.controls = true; if (btn) btn.style.visibility = "hidden"; } });
+        fr.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") hideT = setTimeout(function () { v.controls = false; if (btn) btn.style.visibility = ""; }, 300); });
+        // a tap on a phone shows them too (and they tuck away again after a few seconds of no taps)
+        v.addEventListener("touchstart", function () { if (!v.controls) { v.controls = true; clearTimeout(hideT); hideT = setTimeout(function () { v.controls = false; }, 4000); } }, { passive: true });
         if (!("IntersectionObserver" in window)) { start(v); return; }
         new IntersectionObserver(function (es) {
           es.forEach(function (e) { if (e.intersectionRatio >= 0.5) start(v); else v.pause(); });
@@ -558,13 +565,13 @@
           var f = function (k) { return 'assets/ba-logo-' + n + '-' + k + '.webp?v=2'; };
           return { size: n, under: f('under'), ball: f('ball'), glow: f('glow'), letters: f('letters') };
         }),
-        font: 'assets/fonts/kalnia-500.woff2', wordSize: 61, wordWeight: 500, wordStretch: 1.25,     // "Bradley Analytics" in Kalnia
+        font: 'assets/fonts/kalnia-500.woff2', wordSize: 61, wordWeight: 500, wordStretch: 1.15,     // "Bradley Analytics" in Kalnia
         onError: fail
       });
     })();
   </script>
-  <script src="assets/live-strip.js?v=38"></script>
-  <script src="assets/live-boards.js?v=3"></script>
+  <script src="assets/live-strip.js?v=39"></script>
+  <script src="assets/live-boards.js?v=4"></script>
   <script src="assets/instagram.js?v=5" defer></script>
   <script src="assets/market-backdrop.js"></script>
   <script src="assets/scroll-animations.js"></script>

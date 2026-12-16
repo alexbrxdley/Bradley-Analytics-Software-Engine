@@ -691,8 +691,72 @@ def build(folder, site):
                 if fn.endswith(".html") and (rel != "." or fn == "leaders.html"):
                     path = (fn if rel == "." else f"{rel}/{fn}")[:-5]
                     f.write(f"https://www.bradley-analytics.com/{path.replace(os.sep, '/')}\n")
+    fantasy_seasons(db, site)
     print(f"{pages.count} Database pages written in {time.time() - t0:.0f}s "
           f"({len(db.players)} players, {len(db.franchises)} teams, {len(db.season_list)} seasons).")
+
+
+# ------------------------------------------------------------------------------------------------ the 82-0 draft's old seasons
+# The 82-0 Fantasy Draft reads one file per season (data/seasons/<year>.json, the year the season ended). ESPN's copy
+# (scripts/fetch_fantasy_seasons.py) starts in 1996-97; the seasons before that, back to 1959-60, are made here from the
+# Database's own numbers: every player's per-game line with each team he played for that season. A team's code is its
+# franchise's code today (the St. Louis Hawks are ATL), with the name it had then.
+ESPN_CODE = {1610612737: "ATL", 1610612738: "BOS", 1610612751: "BKN", 1610612766: "CHA", 1610612741: "CHI", 1610612739: "CLE",
+             1610612742: "DAL", 1610612743: "DEN", 1610612765: "DET", 1610612744: "GS", 1610612745: "HOU", 1610612754: "IND",
+             1610612746: "LAC", 1610612747: "LAL", 1610612763: "MEM", 1610612748: "MIA", 1610612749: "MIL", 1610612750: "MIN",
+             1610612740: "NO", 1610612752: "NY", 1610612760: "OKC", 1610612753: "ORL", 1610612755: "PHI", 1610612756: "PHX",
+             1610612757: "POR", 1610612758: "SAC", 1610612759: "SA", 1610612761: "TOR", 1610612762: "UTAH", 1610612764: "WSH"}
+FANTASY_FIRST, FANTASY_ESPN = 1960, 1997
+
+
+def _fantasy_pos(pos, height):
+    """The NBA's Guard / Forward / Center listing -> the draft's position codes (PG, SG, G, SF, F, PF, C, GF, FC)."""
+    parts = [x.strip() for x in str(pos or "").split("-") if x.strip()]
+    m = re.match(r"^(\d+)-(\d+)$", str(height or ""))
+    inches = int(m.group(1)) * 12 + int(m.group(2)) if m else None
+    key = frozenset(parts)
+    if key == {"Guard"}:
+        return "G" if inches is None else ("PG" if inches <= 74 else "G" if inches <= 76 else "SG")
+    if key == {"Forward"}:
+        return "F" if inches is None else ("SF" if inches <= 79 else "F" if inches <= 81 else "PF")
+    if key == {"Center"}:
+        return "C"
+    if key == {"Guard", "Forward"}:
+        return "GF"
+    if key == {"Forward", "Center"}:
+        return "FC"
+    return "F"
+
+
+def fantasy_seasons(db, site):
+    out_dir = os.path.join(site, "data", "seasons")
+    os.makedirs(out_dir, exist_ok=True)
+    by_year = {}
+    for pid, p in db.players.items():
+        info = p.get("info") or {}
+        pos = _fantasy_pos(info.get("pos"), info.get("height"))
+        for r in p.get("rs") or []:
+            try:
+                year = int(str(r[SEASON])[:4]) + 1
+            except ValueError:
+                continue
+            code = ESPN_CODE.get(int(r[TID] or 0))
+            gp = n(r[GP]) or 0
+            if not (FANTASY_FIRST <= year < FANTASY_ESPN) or not code or gp <= 0:
+                continue
+            name, _abbr = db.team_names.get((int(r[TID]), r[SEASON]), (code, code))
+            pg = lambda k: round((n(r[k]) or 0) / gp, 2)          # noqa: E731
+            by_year.setdefault(year, []).append(
+                ["n" + str(pid), p["name"], pos, gp, pg(PTS), pg(REB), pg(AST), pg(STL), pg(BLK),
+                 [[code, name, f"https://a.espncdn.com/i/teamlogos/nba/500/{code.lower()}.png"]]])
+    wrote = 0
+    for year, rows in by_year.items():
+        rows.sort(key=lambda x: -x[4])
+        with open(os.path.join(out_dir, f"{year}.json"), "w", encoding="utf-8") as f:
+            json.dump({"season": year, "fields": ["id", "name", "pos", "gp", "pts", "reb", "ast", "stl", "blk", "teams"], "players": rows},
+                      f, separators=(",", ":"))
+        wrote += 1
+    print(f"82-0 draft: {wrote} older seasons written ({FANTASY_FIRST}-{FANTASY_ESPN - 1}).")
 
 
 if __name__ == "__main__":

@@ -937,3 +937,55 @@ html.bq-no-transition *::after {
   .site-nav.nav-peek { position: fixed !important; top: 0; left: 0; right: 0; z-index: 1100; transform: translateY(-105%); transition: transform .22s ease; }
   .site-nav.nav-peek.nav-in { transform: translateY(0); }
 }
+
+
+/* ---------------------------------------------------------- Liquid glass menu bar (computers)
+   Scrolled past the banner, the rectangular bar lifts off the top edge and becomes a floating pill of liquid glass (the
+   logo, then the pages); scrolled back up above the banner, it settles back into the rectangle. assets/nav-reveal.js
+   adds .nav-glass. The pill is fixed in place (a placeholder keeps the page from jumping) and slides in from the bar's
+   own position: its edges draw in, its corners round off, and it squashes and springs a little, like a drop of glass. */
+.nav-glass-logo { display: none; }
+.nav-glass-ph { display: none; }
+@media (min-width: 801px) {
+  .site-nav.nav-glass {
+    position: fixed !important; top: 14px; left: var(--glass-x, 24px); right: var(--glass-x, 24px); z-index: 1100;
+    padding: 7px 18px 7px 7px; gap: 4px 2px; border-bottom-color: transparent; border-radius: 999px;
+    transition: top .55s cubic-bezier(.2, .9, .25, 1), left .6s cubic-bezier(.2, .9, .25, 1), right .6s cubic-bezier(.2, .9, .25, 1),
+                padding .45s ease, border-radius .6s ease;
+    animation: navGlassIn .75s cubic-bezier(.2, .9, .25, 1);
+  }
+  .site-nav.nav-glass.nav-glass-start { top: 0; left: 0; right: 0; border-radius: 0; padding: 18px 16px; }
+  .site-nav.nav-glass::before {
+    border-radius: 999px;
+    background:
+      radial-gradient(70% 160% at 8% -40%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%),
+      radial-gradient(50% 140% at 96% 150%, rgba(212, 175, 55, 0.08), rgba(212, 175, 55, 0) 70%),
+      linear-gradient(180deg, rgba(150, 152, 160, 0.30) 0%, rgba(84, 86, 94, 0.32) 55%, rgba(60, 62, 70, 0.38) 100%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(0.8);
+    backdrop-filter: blur(18px) saturate(180%) brightness(0.8);
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+      inset 0 -10px 22px -14px rgba(255, 255, 255, 0.18),
+      0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+    transition: border-radius .6s ease;
+  }
+  .site-nav.nav-glass .brand-text, .site-nav.nav-glass .brand-caret { display: none; }
+  .site-nav.nav-glass .nav-glass-logo { display: block; width: 44px; height: 44px; border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 2px 8px rgba(0, 0, 0, 0.5); animation: navGlassLogo .6s ease both; }
+  .site-nav.nav-glass .brand-trigger { padding: 0; margin-right: 8px; }
+  .site-nav.nav-glass .nav-links a:not(.active) { color: #D9D9DE; }
+  .site-nav.nav-glass .nav-links .divider { color: rgba(255, 255, 255, 0.35); }
+  .nav-glass-ph.on { display: block; }
+  @keyframes navGlassIn {
+    0% { transform: scale(1, 1); }
+    35% { transform: scale(0.985, 0.86); }
+    65% { transform: scale(1.008, 1.05); }
+    100% { transform: scale(1, 1); }
+  }
+  @keyframes navGlassLogo { from { opacity: 0; transform: scale(.6) rotate(-40deg); } to { opacity: 1; transform: none; } }
+}
+@media (min-width: 801px) and (prefers-reduced-motion: reduce) {
+  .site-nav.nav-glass, .site-nav.nav-glass .nav-glass-logo { animation: none; transition: none; }
+}

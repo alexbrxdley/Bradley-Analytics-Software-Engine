@@ -198,7 +198,7 @@
   // ------------------------------------------------------------ the window
   var win = box.querySelector(".lbx-win"), openBtn = box.querySelector(".lbx-open"), body = box.querySelector(".lbx-body"),
     seg = box.querySelector(".lbx-seg"), views = box.querySelector(".lbx-views");
-  var state = { who: "players", view: "leaders", pstat: "b3pt", tstat: "pts", psort: { key: "pts", dir: 1 }, tsort: { key: "pts", dir: 1, nameLabel: "Team" }, q: "" };
+  var state = { who: "players", view: "leaders", pstat: "pointsPerGame", tstat: "pts", psort: { key: "pts", dir: 1 }, tsort: { key: "pts", dir: 1, nameLabel: "Team" }, q: "" };
   var VIEWS = { players: [["leaders", "Leaderboards"], ["averages", "Season Averages"]],
     teams: [["leaders", "Leaderboards"], ["averages", "Season Averages"], ["standings", "Standings"]] };
   var timer = null, drawSeq = 0;

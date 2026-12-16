@@ -1124,6 +1124,9 @@
           .catch(function () { return within(H.toCanvas(card, o2), 10000); })                // (without outside pictures)
           .catch(function () { return within(H.toCanvas(card, o3), 8000); });               // (plain: no pictures, no fonts)
       };
+      // every window that replays (the shot chart, the scoring race) is shown complete for the picture
+      var unsnap = [];
+      card.querySelectorAll(".ls-has-snap").forEach(function (b) { if (b._snapFull) try { unsnap.push(b._snapFull()); } catch (e) {} });
       // Safari draws pictures inside the window only from its second try, so its very first picture is made twice
       card._baRendering = true; card.classList.add("ls-snap");
       // where each live dot is: its glow is painted onto the picture afterwards, centred exactly on it (a glow drawn by
@@ -1145,10 +1148,35 @@
                      font: cs.fontWeight + " " + parseFloat(cs.fontSize) + "px " + cs.fontFamily, ls: parseFloat(cs.letterSpacing) || 0,
                      fs: parseFloat(cs.fontSize), al: cs.textAlign, pad: (parseFloat(cs.paddingLeft) || 0) });
       });
-      var swaps = svgSwap(card, css);
-      var first = (WEBKIT && !warmed) ? go().then(function () { warmed = true; return go(); }) : go();
+      var swaps = [], pics = [];
+      // the team logos and player pictures come from ESPN / the NBA, which don't let a picture be made from them; the
+      // site's own copy (/img) of each one is used for the picture instead
+      var ready = Promise.all([].slice.call(card.querySelectorAll("img")).map(function (im) {
+        var src = im.getAttribute("src") || "";
+        if (!/^https:\/\/(a\.espncdn\.com|cdn\.nba\.com|www\.2kratings\.com)\//.test(src)) return null;
+        pics.push([im, src]);
+        return new Promise(function (res) {
+          var t = setTimeout(res, 2500);
+          im.onload = im.onerror = function () { clearTimeout(t); res(); };
+          im.crossOrigin = "anonymous"; im.src = location.origin + "/img?u=" + encodeURIComponent(src);
+        });
+      })).then(function () {
+        // (an SVG's own logos too: each one becomes a picture the renderer can draw)
+        return Promise.all([].slice.call(card.querySelectorAll("svg image")).map(function (si) {
+          var src = si.getAttribute("href") || si.getAttribute("xlink:href") || "";
+          if (!/^https?:/.test(src) || src.indexOf(location.origin) === 0) return null;
+          var u = /^https:\/\/(a\.espncdn\.com|cdn\.nba\.com|www\.2kratings\.com)\//.test(src) ? location.origin + "/img?u=" + encodeURIComponent(src) : src;
+          return fetch(u).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) {
+            if (!b) return;
+            return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { pics.push([si, src, "href"]); si.setAttribute("href", fr.result); res(); }; fr.onerror = res; fr.readAsDataURL(b); });
+          }).catch(function () {});
+        }));
+      }).then(function () { swaps = svgSwap(card, css); });
+      var first = ready.then(function () { return (WEBKIT && !warmed) ? go().then(function () { warmed = true; return go(); }) : go(); });
       var done = function () {
         card._baRendering = false; card.classList.remove("ls-snap"); svgUnswap(swaps);
+        pics.forEach(function (p) { if (p[2]) p[0].setAttribute("href", p[1]); else { p[0].removeAttribute("crossorigin"); p[0].src = p[1]; } });
+        unsnap.forEach(function (f) { try { f(); } catch (e) {} });
         var pend = card._baHeld; card._baHeld = null;
         if (pend && card._liveUpdate) card._liveUpdate(pend[0], pend[1]);              // (catch up with the game)
       };
@@ -1206,7 +1234,8 @@
   function svgSwap(card, fontCss) {
     var out = [];
     card.querySelectorAll("svg").forEach(function (sv) {
-      if (sv.closest(".ls-save") || sv.closest(".ls-pick-list") || sv.querySelector("image, foreignObject, use")) return;
+      if (sv.closest(".ls-save") || sv.closest(".ls-pick-list") || sv.querySelector("foreignObject, use") ||
+          [].some.call(sv.querySelectorAll("image"), function (im) { return !/^data:/.test(im.getAttribute("href") || ""); })) return;
       var q = sv.getBoundingClientRect(), par = sv.parentNode;
       if (q.width < 24 || q.height < 24 || !par) return;
       try {
@@ -1619,7 +1648,7 @@
     if (who) stats.style.setProperty("--ls-num", sideColor(g, who));
     else stats.classList.add("gold");
     var i = 0, made = 0, tpm = 0, tpa = 0, pm = 0, pa = 0, pts = 0, mm = 0, ma = 0, dist = 0, longest = 0, timer = null, alive = true, holding = false;
-    function add(s) {
+    function add(s, still) {
       var col = s[2] === 0 ? c.home : c.away;
       var x = s[3], y = TOP - s[4];
       var node;
@@ -1635,7 +1664,7 @@
       node.style.transformBox = "fill-box"; node.style.transformOrigin = "center";
       node._shot = s;
       layer.appendChild(node);
-      if (!REDUCE && node.animate) node.animate([{ opacity: 0, transform: "scale(2.2)" }, { opacity: 1, transform: "scale(1)" }],
+      if (!REDUCE && !still && node.animate) node.animate([{ opacity: 0, transform: "scale(2.2)" }, { opacity: 1, transform: "scale(1)" }],
         { duration: 380, easing: "ease-out" });
       made += s[5]; if (s[6] === 3) { tpa++; tpm += s[5]; }
       var paint = Math.abs(s[3]) <= 80 && s[4] <= 142.5, ft = Math.sqrt(s[3] * s[3] + s[4] * s[4]) / 10;   // feet from the rim
@@ -1667,6 +1696,14 @@
         add(shots[i]); i++; tally();
       }, gap);
     }
+    // a saved picture shows every shot of the game (not wherever the replay happens to be), then the replay carries on
+    body.classList.add("ls-has-snap");
+    body._snapFull = function () {
+      clearInterval(timer); clearTimeout(timer);
+      layer.innerHTML = ""; i = made = tpm = tpa = pm = pa = pts = mm = ma = dist = longest = 0;
+      shots.forEach(function (s) { add(s, true); }); i = shots.length; tally(); holding = true;
+      return function () { if (alive) restart(); };
+    };
     wrap.setAttribute("data-tip", "shots");
     if (card) {
       card._tips = card._tips || {};
@@ -1862,6 +1899,13 @@
     }
     setup(g);
     restart();
+    // a saved picture shows the final (or latest) numbers, not a moment of the replay
+    body.classList.add("ls-has-snap");
+    body._snapFull = function () {
+      clearInterval(timer); clearTimeout(timer);
+      t = end; k = 0; vals = {}; count(); holding = true; render();
+      return function () { if (alive) restart(); };
+    };
     return { stop: function () { alive = false; clearInterval(timer); clearTimeout(timer); },
              update: function (g2) {                 // live: the newest numbers, and the clock's new "now"
                setup(g2);
@@ -3211,10 +3255,18 @@
     if (!track || REDUCE) return;                     // (reduced motion: the tape stays put and scrolls like a list)
     tk.classList.add("js-drive");
     var x = 0, v = 0, last = null, hover = false, holdUntil = 0, drag = null, movedAt = -1e9, SPEED = 42;
-    function wrap() { var h = track.scrollWidth / 2; if (h > 1) x = ((x % h) - h) % h; }     // (the list is there twice)
+    // (the list is there twice; its width is measured only when it changes, and nothing moves while it's off screen:
+    //  reading the width every frame made the browser redo the page's layout 60 times a second)
+    var H = 0, seen = true;
+    function measure() { H = track.scrollWidth / 2; }
+    measure();
+    if (window.ResizeObserver) new ResizeObserver(measure).observe(track);
+    if (window.IntersectionObserver) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }).observe(tk);
+    function wrap() { if (H > 1) x = ((x % H) - H) % H; }
     function frame(now) {
       requestAnimationFrame(frame);
       if (last === null) last = now;
+      if (!seen && !drag) { last = now; return; }
       var dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (!drag) {
         if (Math.abs(v) > 8) { x += v * dt; v *= Math.pow(0.03, dt); }        // the glide after a flick

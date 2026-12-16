@@ -40,7 +40,11 @@
   var cache = {};
   function once(k, f) { return cache[k] || (cache[k] = f().catch(function (e) { delete cache[k]; throw e; })); }
   // a player's picture, small and fast: ESPN's image server crops and shrinks it (w = width in px)
-  function face(id, w) { w = w || 120; return "https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/" + id + ".png&w=" + w + "&h=" + Math.round(w * 0.727) + "&scale=crop&cquality=70"; }
+  function face(id, w) {
+    w = w || 120;
+    if (/^n\d+$/.test(String(id))) return "https://cdn.nba.com/headshots/nba/latest/260x190/" + String(id).slice(1) + ".png";   // (the 82-0 draft's older seasons: NBA ids)
+    return "https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/" + id + ".png&w=" + w + "&h=" + Math.round(w * 0.727) + "&scale=crop&cquality=70";
+  }
   function nbaFace(id) { return "https://cdn.nba.com/headshots/nba/latest/260x190/" + id + ".png"; }
   var preloaded = {};
   function preload(urls) { (urls || []).forEach(function (u) { if (u && !preloaded[u]) { var im = new Image(); im.decoding = "async"; im.src = u; preloaded[u] = im; } }); }
@@ -68,13 +72,13 @@
           gp: +r[at("gp")] || 0, min: 0, pts: +r[at("pts")] || 0, reb: +r[at("reb")] || 0, ast: +r[at("ast")] || 0, stl: +r[at("stl")] || 0, blk: +r[at("blk")] || 0,
           tov: 0, fgp: 0, fga: 0, tpm: 0, tpa: 0, tpp: 0, ftp: 0, fta: 0 };
       }).filter(function (p) { return p.gp > 0; });
-      if (list.length < 200) throw new Error("short season file");
+      if (list.length < (+season < 1997 ? 60 : 200)) throw new Error("short season file");   // (the 1960s had 8-14 teams)
       return list;
     });
   }
   function players(season, full) {
     // a past season for the 82-0 draft: the site's own copy first, ESPN if it isn't there
-    if (season && !full) return once("players" + season, function () { return savedSeason(season).catch(function () { return players(season, true); }); });
+    if (season && !full) return once("players" + season, function () { return savedSeason(season).catch(function (e) { if (+season < 1997) throw e; return players(season, true); }); });   // (ESPN has nothing before 1996-97)
     return once("players" + (season || "") + (full ? "+" : ""), function () {
       return patient(ESPN_ATH + (season ? "&season=" + season + "&seasontype=2" : ""), 3, 20000).then(function (d) {
         var at = {}; (d.categories || []).forEach(function (c) { if (c.names) at[c.name] = c.names; });

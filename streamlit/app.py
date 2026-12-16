@@ -2445,6 +2445,7 @@ def _rows_for_player(df, picked_name, name_col="PLAYER_NAME"):
     return df[df[name_col].map(_fold_accents) == picked_name]
 
 
+@st.cache_resource
 def _load_all_players():
     """
     Every player, once, cached -- rebuilding this 5,103-entry list and
@@ -3063,6 +3064,7 @@ _TYPING_NOTES = [
 ]
 
 
+@st.cache_resource(max_entries=64)
 def _code_for_typing(source):
     """`source` without its docstrings or comments, plus an occasional short "# ..." note above a section (each note at
     most once per function, never two within four lines of each other). Falls back to the plain source if it can't be
@@ -5364,16 +5366,17 @@ if category == "Home":
     if banner_src:
         with st.container(key="home_banner"):
             st.image(banner_src, use_container_width=True)
-    # the title: big, centred, breathing the same gold glow the website's home title has on hover (always, here)
+    # the title: big, centred, the website's own home title (same Playfair weight and height), with a light gold glow that
+    # stays still. One line on a computer; on a phone "Bradley Analytics" on one line and "Software Engine" under it.
     st.markdown(
-        '<style>.ba-home-title{text-align:center;font-family:"Playfair Display",serif;font-weight:500;font-size:2.7rem;'
-        'line-height:1.1;margin:10px 0 4px;color:#fff;animation:baHomeGlow 3s ease-in-out infinite}'
+        '<style>.ba-home-title,.stMarkdown h1.ba-home-title{text-align:center;font-family:"Playfair Display",serif!important;font-weight:500!important;'
+        'font-size:clamp(2rem,3.6vw,3.1rem)!important;line-height:1.15!important;letter-spacing:normal!important;margin:10px 0 4px!important;'
+        'padding:0!important;color:#fff;white-space:nowrap;'
+        'filter:drop-shadow(0 0 .4px #FFF0B8) drop-shadow(0 0 1px rgba(245,211,112,.7)) drop-shadow(0 0 5px rgba(245,211,112,.25))}'
         '.ba-home-title span{background:linear-gradient(135deg,#B8860B,#F5D370 45%,#FFF0B8 55%,#B8860B);-webkit-background-clip:text;'
         'background-clip:text;color:transparent}'
-        '@keyframes baHomeGlow{0%,100%{filter:drop-shadow(0 0 .5px #FFF0B8) drop-shadow(0 0 1.1px #F5D370) drop-shadow(0 0 2.2px rgba(212,175,55,.8)) drop-shadow(0 0 8px rgba(245,211,112,.35))}'
-        '50%{filter:drop-shadow(0 0 .6px #FFF8DC) drop-shadow(0 0 1.4px #FFE08A) drop-shadow(0 0 2.8px rgba(230,190,70,.9)) drop-shadow(0 0 11px rgba(245,211,112,.45))}}'
-        '@media (max-width:640px){.ba-home-title{font-size:1.9rem}}'
-        '.st-key-home_center [data-testid="stMetric"]{text-align:center}.st-key-home_center [data-testid="stMetric"] > div{justify-content:center}'
+        '@media (max-width:640px){.ba-home-title,.stMarkdown h1.ba-home-title{font-size:1.85rem!important;white-space:normal}.ba-home-title span{display:block}}'
+        '.st-key-home_center [data-testid="stMetric"],.st-key-home_center [data-testid="stMetric"] *{text-align:left!important;justify-content:flex-start!important}'
         '</style><h1 class="ba-home-title">Bradley Analytics <span>Software Engine</span></h1>', unsafe_allow_html=True)
     # the search: any player or team in NBA history -> its Database page (database.home_search_html)
     components.html(database.home_search_html(database._origin()), height=94)
@@ -5381,8 +5384,11 @@ if category == "Home":
     home_tape.render(_tape_navigate)
     home_center = st.container(key="home_center")
     col1, col2, col3 = home_center.columns(3)
-    col1.metric("Visualization Types", "6")
-    col2.metric("Dashboard Sections", "10")
+    # (counted from the dashboard itself, so they stay right: every chart in Search by Player / Team, every page of
+    # the sidebar but Home)
+    _n_viz = len({v for vs in VIZ_CATEGORIES.values() for v in vs})
+    col1.metric("Visualization Types", str(_n_viz))
+    col2.metric("Dashboard Sections", str(len([c for c in NAV if c != "Home"])))
     col3.metric("Data Source", "NBA API")
     info_card("Getting Started",
         "Open the sidebar and pick a section. Search by Player and Search by Team build court charts, advanced "

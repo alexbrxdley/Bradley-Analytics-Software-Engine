@@ -125,10 +125,18 @@
     if (REDUCE) return;
     tk.classList.add("js-drive");
     var x = 0, v = 0, last = null, hover = false, holdUntil = 0, drag = null, movedAt = -1e9, SPEED = 42;
-    function wrap() { var h = track.scrollWidth / 2; if (h > 1) x = ((x % h) - h) % h; }
+    // (its width is measured only when it changes, and nothing moves while the tape is off screen: reading the width
+    //  every frame made the browser redo the page's layout 60 times a second)
+    var H = 0, seen = true;
+    function measure() { H = track.scrollWidth / 2; }
+    measure();
+    if (window.ResizeObserver) new ResizeObserver(measure).observe(track);
+    if (window.IntersectionObserver) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }).observe(tk);
+    function wrap() { if (H > 1) x = ((x % H) - H) % H; }
     (function frame(now) {
       requestAnimationFrame(frame);
       if (last === null) last = now;
+      if (!seen && !drag) { last = now; return; }
       var dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (!drag) {
         if (Math.abs(v) > 8) { x += v * dt; v *= Math.pow(0.03, dt); }
