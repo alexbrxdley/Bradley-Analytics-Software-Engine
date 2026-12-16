@@ -9,22 +9,48 @@ sitemap: false
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <title>Bradley Analytics Dashboard</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="streamlit.css?v=2">
-<link rel="stylesheet" href="dashboard.css?v=2">
-<script>window.BA_DASH_VERSION = "3"; window.BA_SUPABASE = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}" };</script>
+<link rel="stylesheet" href="streamlit.css?v=3">
+<link rel="stylesheet" href="dashboard.css?v=3">
+<script>window.BA_DASH_VERSION = "4"; window.BA_SUPABASE = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}" };</script>
 </head>
 <body class="embedded">
 <script>if (/[?&]bg=none\b/.test(location.search)) { document.documentElement.className += " bg-none"; document.documentElement.style.colorScheme = "dark"; }</script>
 <div id="root"></div>
 <script src="../assets/dash/st-tpl.js?v=2"></script>
-<script src="../assets/dash/st.js?v=3"></script>
-<script src="bridge.js?v=2"></script>
+<script src="../assets/dash/st.js?v=4"></script>
+<script src="bridge.js?v=3"></script>
 <script>
 (function () {
   // the signed-in account (the website's own sign-in, same site), handed to the Python side with every run
+  // An hour after signing in the saved sign-in expires. The website's own pages refresh it; on its own, the dashboard
+  // refreshes it here, so My Team and the Sourced Data bar never lose your profiles to an expired sign-in.
+  function siteAccount() { try { var w = window.top; return w !== window && w.BAAccount ? w.BAAccount : null; } catch (e) { return null; } }
+  function refreshSaved() {
+    var sb = window.BA_SUPABASE; if (!sb || !sb.url || siteAccount()) return;
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i); if (!/^sb-.*-auth-token$/.test(k)) continue;
+        var s = JSON.parse(localStorage.getItem(k) || "null");
+        if (!s || !s.refresh_token || (s.expires_at || 0) * 1000 > Date.now() + 120000) continue;
+        fetch(sb.url.replace(/\/$/, "") + "/auth/v1/token?grant_type=refresh_token", { method: "POST",
+          headers: { apikey: sb.key, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: s.refresh_token }) })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) { if (j && j.access_token) { j.expires_at = j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600); localStorage.setItem(k, JSON.stringify(j)); } })
+          .catch(function () {});
+      }
+    } catch (e) {}
+  }
+  refreshSaved(); setInterval(refreshSaved, 60000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshSaved(); });
   BADash.pageContext = function () {
     var ctx = { origin: location.origin };
+    var acc = siteAccount();
     try {
+      if (acc && acc.token && acc.token() && acc.user && acc.user()) {
+        ctx.auth = { access_token: acc.token(), user_id: acc.user().id, email_set: !!acc.user().email };
+      }
+    } catch (e) {}
+    if (!ctx.auth) try {
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
         if (/^sb-.*-auth-token$/.test(k)) {

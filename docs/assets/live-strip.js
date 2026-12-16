@@ -61,7 +61,7 @@
   var ESPN_TRI = { GS: "GSW", NY: "NYK", SA: "SAS", NO: "NOP", UTAH: "UTA", WSH: "WAS", PHO: "PHX", BRK: "BKN", CHO: "CHA" };
   // team colours chosen to read on the page's near-black background (a team's darkest official colour often doesn't)
   var TEAM_COLORS = {
-    ATL: "#E03A3E", BOS: "#18A659", BKN: "#C9C9C9", CHA: "#00778B", CHI: "#E0314B", CLE: "#FDBB30",
+    ATL: "#E03A3E", BOS: "#18A659", BKN: "#C9C3B8", CHA: "#00778B", CHI: "#E0314B", CLE: "#FDBB30",
     DAL: "#1E7FD6", DEN: "#FEC524", DET: "#E0314B", GSW: "#FFC72C", HOU: "#E0314B", IND: "#FDBB30",
     LAC: "#3B82F6", LAL: "#FDB927", MEM: "#7D95C9", MIA: "#F25C54", MIL: "#EEE1C6", MIN: "#1F4399",
     NOP: "#B6995A", NYK: "#F58426", OKC: "#2E9BE6", ORL: "#2F8FE0", PHI: "#3B82F6", PHX: "#E56020",
@@ -146,7 +146,7 @@
     var t = c.team || {};
     var logo = TEAM_LOGO[tri] || t.logo || (t.logos && t.logos[0] && t.logos[0].href) || logoFor(tri);
     return { tri: tri, name: t.name || t.shortDisplayName || tri, city: t.location || "", logo: logo,
-      score: num(c.score), color: TEAM_COLORS[tri] || "#D4AF37", alt: TEAM_ALT[tri] || "#e8e8e8", record: recordOf(c) };
+      score: num(c.score), color: TEAM_COLORS[tri] || "#D4AF37", alt: TEAM_ALT[tri] || "#ECECEA", record: recordOf(c) };
   }
   // the team's season record ("3-1"): the summary's competitor has record[], the scoreboard's has records[]
   function recordOf(c) {
@@ -720,10 +720,10 @@
   }
   function colors(g) {
     // each team in its own colour; if the two are too alike, the away team switches to its second colour
-    var a = g.home.color || TEAM_COLORS[g.home.tri] || "#D4AF37", b = g.away.color || TEAM_COLORS[g.away.tri] || "#e8e8e8";
+    var a = g.home.color || TEAM_COLORS[g.home.tri] || "#D4AF37", b = g.away.color || TEAM_COLORS[g.away.tri] || "#ECECEA";
     if (colorGap(a, b) < 110) {
-      var alt = g.away.alt || TEAM_ALT[g.away.tri] || "#e8e8e8";
-      b = colorGap(a, alt) >= 110 ? alt : "#e8e8e8";
+      var alt = g.away.alt || TEAM_ALT[g.away.tri] || "#ECECEA";
+      b = colorGap(a, alt) >= 110 ? alt : "#ECECEA";
     }
     return { home: a, away: b };
   }
@@ -1067,7 +1067,7 @@
   // everything a picture needs, fetched while the page is idle, so the first tap is quick too
   (window.requestIdleCallback || function (f) { return setTimeout(f, 2500); })(function () { loadH2I().catch(function () {}); loadFontCSS(); }, { timeout: 6000 });
   // the button: a gold arrow over a flat slab (the tray it saves into), in a thin grey ring that breathes (live-strip.css)
-  var SAVE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="lsSvG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F5D370"/><stop offset=".5" stop-color="#D4AF37"/><stop offset="1" stop-color="#9c7a22"/></linearGradient></defs>' +
+  var SAVE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="lsSvG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F5D370"/><stop offset=".5" stop-color="#D4AF37"/><stop offset="1" stop-color="#9C7A1E"/></linearGradient></defs>' +
     '<g class="ls-sv-ar"><path d="M12 2.5v11M6.8 9L12 14l5.2-5" fill="none" stroke="url(#lsSvG)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>' +
     '<rect class="ls-sv-slab" x="3.5" y="18.6" width="17" height="2.9" rx="1.2" fill="url(#lsSvG)"/></svg>';
   function saveRow(titleEl, card, nameOf) {
@@ -1134,6 +1134,17 @@
         var q = d.getBoundingClientRect();
         if (q.width && !(d.closest && d.closest(".ls-pick-list"))) dots.push([(q.left - cr0.left + q.width / 2) / k0, (q.top - cr0.top + q.height / 2) / k0, q.width / 2 / k0]);
       });
+      // the gold numbers are left out of the rendered window and painted onto the picture afterwards with the page's own
+      // loaded font (the renderer drew them heavier than the page does)
+      var golds = [];
+      card.querySelectorAll(".ls-stats.gold b, .ls-tile.gold b").forEach(function (g) {
+        var rg = document.createRange(); rg.selectNodeContents(g);
+        var q = rg.getBoundingClientRect(), cs = getComputedStyle(g);       // (the text itself, wherever it sits in its box)
+        if (!q.width || !g.textContent.trim() || (g.closest && g.closest(".ls-pick-list"))) return;
+        golds.push({ t: g.textContent, x: (q.left - cr0.left) / k0, y: (q.top - cr0.top) / k0, w: q.width / k0, h: q.height / k0,
+                     font: cs.fontWeight + " " + parseFloat(cs.fontSize) + "px " + cs.fontFamily, ls: parseFloat(cs.letterSpacing) || 0,
+                     fs: parseFloat(cs.fontSize), al: cs.textAlign, pad: (parseFloat(cs.paddingLeft) || 0) });
+      });
       var swaps = svgSwap(card, css);
       var first = (WEBKIT && !warmed) ? go().then(function () { warmed = true; return go(); }) : go();
       var done = function () {
@@ -1156,7 +1167,7 @@
         x.drawImage(cv, 0, top, W, cv.height - top, 0, top + band, W, cv.height - top);
         var lx = pl * r, ly = pt * r;
         if (logo) x.drawImage(logo, lx, ly, 15 * r, 15 * r);
-        x.font = "700 " + (10.5 * r) + 'px "Roboto Condensed Numbers", Arial, Helvetica, sans-serif';
+        x.font = "700 " + (10.5 * r) + 'px "Roboto Condensed Numbers", Helvetica Neue, Helvetica, Arial, sans-serif';
         try { x.letterSpacing = (10.5 * .12 * r) + "px"; } catch (e) {}
         x.fillStyle = "#D4AF37"; x.textBaseline = "middle";             // (the site's gold)
         x.fillText("bradley-analytics.com", lx + (logo ? 21 * r : 0), ly + 7.5 * r);
@@ -1166,6 +1177,20 @@
           g.addColorStop(0, "rgba(255,75,58,.85)"); g.addColorStop(.45, "rgba(255,75,58,.35)"); g.addColorStop(1, "rgba(255,75,58,0)");
           x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rad * 3.4, 0, Math.PI * 2); x.fill();
           x.fillStyle = "#ff4b3a"; x.beginPath(); x.arc(cx, cy, rad, 0, Math.PI * 2); x.fill();
+        });
+        golds.forEach(function (g) {
+          var gx = g.x * r, gy = g.y * r + (g.y * r >= top ? band : 0), gw = g.w * r, gh = g.h * r;
+          x.save();
+          x.font = g.font.replace(/([\d.]+)px/, function (m0, n0) { return (parseFloat(n0) * r) + "px"; });
+          try { x.letterSpacing = (g.ls * r) + "px"; } catch (e) {}
+          var m = x.measureText(g.t), asc = m.fontBoundingBoxAscent || g.fs * r * .93, des = m.fontBoundingBoxDescent || g.fs * r * .24;
+          // the page's 135deg gold gradient, over the number's own box
+          var L = (gw + gh) * Math.SQRT1_2 / 2, cx = gx + gw / 2, cy = gy + gh / 2, d = L * Math.SQRT1_2;
+          var gr = x.createLinearGradient(cx - d, cy - d, cx + d, cy + d);
+          gr.addColorStop(0, "#B8860B"); gr.addColorStop(.45, "#F5D370"); gr.addColorStop(.55, "#FFF0B8"); gr.addColorStop(1, "#B8860B");
+          x.fillStyle = gr; x.textBaseline = "alphabetic"; x.textAlign = "left";
+          x.fillText(g.t, gx, gy + asc * (gh / (asc + des)));
+          x.restore();
         });
         vivid(out);
         return new Promise(function (res) { out.toBlob(function (bl) { res(bl); }, "image/png"); });
@@ -1502,7 +1527,7 @@
       }
       var r = el("div", "ls-team" + (row[3] && g.final ? " win" : ""),
         '<span class="tri">' + logoImg(row[1], 24) + '<span class="nm" style="color:' + row[2] + '">' + esc(row[1].city ? row[1].name : row[1].tri) +
-        '</span> <span style="color:#8c867b;font-weight:400;font-size:12px">' + esc(row[1].tri) + "</span>" +
+        '</span> <span style="color:#8D877D;font-weight:400;font-size:12px">' + esc(row[1].tri) + "</span>" +
         (row[1].record ? '<span class="ls-rec">' + esc(row[1].record) + "</span>" : "") + extra + '</span><span class="sc" style="color:' +
         row[2] + '">0</span>');
       body.appendChild(r);
@@ -1914,7 +1939,7 @@
       try {
         if (!measureCtx) {
           measureCtx = document.createElement("canvas").getContext("2d");
-          measureCtx.font = "700 11px " + (getComputedStyle(wrap).fontFamily || "Arial, Helvetica, sans-serif");
+          measureCtx.font = "700 11px " + (getComputedStyle(wrap).fontFamily || "Helvetica Neue, Helvetica, Arial, sans-serif");
         }
         return measureCtx.measureText(s).width;
       } catch (e) { return s.length * 6.6; }
@@ -1946,7 +1971,7 @@
         var tx = anchor === "start" ? Math.max(2, p[0] - r) : anchor === "end" ? Math.min(W - 2, p[0] + r) : p[0];
         labels += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + r.toFixed(1) + '" fill="#161513" stroke="' + col + '" stroke-width="2"/>' +
           '<text x="' + tx.toFixed(1) + '" y="' + (p[1] + (below ? r + 13 : -r - 6)).toFixed(1) + '" text-anchor="' + anchor +
-          '" font-size="11" font-weight="700" fill="#f0f0f0">' + esc(lastName(pl)) + "</text>";
+          '" font-size="11" font-weight="700" fill="#ECECEA">' + esc(lastName(pl)) + "</text>";
       });
       wrap.innerHTML = '<svg class="ls-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Who assisted whom">' +
         paths + '<g class="balls"></g>' + labels + "</svg>";
@@ -2165,7 +2190,7 @@
     five.forEach(function (id) {
       var p = pos[id], below = p[1] > cy + 5;
       nodes += '<circle class="ls-lu-node" data-id="' + esc(id) + '" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="7" fill="#161513" stroke="' + col + '" stroke-width="2.2"/>' +
-        '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + (below ? 19 : -11)).toFixed(1) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#f0f0f0">' +
+        '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + (below ? 19 : -11)).toFixed(1) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ECECEA">' +
         esc(nm[id]) + "</text>";
     });
     var web = el("div", "ls-lu-web", '<svg class="ls-svg ls-lu-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Net rating of every pair in this five">' +

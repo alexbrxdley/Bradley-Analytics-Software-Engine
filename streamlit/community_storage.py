@@ -375,7 +375,7 @@ def _append_entry(entry):
     _write_local_items(items)
 
 
-def save_visualization(fig, name: str, description: str, source_section: str) -> str:
+def save_visualization(fig, name: str, description: str, source_section: str, user: str = None) -> str:
     """
     Saves a matplotlib figure -- OR, if fig is a GIF buffer (an animated visualization; detected by duck-typing on
     savefig()), that instead. Both go through the same images folder, metadata file and GitHub backup.
@@ -391,12 +391,12 @@ def save_visualization(fig, name: str, description: str, source_section: str) ->
     else:
         fig.savefig(image_path, dpi=120, bbox_inches="tight", transparent=True)
     _append_entry({"id": entry_id, "name": name, "description": description, "source_section": source_section,
-                   "image_filename": image_filename, "shared_at": time.time()})
+                   "image_filename": image_filename, "shared_at": time.time(), **({"user": user} if user else {})})
     _push_entry(entry_id, image_filename, image_path)
     return entry_id
 
 
-def save_formula(name: str, description: str, components: list) -> str:
+def save_formula(name: str, description: str, components: list, user: str = None) -> str:
     """
     Saves a Stat Formula Creator formula -- a named, weighted combination of stats (and/or other shared formulas).
     Stored like any share, plus formula_data (a list of {label, weight}) so it can be rebuilt and told apart from a
@@ -428,7 +428,8 @@ def save_formula(name: str, description: str, components: list) -> str:
     plt.close(fig)
 
     _append_entry({"id": entry_id, "name": name, "description": description, "source_section": "Stat Formula Creator",
-                   "image_filename": image_filename, "shared_at": time.time(), "formula_data": components})
+                   "image_filename": image_filename, "shared_at": time.time(), "formula_data": components,
+                   **({"user": user} if user else {})})
     _push_entry(entry_id, image_filename, image_path)
     return entry_id
 

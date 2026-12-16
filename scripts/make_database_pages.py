@@ -227,7 +227,8 @@ def per_game(r):
     ts_den = 2 * ((fga or 0) + 0.44 * (fta or 0))
     return {"MIN": pg(MIN), "PTS": pg(PTS), "REB": pg(REB), "AST": pg(AST), "STL": pg(STL), "BLK": pg(BLK), "TOV": pg(TOV),
             "3PM": pg(FG3M), "FG%": div(r[FGM], fga, 100), "3P%": div(r[FG3M], r[FG3A], 100), "FT%": div(r[FTM], fta, 100),
-            "TS%": round(100 * r[PTS] / ts_den, 1) if ts_den and n(r[PTS]) is not None else None, "GP": gp}
+            "TS%": round(100 * r[PTS] / ts_den, 1) if ts_den and n(r[PTS]) is not None else None, "GP": gp,
+            "PPS": round(r[PTS] / fga, 3) if fga and n(r[PTS]) is not None else None}
 
 
 def season_rows(p, kind="rs"):
@@ -346,9 +347,9 @@ def build(folder, site):
     if pool.get(cur) is not None and len(pool[cur]) < 40:   # early in a season: everyone with 40% of the games
         pool[cur] = [(pid, per_game(r), r) for pid, p in db.players.items() for s, r in season_rows(p).items()
                      if s == cur and (r[GP] or 0) >= 0.4 * max_g[cur]]
-    PCT_STATS = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "FG%", "3P%", "FT%", "TS%", "MIN"]
+    PCT_STATS = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "FG%", "3P%", "FT%", "TS%", "MIN", "PPS"]
     dist = {s: {k: sorted(v[1][k] for v in pool[s] if v[1].get(k) is not None) for k in PCT_STATS + ["TOV"]} for s in pool}
-    lg_avg = {s: {k: round(sum(d) / len(d), 1) for k, d in dist[s].items() if d} for s in dist}
+    lg_avg = {s: {k: round(sum(d) / len(d), 3 if k == "PPS" else 1) for k, d in dist[s].items() if d} for s in dist}
 
     def pct(s, k, v):
         d = dist.get(s, {}).get(k) or []
@@ -495,7 +496,8 @@ def build(folder, site):
                 "STL": pg(L_STL), "BLK": pg(L_BLK), "TOV": pg(L_TOV), "PF": pg(L_PF), "FGM": pg(L_FGM), "FGA": pg(L_FGA),
                 "FG%": pc(L_FGM, L_FGA), "3PM": pg(L_FG3M), "3PA": pg(L_FG3A), "3P%": pc(L_FG3M, L_FG3A), "FTM": pg(L_FTM),
                 "FTA": pg(L_FTA), "FT%": pc(L_FTM, L_FTA),
-                "PACE": round(p_ / g, 1) if p_ else None, "ORTG": round(100 * v[L_PTS] / p_, 1) if p_ else None}
+                "PACE": round(p_ / g, 1) if p_ else None, "ORTG": round(100 * v[L_PTS] / p_, 1) if p_ else None,
+                "PPS": round(v[L_PTS] / v[L_FGA], 3) if has[L_FGA] and v[L_FGA] else None}
 
     team_lines = {}
     for (tid, s), t in tots.items():
@@ -582,7 +584,7 @@ def build(folder, site):
         pages.write(f"teams/{fslug}", f"{fr['name']} Seasons and History", desc, body, data)
 
     # ---- seasons
-    LEAD = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "FG%", "3P%", "FT%", "TS%", "MIN"]
+    LEAD = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "FG%", "3P%", "FT%", "TS%", "PPS", "MIN"]
     for i, s in enumerate(db.season_list):
         tg = max_g[s]
         leaders = {}
@@ -592,7 +594,7 @@ def build(folder, site):
                 v = pg.get(k)
                 if v is None:
                     continue
-                if k == "FG%" and (r[FGM] or 0) < 300 * tg / 82:
+                if k in ("FG%", "PPS") and (r[FGM] or 0) < 300 * tg / 82:
                     continue
                 if k == "3P%" and (r[FG3M] or 0) < 82 * tg / 82:
                     continue
@@ -652,6 +654,9 @@ def build(folder, site):
         lead["active"][k] = [[pid, db.players[pid]["name"], db.pslug(pid), career[pid][k]]
                              for pid in sorted([x for x in career if db.players[x].get("active")], key=lambda x: -career[x][k])[:25]
                              if career[pid][k]]
+    fga_car = {pid: sum((r[FGA] or 0) for r in season_rows(db.players[pid]).values()) for pid in career}
+    lead["career_pg"]["PPS"] = [[pid, db.players[pid]["name"], db.pslug(pid), round(career[pid]["PTS"] / fga_car[pid], 3)]
+                                for pid in sorted([p_ for p_ in career if fga_car[p_] >= 4000], key=lambda p_: -career[p_]["PTS"] / fga_car[p_])[:100]]
     for k in ("PTS", "REB", "AST", "STL", "BLK", "3PM"):
         cand = [(pid, career[pid][k] / career[pid]["GP"]) for pid in career if career[pid]["GP"] >= 400]
         lead["career_pg"][k] = [[pid, db.players[pid]["name"], db.pslug(pid), round(v, 1)] for pid, v in sorted(cand, key=lambda x: -x[1])[:100]]
@@ -659,7 +664,7 @@ def build(folder, site):
         cand = []
         for s in db.season_list:
             for pid, pg, r in pool[s]:
-                if pg.get(k) is not None and (k not in ("FG%", "3P%", "FT%", "TS%") or (r[FGA] or 0) >= 400):
+                if pg.get(k) is not None and (k not in ("FG%", "3P%", "FT%", "TS%", "PPS") or (r[FGA] or 0) >= 400):
                     if k == "3P%" and (r[FG3M] or 0) < 82:
                         continue
                     if k == "FT%" and (r[FTM] or 0) < 125:

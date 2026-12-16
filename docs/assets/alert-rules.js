@@ -22,7 +22,7 @@
   var SITE_LOGO = "assets/icon-192.png";
   // the Celtics' logo rule: 2kratings' logo, as the PNG copy the website keeps (an alert can't show an SVG)
   var CELTICS_LOGO = "assets/logos/Boston-Celtics-Current-Logo.png";
-  var TEAM_RING = { ATL: "#E03A3E", BOS: "#18A659", BKN: "#C9C9C9", CHA: "#00778B", CHI: "#E0314B", CLE: "#FDBB30", DAL: "#1E7FD6", DEN: "#FEC524",
+  var TEAM_RING = { ATL: "#E03A3E", BOS: "#18A659", BKN: "#C9C3B8", CHA: "#00778B", CHI: "#E0314B", CLE: "#FDBB30", DAL: "#1E7FD6", DEN: "#FEC524",
     DET: "#E0314B", GS: "#FFC72C", HOU: "#E0314B", IND: "#FDBB30", LAC: "#3B82F6", LAL: "#FDB927", MEM: "#7D95C9", MIA: "#F25C54", MIL: "#EEE1C6",
     MIN: "#1F4399", NO: "#B6995A", NY: "#F58426", OKC: "#2E9BE6", ORL: "#2F8FE0", PHI: "#3B82F6", PHX: "#E56020", POR: "#E03A3E", SAC: "#A57FDB",
     SA: "#C4CED4", TOR: "#E0314B", UTAH: "#4F008F", WSH: "#E31837" };

@@ -11,7 +11,7 @@
   // ------------------------------------------------------------ settings (kept on the phone)
   function get(k, d) { try { var v = localStorage.getItem("baapp:" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function put(k, v) { try { localStorage.setItem("baapp:" + k, JSON.stringify(v)); } catch (e) {} }
-  var ACCENTS = [["Gold", "#F5D370", "#B8862B"], ["Silver", "#F2F4F7", "#8E959E"], ["Rose gold", "#F6C6B0", "#B9725A"], ["Emerald", "#7EE2B0", "#1E8F5C"],
+  var ACCENTS = [["Gold", "#F5D370", "#B8860B"], ["Silver", "#F2F4F7", "#8E959E"], ["Rose gold", "#F6C6B0", "#B9725A"], ["Emerald", "#7EE2B0", "#1E8F5C"],
                  ["Royal", "#9CC2FF", "#2F5FD0"], ["Crimson", "#FF9A8F", "#C0262C"], ["Purple", "#D5B4FF", "#6F3FC7"]];
   var FLOORS = [["black", "Black parquet"], ["walnut", "Walnut"], ["plain", "Plain"]];
   var S = { accent: get("accent", 0), floor: get("floor", "black"), tilt: get("tilt", true), teams: get("teams", []), name: get("name", ""),

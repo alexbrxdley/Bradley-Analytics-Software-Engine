@@ -9,7 +9,7 @@
   var backend = (function () {
     var handlers = {}, worker = null, ready = null;
     if (!DEV) {
-      worker = new Worker("worker.js?v=" + (window.BA_DASH_VERSION || "1"), { type: "module" });
+      worker = new Worker("worker.js?v=" + (window.BA_DASH_VERSION || "1") + (/[?&]db=/.test(location.search) ? "&nowarm=1" : ""), { type: "module" });
       ready = new Promise(function (res, rej) { handlers.__ready = res; handlers.__fail = rej; });
       worker.onmessage = function (e) {
         var m = e.data || {};
@@ -164,6 +164,41 @@
   var snapshot = DEV ? null : fetch("home.json?v=" + (window.BA_DASH_VERSION || "1")).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   var fromSnapshot = !DEV;
 
+  var preview = null, gotBatch = false;
+  function quickPreview(mount, path) {
+    fetch("/" + path).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+      var m = t.match(/<script type="application\/json" id="ba-db-data">([\s\S]*?)<\/script>/);
+      if (!m || gotBatch || !mount.querySelector('[data-testid="stMainBlockContainer"]')) return;
+      var d = JSON.parse(m[1].replace(/<\\\//g, "</")), e = function (x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+      var rows = {}; (d.rs || []).forEach(function (r) { if (r[2] === "TOT" || !rows[r[0]]) rows[r[0]] = r; });
+      var ss = Object.keys(rows).sort(), g = 0, p = 0, rb = 0, as = 0;
+      var f1 = function (a, b) { return b ? (a / b).toFixed(1) : "–"; }, pc = function (a, b) { return b ? (100 * a / b).toFixed(1) : "–"; };
+      var body = ss.map(function (s) {
+        var r = rows[s]; g += r[4] || 0; p += r[21] || 0; rb += r[15] || 0; as += r[16] || 0;
+        return "<tr><td>" + e(s) + "</td><td>" + e(r[2]) + "</td><td>" + (r[4] || 0) + "</td><td>" + f1(r[6] || 0, r[4]) + "</td><td>" + f1(r[21] || 0, r[4]) +
+          "</td><td>" + f1(r[15] || 0, r[4]) + "</td><td>" + f1(r[16] || 0, r[4]) + "</td><td>" + pc(r[7] || 0, r[8]) + "</td><td>" + pc(r[9] || 0, r[10]) + "</td><td>" + pc(r[11] || 0, r[12]) + "</td></tr>";
+      }).join("");
+      preview = document.createElement("div");
+      preview.className = "ba-preview";
+      preview.innerHTML = '<style>.ba-preview{padding:40px 0 30px;font-family:Helvetica Neue,Helvetica,Arial,sans-serif;color:#ECECEA;animation:baPv .4s ease}' +
+        "@keyframes baPv{from{opacity:0}}.ba-preview h1{font:500 3rem/1.05 'Playfair Display',serif;margin:6px 0 16px;color:#fff}" +
+        ".ba-preview .ey{font:700 11px/1 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#D4AF37}" +
+        ".ba-preview .hd{display:flex;gap:24px;align-items:flex-end}.ba-preview img{width:250px;aspect-ratio:1040/760;object-fit:cover;object-position:top;-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}" +
+        ".ba-preview .tl{display:flex;gap:10px;margin:8px 0 20px}.ba-preview .tl div{border:1px solid #2a2823;border-radius:10px;padding:10px 14px}" +
+        ".ba-preview .tl b{display:block;font:500 1.6rem/1 'Playfair Display',serif;color:#fff;margin-top:6px}.ba-preview .tl span{font:700 10px/1 sans-serif;letter-spacing:.12em;color:#8D877D;text-transform:uppercase}" +
+        ".ba-preview table{border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums;border:1px solid #24221e}.ba-preview th{background:#14130f;color:#8D877D;font:700 10.5px/1 sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:10px 9px;text-align:right}" +
+        ".ba-preview td{padding:8px 9px;text-align:right;border-bottom:1px solid #1d1c18}.ba-preview td:first-child,.ba-preview th:first-child,.ba-preview td:nth-child(2),.ba-preview th:nth-child(2){text-align:left}" +
+        ".ba-preview .ld{margin-top:14px;color:#8D877D;font-size:.8rem}</style>" +
+        '<div class="hd"><img alt="" src="https://cdn.nba.com/headshots/nba/latest/1040x760/' + (+d.id) + '.png" onerror="this.style.visibility=\'hidden\'"><div><div class="ey">' +
+        e(d.from) + "&ndash;" + e(d.to) + "</div><h1>" + e(d.name) + "</h1></div></div>" +
+        '<div class="tl"><div><span>Points</span><b>' + f1(p, g) + '</b></div><div><span>Rebounds</span><b>' + f1(rb, g) + '</b></div><div><span>Assists</span><b>' + f1(as, g) + '</b></div><div><span>Games</span><b>' + g + "</b></div></div>" +
+        '<div style="overflow-x:auto"><table><thead><tr><th>Season</th><th>Team</th><th>GP</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>FG%</th><th>3P%</th><th>FT%</th></tr></thead><tbody>' + body + "</tbody></table></div>" +
+        '<div class="ld">Loading the charts and the rest of the page&hellip;</div>';
+      var c = mount.querySelector('[data-testid="stMainBlockContainer"]');
+      if (c && !gotBatch) c.insertBefore(preview, c.firstChild); else preview = null;
+    }).catch(function () {});
+  }
+
   BA.startDashboard = function (mount) {
     var app = BA.createApp({
       mount: mount,
@@ -190,6 +225,7 @@
         pending = {};
         var ctx = runContext(app), gen = app._gen, err = null;
         return backend.run(request, function (batch) {
+          gotBatch = true; if (preview) { preview.remove(); preview = null; }
           if (gen !== app._gen || err) return;               // a newer interaction already started another run
           for (var i = 0; i < batch.length; i++) {
             try { apply(app, ctx, batch[i]); }
@@ -198,6 +234,10 @@
         }).then(function () { if (err) throw err; if (gen !== app._gen) throw { name: "RerunNow" }; });
     }
     BA._app = app;
+    // A Database page opened straight from its address (/players/jayson-tatum): its stats are on screen at once, read
+    // from the website's page, while Python starts; the full page replaces them as soon as it's drawn
+    var dbq = app.query_params && app.query_params.db;
+    if (dbq && /^players\/[a-z0-9-]+$/.test(dbq)) quickPreview(mount, dbq);
     // the Database: a Stats page's links (data-db="players/jayson-tatum") open in place, and the website's Database
     // page's Back / Forward come here too
     BA.dbNav = function (db, page) { app._nav = { db: String(db || ""), page: page || "" }; app.rerun(); };
@@ -208,6 +248,28 @@
       BA.dbNav(a.getAttribute("data-db"));
       try { window.parent.postMessage({ type: "ba-scroll-to", y: 0 }, location.origin); } catch (err) {}
     }, true);
+    // any chart marked data-ba-zoom (the Database's charts): a click shows it big, over the whole website page
+    mount.addEventListener("click", function (e) {
+      var z = e.target.closest && e.target.closest("[data-ba-zoom]");
+      if (!z || e.target.closest("a")) return;
+      var doc = document; try { if (window.parent !== window && window.parent.document) doc = window.parent.document; } catch (err) {}
+      var ov = doc.createElement("div");
+      ov.setAttribute("style", "position:fixed;inset:0;z-index:2147483600;background:rgba(5,5,5,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);" +
+        "display:flex;align-items:center;justify-content:center;padding:4vh 4vw;cursor:zoom-out;opacity:0;transition:opacity .18s");
+      var box = doc.createElement("div");
+      box.setAttribute("style", "width:min(92vw,1400px);max-height:92vh;display:flex;align-items:center;justify-content:center");
+      var c = z.cloneNode(true);
+      c.removeAttribute("data-ba-zoom");
+      c.setAttribute("style", "width:100%;max-height:92vh;" + (c.tagName === "IMG" ? "object-fit:contain;" : ""));
+      var sv = c.tagName === "svg" ? c : c.querySelector("svg"); if (sv) sv.setAttribute("style", "width:100%;height:auto;max-height:92vh;display:block;overflow:visible");
+      var stl = doc.createElement("style");
+      stl.textContent = ".ba-zoom .hv .tip{opacity:0;transition:opacity .12s;pointer-events:none}.ba-zoom .hv:hover .tip{opacity:1}.ba-zoom text{font-family:Helvetica Neue,Helvetica,Arial,sans-serif}";
+      box.className = "ba-zoom"; box.appendChild(stl); box.appendChild(c); ov.appendChild(box);
+      var close = function () { ov.style.opacity = "0"; setTimeout(function () { ov.remove(); }, 180); doc.removeEventListener("keydown", key); };
+      var key = function (ev) { if (ev.key === "Escape") close(); };
+      ov.addEventListener("click", close); doc.addEventListener("keydown", key);
+      doc.body.appendChild(ov); requestAnimationFrame(function () { ov.style.opacity = "1"; });
+    });
     window.addEventListener("message", function (e) {
       if (e.source !== window.parent || e.source === window || !e.data || e.data.type !== "ba-nav") return;
       BA.dbNav(e.data.db, e.data.page);

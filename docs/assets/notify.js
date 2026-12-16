@@ -347,6 +347,36 @@
     bell.hidden = false;
     refreshBell();
     bell.addEventListener("click", function (e) { e.stopPropagation(); panel(); });
+    // a computer: resting the mouse on the bell opens a quick menu -- a switch for each kind of alert (and alerts on or
+    // off); the bell's click still opens every setting
+    if (window.BADropdown) window.BADropdown(bell, function (dd) {
+      var p = prefs();
+      function e(x) { return esc(x); }
+      dd.innerHTML = '<div class="ba-dd-k">Live game alerts</div>' +
+        '<label class="ba-dd-sw"><span><b>Alerts</b></span><input type="checkbox" data-all' + (p.on ? " checked" : "") + '><i></i></label>' +
+        (p.on ? "" : '<div class="ba-dd-note">Turn alerts on to get tip-offs, finals, close games and big nights.</div>') +
+        '<div class="sep"></div>' +
+        TYPES.map(function (t) {
+          return '<label class="ba-dd-sw' + (p.on ? "" : " dim") + '" title="' + e(t[2]) + '"><span>' + e(t[1]) + '</span><input type="checkbox" data-type="' + e(t[0]) + '"' +
+            (p.types[t[0]] ? " checked" : "") + "><i></i></label>";
+        }).join("") +
+        '<div class="sep"></div><button type="button" class="it" data-more>Teams, players and more settings</button>';
+      dd.querySelector("[data-all]").addEventListener("change", function (ev) {
+        var q = prefs();
+        if (ev.target.checked) { ev.target.checked = false; dd.classList.remove("open"); panel(); return; }   // (turning on asks the browser first)
+        var was = q.mode; q.on = false; q.mode = ""; save(STORE, q);
+        if (was === "push") unsubscribe();
+        if (watching) { clearInterval(watching); watching = 0; }
+        refreshBell(); dd.classList.remove("open");
+      });
+      dd.querySelectorAll("[data-type]").forEach(function (c) {
+        c.addEventListener("change", function () {
+          var q = prefs(); q.types[c.getAttribute("data-type")] = c.checked; save(STORE, q);
+          if (q.on && q.mode === "push" && CAN_PUSH) subscribe(q).catch(function () {});
+        });
+      });
+      dd.querySelector("[data-more]").addEventListener("click", function () { dd.classList.remove("open"); panel(); });
+    });
     if (!load(NUDGED, 0)) {
       bell.classList.add("nudge");
       // one gentle pointer to the bell, the first time someone visits the home or Live page on a phone

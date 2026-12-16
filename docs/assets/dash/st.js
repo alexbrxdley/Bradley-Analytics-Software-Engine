@@ -531,6 +531,7 @@
     var h = fill(TPL.text_input, { LABEL: labelHtml(label, opts.label_visibility, opts.help), ARIA: esc(label), VALUE: esc(S[w.key] || ""), PLACEHOLDER: esc(opts.placeholder || "") });
     if (opts.max_chars) h = h.replace("<input", '<input maxlength="' + opts.max_chars + '"');
     if (opts.type === "password") h = h.replace('type="text"', 'type="password"');
+    if (opts.type === "date") h = h.replace('type="text"', 'type="date" style="color-scheme:dark"');
     app._w[w.key] = { type: "text", on_change: opts.on_change, args: opts.args };
     this._place("ti|" + w.key + "|" + h, ec("full", h.replace('data-testid="stTextInput"', 'data-testid="stTextInput" data-bdk="' + esc(w.key) + '"'), w.userKey));
     return S[w.key];
@@ -855,6 +856,14 @@
       else if (e.target.closest('[data-testid="stExpandSidebarButton"]')) { e.preventDefault(); app.setSidebar(true); }
     });
     if (window.matchMedia && window.matchMedia("(max-width: 640px)").matches) app.setSidebar(false);   // Streamlit's "auto": closed on phones
+    // a phone: a tap anywhere outside the open sidebar closes it (Streamlit does the same), and so does picking a section
+    root.addEventListener("click", function (e) {
+      if (!(window.matchMedia && window.matchMedia("(max-width: 640px)").matches)) return;
+      if (sec.getAttribute("aria-expanded") !== "true") return;
+      if (e.target.closest('[data-testid="stExpandSidebarButton"]')) return;
+      if (!sec.contains(e.target)) { app.setSidebar(false); return; }
+      if (e.target.closest('label[data-testid="stRadioOption"]') && e.target.closest(".st-key-category_radio")) setTimeout(function () { app.setSidebar(false); }, 150);
+    }, true);
   }
 
   // ------------------------------------------------------------------ events (one listener for the whole app)
@@ -947,6 +956,7 @@
     });
     root.addEventListener("change", function (e) {
       var key = keyOf(e.target); if (!key) return; var w = app._w[key];
+      if (w && w.type === "text" && e.target.type === "date") { commitText(app, key, e.target); return; }
       if (w && w.type === "file" && e.target.type === "file") {
         readFiles(app, key, e.target.files);
       }
@@ -1060,7 +1070,8 @@
     var r = dd.widget.querySelector('[role="group"]').getBoundingClientRect();
     var rowH = 40, height = Math.min(items.length, 7) * rowH || rowH;
     var below = window.innerHeight - r.bottom - 8, place = below < Math.min(height, 200) && r.top > below ? "top" : "bottom";
-    var maxH = Math.max(120, (place === "bottom" ? below : r.top - 8));
+    // (at most about 7 rows, like Streamlit's own -- inside the website's frame the "window" is the whole tall page)
+    var maxH = Math.min(300, Math.max(120, (place === "bottom" ? below : r.top - 8)));
     var html_ = '<div class="bd-dd" style="display: contents;"><div data-testid="' + (multi ? "stMultiSelectDropdown" : "stSelectboxVirtualDropdown") + '" dir="ltr" class="' + TPL.dd_class + '" style="position: fixed; z-index: 100000; max-height: ' + maxH + "px; width: " + r.width + "px; left: " + r.left + "px; " +
       (place === "bottom" ? "top: " + (r.bottom + 4) + "px;" : "bottom: " + (window.innerHeight - r.top + 4) + "px;") + '" data-placement="' + place + '"><div class="' + TPL.dd_listbox_class + '" role="listbox" style="max-height:' + maxH + 'px;overflow:auto">' +
       (items.length ? items.map(function (x, k) {

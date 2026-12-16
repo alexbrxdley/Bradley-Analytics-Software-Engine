@@ -157,17 +157,37 @@
   function lay(force) {
     if (!box || (moving && force !== true)) return;                             // (a phone's toolbar resizing the window mid-drag mustn't snap it back)
     if (mode === "dock" && cur.anchor && document.body.contains(cur.anchor)) {
-      var r = cur.anchor.getBoundingClientRect();
-      box.className = "bam dock";
-      box.style.width = r.width + "px"; box.style.left = (r.left + scrollX) + "px"; box.style.top = (r.top + scrollY) + "px";
+      var r = cur.anchor.getBoundingClientRect(), st = stackOf(cur.anchor);
+      box.classList.remove("float", "moving"); box.classList.add("dock");
+      // in its place inside something drawn on top of the page (a game window opened full screen): it sits on top
+      // of that too, fixed to the screen like it, so the mouse reaches YouTube's own controls and nothing drifts
+      box.style.position = st.fixed ? "fixed" : "";
+      box.style.zIndex = st.z >= 90 ? String(st.z + 1) : "";
+      box.style.width = r.width + "px";
+      box.style.left = (r.left + (st.fixed ? 0 : scrollX)) + "px"; box.style.top = (r.top + (st.fixed ? 0 : scrollY)) + "px";
       return;
     }
+    box.style.position = ""; box.style.zIndex = "";
     width = Math.max(200, Math.min(width || defW(), innerWidth - 20, 960));
     var h = width * 9 / 16 + BAR, x = corner.charAt(1) === "l" ? 10 : innerWidth - width - 10, y = corner.charAt(0) === "t" ? 10 : innerHeight - h - 10;
-    box.className = "bam float" + (box.classList.contains("moving") ? " moving" : "");
+    box.classList.remove("dock"); box.classList.add("float");
     box.setAttribute("data-corner", corner);
     box.style.width = width + "px"; box.style.left = x + "px"; box.style.top = y + "px";
   }
+  function stackOf(el) {                                   // the highest layer it's drawn in, and whether that's fixed to the screen
+    var z = 0, fixed = false;
+    for (var e = el; e && e !== document.body; e = e.parentElement) {
+      var cs = getComputedStyle(e), zi = parseInt(cs.zIndex, 10);
+      if (cs.position === "fixed") fixed = true;
+      if (!isNaN(zi) && cs.position !== "static") z = Math.max(z, zi);
+    }
+    return { z: z, fixed: fixed };
+  }
+  var layQueued = false;
+  document.addEventListener("scroll", function () {          // (any scrolling box, not just the page: the video stays in its place)
+    if (mode !== "dock" || layQueued) return;
+    layQueued = true; requestAnimationFrame(function () { layQueued = false; lay(); });
+  }, { capture: true, passive: true });
   function setMode(m) {
     if (m === "dock" && !(cur.anchor && document.body.contains(cur.anchor))) m = "float";
     mode = m;

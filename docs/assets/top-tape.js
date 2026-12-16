@@ -17,7 +17,7 @@
   var REDUCE = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   var CELTICS = "https://www.2kratings.com/wp-content/uploads/Boston-Celtics-Current-Logo.svg";
   var TRI = { GS: "GSW", NY: "NYK", SA: "SAS", NO: "NOP", UTAH: "UTA", WSH: "WAS", PHO: "PHX", BRK: "BKN", CHO: "CHA" };
-  var COLORS = { ATL: "#E03A3E", BOS: "#18A659", BKN: "#C9C9C9", CHA: "#00778B", CHI: "#E0314B", CLE: "#FDBB30", DAL: "#1E7FD6", DEN: "#FEC524",
+  var COLORS = { ATL: "#E03A3E", BOS: "#18A659", BKN: "#C9C3B8", CHA: "#00778B", CHI: "#E0314B", CLE: "#FDBB30", DAL: "#1E7FD6", DEN: "#FEC524",
     DET: "#E0314B", GSW: "#FFC72C", HOU: "#E0314B", IND: "#FDBB30", LAC: "#3B82F6", LAL: "#FDB927", MEM: "#7D95C9", MIA: "#F25C54", MIL: "#EEE1C6",
     MIN: "#1F4399", NOP: "#B6995A", NYK: "#F58426", OKC: "#2E9BE6", ORL: "#2F8FE0", PHI: "#3B82F6", PHX: "#E56020", POR: "#E03A3E", SAC: "#A57FDB",
     SAS: "#C4CED4", TOR: "#E0314B", UTA: "#4F008F", WAS: "#E31837" };
@@ -74,8 +74,8 @@
 
   // ------------------------------------------------------------ the tape
   function colors(g) {
-    var a = g.home.color || COLORS[g.home.tri] || "#D4AF37", b = g.away.color || COLORS[g.away.tri] || "#e8e8e8";
-    if (gap(a, b) < 110) { var alt = g.away.alt || ALT[g.away.tri] || "#e8e8e8"; b = gap(a, alt) >= 110 ? alt : "#e8e8e8"; }
+    var a = g.home.color || COLORS[g.home.tri] || "#D4AF37", b = g.away.color || COLORS[g.away.tri] || "#ECECEA";
+    if (gap(a, b) < 110) { var alt = g.away.alt || ALT[g.away.tri] || "#ECECEA"; b = gap(a, alt) >= 110 ? alt : "#ECECEA"; }
     return { home: a, away: b };
   }
   function status(g) {

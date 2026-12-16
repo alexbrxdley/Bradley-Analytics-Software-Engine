@@ -1204,28 +1204,16 @@ def _show(st, h, fig, title, key, sig):
 
 
 def _get_input(st, k, label, sample_fn, sample_name, template_name, template_text, help_text=None):
-    """File uploader + 'use sample data' + blank template. Returns (bytes, filename) or (None, None).
+    """File uploader. Returns (bytes, filename) or (None, None).
     A team's saved data (team_portal.set_presets) takes the place of the file."""
     preset = (st.session_state.get("_up_preset") or {}).get(k)
     if preset:
         return preset
     if st.session_state.get("_up_preset") is not None:
         return None, None
-    flag = f"up_sample_{k}"
     up = st.file_uploader(label, type=["csv", "tsv", "txt", "xlsx"], key=f"up_file_{k}", help=help_text)
-    c1, c2 = st.columns(2)
-    if c1.button("Use sample data", key=f"up_sample_btn_{k}", use_container_width=True):
-        st.session_state[flag] = True
-    c2.download_button("Download a blank template", template_text, file_name=template_name, mime="text/csv", key=f"up_tpl_{k}", use_container_width=True)
     if up is not None:
-        st.session_state[flag] = False
         return up.getvalue(), up.name
-    if st.session_state.get(flag):
-        bkey = f"up_sample_bytes_{k}"
-        if bkey not in st.session_state:
-            st.session_state[bkey] = to_csv_bytes(sample_fn())
-        st.caption("Showing made-up sample data. Upload your own file above to replace it.")
-        return st.session_state[bkey], sample_name
     return None, None
 
 
@@ -1279,12 +1267,12 @@ def _player_tab(st, h):
         data, fname = _get_input(st, "pl_zones", "Upload zone totals (CSV or Excel)", sample_zone_summary, "sample_zones.csv", "zones_template.csv",
                                  TEMPLATES["player_zones"], "One row per zone: how many shots you took there and how many you made.")
     if data is None:
-        st.caption("Upload a file, or try the sample data, to see your shot chart, heat map, zone breakdown and a plain-English read of your tendencies.")
+        st.caption("No shot data saved yet - add it in My Team > Upload Data or with the Shot Tracker.")
         return
     df = _read(st, data, fname)
     if df is None:
         return
-    with st.expander("Preview your file"):
+    with st.expander("Preview the data"):
         st.dataframe(df.head(15))
 
     subject = "Uploaded player"
@@ -1407,12 +1395,12 @@ def _team_tab(st, h):
     data, fname = _get_input(st, "tm_box", "Upload box scores (CSV or Excel)", sample_box_scores, "sample_box_scores.csv", "box_scores_template.csv",
                              TEMPLATES["team_box"], "One row per player per game. Add a quarter column to unlock the Clutch Impact Clock.")
     if data is None:
-        st.caption("Upload a season of box scores, or try the sample data, for a roster table, season trends, archetype radars and more.")
+        st.caption("No box scores saved yet - add them in My Team > Upload Data.")
         return
     df = _read(st, data, fname)
     if df is None:
         return
-    with st.expander("Preview your file"):
+    with st.expander("Preview the data"):
         st.dataframe(df.head(15))
     mapping = _mapping_ui(st, df, BOX_ALIASES, BOX_LABELS, ("player", "pts"), "up_tm")
     try:
@@ -1568,7 +1556,7 @@ def _league_tab(st, h):
     data, fname = _get_input(st, "lg", "Upload team stats (CSV or Excel)", sample_league, "sample_league.csv", "league_template.csv", TEMPLATES["league"],
                              "One row per team (season totals or averages) or one row per game - games are averaged per team.")
     if data is None:
-        st.caption("Upload every team's stats, or try the sample data, for rankings, a scatter plot and a head-to-head matchup read.")
+        st.caption("No league stats saved yet - add every team's stats in My Team > Upload Data.")
         return
     df = _read(st, data, fname)
     if df is None:
@@ -1645,21 +1633,6 @@ def render_upload_stats_page(h):
     h.color_picker(key), h.resolve_color(text), h.league_shots(season), h.seasons.
     """
     import streamlit as st
-    st.title("Your Team")
-    st.caption("Bring your own numbers - a player's shots, a team's box scores, or a whole league - and get the same analysis this dashboard runs on NBA data. "
-               "Any file: Excel, CSV, exports from scorekeeping apps, PDFs, or photos of paper scoresheets.")
-    h.info_card("Your data stays private",
-                "A team's uploads are saved to the team, and only its members see them (parents see their own child's stats and the team's). "
-                "Files for The Player or The League are read for this session only and disappear when you close the tab. Nothing is ever added to Community Uploads.")
-    st.session_state.pop("_up_preset", None)         # (a team's saved data only stands in for files inside its own pages)
-    who = st.radio("This data is for:", _AUDIENCES, horizontal=True, key="up_audience")
-    # first whose data it is: a team (or a player's profile, or a league) you created or joined; then the tools
+    st.session_state.pop("_up_preset", None)         # (a profile's saved data only stands in for files inside its own pages)
     import your_team
-    profile = your_team.gate(st, h, {"The Player": "player", "The Team": "team", "The League": "league"}[who])
-    if profile is None:
-        return
-    if who == "The Team":
-        import team_portal
-        team_portal.render(st, h, profile)       # the team's own space: coach / player / parent views
-        return
-    {"The Player": _player_tab, "The League": _league_tab}[who](st, h)
+    your_team.page(st, h)

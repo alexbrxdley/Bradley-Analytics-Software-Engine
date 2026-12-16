@@ -127,12 +127,14 @@ jobs:
           NBA_PROXY_URL: ${{ secrets.NBA_PROXY_URL }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           COMMUNITY_TOKEN: ${{ secrets.COMMUNITY_TOKEN }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           put() { if [ -n "$2" ]; then printf '%s' "$2" | npx --yes wrangler@4 secret put "$1" > /dev/null && echo "$1: set"; else echo "$1: not set (add the repository secret to switch it on)"; fi; }
           put NBA_PROXY_URL "$NBA_PROXY_URL"
           put GROQ_API_KEY "$GROQ_API_KEY"
           put GITHUB_TOKEN "$COMMUNITY_TOKEN"
+          put IG_TOKEN "$IG_TOKEN"
           if [ -n "$COMMUNITY_TOKEN" ]; then put GITHUB_REPO "$REPO"; put GITHUB_BRANCH "community-data"; fi
       - name: Push key (optional)
         if: ${{ env.HAS_VAPID == 'true' }}

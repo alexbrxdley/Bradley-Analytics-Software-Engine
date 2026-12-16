@@ -338,7 +338,7 @@
     if (L < r + 2) return pts;
     var u = unit(a, b); return pts.slice(0, -1).concat([[b[0] - u[0] * r, b[1] - u[1] * r]]);
   }
-  function badge(g, at, n) { var c = el("g", { transform: "translate(" + at[0].toFixed(1) + "," + at[1].toFixed(1) + ")" }, g); el("circle", { r: 8, fill: "#0e0d0b", stroke: "#F5D370", "stroke-width": 1.5 }, c); var t = el("text", { y: 3.6, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#F5D370", "font-family": "Arial, sans-serif" }, c); t.textContent = n; }
+  function badge(g, at, n) { var c = el("g", { transform: "translate(" + at[0].toFixed(1) + "," + at[1].toFixed(1) + ")" }, g); el("circle", { r: 8, fill: "#0e0d0b", stroke: "#F5D370", "stroke-width": 1.5 }, c); var t = el("text", { y: 3.6, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#F5D370", "font-family": "Helvetica Neue, Helvetica, Arial, sans-serif" }, c); t.textContent = n; }
   function mid(pts) { var L = 0, s = []; for (var i = 1; i < pts.length; i++) { var d = dist(pts[i - 1], pts[i]); s.push(d); L += d; } var want = L / 2; for (var j = 0; j < s.length; j++) { if (want <= s[j]) return lerp(pts[j], pts[j + 1], s[j] ? want / s[j] : 0); want -= s[j]; } return pts[pts.length - 1]; }
   // draws the steps (with where everyone is before each step) in playbook notation
   function drawSteps(g, steps, startPos, color) {
@@ -361,7 +361,7 @@
         if (a.after) {
           var ae = a.afterEnd || (a.after === "roll" ? [HOOP[0] + (sp[0] - HOOP[0]) * 0.18, HOOP[1] + 28] : threeSpot(sp));
           el("path", { d: pd(trim([sp, ae], 6)), stroke: white, "stroke-width": 2.2, fill: "none", "marker-end": mk, "stroke-dasharray": a.after === "pop" ? "1 0" : "1 0" }, g);
-          var lab = el("text", { x: ae[0], y: ae[1] - 10, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: white, "font-family": "Arial, sans-serif", opacity: 0.75 }, g); lab.textContent = a.after === "roll" ? "ROLL" : "POP";
+          var lab = el("text", { x: ae[0], y: ae[1] - 10, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: white, "font-family": "Helvetica Neue, Helvetica, Arial, sans-serif", opacity: 0.75 }, g); lab.textContent = a.after === "roll" ? "ROLL" : "POP";
           pos[a.who] = ae;
         } else pos[a.who] = sp;
         badge(g, a.path.length > 1 && dist(a.path[0], sp) > 30 ? mid(a.path) : [sp[0] + u[0] * -16, sp[1] + u[1] * -16], n + 1);
@@ -376,7 +376,7 @@
       } else if (a.t === "shoot") {
         var sp2 = pos[a.who], c = el("g", { transform: "translate(" + sp2[0] + "," + sp2[1] + ")" }, g);
         el("circle", { r: 29, fill: "none", stroke: "#F5D370", "stroke-width": 2, "stroke-dasharray": "4 3" }, c);
-        var tx = el("text", { y: -33, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#F5D370", "font-family": "Arial, sans-serif" }, c); tx.textContent = "SHOT · " + (n + 1);
+        var tx = el("text", { y: -33, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#F5D370", "font-family": "Helvetica Neue, Helvetica, Arial, sans-serif" }, c); tx.textContent = "SHOT · " + (n + 1);
       }
     });
     return { pos: pos, ball: ball };
@@ -390,9 +390,9 @@
     var im = el("image", { href: p.img, x: -24, y: -19, width: 48, height: 35, "clip-path": "url(#" + id + ")", preserveAspectRatio: "xMidYMin slice" }, s);
     im.setAttributeNS("http://www.w3.org/1999/xlink", "href", p.img);
     el("circle", { r: 20, fill: "none", stroke: color, "stroke-width": 3.4, class: "tp-ring" + (opts.mine ? " tp-glow" : ""), style: "color:" + color }, s);
-    var nm = el("text", { y: opts.def ? -21 : 32, "text-anchor": "middle", "font-size": opts.def ? 9 : 10.5, "font-weight": 700, fill: opts.def ? "#d9d3c6" : "#F4F1EA", "font-family": "Arial, sans-serif", "paint-order": "stroke", stroke: "#0b0b0b", "stroke-width": 3 }, t);
+    var nm = el("text", { y: opts.def ? -21 : 32, "text-anchor": "middle", "font-size": opts.def ? 9 : 10.5, "font-weight": 700, fill: opts.def ? "#d9d3c6" : "#F4F1EA", "font-family": "Helvetica Neue, Helvetica, Arial, sans-serif", "paint-order": "stroke", stroke: "#0b0b0b", "stroke-width": 3 }, t);
     nm.textContent = p.last.length > 12 ? p.last.slice(0, 11) + "." : p.last;
-    if (opts.role) { var rl = el("text", { y: 27, "text-anchor": "middle", "font-size": 8.5, "font-weight": 700, fill: "#F5D370", "font-family": "Arial, sans-serif", "letter-spacing": ".06em", "paint-order": "stroke", stroke: "#0b0b0b", "stroke-width": 3 }, t); rl.textContent = opts.role; }
+    if (opts.role) { var rl = el("text", { y: 27, "text-anchor": "middle", "font-size": 8.5, "font-weight": 700, fill: "#F5D370", "font-family": "Helvetica Neue, Helvetica, Arial, sans-serif", "letter-spacing": ".06em", "paint-order": "stroke", stroke: "#0b0b0b", "stroke-width": 3 }, t); rl.textContent = opts.role; }
     return t;
   }
   function ballAt(g) { var b = el("g", { class: "tp-ball" }, g); el("circle", { r: 7, fill: "#e07a2a", stroke: "#2a1608", "stroke-width": 1.2 }, b); el("path", { d: "M-7 0H7M0-7V7", stroke: "#2a1608", "stroke-width": 1 }, b); return b; }
@@ -773,8 +773,8 @@
       court(svg);
       var g = el("g", {}, svg), fin = drawSteps(g, pl.steps || [], START, pl.mode === "def" ? "#9fd3ff" : null);
       var oc = B.colors[pl.off] || "#D4AF37", dc = B.colors[pl.def] || "#cfc8ba";
-      (pl.defAt || []).forEach(function (p, k) { el("circle", { cx: p[0], cy: p[1], r: 13, fill: "none", stroke: dc, "stroke-width": 3, "stroke-dasharray": "4 3" }, svg); if (pl.roles) { var t = el("text", { x: p[0], y: p[1] + 26, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#F5D370", "font-family": "Arial, sans-serif" }, svg); t.textContent = ROLE_SHORT[pl.roles[k]] || ""; } });
-      (pl.mode === "off" ? fin.pos : START).forEach(function (p, k) { el("circle", { cx: p[0], cy: p[1], r: 13, fill: "none", stroke: oc, "stroke-width": 3 }, svg); var t = el("text", { x: p[0], y: p[1] + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#F4F1EA", "font-family": "Arial, sans-serif" }, svg); t.textContent = k + 1; });
+      (pl.defAt || []).forEach(function (p, k) { el("circle", { cx: p[0], cy: p[1], r: 13, fill: "none", stroke: dc, "stroke-width": 3, "stroke-dasharray": "4 3" }, svg); if (pl.roles) { var t = el("text", { x: p[0], y: p[1] + 26, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#F5D370", "font-family": "Helvetica Neue, Helvetica, Arial, sans-serif" }, svg); t.textContent = ROLE_SHORT[pl.roles[k]] || ""; } });
+      (pl.mode === "off" ? fin.pos : START).forEach(function (p, k) { el("circle", { cx: p[0], cy: p[1], r: 13, fill: "none", stroke: oc, "stroke-width": 3 }, svg); var t = el("text", { x: p[0], y: p[1] + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#F4F1EA", "font-family": "Helvetica Neue, Helvetica, Arial, sans-serif" }, svg); t.textContent = k + 1; });
     });
   }
 

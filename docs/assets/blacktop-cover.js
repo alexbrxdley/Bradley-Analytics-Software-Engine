@@ -376,7 +376,7 @@
     var jg = x.createLinearGradient(-0.7, 0, 0.7, 0); jg.addColorStop(0, p.jersey); jg.addColorStop(1, p.dark);
     x.fillStyle = jg; x.beginPath(); x.moveTo(-0.58, sh + bob); x.lineTo(0.58, sh + bob); x.lineTo(0.66, hip); x.lineTo(-0.66, hip); x.closePath(); x.fill();
     x.strokeStyle = p.trim; x.lineWidth = 0.08; x.stroke();
-    x.fillStyle = "#fff"; x.font = "700 0.85px Arial, sans-serif"; x.textAlign = "center"; x.fillText(p.num, 0.02, sh + 1.2 + bob);
+    x.fillStyle = "#fff"; x.font = "700 0.85px Helvetica Neue, Helvetica, Arial, sans-serif"; x.textAlign = "center"; x.fillText(p.num, 0.02, sh + 1.2 + bob);
     x.strokeStyle = "rgba(255,170,100,.55)"; x.lineWidth = 0.06; x.beginPath(); x.moveTo(-0.58, sh + bob); x.lineTo(-0.66, hip); x.stroke();
     // arms
     var hand = o.hand || [0.9, hip + 0.1], off = o.off || [-0.9, hip + 0.2];
@@ -394,7 +394,7 @@
     x.save(); x.translate(tag[0], tag[1] + 3); x.scale(1, 0.42);
     x.strokeStyle = p.dark === "#07401f" ? "rgba(62,207,142,.8)" : "rgba(111,155,232,.8)"; x.lineWidth = 2.2;
     x.beginPath(); x.arc(0, 0, 1.25 * F / z, 0, 6.283); x.stroke(); x.restore();
-    x.font = "700 11px Arial, sans-serif"; x.textAlign = "center";
+    x.font = "700 11px Helvetica Neue, Helvetica, Arial, sans-serif"; x.textAlign = "center";
     x.fillStyle = "rgba(0,0,0,.6)"; x.fillRect(tag[0] - 27, tag[1] + 12, 54, 15);
     x.fillStyle = "#F5D370"; x.fillText(p.name, tag[0], tag[1] + 23.5);
   }
@@ -460,7 +460,7 @@
     // the score bug
     x.fillStyle = "rgba(0,0,0,.62)"; x.fillRect(W / 2 - 112, 14, 224, 30);
     x.strokeStyle = "rgba(212,175,55,.6)"; x.lineWidth = 1; x.strokeRect(W / 2 - 112, 14, 224, 30);
-    x.font = "700 15px Arial, sans-serif"; x.textAlign = "center";
+    x.font = "700 15px Helvetica Neue, Helvetica, Arial, sans-serif"; x.textAlign = "center";
     x.fillStyle = "#3ecf8e"; x.fillText("TATUM " + P[0].score, W / 2 - 52, 35);
     x.fillStyle = "#6f9be8"; x.fillText(P[1].score + " SGA", W / 2 + 52, 35);
     x.fillStyle = "#8d877d"; x.fillText("–", W / 2, 35);

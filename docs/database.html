@@ -28,7 +28,8 @@ base: /
     var shown = here();
     var page = new URLSearchParams(location.search).get('page');
     function load() {
-      f.src = '/dashboard/?embed=true&bg=none' + (shown ? '&db=' + encodeURIComponent(shown) : '&open=' + encodeURIComponent(page || 'Player Stats'))
+      // (Home: no section asked for, so the dashboard shows its ready-made Home at once while Python starts)
+      f.src = '/dashboard/?embed=true&bg=none' + (shown ? '&db=' + encodeURIComponent(shown) : (page && page !== 'Home' ? '&open=' + encodeURIComponent(page) : ''))
         + (/[?&]dev=1\b/.test(location.search) ? '&dev=1' : '') + '&v=' + Date.now().toString(36);
     }
     load();
@@ -50,7 +51,7 @@ base: /
       if (d.type === 'ba-db') {
         // what the dashboard shows now -> this page's address (a new entry in the history, so Back goes back to it)
         var db = String(d.db || ''), pg = String(d.page || '');
-        var url = db ? '/' + db : '/database' + (pg && pg !== 'Player Stats' ? '?page=' + encodeURIComponent(pg) : '');
+        var url = db ? '/' + db : '/database' + (pg && pg !== 'Home' ? '?page=' + encodeURIComponent(pg) : '');
         if (url !== location.pathname + location.search) {
           if (shown === db && !db) history.replaceState({ db: db, page: pg }, '', url);
           else history.pushState({ db: db, page: pg }, '', url);
@@ -64,7 +65,7 @@ base: /
     window.addEventListener('popstate', function (e) {
       var st = e.state || {}, db = st.db !== undefined ? st.db : here();
       shown = db;
-      try { f.contentWindow.postMessage({ type: 'ba-nav', db: db, page: st.page || new URLSearchParams(location.search).get('page') || 'Player Stats' }, location.origin); } catch (err) {}
+      try { f.contentWindow.postMessage({ type: 'ba-nav', db: db, page: st.page || new URLSearchParams(location.search).get('page') || 'Home' }, location.origin); } catch (err) {}
     });
   })();
 </script>

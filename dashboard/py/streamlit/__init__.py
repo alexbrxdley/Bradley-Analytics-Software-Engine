@@ -1111,6 +1111,24 @@ class DeltaGenerator:
         self._el("text_input", wid=wid, key=None if key is None else str(key), label=_label_str(label), value=val, opts=opts)
         return val
 
+    def date_input(self, label, value="today", min_value=None, max_value=None, key=None, help=None, on_change=None, args=None,
+                   kwargs=None, *, format="YYYY/MM/DD", disabled=False, label_visibility="visible", width="stretch"):
+        """A date picker (the browser's own): returns a datetime.date, or None when it's empty."""
+        import datetime as _d
+        if isinstance(value, str) and value == "today":
+            v = _d.date.today().isoformat()
+        elif value is None:
+            v = ""
+        else:
+            v = (value.date() if isinstance(value, _d.datetime) else value).isoformat()
+        wid, val = _widget("text_input", label, key, ("date",), v, lambda x: "" if x is None else str(x), on_change, args, kwargs)
+        opts = {**_common(label_visibility, help, disabled), "type": "date"}
+        self._el("text_input", wid=wid, key=None if key is None else str(key), label=_label_str(label), value=val, opts=opts)
+        try:
+            return _d.date.fromisoformat(str(val)[:10]) if val else None
+        except ValueError:
+            return None
+
     def text_area(self, label, value="", height=None, max_chars=None, key=None, help=None, on_change=None, args=None,
                   kwargs=None, *, placeholder=None, disabled=False, label_visibility="visible", width="stretch"):
         wid, val = _widget("text_area", label, key, (max_chars,), "" if value is None else str(value),
@@ -1201,7 +1219,7 @@ for _name in ("markdown", "caption", "text", "title", "header", "subheader", "di
               "info", "warning", "error", "success", "exception", "metric", "write", "json", "image", "pyplot",
               "audio", "video", "dataframe", "table", "data_editor", "iframe", "container", "empty", "columns", "tabs",
               "expander", "popover", "chat_message", "button", "download_button", "link_button", "selectbox", "radio",
-              "multiselect", "pills", "segmented_control", "select_slider", "slider", "number_input", "text_input",
+              "multiselect", "pills", "segmented_control", "select_slider", "slider", "number_input", "text_input", "date_input",
               "text_area", "checkbox", "toggle", "color_picker", "file_uploader", "chat_input"):
     globals()[_name] = _bind(_name)
 

@@ -37,8 +37,11 @@ ba_session = ba_runtime.Session("/app", BA_ORIGIN)
   runJson = py.globals.get("ba_runtime").run_json;
   session = py.globals.get("ba_session");
   // draw Home once, unseen: every module gets imported now, while the person looks at the page, not on their first click
-  progress("warm");
-  try { py.runPython("ba_session.warm()"); } catch (e) { console.warn("warm-up:", e); }
+  // (not when the page opens straight on a Database page: its own first run does the importing)
+  if (!new URL(self.location.href).searchParams.get("nowarm")) {
+    progress("warm");
+    try { py.runPython("ba_session.warm()"); } catch (e) { console.warn("warm-up:", e); }
+  }
   // the less common packages load while the first page is on screen
   extras = py.loadPackage(["scipy"]).catch(() => {});
 }

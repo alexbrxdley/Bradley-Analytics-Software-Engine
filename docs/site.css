@@ -63,11 +63,14 @@ body {
   background-color: #0d0d0d;
   background-attachment: fixed;
   min-height: 100vh;
-  font-family: Arial, sans-serif;
-  color: #f0f0f0;
+  font-family: Helvetica Neue, Helvetica, Arial, sans-serif;
+  font-weight: 300;      /* Helvetica Neue Light (Arial, where Helvetica Neue isn't installed, has no light weight) */
+  color: #ECECEA;
   line-height: 1.6;
   position: relative;
 }
+
+b, strong { font-weight: 700; }
 
 body::before {
   content: "";
@@ -159,11 +162,11 @@ hr {
 }
 
 code {
-  color: #9a9a9a;
+  color: #8D877D;
   background: rgba(255, 255, 255, 0.06);
   padding: 2px 6px;
   border-radius: 3px;
-  font-family: "Courier New", monospace;
+  font-family: Helvetica Neue, Helvetica, Arial, sans-serif;
   font-size: 0.9em;
   font-weight: bold;
 }
@@ -198,7 +201,7 @@ pre {
 }
 
 pre code {
-  color: #9a9a9a;
+  color: #8D877D;
   background: none;
   padding: 0;
 }
@@ -289,7 +292,7 @@ body > #bq-backdrop {
   font-size: 25px;                                       /* the "Bradley Analytics" menu, top left */
   line-height: 1.2;
   text-align: left;
-  color: #f0f0f0;
+  color: #ECECEA;
   padding: 6px 14px;
   display: inline-flex;
   align-items: center;
@@ -333,7 +336,7 @@ body > #bq-backdrop {
   display: block;
   padding: 10px 14px;
   border-radius: 6px;
-  color: #e8e8e8;
+  color: #ECECEA;
   font-family: "Playfair Display", serif;
   font-weight: 500;
   font-size: 16px;
@@ -357,7 +360,7 @@ body > #bq-backdrop {
 
 .site-nav a {
   position: relative;
-  color: #c9c9c9;
+  color: #C9C3B8;
   font-size: 18px;
   padding: 6px 14px;
   border-radius: 4px;

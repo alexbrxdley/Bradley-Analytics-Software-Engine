@@ -15,6 +15,7 @@ import { sendPush } from "./webpush.js";
 import { handleGames } from "./games.js";
 import { handleNba, handleImg } from "./nba.js";
 import { handleAi, handleGh } from "./site_api.js";
+import { handleInstagram, refreshInstagram } from "./instagram.js";
 
 const SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=";
 const KINDS = KIND_LIST.map((k) => k[0]);
@@ -55,6 +56,7 @@ export default {
     if (url.pathname.startsWith("/nba/")) return handleNba(req, env, url, ctx, h);
     if (url.pathname === "/img") return handleImg(req, env, url, ctx);
     if (url.pathname === "/ai/chat") return handleAi(req, env);
+    if (url.pathname === "/ig/feed" && req.method === "GET") return handleInstagram(req, env, ctx, h);
     if (url.pathname.startsWith("/gh/")) return handleGh(req, env, url);
     if (url.pathname.startsWith("/games/")) {
       if (req.method === "POST" && !h["Access-Control-Allow-Origin"]) return json({ error: "origin not allowed" }, 403, h);
@@ -86,6 +88,7 @@ export default {
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil(run(env));
+    ctx.waitUntil(refreshInstagram(env).catch(() => {}));
   }
 };
 

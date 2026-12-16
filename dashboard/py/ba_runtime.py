@@ -74,6 +74,10 @@ class Session:
                 # navigation, applied before its sidebar is drawn
                 if rt.query._d.get("open"):
                     rt.state._d["pending_nav_target"] = str(rt.query._d.pop("open"))
+                # a Database address (the website's /players/jayson-tatum opens ?db=players/jayson-tatum): the warm-up
+                # run already started the session, so it goes the way the Database page's own links do
+                if rt.query._d.get("db"):
+                    rt.state._d["_db_nav"] = {"db": str(rt.query._d["db"])}
             self.first = False
         rt.context = request.get("context") or rt.context
         if isinstance(request.get("nav"), dict):

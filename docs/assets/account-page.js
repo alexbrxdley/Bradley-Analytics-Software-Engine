@@ -125,7 +125,7 @@
       '<div class="acct-card">' +
         '<div class="acct-head">' +
           '<button type="button" class="acct-av acct-avbtn" title="Change your picture">' + (pic ? '<img alt="" src="' + esc(pic) + '" referrerpolicy="no-referrer">' : esc((handle || "?").charAt(0).toUpperCase())) + '<i>Edit</i></button>' +
-          '<div><h2>@' + esc(first ? handle : p.username) + '</h2><p class="acct-sub">' + esc(p.display_name || meta.full_name || "") + (p.display_name || meta.full_name ? " · " : "") + esc(u.email || "") + '</p>' +
+          '<div><h2 data-ba-user="' + esc(first ? "" : p.username) + '">@' + esc(first ? handle : p.username) + '</h2><p class="acct-sub">' + esc(p.display_name || meta.full_name || "") + (p.display_name || meta.full_name ? " · " : "") + esc(u.email || "") + '</p>' +
             (first ? "" : '<a class="acct-mini" href="profile.html?u=' + encodeURIComponent(p.username) + '">View my profile &rarr;</a>') + '</div>' +
           (p.is_admin ? '<a class="acct-btn acct-admin" href="admin.html">Admin</a>' : "") +
         '</div>' +
@@ -138,8 +138,8 @@
         '<form class="acct-form acct-prof" novalidate>' +
           '<label>Username<span class="acct-at"><b>@</b><input name="username" maxlength="20" value="' + esc(handle) + '" autocomplete="username" spellcheck="false" autocapitalize="none"></span>' +
             '<small class="acct-hint">3–20 characters: lowercase letters, numbers, dots and underscores.</small></label>' +
-          '<label>Name <span class="acct-opt">(optional, shown on your profile)</span><input name="display_name" maxlength="40" value="' + esc(p.display_name || meta.full_name || "") + '" autocomplete="name"></label>' +
-          '<label>Bio <span class="acct-opt">(optional)</span><textarea name="bio" maxlength="160" rows="2" placeholder="A little about you">' + esc(p.bio || "") + '</textarea></label>' +
+          '<label><span>Name <span class="acct-opt">(optional, shown on your profile)</span></span><input name="display_name" maxlength="40" value="' + esc(p.display_name || meta.full_name || "") + '" autocomplete="name"></label>' +
+          '<label><span>Bio <span class="acct-opt">(optional)</span></span><textarea name="bio" maxlength="160" rows="2" placeholder="A little about you">' + esc(p.bio || "") + '</textarea></label>' +
           '<div class="acct-teamlbl">Favorite team <span class="acct-opt">' + (team ? esc(A.teams[team] || team) : "None") + '</span></div>' +
           '<div class="acct-teams" role="radiogroup" aria-label="Favorite team">' +
             Object.keys(A.teams).map(function (t) {
@@ -155,8 +155,15 @@
       '<div class="acct-grid">' +
         '<div class="acct-card"><h3>Live game alerts</h3><p class="acct-sub">' + esc(alertsText) + '. Saved to your account, so they follow you to every device you sign in on.</p>' +
           '<button type="button" class="acct-btn acct-ghost acct-alerts">Change alert settings</button></div>' +
-        '<div class="acct-card"><h3>Your teams</h3><div class="acct-myteams"><p class="acct-sub">Loading&hellip;</p></div></div>' +
+        '<div class="acct-card"><h3>My Team</h3><div class="acct-myteams"><p class="acct-sub">Loading&hellip;</p></div></div>' +
       '</div>' +
+      '<div class="acct-card acct-pts" id="settings"><h3>Points &amp; privacy</h3>' +
+        '<div class="acct-ptsrow"><span class="ba-pts">' + window.BACoin.html(40) + '<b class="acct-ptsn">&hellip;</b></span><p class="acct-sub">points. You earn 25 for every ' +
+          'daily game you play and 10 for every day you visit (plus 5 for each day of your streak, up to 35). Points will go toward discounts on ' +
+          "Bradley Analytics' paid services when they launch.</p></div>" +
+        '<label class="acct-sw"><input type="checkbox" class="acct-pub-scores"' + (p.scores_public === false ? "" : " checked") + '><i></i><span>Show my game scores on my profile</span></label>' +
+        '<label class="acct-sw"><input type="checkbox" class="acct-pub-points"' + (p.points_public === false ? "" : " checked") + '><i></i><span>Show my points on my profile</span></label>' +
+        '<p class="acct-msg acct-pubmsg" aria-live="polite"></p></div>' +
       '<div class="acct-card"><h3>Your game scores <a class="acct-mini" href="profile.html?u=' + encodeURIComponent(p.username) + '">All your stats &rarr;</a></h3><div class="acct-scores">Loading&hellip;</div></div>') +
       '<div class="acct-card acct-row"><button type="button" class="acct-btn acct-ghost acct-out">Sign out</button></div>';
 
@@ -234,14 +241,30 @@
     if (first) return;
     app.querySelector(".acct-alerts").addEventListener("click", function () { var b = document.querySelector(".ba-bell"); if (b && !b.hidden) b.click(); else location.href = "index.html"; });
 
+    // points, and what's public on your profile
+    A.points().then(function (pt) { var el = app.querySelector(".acct-ptsn"); if (el) el.textContent = pt ? Number(pt.total).toLocaleString() : "0"; });
+    [["acct-pub-scores", "scores_public"], ["acct-pub-points", "points_public"]].forEach(function (x) {
+      var box = app.querySelector("." + x[0]); if (!box) return;
+      box.addEventListener("change", function () {
+        var upd = {}; upd[x[1]] = box.checked;
+        var msg = app.querySelector(".acct-pubmsg");
+        A.client.from("profiles").update(upd).eq("id", u.id).then(function (r) {
+          msg.textContent = r.error ? "Couldn't save that - run supabase/schema-8.sql first." : "Saved.";
+          if (r.error) box.checked = !box.checked;
+          setTimeout(function () { msg.textContent = ""; }, 2000);
+        });
+      });
+    });
+    if (location.hash === "#settings") setTimeout(function () { var el = document.getElementById("settings"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 200);
+
     // your teams
     A.client.from("team_members").select("role, teams(id, name, logo_url, color_primary, level)").eq("user_id", u.id).then(function (r) {
       var box = app.querySelector(".acct-myteams"), rows = (r.data || []).filter(function (x) { return x.teams; });
       box.innerHTML = (rows.length ? rows.map(function (x) {
         var t = x.teams;
-        return '<a class="acct-tm" href="/?dash=Your+Team#dashboard" style="--tc:' + esc(t.color_primary) + '">' + (t.logo_url ? '<img alt="" src="' + esc(t.logo_url) + '">' : '<i>' + esc(t.name.charAt(0)) + "</i>") +
-          "<b>" + esc(t.name) + '</b><span>' + esc(x.role === "coach" ? "Coach" : "Player") + "</span></a>";
-      }).join("") : '<p class="acct-sub">You\'re not on a team yet.</p>') + '<a class="acct-btn acct-ghost acct-tmbtn" href="/?dash=Your+Team#dashboard">' + (rows.length ? "All teams" : "Create or join a team") + "</a>";
+        return '<a class="acct-tm" href="/?dash=My+Team#dashboard" style="--tc:' + esc(t.color_primary) + '">' + (t.logo_url ? '<img alt="" src="' + esc(t.logo_url) + '">' : '<i>' + esc(t.name.charAt(0)) + "</i>") +
+          "<b>" + esc(t.name) + '</b><span>' + esc(x.role === "coach" ? "Coach / Admin" : x.role === "parent" ? "Family & Friends" : "Player") + "</span></a>";
+      }).join("") : '<p class="acct-sub">You\'re not on a team yet.</p>') + '<a class="acct-btn acct-ghost acct-tmbtn" href="/?dash=My+Team#dashboard">' + (rows.length ? "All teams" : "Create or join a team") + "</a>";
     });
 
     // your recent game scores

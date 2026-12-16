@@ -11,7 +11,7 @@
   var ESPN_TEAM = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byteam?region=us&lang=en&contentorigin=espn&sort=team.offensive.avgPoints:desc";
   var SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?limit=200&dates=";
   var CELTICS = "https://www.2kratings.com/wp-content/uploads/Boston-Celtics-Current-Logo.svg";
-  var COLORS = { ATL: "#E03A3E", BOS: "#18A659", BKN: "#C9C9C9", CHA: "#00778B", CHI: "#E0314B", CLE: "#FDBB30", DAL: "#1E7FD6", DEN: "#FEC524",
+  var COLORS = { ATL: "#E03A3E", BOS: "#18A659", BKN: "#C9C3B8", CHA: "#00778B", CHI: "#E0314B", CLE: "#FDBB30", DAL: "#1E7FD6", DEN: "#FEC524",
     DET: "#E0314B", GS: "#FFC72C", HOU: "#E0314B", IND: "#FDBB30", LAC: "#3B82F6", LAL: "#FDB927", MEM: "#7D95C9", MIA: "#F25C54", MIL: "#EEE1C6",
     MIN: "#1F4399", NO: "#B6995A", NY: "#F58426", OKC: "#2E9BE6", ORL: "#2F8FE0", PHI: "#3B82F6", PHX: "#E56020", POR: "#E03A3E", SAC: "#A57FDB",
     SA: "#C4CED4", TOR: "#E0314B", UTAH: "#8D5BD6", WSH: "#E31837" };
@@ -216,18 +216,33 @@
     if (opts.dayOnly && !el._tabs) { el._tabs = true; el.innerHTML = '<div class="gm-board-in"></div>'; }
     if (!el._tabs) {                                    // the tabs: today, this week, this month, all time
       el._tabs = true;
-      el.innerHTML = '<div class="gm-tabs" role="tablist">' + PERIODS.map(function (p) { return '<button type="button" role="tab" data-p="' + p[0] + '"' + (p[0] === period ? ' class="on" aria-selected="true"' : ' aria-selected="false"') + ">" + p[1] + "</button>"; }).join("") + '</div><div class="gm-board-in"></div>';
-      el.querySelectorAll(".gm-tabs button").forEach(function (b) {
+      var signedIn = window.BAAccount && window.BAAccount.user && window.BAAccount.user();
+      el.innerHTML = '<div class="gm-tabs" role="tablist">' + PERIODS.map(function (p) { return '<button type="button" role="tab" data-p="' + p[0] + '"' + (p[0] === period ? ' class="on" aria-selected="true"' : ' aria-selected="false"') + ">" + p[1] + "</button>"; }).join("") +
+        (signedIn ? '<button type="button" class="gm-fr" aria-pressed="false" title="Only you and your friends (people you follow who follow you back)">Friends</button>' : "") + '</div><div class="gm-board-in"></div>';
+      var fr = el.querySelector(".gm-fr");
+      if (fr) fr.addEventListener("click", function () {
+        el._friends = !el._friends; fr.classList.toggle("on", el._friends); fr.setAttribute("aria-pressed", el._friends);
+        renderBoard(el, game, d, opts);
+      });
+      el.querySelectorAll(".gm-tabs button[data-p]").forEach(function (b) {
         b.addEventListener("click", function () {
           el._period = b.getAttribute("data-p");
-          el.querySelectorAll(".gm-tabs button").forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); });
+          el.querySelectorAll(".gm-tabs button[data-p]").forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); });
           renderBoard(el, game, d, opts);
         });
       });
     }
     var box = el.querySelector(".gm-board-in");
     box.innerHTML = '<p class="gm-empty">Loading the leaderboard…</p>';
-    return board(game, d, period).then(function (b) { drawBoard(box, game, d, b, opts); return b; });
+    return board(game, d, period).then(function (b) {
+      if (!el._friends || !window.BAAccount || !window.BAAccount.friends) { drawBoard(box, game, d, b, opts); return b; }
+      return window.BAAccount.friends().then(function (list) {   // friends only: you and the people you follow who follow you back
+        var me = (window.BAAccount.username && window.BAAccount.username() || "").toLowerCase(), ok = {};
+        list.concat([me]).forEach(function (x) { ok["@" + x] = 1; });
+        var fb = Object.assign({}, b, { board: b.board.filter(function (r) { return ok[String(r.name || "").toLowerCase()]; }), friends: true });
+        drawBoard(box, game, d, fb, opts); return b;
+      });
+    });
   }
   function drawBoard(el, game, d, b, opts) {
     var period = b.period || "day", long = period !== "day", sums = SUMS[game] && long;
@@ -242,7 +257,7 @@
           cols.map(function (c) { var v = (r.extra || {})[c[0]]; return "<td>" + esc(v == null ? "–" : (c[2] ? c[2](v) : v)) + "</td>"; }).join("") +
           '<td class="s">' + esc(fmt(+r.score)) + "</td>" + (opts.onView ? '<td>' + (!long || r.bd || r.detail ? '<button type="button" class="gm-view" data-id="' + esc(r.id) + '">' + esc(opts.viewLabel || "View") + "</button>" : "") + "</td>" : "") + "</tr>";
       }).join("") + "</tbody></table>" : '<p class="gm-empty">No results ' + (period === "day" ? "yet today" : when.toLowerCase().replace("all time", "yet").replace("past 30 days", "in the past 30 days")) + ". Be the first.</p>") +
-      '<p class="gm-board-note">' + (b.shared ? when + (period === "day" ? ", " + esc(niceDay(d)) : "") + (sums ? ": every day's best score added up." : period === "all" || long ? ": each player's best." : ".")
+      '<p class="gm-board-note">' + (b.friends ? "Friends only (you and the people you follow who follow you back). " : "") + (b.shared ? when + (period === "day" ? ", " + esc(niceDay(d)) : "") + (sums ? ": every day's best score added up." : period === "all" || long ? ": each player's best." : ".")
         : "Saved on this device. The shared leaderboard turns on once the site's server is connected.") + "</p>";
     // a week's, month's or all time's row opens that player's best day (the team he drafted, the plays he drew...)
     if (opts.onView) el.querySelectorAll(".gm-view").forEach(function (btn) {

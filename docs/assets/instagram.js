@@ -1,10 +1,12 @@
 /* The @bradleyanalytics Instagram profile and latest posts, in the site's own dark style.
 
-   The posts come from Behold (behold.so), which keeps a public JSON copy of the profile's latest posts up to date:
-   connect the Instagram account there once, create a JSON feed, and put its feed ID in docs/_config.yml as
-   behold_feed_id. Until then (or if Behold can't be reached) a link card to the profile is shown instead.
+   The posts come live from Instagram itself, through the site's server (/ig/feed, worker/src/instagram.js): exactly
+   the newest posts on the profile, 9 (or the last 6 if there aren't 9), reels as small videos that play by themselves
+   while they're on screen (muted; the mouse over one, or a tap on a phone, shows its sound and open buttons).
+   If the site's server can't be reached, Behold's copy (behold_feed_id in _config.yml, the latest 6) is used; if that
+   fails too, a link card to the profile.
 
-   Markup: <div class="ba-insta" data-feed="FEED_ID" data-count="12"></div> */
+   Markup: <div class="ba-insta" data-feed="BEHOLD_FEED_ID" data-count="9"></div> */
 (function () {
   "use strict";
   var PROFILE = "https://www.instagram.com/bradleyanalytics/";
@@ -14,46 +16,100 @@
   function k(n) { n = +n || 0; return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : String(n); }
   var IG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="1.8"/>' +
     '<circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.8"/><circle cx="17.4" cy="6.6" r="1.2" fill="currentColor"/></svg>';
+  var MUTED = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l4 6M21 9l-4 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var SOUND = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  (function () {
+    var st = document.createElement("style");
+    st.textContent = ".ig-post{position:relative}.ig-post video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#0b0b0b}" +
+      ".ig-ctl{position:absolute;left:8px;right:8px;bottom:8px;display:flex;justify-content:space-between;gap:6px;opacity:0;transition:opacity .18s;pointer-events:none}" +
+      ".ig-post:hover .ig-ctl,.ig-post.show .ig-ctl{opacity:1;pointer-events:auto}" +
+      ".ig-ctl button,.ig-ctl span{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border:0;border-radius:999px;background:rgba(0,0,0,.66);color:#fff;" +
+      "font:700 11px/1 Helvetica Neue,Helvetica,Arial,sans-serif;cursor:pointer}";
+    (document.head || document.documentElement).appendChild(st);
+  })();
   function fallback(box) {
     box.innerHTML = '<a class="ig-card ig-fallback" href="' + PROFILE + '" target="_blank" rel="noopener">' +
       '<span class="ig-avatar"><img src="assets/footer-icon.png?v=2" alt=""></span>' +
       '<span class="ig-who"><b>@bradleyanalytics</b><span>Bradley Analytics on Instagram</span></span>' +
       '<span class="ig-follow">' + IG + "Follow</span></a>";
   }
-  function render(box, d, count) {
-    var posts = (Array.isArray(d) ? d : d.posts || []).slice(0, count);
-    var user = (!Array.isArray(d) && d.username) || "bradleyanalytics";
+  // Instagram's own feed (via /ig/feed) and Behold's, in one shape
+  function fromServer(d) {
+    return { username: d.username, followers: d.followers, follows: d.follows, count: d.posts_count, picture: d.picture,
+      posts: (d.posts || []).map(function (p) { return { id: p.id, video: p.type === "VIDEO", many: p.type === "CAROUSEL_ALBUM", src: p.url, img: p.thumb || p.url, link: p.permalink, caption: p.caption }; }) };
+  }
+  function fromBehold(d) {
+    return { username: d.username, followers: d.followersCount, follows: d.followsCount, count: d.postsCount, picture: d.profilePictureUrl,
+      posts: (d.posts || []).map(function (p) {
+        var sz = p.sizes || {};
+        return { id: p.id, video: p.mediaType === "VIDEO" || p.isReel, many: p.mediaType === "CAROUSEL_ALBUM", src: p.mediaUrl,
+          img: (sz.medium && sz.medium.mediaUrl) || p.thumbnailUrl || p.mediaUrl, link: p.permalink, caption: p.prunedCaption || p.caption };
+      }) };
+  }
+  function render(box, d, want) {
+    var posts = d.posts.slice(0, d.posts.length >= want ? want : Math.min(6, d.posts.length));
     var head = '<a class="ig-card" href="' + PROFILE + '" target="_blank" rel="noopener">' +
-      '<span class="ig-avatar"><img src="' + esc(d.profilePictureUrl || "assets/footer-icon.png?v=2") + '" alt=""></span>' +
-      '<span class="ig-who"><b>@' + esc(user) + "</b><span>" +
-      (d.followersCount != null ? (d.postsCount != null ? "<i>" + k(d.postsCount) + "</i> posts &nbsp; " : "") + "<i>" + k(d.followersCount) + "</i> followers &nbsp; <i>" + k(d.followsCount) + "</i> following"
+      '<span class="ig-avatar"><img src="' + esc(d.picture || "assets/footer-icon.png?v=2") + '" alt=""></span>' +
+      '<span class="ig-who"><b>@' + esc(d.username || "bradleyanalytics") + "</b><span>" +
+      (d.followers != null ? (d.count != null ? "<i>" + k(d.count) + "</i> posts &nbsp; " : "") + "<i>" + k(d.followers) + "</i> followers &nbsp; <i>" + k(d.follows) + "</i> following"
         : "Bradley Analytics on Instagram") + "</span></span>" +
       '<span class="ig-follow">' + IG + "Follow</span></a>";
     var grid = posts.map(function (p) {
-      var sz = p.sizes || {}, src = (sz.medium && sz.medium.mediaUrl) || p.img || p.thumbnailUrl || p.mediaUrl || "";
-      var video = p.mediaType === "VIDEO" || p.isReel, many = p.mediaType === "CAROUSEL_ALBUM";
-      return '<a class="ig-post" href="' + esc(p.permalink || PROFILE) + '" target="_blank" rel="noopener" title="' + esc((p.prunedCaption || p.caption || "").slice(0, 140)) + '">' +
-        '<img loading="lazy" src="' + esc(src) + '" alt="' + esc((p.prunedCaption || p.caption || "Instagram post").slice(0, 100)) + '">' +
-        (video ? '<span class="ig-kind" aria-label="Video">&#9654;</span>' : many ? '<span class="ig-kind" aria-label="Several photos">&#10697;</span>' : "") + "</a>";
+      var cap = esc((p.caption || "Instagram post").slice(0, 140));
+      if (p.video && p.src) {
+        return '<div class="ig-post ig-reel" title="' + cap + '"><img loading="lazy" src="' + esc(p.img || "") + '" alt="' + cap + '">' +
+          '<video muted playsinline loop preload="none" data-src="' + esc(p.src) + '"' + (p.img ? ' poster="' + esc(p.img) + '"' : "") + "></video>" +
+          '<div class="ig-ctl"><button type="button" class="ig-snd" aria-label="Sound">' + MUTED + "</button>" +
+          '<a class="ig-open" href="' + esc(p.link || PROFILE) + '" target="_blank" rel="noopener"><span>' + IG + "Open</span></a></div></div>";
+      }
+      return '<a class="ig-post" href="' + esc(p.link || PROFILE) + '" target="_blank" rel="noopener" title="' + cap + '">' +
+        '<img loading="lazy" src="' + esc(p.img || "") + '" alt="' + cap + '">' +
+        (p.video ? '<span class="ig-kind" aria-label="Video">&#9654;</span>' : p.many ? '<span class="ig-kind" aria-label="Several photos">&#10697;</span>' : "") + "</a>";
     }).join("");
     box.innerHTML = head + (grid ? '<div class="ig-grid">' + grid + "</div>" : "") +
       '<a class="ig-more" href="' + PROFILE + '" target="_blank" rel="noopener">@bradleyanalytics Instagram</a>';
+    reels(box);
+  }
+  // reels: play (muted) while on screen, pause off screen; sound and open buttons on hover / tap
+  function reels(box) {
+    var vids = box.querySelectorAll(".ig-reel video");
+    if (!vids.length) return;
+    var io = "IntersectionObserver" in window ? new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        var v = e.target;
+        if (e.isIntersecting && e.intersectionRatio > 0.5) { if (!v.src) v.src = v.getAttribute("data-src"); var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+        else if (!v.paused) v.pause();
+      });
+    }, { threshold: [0, 0.5, 1] }) : null;
+    vids.forEach(function (v) {
+      var post = v.parentNode, snd = post.querySelector(".ig-snd");
+      if (io) io.observe(v); else { v.src = v.getAttribute("data-src"); v.play().catch(function () {}); }
+      v.addEventListener("playing", function () { post.classList.add("playing"); });
+      snd.addEventListener("click", function (e) {
+        e.stopPropagation();
+        v.muted = !v.muted; snd.innerHTML = v.muted ? MUTED : SOUND;
+        if (!v.muted) box.querySelectorAll(".ig-reel video").forEach(function (o) { if (o !== v && !o.muted) { o.muted = true; o.parentNode.querySelector(".ig-snd").innerHTML = MUTED; } });
+        v.play().catch(function () {});
+      });
+      post.addEventListener("click", function (e) {                    // a phone: a tap shows the buttons for a moment
+        if (e.target.closest(".ig-ctl")) return;
+        post.classList.add("show"); clearTimeout(post._t); post._t = setTimeout(function () { post.classList.remove("show"); }, 2600);
+      });
+    });
   }
   function mount(box) {
     var feed = (box.getAttribute("data-feed") || "").trim(), count = parseInt(box.getAttribute("data-count"), 10) || 9;
-    if (!feed) { fallback(box); return; }
-    // the live feed (the latest 6 on Behold's free plan), topped up from the site's own archive of older posts
-    var live = fetch("https://feeds.behold.so/" + encodeURIComponent(feed)).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
-    var archive = fetch("data/instagram.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : { posts: [] }; }).catch(function () { return { posts: [] }; });
-    Promise.all([live.catch(function () { return null; }), archive]).then(function (r) {
-      var d = r[0], old = (r[1] && r[1].posts) || [];
-      if (!d && !old.length) { fallback(box); return; }
-      d = d || { posts: [] };
-      var seen = {}, posts = (d.posts || []).concat(old).filter(function (p) { if (seen[p.id]) return false; seen[p.id] = 1; return true; });
-      posts.sort(function (a, b) { return String(b.timestamp || "").localeCompare(String(a.timestamp || "")); });
-      d.posts = posts;
+    var behold = function () {
+      if (!feed) throw new Error("no feed");
+      return fetch("https://feeds.behold.so/" + encodeURIComponent(feed)).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(fromBehold);
+    };
+    fetch("/ig/feed").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (d) {
+      if (!d.posts || !d.posts.length) throw new Error("empty");
+      return fromServer(d);
+    }).catch(behold).then(function (d) {
+      if (!d || !d.posts.length) { fallback(box); return; }
       render(box, d, count);
-    });
+    }).catch(function () { fallback(box); });
   }
   function go() { Array.prototype.forEach.call(document.querySelectorAll(".ba-insta"), mount); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();

@@ -25,14 +25,14 @@
   var CELTICS = "https://www.2kratings.com/wp-content/uploads/Boston-Celtics-Current-Logo.svg";   // (the Celtics' logo rule)
   var PLAYER_STATS = [["pointsPerGame", "Points"], ["reboundsPerGame", "Rebounds"], ["assistsPerGame", "Assists"], ["stealsPerGame", "Steals"],
     ["blocksPerGame", "Blocks"], ["3PointsMadePerGame", "3-Pointers"], ["fieldGoalPercentage", "FG%"], ["3PointPct", "3P%"],
-    ["FreeThrowPct", "FT%"], ["PER", "PER"], ["doubleDouble", "Double-doubles"], ["minutesPerGame", "Minutes"]];
+    ["FreeThrowPct", "FT%"], ["PER", "PER"], ["doubleDouble", "Double-doubles"], ["tripleDouble", "Triple-doubles"], ["minutesPerGame", "Minutes"]];
   // team leaderboards: [key, label, decimals, lowest first]
   var TEAM_STATS = [["pts", "Points", 1], ["opp", "Opp. points", 1, true], ["diff", "Point diff.", 1], ["reb", "Rebounds", 1], ["ast", "Assists", 1],
-    ["stl", "Steals", 1], ["blk", "Blocks", 1], ["tpm", "3-Pointers", 1], ["fgp", "FG%", 1], ["tpp", "3P%", 1], ["ftp", "FT%", 1], ["to", "Turnovers", 1, true]];
+    ["stl", "Steals", 1], ["blk", "Blocks", 1], ["tpm", "3-Pointers", 1], ["fgp", "FG%", 1], ["tpp", "3P%", 1], ["ftp", "FT%", 1], ["b3", "Bradley 3PT Rating", 1], ["to", "Turnovers", 1, true]];
   var P_COLS = [["gp", "GP", 0], ["min", "MIN", 1], ["pts", "PTS", 1], ["reb", "REB", 1], ["ast", "AST", 1], ["stl", "STL", 1], ["blk", "BLK", 1], ["to", "TO", 1],
     ["fgp", "FG%", 1], ["tpm", "3PM", 1], ["tpp", "3P%", 1], ["ftp", "FT%", 1], ["b3", "B3PT", 1]];
   var T_COLS = [["gp", "GP", 0], ["pts", "PTS", 1], ["opp", "OPP", 1], ["diff", "DIFF", 1], ["reb", "REB", 1], ["ast", "AST", 1], ["stl", "STL", 1], ["blk", "BLK", 1],
-    ["to", "TO", 1], ["fgp", "FG%", 1], ["tpm", "3PM", 1], ["tpp", "3P%", 1], ["ftp", "FT%", 1]];
+    ["to", "TO", 1], ["fgp", "FG%", 1], ["tpm", "3PM", 1], ["tpp", "3P%", 1], ["ftp", "FT%", 1], ["b3", "B3PT", 1]];
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
@@ -43,6 +43,15 @@
     return href || (tri ? "https://a.espncdn.com/i/teamlogos/nba/500/" + String(tri).toLowerCase() + ".png" : "");
   }
   function fmt(v, d) { return v == null || isNaN(v) ? "–" : (+v).toFixed(d); }
+  var PCT = { fgp: 1, tpp: 1, ftp: 1, fieldGoalPercentage: 1, "3PointPct": 1, FreeThrowPct: 1 };
+  function cell(k, v, d) { var t = fmt(v, d); return PCT[k] && t !== "–" ? t + "%" : t; }
+  // a leader's number: percentages as 45.6%, counts (double-doubles, triple-doubles) as whole numbers
+  function leaderVal(cat, l) {
+    var v = parseFloat(l.value);
+    if (PCT[cat] && !isNaN(v)) return (v <= 1 ? v * 100 : v).toFixed(1) + "%";
+    if ((cat === "doubleDouble" || cat === "tripleDouble") && !isNaN(v)) return String(Math.round(v));
+    return l.displayValue;
+  }
 
   // ------------------------------------------------------------ the data (each read at most once per refresh)
   var data = {}, fetchedAt = {};
@@ -121,8 +130,20 @@
           gp: stat("general", "gamesPlayed"), pts: pts, opp: opp, diff: pts != null && opp != null ? pts - opp : null,
           reb: stat("general", "avgRebounds"), ast: stat("offensive", "avgAssists"), stl: stat("defensive", "avgSteals"), blk: stat("defensive", "avgBlocks"),
           to: stat("offensive", "avgTurnovers"), fgp: stat("offensive", "fieldGoalPct"), tpm: stat("offensive", "avgThreePointFieldGoalsMade"),
-          tpp: stat("offensive", "threePointFieldGoalPct"), ftp: stat("offensive", "freeThrowPct") };
+          tpp: stat("offensive", "threePointFieldGoalPct"), ftp: stat("offensive", "freeThrowPct"),
+          m3: stat("offensive", "threePointFieldGoalsMade") || 0, x3: stat("offensive", "threePointFieldGoalsAttempted") || 0, b3: null };
       });
+    }).then(function (rows) {
+      // the Bradley 3-Point Shooting Rating for teams: the same formula (70% shooting, adjusted for volume; 30% threes taken per game)
+      var pool = rows.filter(function (r) { return r.x3 > 0 && r.gp; });
+      if (pool.length >= 5) {
+        var lgM = 0, lgX = 0; pool.forEach(function (r) { lgM += r.m3; lgX += r.x3; });
+        var avg = lgX ? lgM / lgX : 0.36;
+        var pr = percentRanks(pool.map(function (r) { return (r.m3 + RATING.k * avg) / (r.x3 + RATING.k); }));
+        var vr = percentRanks(pool.map(function (r) { return r.x3 / r.gp; }));
+        pool.forEach(function (r, i) { r.b3 = 100 * (RATING.pctWeight * pr[i] + RATING.volWeight * vr[i]); });
+      }
+      return rows;
     });
   }
   function standings() {
@@ -170,7 +191,7 @@
       }).join("") + "</tr></thead><tbody>" +
       (list.length ? list.map(function (r, i) {
         return "<tr><td class=\"rk\">" + (i + 1) + '</td><td class="nm">' + nameCell(r) + "</td>" +
-          cols.map(function (c) { return '<td class="' + (c[0] === key ? "on" : "") + '">' + fmt(r[c[0]], c[2]) + "</td>"; }).join("") + "</tr>";
+          cols.map(function (c) { return '<td class="' + (c[0] === key ? "on" : "") + '">' + cell(c[0], r[c[0]], c[2]) + "</td>"; }).join("") + "</tr>";
       }).join("") : '<tr><td colspan="' + (cols.length + 2) + '" class="lbx-none">No players match.</td></tr>') + "</tbody></table></div>";
   }
 
@@ -203,7 +224,8 @@
     var fail = function () { done(msg("Couldn't load the numbers right now. They'll be tried again in a moment.")); };
     var P = state.who === "players", V = state.view;
     if (P && V === "leaders") {
-      var list = [["b3pt", "Bradley 3PT Rating"]].concat(PLAYER_STATS);
+      var list = [];          // (the Bradley 3-Point Shooting Rating right after FT%)
+      PLAYER_STATS.forEach(function (x) { list.push(x); if (x[0] === "FreeThrowPct") list.push(["b3pt", "Bradley 3PT Rating"]); });
       if (state.pstat === "b3pt") {
         players().then(function (d) {
           var top = d.rows.filter(function (r) { return r.b3 != null; }).sort(function (a, b) { return b.b3 - a.b3; }).slice(0, 10);
@@ -219,7 +241,7 @@
           done(chips(list, state.pstat, true) + (ls.length ? '<ol class="lb-list">' + ls.map(function (l, i) {
             var a = l.athlete || {}, tm = l.team || {}, tri = tm.abbreviation || "";
             return lbRow(i + 1, a.displayName, (a.position && a.position.abbreviation) || "", (a.headshot && a.headshot.href) || "", tri,
-              logoOf(tri, tm.logos && tm.logos[0] && tm.logos[0].href), l.displayValue, max ? (+l.value || 0) / max : 0);
+              logoOf(tri, tm.logos && tm.logos[0] && tm.logos[0].href), leaderVal(state.pstat, l), max ? (+l.value || 0) / max : 0);
           }).join("") + "</ol>" : msg("No leaders yet.")) + '<div class="lb-note">' + esc((c && c.displayName) || "") + ", qualified players.</div>");
         }).catch(fail);
       }
@@ -240,7 +262,7 @@
         var vals = top.map(function (r) { return r[st[0]]; }), lo = Math.min.apply(null, vals.concat([0])), hi = Math.max.apply(null, vals);
         done(chips(TEAM_STATS, st[0]) + (top.length ? '<ol class="lb-list">' + top.map(function (r, i) {
           var v = r[st[0]], frac = st[3] ? (v ? Math.min.apply(null, vals) / v : 0) : (hi - lo ? (v - lo) / (hi - lo) : 1);
-          return lbRow(i + 1, r.name, r.gp != null ? r.gp + " GP" : "", null, r.tri, r.logo, (st[0] === "diff" && v > 0 ? "+" : "") + fmt(v, st[2]), frac);
+          return lbRow(i + 1, r.name, r.gp != null ? r.gp + " GP" : "", null, r.tri, r.logo, (st[0] === "diff" && v > 0 ? "+" : "") + cell(st[0], v, st[2]), frac);
         }).join("") + "</ol>" : msg("No team numbers yet.")) + '<div class="lb-note">' + esc(st[1]) + " per game" + (st[3] ? ", lowest first." : ".") + "</div>");
       }).catch(fail);
     } else if (!P && V === "averages") {

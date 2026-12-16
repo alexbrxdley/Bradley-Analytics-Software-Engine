@@ -22,10 +22,10 @@ import streamlit as st
 
 SITE = "https://www.bradley-analytics.com"
 GOLD = "#D4AF37"
-CATEGORIES = ["Player Stats", "Team Stats", "Season Stats", "Draft & Leaders"]
-_KIND_PAGE = {"players": "Player Stats", "teams": "Team Stats", "seasons": "Season Stats", "draft": "Draft & Leaders",
-              "leaders": "Draft & Leaders", "shot-charts": "Search by Player"}
-_LANDING = {"Player Stats": "players", "Team Stats": "teams", "Season Stats": "seasons", "Draft & Leaders": "leaders"}
+CATEGORIES = ["Player Stats", "Team Stats"]
+# seasons live under Team Stats; the draft and the all-time leaders under Player Stats
+_KIND_PAGE = {"players": "Player Stats", "teams": "Team Stats", "seasons": "Team Stats", "draft": "Player Stats",
+              "leaders": "Player Stats", "shot-charts": "Search by Player"}
 
 # a player's season row (scripts/make_database_pages.py)
 SEASON, TID, ABBR, AGE, GP, GS, MIN, FGM, FGA, FG3M, FG3A, FTM, FTA, OREB, DREB, REB, AST, STL, BLK, TOV, PF, PTS, ADVR = range(23)
@@ -36,7 +36,9 @@ STAT_NAMES = {"PTS": "Points", "REB": "Rebounds", "AST": "Assists", "STL": "Stea
               "3PM": "3-pointers made", "MIN": "Minutes", "FG%": "Field goal %", "3P%": "3-point %", "FT%": "Free throw %",
               "TS%": "True shooting %", "GP": "Games played", "OREB": "Offensive rebounds", "DREB": "Defensive rebounds",
               "FGA": "Field goal attempts", "3PA": "3-point attempts", "FTA": "Free throw attempts", "PF": "Fouls",
-              "FGM": "Field goals made", "FTM": "Free throws made"}
+              "FGM": "Field goals made", "FTM": "Free throws made", "PPS": "Points per shot",
+              "PRA": "Points + rebounds + assists", "STOCKS": "Stocks (steals + blocks)"}
+RATE_STATS = {"FG%", "3P%", "FT%", "TS%", "PPS", "eFG%"}
 MAJOR = [("NBA Most Valuable Player", "MVP"), ("NBA Finals Most Valuable Player", "Finals MVP"), ("NBA Champion", "Champion"),
          ("NBA All-Star", "All-Star"), ("All-NBA", "All-NBA"), ("All-Defensive Team", "All-Defensive"),
          ("NBA Defensive Player of the Year", "DPOY"), ("NBA Rookie of the Year", "ROY"), ("NBA Sixth Man of the Year", "6MOY"),
@@ -174,7 +176,7 @@ def season_short(s):
 def _pct_color(p):
     """0-100 percentile -> a colour from muted grey (low) through warm sand to the site's gold (high)."""
     if p is None:
-        return "#3a372f"
+        return "#3A362E"
     p = max(0, min(100, p)) / 100.0
     lo, mid, hi = (74, 71, 64), (160, 146, 112), (212, 175, 55)
     a, b, t = (lo, mid, p / 0.5) if p < 0.5 else (mid, hi, (p - 0.5) / 0.5)
@@ -189,34 +191,50 @@ CSS = """
   -webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
 .dbx-hero .dbx-logo{width:92px!important;height:92px!important;object-fit:contain}
 .dbx-hero-t{flex:1;min-width:240px;padding-bottom:6px}
-.dbx-eyebrow{font:700 11px/1.2 'Source Sans',sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#D4AF37;margin-bottom:6px}
+.dbx-eyebrow{font:700 11px/1.2 Helvetica Neue, Helvetica, Arial, sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#D4AF37;margin-bottom:6px}
 .dbx-name{font-family:'Playfair Display',serif;font-weight:500;font-size:2.6rem;line-height:1.05;color:#fff;margin:0}
-.dbx-sub{color:#b8b3a6;font-size:.92rem;margin-top:8px;line-height:1.5}
+.dbx-sub{color:#C9C3B8;font-size:.92rem;margin-top:8px;line-height:1.5}
 .dbx-sub b{color:#ececea;font-weight:600}
 .dbx-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.dbx-chip{font:700 11px/1 'Source Sans',sans-serif;letter-spacing:.06em;padding:6px 10px;border-radius:999px;color:#F5D370;
+.dbx-chip{font:700 11px/1 Helvetica Neue, Helvetica, Arial, sans-serif;letter-spacing:.06em;padding:6px 10px;border-radius:999px;color:#F5D370;
   border:1px solid rgba(212,175,55,.45);background:rgba(212,175,55,.07);white-space:nowrap}
-.dbx-chip.dim{color:#cfc9bb;border-color:#3a372f;background:transparent}
+.dbx-chip.dim{color:#C9C3B8;border-color:#3A362E;background:transparent}
+.dbx-top{height:22px}
+.dbx-center{text-align:center;margin:6px auto 8px;max-width:760px}
+.dbx-phero{display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:26px}
+.dbx-phero .dbx-face{width:290px}
+.dbx-phero .dbx-name{font-size:3.1rem}
+.dbx-bar{color:#6F6A62;padding:0 2px}
+.dbx-acc{display:grid;grid-template-columns:repeat(2,minmax(0,auto));gap:7px;align-self:start;margin:0;max-width:360px}
+.dbx-acc .dbx-chip{text-align:center;padding:8px 12px;border-radius:8px}
+.dbx-chipgrid{display:flex;flex-wrap:wrap;gap:7px}
+a.dbx-yr{padding:6px 11px;border:1px solid #2C2923;border-radius:999px;font-size:.82rem;color:#C9C3B8}
+a.dbx-yr:hover{border-color:rgba(212,175,55,.6);color:#F5D370}
+.dbx-pic img{display:block;width:100%;max-width:640px;margin:0 auto;cursor:zoom-in}
+.dbx-chart[data-ba-zoom]{cursor:zoom-in}
 .dbx-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin:6px 0 20px}
+.dbx-tiles.six{grid-template-columns:repeat(6,minmax(0,1fr))}
 .dbx-tile{border:1px solid #2a2823;border-radius:10px;padding:11px 13px;background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0))}
-.dbx-tile .k{font:700 10.5px/1 'Source Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#9c988e}
+.dbx-tile .k{font:700 10.5px/1 Helvetica Neue, Helvetica, Arial, sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8D877D}
 .dbx-tile .v{font-family:'Playfair Display',serif;font-size:1.65rem;color:#fff;margin-top:6px;line-height:1}
 .dbx-tile .r{font-size:.74rem;color:#D4AF37;margin-top:5px}
-.dbx-h{font:700 12px/1.2 'Source Sans',sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#D4AF37;margin:22px 0 10px;
+.dbx-h{font:700 12px/1.2 Helvetica Neue, Helvetica, Arial, sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#D4AF37;margin:22px 0 10px;
   display:flex;align-items:center;gap:10px}
 .dbx-h:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(212,175,55,.5),transparent)}
-.dbx-wrap{width:0;min-width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #24221e;border-radius:10px;margin-bottom:8px}
-table.dbx-t{border-collapse:collapse;width:100%;font-size:.84rem;font-variant-numeric:tabular-nums;white-space:nowrap}
-.dbx-t th{position:sticky;top:0;background:#14130f;color:#9c988e;font:700 10.5px/1 'Source Sans',sans-serif;letter-spacing:.1em;
+.dbx-wrap{width:0;min-width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:4px;scrollbar-width:thin;scrollbar-color:#3A362E transparent}
+table.dbx-t{border-collapse:collapse;width:auto;font-size:.84rem;font-variant-numeric:tabular-nums;white-space:nowrap;border:1px solid #24221e}
+.dbx-wrap:not(.sharp) table.dbx-t{border-radius:10px}
+.dbx-t tbody tr:last-child td{border-bottom:0}
+.dbx-t th{position:sticky;top:0;background:#14130f;color:#8D877D;font:700 10.5px/1 Helvetica Neue, Helvetica, Arial, sans-serif;letter-spacing:.1em;
   text-transform:uppercase;text-align:right;padding:10px 9px;border-bottom:1px solid #2e2b25}
-.dbx-t td{text-align:right;padding:8px 9px;color:#e6e2d8;border-bottom:1px solid #1d1c18}
+.dbx-t td{text-align:right;padding:8px 9px;color:#ECECEA;border-bottom:1px solid #1d1c18}
 .dbx-t th:first-child,.dbx-t td:first-child{text-align:left;position:sticky;left:0;background:#0f0f0d;z-index:1}
 .dbx-t th:first-child{background:#14130f;z-index:2}
 .dbx-t td.l,.dbx-t th.l{text-align:left}
 .dbx-t tbody tr:hover td{background:#17160f}
-.dbx-t tr.tot td{border-top:1px solid #3a372f;color:#fff;font-weight:700;background:#121110}
+.dbx-t tr.tot td{border-top:1px solid #3A362E;color:#fff;font-weight:700;background:#121110}
 .dbx-t td.best{color:#F5D370;font-weight:700}
-.dbx-t .tag{display:inline-block;margin-left:6px;font:700 9px/1 'Source Sans',sans-serif;letter-spacing:.06em;color:#0d0d0d;
+.dbx-t .tag{display:inline-block;margin-left:6px;font:700 9px/1 Helvetica Neue, Helvetica, Arial, sans-serif;letter-spacing:.06em;color:#0d0d0d;
   background:linear-gradient(135deg,#B8860B,#F5D370 50%,#B8860B);padding:3px 5px;border-radius:3px;vertical-align:1px}
 .dbx-t .w{color:#7fd39b}.dbx-t .lo{color:#e0817a}
 a.dbx-a{color:#ececea;text-decoration:none;position:relative}
@@ -224,37 +242,39 @@ a.dbx-a:hover{color:#F5D370}
 a.dbx-a.g{color:#F5D370}
 .dbx-face-s{width:34px;height:25px;object-fit:cover;object-position:top;vertical-align:middle;margin-right:8px}
 .dbx-logo{display:inline-block;vertical-align:middle;object-fit:contain}
-.dbx-abbr{display:inline-flex!important;align-items:center;justify-content:center;border-radius:50%;border:1px solid #3a372f;
-  color:#cfc9bb;font-weight:700;letter-spacing:.04em}
+.dbx-abbr{display:inline-flex!important;align-items:center;justify-content:center;border-radius:50%;border:1px solid #3A362E;
+  color:#C9C3B8;font-weight:700;letter-spacing:.04em}
 .dbx-pct{display:grid;grid-template-columns:116px 1fr 44px;gap:9px 12px;align-items:center;max-width:620px}
-.dbx-pct .k{color:#cfc9bb;font-size:.84rem;text-align:right}
+.dbx-pct .k{color:#C9C3B8;font-size:.84rem;text-align:right}
 .dbx-pct .tr{position:relative;height:10px;border-radius:999px;background:#1d1c18}
 .dbx-pct .fl{position:absolute;left:0;top:0;bottom:0;border-radius:999px}
 .dbx-pct .dot{position:absolute;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;display:flex;
-  align-items:center;justify-content:center;font:700 11px/1 'Source Sans',sans-serif;color:#0d0d0d;box-shadow:0 0 0 2px #0e1117}
-.dbx-pct .vv{font-size:.8rem;color:#cfc9bb;text-align:right;font-variant-numeric:tabular-nums}
+  align-items:center;justify-content:center;font:700 11px/1 Helvetica Neue, Helvetica, Arial, sans-serif;color:#0d0d0d;box-shadow:0 0 0 2px #0e1117}
+.dbx-pct .vv{font-size:.8rem;color:#C9C3B8;text-align:right;font-variant-numeric:tabular-nums}
 .dbx-chart{position:relative;width:0;min-width:100%}
 .dbx-chart svg{display:block;width:100%;height:auto;overflow:visible}
 .dbx-chart .hv{cursor:default}
 .dbx-chart .hv:hover circle,.dbx-chart .hv:hover rect.b{filter:brightness(1.35)}
 .dbx-chart .hv .tip{opacity:0;transition:opacity .12s;pointer-events:none}
 .dbx-chart .hv:hover .tip{opacity:1}
-.dbx-legend{display:flex;gap:16px;flex-wrap:wrap;color:#9c988e;font-size:.78rem;margin:4px 0 2px}
+.dbx-legend{display:flex;gap:16px;flex-wrap:wrap;color:#8D877D;font-size:.78rem;margin:4px 0 2px}
 .dbx-legend i{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .dbx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .dbx-card{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border:1px solid #24221e;border-radius:12px;
   text-align:center;transition:border-color .2s,transform .2s}
 .dbx-card:hover{border-color:rgba(212,175,55,.6);transform:translateY(-2px)}
-.dbx-card span{font-size:.82rem;color:#e6e2d8;line-height:1.25}
-.dbx-card small{color:#9c988e;font-size:.72rem}
+.dbx-card span{font-size:.82rem;color:#ECECEA;line-height:1.25}
+.dbx-card small{color:#8D877D;font-size:.72rem}
 .dbx-rank{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid #1d1c18}
-.dbx-rank .n{color:#9c988e;font-size:.8rem;text-align:right}
+.dbx-rank .n{color:#8D877D;font-size:.8rem;text-align:right}
 .dbx-rank .bar{height:4px;border-radius:2px;background:linear-gradient(90deg,#B8860B,#F5D370);margin-top:5px}
 .dbx-rank .v{font-variant-numeric:tabular-nums;color:#fff;font-weight:600}
 .dbx-two{display:grid;grid-template-columns:1fr 1fr;gap:26px}
 .dbx-nav{display:flex;justify-content:space-between;gap:10px;font-size:.84rem;margin:-6px 0 8px}
-.dbx-note{color:#8a867c;font-size:.78rem;margin-top:6px}
-@media (max-width:700px){.dbx-name{font-size:2rem}.dbx-hero .dbx-face{width:124px}.dbx-two{grid-template-columns:1fr}
+.dbx-note{color:#8D877D;font-size:.78rem;margin-top:6px}
+@media (max-width:900px){.dbx-phero{grid-template-columns:auto 1fr}.dbx-acc{grid-column:1/-1;max-width:none;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+@media (max-width:700px){.dbx-name,.dbx-phero .dbx-name{font-size:2rem}.dbx-hero .dbx-face,.dbx-phero .dbx-face{width:150px}.dbx-two{grid-template-columns:1fr}
+  .dbx-tiles.six{grid-template-columns:repeat(3,minmax(0,1fr))}.dbx-phero{grid-template-columns:1fr;justify-items:start}
   .dbx-pct{grid-template-columns:92px 1fr 40px}}
 </style>
 """
@@ -280,13 +300,13 @@ def _html(s):
     st.markdown(s, unsafe_allow_html=True)
 
 
-def _tiles(items):
-    _html('<div class="dbx-tiles">' + "".join(
+def _tiles(items, six=False):
+    _html(f'<div class="dbx-tiles{" six" if six else ""}">' + "".join(
         f'<div class="dbx-tile"><div class="k">{esc(k)}</div><div class="v">{v}</div>'
         + (f'<div class="r">{r}</div>' if r else "") + '</div>' for k, v, r in items) + "</div>")
 
 
-def _table(head, rows, classes=None, foot=None, left=()):
+def _table(head, rows, classes=None, foot=None, left=(), sharp=False):
     """head: column names; rows: lists of cell HTML; classes: per-row list of per-cell class strings."""
     th = "".join(f'<th class="{"l" if i in left else ""}">{esc(h)}</th>' for i, h in enumerate(head))
     body = []
@@ -295,7 +315,7 @@ def _table(head, rows, classes=None, foot=None, left=()):
         body.append("<tr>" + "".join(f'<td class="{cl[i]}{" l" if i in left else ""}">{c}</td>' for i, c in enumerate(r)) + "</tr>")
     if foot:
         body.append('<tr class="tot">' + "".join(f'<td class="{"l" if i in left else ""}">{c}</td>' for i, c in enumerate(foot)) + "</tr>")
-    _html(f'<div class="dbx-wrap"><table class="dbx-t"><thead><tr>{th}</tr></thead><tbody>{"".join(body)}</tbody></table></div>')
+    _html(f'<div class="dbx-wrap{" sharp" if sharp else ""}"><table class="dbx-t"><thead><tr>{th}</tr></thead><tbody>{"".join(body)}</tbody></table></div>')
 
 
 def _unavailable(what="this page"):
@@ -337,6 +357,12 @@ def _derived(r, mode):
     out["3PAr"] = 100.0 * fg3a / fga if fga and fg3a is not None else None
     out["FTr"] = 100.0 * fta / fga if fga and fta is not None else None
     out["AST/TO"] = r[AST] / r[TOV] if num(r[TOV]) and num(r[AST]) is not None else None
+    out["PPS"] = r[PTS] / fga if fga and num(r[PTS]) is not None else None          # points per shot
+    if mode in ("Per Game", "Per 36", "Totals"):
+        pra = [out.get(k) for k in ("PTS", "REB", "AST")]
+        out["PRA"] = sum(pra) if all(v is not None for v in pra) else None
+        stk = [out.get(k) for k in ("STL", "BLK")]
+        out["STOCKS"] = sum(stk) if all(v is not None for v in stk) else None
     if gp:
         gs = (num(r[PTS]) or 0) + 0.4 * (num(r[FGM]) or 0) - 0.7 * (fga or 0) - 0.4 * ((fta or 0) - (num(r[FTM]) or 0)) \
             + 0.7 * (num(r[OREB]) or 0) + 0.3 * (num(r[DREB]) or 0) + (num(r[STL]) or 0) + 0.7 * (num(r[AST]) or 0) \
@@ -350,12 +376,12 @@ def _derived(r, mode):
 
 TABLE_COLS = {
     "Per Game": ["MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "PF", "FGM", "FGA", "FG%", "3PM", "3PA", "3P%", "FTM", "FTA",
-                 "FT%", "OREB", "DREB"],
+                 "FT%", "PPS", "OREB", "DREB", "PRA"],
     "Per 36": ["MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "PF", "FGM", "FGA", "FG%", "3PM", "3PA", "3P%", "FTM", "FTA",
-               "FT%", "OREB", "DREB"],
+               "FT%", "PPS", "OREB", "DREB", "PRA"],
     "Totals": ["MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "PF", "FGM", "FGA", "FG%", "3PM", "3PA", "3P%", "FTM", "FTA",
-               "FT%", "OREB", "DREB"],
-    "Advanced": ["TS%", "eFG%", "3PAr", "FTr", "USG%", "AST%", "REB%", "STL%", "BLK%", "TOV%", "AST/TO", "GmSc"],
+               "FT%", "PPS", "OREB", "DREB", "PRA"],
+    "Advanced": ["TS%", "eFG%", "PPS", "3PAr", "FTr", "USG%", "AST%", "REB%", "STL%", "BLK%", "TOV%", "AST/TO", "GmSc"],
 }
 LOWER_BETTER = {"TOV", "PF", "TOV%"}
 
@@ -365,19 +391,30 @@ def _cell(k, v, mode):
         return "&ndash;"
     if mode == "Totals" and k in COUNT:
         return fi(v)
-    if k == "AST/TO":
+    if k in ("AST/TO", "PPS"):
         return f"{v:.2f}"
+    if mode == "Totals" and k == "PRA":
+        return fi(v)
     return f"{v:.1f}"
 
 
 # ------------------------------------------------------------------------------------------------ charts (SVG)
+_DASH = ' stroke-dasharray="5 4"'
+
+
 def _line_chart(labels, series, height=230, fmt="{:.1f}", y0=None, bars=None, marks=None):
-    """series: [(name, values, colour, dashed)]; bars: (values, colour) drawn under the lines; marks: {index: label}
-    (an award or title over that season). Every point has its own hover label."""
+    """series: [(name, values, colour, dashed)]; bars: (values, colour) drawn under the lines; marks: {index: [award
+    kinds]} -- drawn above the chart as small gold icons over each season (stacked, never overlapping), and a run of
+    championship seasons as one bracket with "NBA Champions" over it. Every point has its own hover label."""
     n = len(labels)
     if n == 0:
         return ""
-    W, H, L, R, T, B = 760.0, float(height), 44.0, 14.0, 22.0, 30.0
+    marks = {i: (m if isinstance(m, (list, tuple)) else [m]) for i, m in (marks or {}).items() if 0 <= i < n}
+    titles = sorted(i for i, m in marks.items() if "champ" in m)
+    icon_rows = max([len([k for k in m if k != "champ"]) for m in marks.values()] + [0])
+    band = (24 if titles else 0) + 15 * min(icon_rows, 3)
+    height = float(height) + band
+    W, H, L, R, T, B = 760.0, float(height), 44.0, 14.0, 22.0 + band, 30.0
     vals = [v for _nm, vs, _c, _d in series for v in vs if v is not None] + ([v for v in bars[0] if v is not None] if bars else [])
     if not vals:
         return ""
@@ -393,11 +430,11 @@ def _line_chart(labels, series, height=230, fmt="{:.1f}", y0=None, bars=None, ma
     for t in range(5):
         v = lo + (hi - lo) * t / 4
         parts.append(f'<line x1="{L}" x2="{W - R}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="#24221e"/>'
-                     f'<text x="{L - 8}" y="{y(v) + 3.5:.1f}" text-anchor="end" font-size="10.5" fill="#8a867c">{esc(fmt.format(v))}</text>')
+                     f'<text x="{L - 8}" y="{y(v) + 3.5:.1f}" text-anchor="end" font-size="10.5" fill="#8D877D">{esc(fmt.format(v))}</text>')
     step = max(1, math.ceil(n / 12))
     for i, lb in enumerate(labels):
         if i % step == 0 or i == n - 1:
-            parts.append(f'<text x="{x(i):.1f}" y="{H - 9:.1f}" text-anchor="middle" font-size="10.5" fill="#8a867c">{esc(lb)}</text>')
+            parts.append(f'<text x="{x(i):.1f}" y="{H - 9:.1f}" text-anchor="middle" font-size="10.5" fill="#8D877D">{esc(lb)}</text>')
     if bars:
         bw = max(3.0, (W - L - R) / n * 0.6)
         for i, v in enumerate(bars[0]):
@@ -410,7 +447,7 @@ def _line_chart(labels, series, height=230, fmt="{:.1f}", y0=None, bars=None, ma
         if len(pts) >= 2:
             d = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in pts)
             parts.append(f'<polyline points="{d}" fill="none" stroke="{col}" stroke-width="{1.5 if dashed else 2.4}" '
-                         f'stroke-linejoin="round" stroke-linecap="round"{" stroke-dasharray=\"5 4\"" if dashed else ""}/>')
+                         f'stroke-linejoin="round" stroke-linecap="round"{_DASH if dashed else ""}/>')
         if not dashed:
             if len(pts) >= 2 and si == 0:
                 area = f"{x(pts[0][0]):.1f},{y(lo):.1f} " + " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in pts) + f" {x(pts[-1][0]):.1f},{y(lo):.1f}"
@@ -425,10 +462,80 @@ def _line_chart(labels, series, height=230, fmt="{:.1f}", y0=None, bars=None, ma
                            f'<rect x="{x(i) - (W - L - R) / n / 2:.1f}" y="{T}" width="{(W - L - R) / n:.1f}" height="{H - T - B}" fill="transparent"/>'
                            f'<g class="tip"><rect x="{tx:.1f}" y="{max(0, y(v) - 34):.1f}" width="{tw:.1f}" height="21" rx="4" fill="#0d0d0d" stroke="{GOLD}" stroke-opacity=".6"/>'
                            f'<text x="{tx + 7:.1f}" y="{max(0, y(v) - 34) + 14:.1f}" font-size="11" fill="#fff">{tip}</text></g></g>')
-    for i, lb in (marks or {}).items():
-        if 0 <= i < n:
-            parts.append(f'<text x="{x(i):.1f}" y="{T - 7:.1f}" text-anchor="middle" font-size="9" font-weight="700" fill="{GOLD}">{esc(lb)}</text>')
-    return f'<div class="dbx-chart"><svg viewBox="0 0 {W:.0f} {H:.0f}">{"".join(parts)}{"".join(hov)}</svg></div>'
+    # championship runs: one bracket per run of seasons in a row, "NBA Champions" over it
+    runs = []
+    for i in titles:
+        if runs and i == runs[-1][1] + 1:
+            runs[-1][1] = i
+        else:
+            runs.append([i, i])
+    cw = (W - L - R) / n
+    for a_, b_ in runs:
+        x0, x1, yb = x(a_) - cw * 0.42, x(b_) + cw * 0.42, 22.0
+        seasons_ = ", ".join(labels[a_:b_ + 1])
+        parts.append(f'<g class="hv"><path d="M{x0:.1f} {yb + 6:.1f} V{yb:.1f} H{x1:.1f} V{yb + 6:.1f}" fill="none" stroke="{GOLD}" stroke-width="1.6"/>'
+                     f'<text x="{(x0 + x1) / 2:.1f}" y="{yb - 5:.1f}" text-anchor="middle" font-size="{10 if b_ > a_ or cw > 60 else 8.5}" '
+                     f'font-weight="700" fill="{GOLD}" letter-spacing=".06em">{"NBA CHAMPIONS" if b_ > a_ or cw > 60 else "CHAMPS"}</text>'
+                     f'<title>NBA Champions: {esc(seasons_)}</title></g>')
+    # the other awards: an icon each, stacked over the season they came in
+    y_icons = 22.0 + (24 if titles else 0)
+    for i, m in marks.items():
+        kinds = [k for k in m if k != "champ"][:3]
+        for j, k in enumerate(kinds):
+            cy = y_icons + 7 + 15 * j
+            parts.append(f'<g class="hv">{_icon(k, x(i), cy, 1.0)}<title>{esc(labels[i])}: {esc(ICON_NAMES.get(k, k))}</title></g>')
+    return f'<div class="dbx-chart" data-ba-zoom="1"><svg viewBox="0 0 {W:.0f} {H:.0f}">{"".join(parts)}{"".join(hov)}</svg></div>'
+
+
+# small award icons (12 px, drawn around their centre) for the charts: a star for an All-Star, a Larry O'Brien trophy
+# for a title, a crown for an MVP, a medal for All-NBA, a shield for defense, a sprout for rookies
+ICON_NAMES = {"mvp": "MVP", "fmvp": "Finals MVP", "champ": "NBA Champion", "allnba": "All-NBA", "allstar": "All-Star",
+              "dpoy": "Defensive Player of the Year", "alldef": "All-Defensive", "roy": "Rookie of the Year",
+              "rookie": "All-Rookie", "other": "Award"}
+
+
+def _icon(kind, cx, cy, k=1.0):
+    g = f'transform="translate({cx:.1f} {cy:.1f}) scale({k})"'
+    fill = f'fill="{GOLD}"'
+    if kind == "allstar":
+        return f'<path {g} {fill} d="M0-6.2 1.8-2 6.2-1.8 2.8 1 4 5.6 0 3.1-4 5.6-2.8 1-6.2-1.8-1.8-2z"/>'
+    if kind == "champ":                    # the Larry O'Brien trophy: a ball resting in a tall cup, on a base
+        return (f'<g {g} {fill}><circle cx="1.2" cy="-4.6" r="2.1"/><path d="M-3.2-3.2h5.2l-.9 5.4h-3.4z"/>'
+                f'<rect x="-2.4" y="2.2" width="3.6" height="1.6"/><rect x="-3.6" y="3.8" width="6" height="1.8" rx=".4"/></g>')
+    if kind in ("mvp", "fmvp"):
+        crown = f'<path {g} {fill} d="M-6 4.2V-3l3 3.2L0-4.8 3 .2 6-3v7.2z"/>'
+        return crown if kind == "mvp" else crown + f'<circle cx="{cx:.1f}" cy="{cy + 6.5:.1f}" r="1.3" fill="#ECECEA"/>'
+    if kind == "allnba":
+        return (f'<g {g}><path d="M-3-6.2h2.2L0-2.4.8-6.2H3L1.2-1.6h-2.4z" fill="#8D877D"/>'
+                f'<circle cy="2" r="4" {fill}/><circle cy="2" r="2.2" fill="#0e1117"/></g>')
+    if kind in ("dpoy", "alldef"):
+        return f'<path {g} {fill} fill-opacity="{1 if kind == "dpoy" else .7}" d="M0-6.2 5-4.2v3.6C5 2.8 2.8 5 0 6.2-2.8 5-5 2.8-5-.6v-3.6z"/>'
+    if kind in ("roy", "rookie"):
+        return f'<g {g} {fill} fill-opacity="{1 if kind == "roy" else .7}"><path d="M-.6 6V-.5h1.2V6z"/><path d="M0-.5C-1-4-4.6-4.6-6-3.4-4.8-.6-2.4.2 0-.5z"/><path d="M0-1.6C1-5.4 4.6-6 6-4.6 4.8-1.6 2.4-.8 0-1.6z"/></g>'
+    return f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="3.2" {fill}/>'
+
+
+def _award_kind(desc, num=None):
+    d = desc or ""
+    if d == "NBA Champion":
+        return "champ"
+    if d == "NBA Most Valuable Player":
+        return "mvp"
+    if d == "NBA Finals Most Valuable Player":
+        return "fmvp"
+    if d == "All-NBA":
+        return "allnba"
+    if d == "NBA All-Star":
+        return "allstar"
+    if d == "NBA Defensive Player of the Year":
+        return "dpoy"
+    if d == "All-Defensive Team":
+        return "alldef"
+    if d == "NBA Rookie of the Year":
+        return "roy"
+    if d == "All-Rookie Team":
+        return "rookie"
+    return None
 
 
 def _stacked_bars(labels, layers, height=220, fmt="{:.0f}", pct=False):
@@ -446,11 +553,11 @@ def _stacked_bars(labels, layers, height=220, fmt="{:.0f}", pct=False):
     for t in range(5):
         v = hi * t / 4
         parts.append(f'<line x1="{L}" x2="{W - R}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="#24221e"/>'
-                     f'<text x="{L - 8}" y="{y(v) + 3.5:.1f}" text-anchor="end" font-size="10.5" fill="#8a867c">{esc(fmt.format(v))}{"%" if pct else ""}</text>')
+                     f'<text x="{L - 8}" y="{y(v) + 3.5:.1f}" text-anchor="end" font-size="10.5" fill="#8D877D">{esc(fmt.format(v))}{"%" if pct else ""}</text>')
     step = max(1, math.ceil(n / 12))
     for i in range(n):
         if i % step == 0 or i == n - 1:
-            parts.append(f'<text x="{x(i):.1f}" y="{H - 9:.1f}" text-anchor="middle" font-size="10.5" fill="#8a867c">{esc(labels[i])}</text>')
+            parts.append(f'<text x="{x(i):.1f}" y="{H - 9:.1f}" text-anchor="middle" font-size="10.5" fill="#8D877D">{esc(labels[i])}</text>')
         base = 0.0
         tipbits = []
         segs = []
@@ -500,13 +607,13 @@ def _scatter(points, xlab, ylab, height=380, invert_y=False):
     ax, ay = sum(xs) / len(xs), sum(ys) / len(ys)
     parts = [f'<line x1="{X(ax):.1f}" x2="{X(ax):.1f}" y1="{T}" y2="{H - B}" stroke="#ececea" stroke-opacity=".35" stroke-dasharray="4 4"/>',
              f'<line x1="{L}" x2="{W - R}" y1="{Y(ay):.1f}" y2="{Y(ay):.1f}" stroke="#ececea" stroke-opacity=".35" stroke-dasharray="4 4"/>',
-             f'<text x="{(L + W - R) / 2:.0f}" y="{H - 6}" text-anchor="middle" font-size="11" fill="#9c988e">{esc(xlab)}</text>',
-             f'<text x="14" y="{(T + H - B) / 2:.0f}" text-anchor="middle" font-size="11" fill="#9c988e" transform="rotate(-90 14 {(T + H - B) / 2:.0f})">{esc(ylab)}</text>']
+             f'<text x="{(L + W - R) / 2:.0f}" y="{H - 6}" text-anchor="middle" font-size="11" fill="#8D877D">{esc(xlab)}</text>',
+             f'<text x="14" y="{(T + H - B) / 2:.0f}" text-anchor="middle" font-size="11" fill="#8D877D" transform="rotate(-90 14 {(T + H - B) / 2:.0f})">{esc(ylab)}</text>']
     for t in range(5):
         v = x0 + (x1 - x0) * t / 4
-        parts.append(f'<text x="{X(v):.1f}" y="{H - B + 15}" text-anchor="middle" font-size="10" fill="#8a867c">{v:.1f}</text>')
+        parts.append(f'<text x="{X(v):.1f}" y="{H - B + 15}" text-anchor="middle" font-size="10" fill="#8D877D">{v:.1f}</text>')
         v = y0 + (y1 - y0) * t / 4
-        parts.append(f'<text x="{L - 8}" y="{Y(v) + 3.5:.1f}" text-anchor="end" font-size="10" fill="#8a867c">{v:.1f}</text>')
+        parts.append(f'<text x="{L - 8}" y="{Y(v) + 3.5:.1f}" text-anchor="end" font-size="10" fill="#8D877D">{v:.1f}</text>')
     hov = []
     for xv, yv, lab, col, big in sorted(pts, key=lambda p: p[4]):
         tip = re.sub(r"<[^>]+>", "", lab)
@@ -535,71 +642,122 @@ def _bar_list(rows, fmt="{:.1f}", total=None):
 
 
 # ------------------------------------------------------------------------------------------------ the searches
-def _player_options(idx):
-    rows = [r for r in idx.get("p", []) if r[6]]
-    counts = {}
-    for r in rows:
-        counts[r[1]] = counts.get(r[1], 0) + 1
-    labels, paths = [], {}
-    for r in rows:
-        lab = r[1] if counts[r[1]] == 1 else f"{r[1]} ({r[3]}-{r[4]})"
-        labels.append(lab)
-        paths[lab] = f"players/{r[2]}"
-    return labels, paths
-
-
-def _search_players(idx, key, placeholder="Search any player in NBA history"):
-    labels, paths = _player_options(idx)
-
-    def picked():
-        v = st.session_state.get(key)
-        if v in paths:
-            go(paths[v])
-        st.session_state[key] = None
-
-    st.selectbox("Player:", labels, index=None, placeholder=placeholder, key=key, on_change=picked,
-                 label_visibility="collapsed")
+# ------------------------------------------------------------------------------------------------ the search bar
+def search_bar(key="dbx_search"):
+    """The same glowing gold search bar as the dashboard's Home (players and teams; nothing shows until you type)."""
+    import streamlit.components.v1 as components
+    components.html(home_search_html(_origin()), height=94)
 
 
 # ------------------------------------------------------------------------------------------------ Player Stats
-def _awards_summary(aw):
-    counts = {}
+# accolades, most important first (your order): (award description(s), short name)
+ACCOLADES = [
+    (["Hall of Fame Inductee"], "Hall of Fame"),
+    (["NBA Most Valuable Player"], "MVP"),
+    (["NBA Finals Most Valuable Player"], "Finals MVP"),
+    (["NBA Champion"], "NBA Champ"),
+    (["_75"], "75th Anniversary Team"),
+    (["All-NBA|1"], "All-NBA 1st"), (["All-NBA|2"], "All-NBA 2nd"), (["All-NBA|3"], "All-NBA 3rd"), (["All-NBA|"], "All-NBA"),
+    (["NBA Defensive Player of the Year"], "DPOY"),
+    (["NBA All-Star"], "All-Star"),
+    (["All-Defensive Team"], "All-Defensive"),
+    (["Eastern Conference Finals Most Valuable Player", "Western Conference Finals Most Valuable Player"], "Conf. Finals MVP"),
+    (["NBA All-Star Most Valuable Player"], "All-Star MVP"),
+    (["NBA Sixth Man of the Year"], "Sixth Man"),
+    (["NBA Most Improved Player"], "Most Improved"),
+    (["NBA Clutch Player of the Year"], "Clutch POY"),
+    (["NBA Cup Most Valuable Player", "NBA In-Season Tournament Most Valuable Player"], "NBA Cup MVP"),
+    (["NBA Cup All-Tournament Team", "NBA In-Season Tournament All-Tournament Team"], "NBA Cup All-Tournament"),
+    (["NBA Rookie of the Year"], "ROY"),
+    (["All-Rookie Team"], "All-Rookie"),
+    (["Olympic Gold Medal"], "Olympic Gold"), (["Olympic Silver Medal"], "Olympic Silver"), (["Olympic Bronze Medal"], "Olympic Bronze"),
+    (["NBA Sportsmanship"], "Sportsmanship"),
+    (["NBA Sporting News Most Valuable Player of the Year"], "Sporting News MVP"),
+    (["NBA Sporting News Rookie of the Year"], "Sporting News ROY"),
+    (["J. Walter Kennedy Citizenship"], "Citizenship Award"),
+    (["IBM Award"], "IBM Award"),
+]
+
+
+def _accolades(aw, info):
+    """[(text, season list)] in the order above: '6× All-Star', or one season's '2023-24 NBA Champ'."""
+    got = {}
     for a in aw:
-        d = a[1] or ""
-        if d == "All-NBA":
-            d = f"All-NBA {a[2]}" if a[2] else d
-        counts[d] = counts.get(d, 0) + 1
-    chips = []
-    for full, short in MAJOR:
-        if full == "All-NBA":
-            for t in ("1", "2", "3"):
-                c = counts.get(f"All-NBA {t}")
-                if c:
-                    chips.append((f"{c}&times; All-NBA {['1st', '2nd', '3rd'][int(t) - 1]}", True))
-            c = counts.get("All-NBA")
-            if c:
-                chips.append((f"{c}&times; All-NBA", True))
+        desc, num = a[1] or "", a[2]
+        keys = [desc, f"{desc}|{num if num not in (None, '', 0, '0') else ''}"]
+        for want, short in ACCOLADES:
+            if any(k in want for k in keys):
+                got.setdefault(short, []).append(a[0])
+                break
+    if info.get("g75"):
+        got["75th Anniversary Team"] = [""]
+    out = []
+    for _want, short in ACCOLADES:
+        ss = sorted(set(got.get(short, [])))
+        if not ss:
             continue
-        c = counts.get(full)
-        if c:
-            chips.append(((f"{c}&times; " if c > 1 else "") + short, full not in ("All-Rookie Team",)))
-    return chips
+        n_ = len(got[short]) if short not in ("Hall of Fame", "75th Anniversary Team") else 1
+        if short in ("Hall of Fame", "75th Anniversary Team"):
+            out.append((short, ss))
+        elif n_ == 1:
+            out.append((f"{ss[0]} {short}", ss))
+        else:
+            out.append((f"{n_}&times; {short}", ss))
+    return out
 
 
-def _season_marks(aw, seasons):
-    marks = {}
-    pri = ["NBA Most Valuable Player", "NBA Finals Most Valuable Player", "NBA Champion", "NBA Defensive Player of the Year",
-           "NBA Rookie of the Year", "All-NBA", "NBA All-Star"]
-    best = {}
+PRIORITY = ["champ", "mvp", "fmvp", "allnba", "dpoy", "allstar", "alldef", "roy", "rookie"]
+
+
+def _award_marks(aw, seasons):
+    by = {}
     for a in aw:
-        if a[1] in pri:
-            r = pri.index(a[1])
-            if a[0] not in best or r < best[a[0]][0]:
-                best[a[0]] = (r, SHORT_AWARD.get(a[1], a[1]))
-    for i, s in enumerate(seasons):
-        if s in best:
-            marks[i] = best[s][1].replace("Champion", "Title").replace("All-Star", "AS")
-    return marks
+        k = _award_kind(a[1], a[2])
+        if k and a[0] in seasons:
+            by.setdefault(seasons.index(a[0]), set()).add(k)
+    return {i: sorted(ks, key=PRIORITY.index) for i, ks in by.items()}
+
+
+def _pos(p):
+    m = {"Guard": "G", "Forward": "F", "Center": "C"}
+    return "/".join(m.get(x.strip(), x.strip()) for x in str(p or "").split("-") if x.strip())
+
+
+def _height(h):
+    m = re.match(r"^(\d+)-(\d+)$", str(h or ""))
+    return f"{m.group(1)}'{m.group(2)}" if m else str(h or "")
+
+
+def _png_uri(fig, dpi=150):
+    import base64
+    import io
+    import matplotlib.pyplot as plt
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=dpi, transparent=True, bbox_inches="tight")
+    plt.close(fig)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def _zoomable_img(uri, alt=""):
+    return f'<div class="dbx-pic"><img data-ba-zoom="1" alt="{esc(alt)}" src="{uri}"></div>'
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False, max_entries=24)
+def _shots(pid, season):
+    import nba_data
+    return nba_data.get_player_shots(int(pid), season)
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False, max_entries=8)
+def _league_shots(season):
+    import nba_data
+    return nba_data.get_league_shots(season)
+
+
+@st.cache_data(ttl=3 * 3600, show_spinner=False, max_entries=24)
+def _game_log(pid, season):
+    import nba_data
+    return nba_data.get_player_game_log(int(pid), season)
 
 
 def render_player(d):
@@ -624,34 +782,36 @@ def render_player(d):
         tn = d.get("tn", {}).get(f"{last_team[TID]}|{last_team[SEASON]}")
         if tn:
             team_txt = link(f"teams/{tn[0]}/{last_team[SEASON]}", esc(tn[1]), "dbx-a g")
-    born = info.get("born") or ""
-    draft = ""
-    if info.get("draft_year") and str(info.get("draft_year")).isdigit():
-        draft = (f'{link("draft/" + str(info["draft_year"]), esc(info["draft_year"]) + " Draft")}'
-                 + (f', round {esc(info.get("draft_round"))}, pick {esc(info.get("draft_pick"))}' if str(info.get("draft_pick") or "").isdigit() else ""))
-    elif info.get("draft_year"):
-        draft = "Undrafted"
-    sub = " &middot; ".join(x for x in [
-        f'<b>{esc(info.get("pos"))}</b>' if info.get("pos") else "",
-        f'<b>{esc(info.get("height"))}</b>, {esc(info.get("weight"))} lb' if info.get("height") else "",
-        f'Born {esc(born)}' if born else "",
-        esc(info.get("school")) if info.get("school") else "",
-        draft] if x)
-    chips = _awards_summary(d.get("aw") or [])
-    if info.get("g75"):
-        chips.insert(0, ("NBA 75th Anniversary Team", True))
-    chip_html = "".join(f'<span class="dbx-chip{"" if on else " dim"}">{c}</span>' for c, on in chips[:12])
+    # SF/PF | 6'9, 250 lbs | 2003 Draft, round 1 pick 1 | St. Vincent-St. Mary HS (OH)
+    bits = []
+    if info.get("pos"):
+        bits.append(f"<b>{esc(_pos(info['pos']))}</b>")
+    if info.get("height"):
+        bits.append(f"<b>{esc(_height(info['height']))}</b>" + (f", {esc(info.get('weight'))} lbs" if info.get("weight") else ""))
+    dy = str(info.get("draft_year") or "")
+    if dy.isdigit():
+        pk = str(info.get("draft_pick") or "")
+        bits.append(link("draft/" + dy, esc(dy) + " Draft", "dbx-a g") + (f", round {esc(info.get('draft_round'))} pick {esc(pk)}" if pk.isdigit() else ""))
+    elif dy:
+        bits.append("Undrafted")
+    if info.get("school"):
+        bits.append(esc(info["school"]))
+    if info.get("born"):
+        bits.append("Born " + esc(info["born"]))
+    chips = _accolades(d.get("aw") or [], info)
+    chip_html = "".join(f'<span class="dbx-chip" title="{esc(", ".join(x for x in ss if x))}">{c}</span>' for c, ss in chips[:14])
     eyebrow = ("Active" if d.get("active") else "Career") + f" &middot; {esc(d.get('from'))}&ndash;{esc(d.get('to'))}" + \
         (f" &middot; {team_txt}" if team_txt and d.get("active") else "")
-    _html(f'<div class="dbx-hero">{headshot(d["id"])}<div class="dbx-hero-t"><div class="dbx-eyebrow">{eyebrow}</div>'
-          f'<h1 class="dbx-name">{esc(d["name"])}</h1><div class="dbx-sub">{sub}</div><div class="dbx-chips">{chip_html}</div></div></div>')
+    _html(f'<div class="dbx-hero dbx-phero">{headshot(d["id"])}<div class="dbx-hero-t"><div class="dbx-eyebrow">{eyebrow}</div>'
+          f'<h1 class="dbx-name">{esc(d["name"])}</h1><div class="dbx-sub">{" <span class=dbx-bar>|</span> ".join(bits)}</div></div>'
+          f'<div class="dbx-chips dbx-acc">{chip_html}</div></div>')
     rank = d.get("rank") or {}
-    _tiles([("Points", f1(cpg.get("PTS")), f"#{rank['PTS']} all-time ({fi(tot[PTS])})" if rank.get("PTS") else f"{fi(tot[PTS])} total"),
+    _tiles([("Points", f1(cpg.get("PTS")), f"#{rank['PTS']} all-time" if rank.get("PTS") else f"{fi(tot[PTS])} total"),
             ("Rebounds", f1(cpg.get("REB")), f"#{rank['REB']} all-time" if rank.get("REB") else f"{fi(tot[REB])} total"),
             ("Assists", f1(cpg.get("AST")), f"#{rank['AST']} all-time" if rank.get("AST") else f"{fi(tot[AST])} total"),
-            ("True Shooting", f1(cpg.get("TS%")) + "%" if cpg.get("TS%") else "&ndash;", ""),
+            ("True Shooting", (f1(cpg.get("TS%")) + "%") if cpg.get("TS%") else "&ndash;", (f"{cpg['PPS']:.2f} points per shot" if cpg.get("PPS") else "")),
             ("Games", fi(tot[GP]), f"{len(seasons)} season{'s' if len(seasons) != 1 else ''}"),
-            ("Playoff Games", fi(sum((num(r[GP]) or 0) for r in d.get("po") or [] if r[ABBR] != "TOT")), "")])
+            ("Playoff Games", fi(sum((num(r[GP]) or 0) for r in d.get("po") or [] if r[ABBR] != "TOT")), "")], six=True)
 
     # ---- the career table (one table; how it's counted is chosen above it)
     _h("Career Stats")
@@ -690,77 +850,148 @@ def render_player(d):
         ctot.append(tot[ADVR] if kind == "Regular Season" else [None] * 6)
         cv = _derived(ctot, mode)
         foot = ["Career", "", "", fi(ctot[GP]), fi(ctot[GS])] + [_cell(k, cv.get(k), mode) for k in cols]
-        _table(["Season", "Team", "Age", "GP", "GS"] + cols, out, cls, foot, left=(0, 1))
-        st.caption("Gold = his best season in that column. " + ("Advanced: TS% true shooting, eFG% effective FG%, 3PAr/FTr 3-point/free-throw "
-                   "attempt rates, USG% share of team plays used, AST%/REB%/STL%/BLK% shares while on the floor, GmSc Game Score per game."
-                   if mode == "Advanced" else "Some stats weren't counted in the NBA's early years (3-pointers before 1979-80, "
-                   "steals, blocks and offensive rebounds before 1973-74, turnovers before 1977-78)."))
+        _table(["Season", "Team", "Age", "GP", "GS"] + cols, out, cls, foot, left=(0, 1), sharp=True)
+        st.caption("Gold = his best season in that column. PPS = points per shot (points / field goal attempts). " + (
+            "Advanced: TS% true shooting, eFG% effective FG%, 3PAr/FTr 3-point/free-throw attempt rates, USG% share of team plays "
+            "used, AST%/REB%/STL%/BLK% shares while on the floor, GmSc Game Score per game." if mode == "Advanced" else
+            "Some stats weren't counted in the NBA's early years (3-pointers before 1979-80, steals, blocks and offensive rebounds "
+            "before 1973-74, turnovers before 1977-78)."))
 
-    # ---- visualizations
+    # ---- visualizations: every chart for him, in one place
     _h("Visualizations")
     labels = [season_short(s) for s in seasons]
     lg = d.get("lg") or {}
-    stat_opts = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "TOV", "MIN", "FG%", "3P%", "FT%", "TS%"]
-    v1, v2 = st.columns([2, 2])
-    with v1:
-        stat = st.selectbox("Stat:", stat_opts, format_func=lambda k: STAT_NAMES.get(k, k), key="dbx_p_stat")
-    with v2:
-        meas = _seg("Counted:", ["Per Game", "Per 36", "Totals"], "dbx_p_meas", "Per Game")
-    pct_stat = stat in ("FG%", "3P%", "FT%", "TS%")
-    vals = [(_derived(seasons_rows[s], meas if not pct_stat else "Per Game") or {}).get(stat) for s in seasons]
-    series = [(d["name"].split(" ")[-1], vals, GOLD, False)]
-    if meas == "Per Game" or pct_stat:
-        series.append(("Avg qualified player", [lg.get(s, {}).get(stat) for s in seasons], "#ececea", True))
-    _html(f'<div class="dbx-legend"><span><i style="background:{GOLD}"></i>{esc(d["name"])}</span>'
-          + ('<span><i style="background:#ececea;opacity:.6"></i>Average qualified player</span>' if len(series) > 1 else "")
-          + "</div>")
-    _html(_line_chart(labels, series, fmt="{:,.0f}" if meas == "Totals" and not pct_stat else "{:.1f}",
-                      y0=0 if not pct_stat else None, marks=_season_marks(d.get("aw") or [], seasons)))
-    st.caption(f"Career arc: {STAT_NAMES.get(stat, stat).lower()} {'' if pct_stat else meas.lower()} each season, with awards "
-               "over the seasons they came in. Hover a season for its numbers.")
-
-    pc1, pc2 = st.columns([1.15, 1])
-    with pc1:
-        st.markdown('<div class="dbx-h">Percentile Profile</div>', unsafe_allow_html=True)
-        if seasons:
-            ps = st.selectbox("Season:", list(reversed(seasons)), key="dbx_p_pctseason", label_visibility="collapsed")
-            pcts = (d.get("pct") or {}).get(ps) or {}
-            pv = _derived(seasons_rows[ps], "Per Game")
-            items = [(STAT_NAMES.get(k, k).replace(" made", "").replace("True shooting %", "True shooting"), pcts.get(k),
-                      (f"{pv.get(k):.1f}" if pv.get(k) is not None else "")) for k in
-                     ["PTS", "REB", "AST", "STL", "BLK", "3PM", "TS%", "FG%", "3P%", "FT%", "TOV"]]
-            _html(_percentiles(items) or '<div class="dbx-note">Not enough players that season to compare.</div>')
-            st.caption("Where his per-game numbers ranked among that season's qualified players (100 = the best; "
-                       "turnovers: fewer is better).")
-    with pc2:
-        st.markdown('<div class="dbx-h">Scoring Mix</div>', unsafe_allow_html=True)
+    modern = [s for s in seasons if s >= "1996-97"]
+    tabs = ["Career Arc", "Percentiles", "Scoring & Shooting"] + (["Shot Charts", "Game Log"] if modern else []) + ["Compare", "More Charts"]
+    view = _seg("Chart:", tabs, "dbx_p_view", "Career Arc")
+    stat_opts = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "TOV", "MIN", "FG%", "3P%", "FT%", "TS%", "PPS", "PRA", "STOCKS"]
+    if view == "Career Arc":
+        v1, v2 = st.columns([2, 2])
+        with v1:
+            stat = st.selectbox("Stat:", stat_opts, format_func=lambda k: STAT_NAMES.get(k, k), key="dbx_p_stat")
+        with v2:
+            meas = _seg("Counted:", ["Per Game", "Per 36", "Totals"], "dbx_p_meas", "Per Game")
+        rate = stat in RATE_STATS
+        vals = [(_derived(seasons_rows[s], meas if not rate else "Per Game") or {}).get(stat) for s in seasons]
+        series = [(d["name"].split(" ")[-1], vals, GOLD, False)]
+        if (meas == "Per Game" or rate) and any(lg.get(s, {}).get(stat) is not None for s in seasons):
+            series.append(("Avg qualified player", [lg.get(s, {}).get(stat) for s in seasons], "#ECECEA", True))
+        _html(f'<div class="dbx-legend"><span><i style="background:{GOLD}"></i>{esc(d["name"])}</span>'
+              + ('<span><i style="background:#ECECEA;opacity:.6"></i>Average qualified player</span>' if len(series) > 1 else "")
+              + "</div>")
+        _html(_line_chart(labels, series, fmt="{:,.0f}" if meas == "Totals" and not rate else ("{:.2f}" if stat == "PPS" else "{:.1f}"),
+                          y0=0 if not rate else None, marks=_award_marks(d.get("aw") or [], seasons)))
+        _html(_award_legend(d.get("aw") or []))
+        st.caption(f"{STAT_NAMES.get(stat, stat)} {'' if rate else meas.lower()} each season. Hover a season for its numbers, an icon for its award.")
+    elif view == "Percentiles":
+        ps = st.selectbox("Season:", list(reversed(seasons)), key="dbx_p_pctseason")
+        pcts = (d.get("pct") or {}).get(ps) or {}
+        pv = _derived(seasons_rows[ps], "Per Game")
+        items = [(STAT_NAMES.get(k, k).replace(" made", "").replace("True shooting %", "True shooting"), pcts.get(k),
+                  (f"{pv.get(k):.2f}" if k == "PPS" and pv.get(k) is not None else f"{pv.get(k):.1f}" if pv.get(k) is not None else "")) for k in
+                 ["PTS", "REB", "AST", "STL", "BLK", "3PM", "TS%", "PPS", "FG%", "3P%", "FT%", "TOV"]]
+        _html(_percentiles(items) or '<div class="dbx-note">Not enough players that season to compare.</div>')
+        st.caption("Where his per-game numbers ranked among that season's qualified players (100 = the best; turnovers: fewer is better).")
+    elif view == "Scoring & Shooting":
         two = [((num(seasons_rows[s][FGM]) or 0) - (num(seasons_rows[s][FG3M]) or 0)) * 2 for s in seasons]
         three = [(num(seasons_rows[s][FG3M]) or 0) * 3 for s in seasons]
         ft = [num(seasons_rows[s][FTM]) or 0 for s in seasons]
-        _html(_stacked_bars(labels, [("2-pointers", two, "#8a7a4e"), ("3-pointers", three, GOLD), ("Free throws", ft, "#ececea")],
-                            height=300, pct=True))
-        st.caption("Where his points came from, season by season.")
-
-    _h("Shooting Splits")
-    _html(_line_chart(labels, [("TS%", [_derived(seasons_rows[s], "Per Game").get("TS%") for s in seasons], GOLD, False),
-                               ("FG%", [_derived(seasons_rows[s], "Per Game").get("FG%") for s in seasons], "#ececea", False),
-                               ("3P%", [_derived(seasons_rows[s], "Per Game").get("3P%") for s in seasons], "#8fb3ff", False),
-                               ("FT%", [_derived(seasons_rows[s], "Per Game").get("FT%") for s in seasons], "#9c988e", True)],
-                      height=220))
-    _html(f'<div class="dbx-legend"><span><i style="background:{GOLD}"></i>True shooting %</span><span><i style="background:#ececea"></i>FG%</span>'
-          '<span><i style="background:#8fb3ff"></i>3P%</span><span><i style="background:#9c988e"></i>FT%</span></div>')
-
-    # the dashboard's NBA charts for him (the NBA's play-by-play era: 1996-97 on)
-    modern = [s for s in seasons if s >= "1996-97"]
-    if modern:
-        _h("More Charts")
-        st.caption("Every Search by Player chart for him - shot charts, heat maps, trends, radars, league comparisons - "
-                   "for any season since 1996-97.")
-        m1, m2, m3 = st.columns([1.3, 1.6, 1])
+        st.markdown('<div class="dbx-eyebrow">Where his points came from</div>', unsafe_allow_html=True)
+        _html(_stacked_bars(labels, [("2-pointers", two, "#8a7a4e"), ("3-pointers", three, GOLD), ("Free throws", ft, "#ECECEA")], height=260, pct=True))
+        st.markdown('<div class="dbx-eyebrow" style="margin-top:18px">Shooting splits</div>', unsafe_allow_html=True)
+        dv = [_derived(seasons_rows[s], "Per Game") for s in seasons]
+        _html(_line_chart(labels, [("TS%", [x.get("TS%") for x in dv], GOLD, False), ("FG%", [x.get("FG%") for x in dv], "#ECECEA", False),
+                                   ("3P%", [x.get("3P%") for x in dv], "#8fb3ff", False), ("FT%", [x.get("FT%") for x in dv], "#8D877D", True)], height=220))
+        _html(f'<div class="dbx-legend"><span><i style="background:{GOLD}"></i>True shooting %</span><span><i style="background:#ECECEA"></i>FG%</span>'
+              '<span><i style="background:#8fb3ff"></i>3P%</span><span><i style="background:#8D877D"></i>FT%</span></div>')
+        st.markdown('<div class="dbx-eyebrow" style="margin-top:18px">Points per shot</div>', unsafe_allow_html=True)
+        _html(_line_chart(labels, [("PPS", [x.get("PPS") for x in dv], GOLD, False),
+                                   ("Avg qualified player", [lg.get(s_, {}).get("PPS") for s_ in seasons], "#ECECEA", True)], height=200, fmt="{:.2f}"))
+    elif view == "Shot Charts":
+        c1, c2 = st.columns([1.2, 2])
+        with c1:
+            ss = st.selectbox("Season:", list(reversed(modern)), key="dbx_p_shotseason")
+        with c2:
+            kind_ = _seg("Kind:", ["Shot Chart", "Heat Map", "Hex Map"], "dbx_p_shotkind", "Shot Chart")
+        try:
+            import visuals
+            shots = _shots(d["id"], ss)
+            if shots is None or shots.empty:
+                st.info(f"No shots on record for {d['name']} in {ss}.")
+            else:
+                if kind_ == "Shot Chart":
+                    fig = visuals.build_shot_chart(shots, GOLD)
+                elif kind_ == "Heat Map":
+                    fig = visuals.build_heat_map(shots, GOLD)
+                else:
+                    fig = visuals.build_hex_shot_chart(shots, _league_shots(ss), GOLD)
+                fig = fig[0] if isinstance(fig, tuple) else fig
+                made = int(shots["SHOT_MADE_FLAG"].sum()) if "SHOT_MADE_FLAG" in shots else 0
+                _html(_zoomable_img(_png_uri(fig), f"{d['name']} {ss} {kind_}"))
+                st.caption(f"{len(shots):,} shots, {made:,} made ({100.0 * made / max(1, len(shots)):.1f}%), {ss} regular season. "
+                           f"Click the chart to see it bigger.")
+        except Exception as e:  # noqa: BLE001
+            st.warning(f"The NBA's shot data couldn't be loaded right now ({type(e).__name__}). Try again in a moment.")
+    elif view == "Game Log":
+        c1, c2 = st.columns([1.2, 2])
+        with c1:
+            gs = st.selectbox("Season:", list(reversed(modern)), key="dbx_p_glseason")
+        with c2:
+            gstat = st.selectbox("Stat:", ["PTS", "REB", "AST", "STL", "BLK", "FG3M", "TOV", "MIN", "PLUS_MINUS", "FG_PCT", "PPS"],
+                                 format_func=lambda k: {"FG3M": "3-pointers made", "PLUS_MINUS": "Plus/minus", "FG_PCT": "Field goal %",
+                                                        "PPS": "Points per shot"}.get(k, STAT_NAMES.get(k, k)), key="dbx_p_glstat")
+        try:
+            gl = _game_log(d["id"], gs)
+            if gl is None or gl.empty:
+                st.info("No games on record that season.")
+            else:
+                gl = gl.iloc[::-1].reset_index(drop=True)
+                if gstat == "PPS":
+                    vals = [(p_ / a_ if a_ else None) for p_, a_ in zip(gl["PTS"], gl["FGA"])]
+                else:
+                    vals = [float(v) * (100 if gstat == "FG_PCT" and float(v) <= 1 else 1) if v == v else None for v in gl[gstat]]
+                labs = [str(x)[:6] for x in gl.get("GAME_DATE", range(len(vals)))]
+                avg = [v for v in vals if v is not None]
+                avg = sum(avg) / len(avg) if avg else None
+                _html(_line_chart(labs, [(gstat, vals, GOLD, False), ("Season average", [avg] * len(vals), "#ECECEA", True)],
+                                  height=230, fmt="{:.2f}" if gstat == "PPS" else "{:.0f}"))
+                st.caption(f"Every game of {gs}, in order; dashed line: his average.")
+        except Exception as e:  # noqa: BLE001
+            st.warning(f"The NBA's game log couldn't be loaded right now ({type(e).__name__}).")
+    elif view == "Compare":
+        idx = index() or {}
+        labels_, paths = _player_options(idx)
+        c1, c2 = st.columns([2, 1.4])
+        with c1:
+            other = st.selectbox("Compare with:", labels_, index=None, placeholder="Type a player's name", key="dbx_p_cmp")
+        with c2:
+            cstat = st.selectbox("Stat:", stat_opts, format_func=lambda k: STAT_NAMES.get(k, k), key="dbx_p_cmpstat")
+        if other:
+            o = page(paths[other])
+            if o:
+                def arc(pdata):
+                    rows_ = {}
+                    for r in pdata.get("rs") or []:
+                        if r[ABBR] == "TOT" or r[SEASON] not in rows_:
+                            rows_[r[SEASON]] = r
+                    return [(_derived(rows_[s_], "Per Game") or {}).get(cstat) for s_ in sorted(rows_)]
+                a1, a2 = arc(d), arc(o)
+                n_ = max(len(a1), len(a2))
+                labs = [f"Yr {i + 1}" for i in range(n_)]
+                _html(f'<div class="dbx-legend"><span><i style="background:{GOLD}"></i>{esc(d["name"])}</span><span><i style="background:#8fb3ff"></i>{esc(o["name"])}</span></div>')
+                _html(_line_chart(labs, [(d["name"], a1 + [None] * (n_ - len(a1)), GOLD, False), (o["name"], a2 + [None] * (n_ - len(a2)), "#8fb3ff", False)],
+                                  fmt="{:.2f}" if cstat == "PPS" else "{:.1f}"))
+                st.caption(f"{STAT_NAMES.get(cstat, cstat)} per game by year of their careers (year 1 = rookie season).")
+        else:
+            st.caption("Pick a player to put their careers side by side, year by year.")
+    else:
+        st.caption("Every Search by Player chart for him - shot charts, heat maps, trends, radars, league comparisons - for any season "
+                   "since 1996-97, opened in Search by Player with him already picked.")
         try:
             from stats_config import VIZ_CATEGORIES
         except Exception:  # noqa: BLE001
             VIZ_CATEGORIES = {"Court": ["Shot Chart"]}
+        m1, m2, m3 = st.columns([1.3, 1.6, 1])
         with m1:
             cat = st.selectbox("Category:", list(VIZ_CATEGORIES), key="dbx_p_vcat")
         with m2:
@@ -777,7 +1008,28 @@ def render_player(d):
     return d["name"]
 
 
-# ------------------------------------------------------------------------------------------------ Team Stats
+def _award_legend(aw):
+    kinds = sorted({k for a in aw for k in [_award_kind(a[1], a[2])] if k}, key=PRIORITY.index)
+    if not kinds:
+        return ""
+    return '<div class="dbx-legend">' + "".join(
+        f'<span><svg width="14" height="14" viewBox="-7 -7 14 14" style="vertical-align:-2px;margin-right:5px">{_icon(k, 0, 0)}</svg>{esc(ICON_NAMES[k])}</span>'
+        for k in kinds) + "</div>"
+
+
+def _player_options(idx):
+    rows = [r for r in idx.get("p", []) if r[6]]
+    counts = {}
+    for r in rows:
+        counts[r[1]] = counts.get(r[1], 0) + 1
+    labels, paths = [], {}
+    for r in rows:
+        lab = r[1] if counts[r[1]] == 1 else f"{r[1]} ({r[3]}-{r[4]})"
+        labels.append(lab)
+        paths[lab] = f"players/{r[2]}"
+    return labels, paths
+
+
 def render_team_season(d):
     _css()
     s = d["season"]
@@ -833,8 +1085,8 @@ def render_team_season(d):
     elif tab == "Team Stats":
         op = d.get("op") or {}
         keys = ["PTS", "REB", "OREB", "DREB", "AST", "STL", "BLK", "TOV", "PF", "FGM", "FGA", "FG%", "3PM", "3PA", "3P%", "FTM",
-                "FTA", "FT%", "PACE", "ORTG", "DRTG", "NET"]
-        out = [[esc(k), f1(tm.get(k)), f1(op.get(k)) if k not in ("DRTG", "NET", "PACE") else "&ndash;",
+                "FTA", "FT%", "PPS", "PACE", "ORTG", "DRTG", "NET"]
+        out = [[esc(k), f1(tm.get(k), 2 if k == "PPS" else 1), f1(op.get(k), 2 if k == "PPS" else 1) if k not in ("DRTG", "NET", "PACE") else "&ndash;",
                 (f"{rk[k]}{_ord(rk[k])}" if rk.get(k) else "&ndash;")] for k in keys]
         _table(["Per game", d["abbr"], "Opponents", "League rank"], out, left=(0,))
         st.caption(f"League rank among the {nteams} teams that season (1st = best; for fouls, turnovers and defensive "
@@ -861,7 +1113,7 @@ def render_team_season(d):
             _h("League ranks")
             items = []
             for k, lab in [("ORTG", "Offense"), ("DRTG", "Defense"), ("NET", "Net rating"), ("PACE", "Pace"), ("PTS", "Points"),
-                           ("3PM", "Threes made"), ("3P%", "3-point %"), ("FG%", "FG%"), ("REB", "Rebounds"), ("AST", "Assists"),
+                           ("3PM", "Threes made"), ("3P%", "3-point %"), ("FG%", "FG%"), ("PPS", "Points per shot"), ("REB", "Rebounds"), ("AST", "Assists"),
                            ("STL", "Steals"), ("BLK", "Blocks"), ("TOV", "Ball security")]:
                 if rk.get(k):
                     items.append((lab, round(100 * (nteams - rk[k]) / max(1, nteams - 1)), f"{rk[k]}{_ord(rk[k])}"))
@@ -883,7 +1135,7 @@ def render_franchise(d):
     rows = d.get("seasons") or []
     labels = [season_short(r[0]) for r in rows]
     winp = [round(100.0 * r[3] / max(1, r[3] + r[4]), 1) for r in rows]
-    marks = {i: "Title" for i, r in enumerate(rows) if r[10]}
+    marks = {i: ["champ"] for i, r in enumerate(rows) if r[10]}
     _h("Every season")
     _html(_line_chart(labels, [("Win %", winp, GOLD, False)], height=220, y0=0, fmt="{:.0f}", marks=marks))
     st.caption("Winning percentage each season; championship seasons marked.")
@@ -905,9 +1157,9 @@ def render_franchise(d):
 
 
 def render_team_landing(idx):
-    _css()
-    _html('<div class="dbx-eyebrow">Team Stats</div><h1 class="dbx-name">Every franchise</h1>'
-          '<div class="dbx-sub">Pick a team for its full history - then any season for its roster, schedule and stats.</div>')
+    _html('<div class="dbx-center"><div class="dbx-eyebrow">Team Stats</div><h1 class="dbx-name">Every franchise, every season</h1>'
+          '<div class="dbx-sub">Pick a team for its full history - then any season for its roster, schedule and stats - or a season '
+          'for its standings, leaders and awards.</div></div>')
     teams = idx.get("t") or []
     cur = idx.get("cur")
     now = [t for t in teams if t[5] == cur] or teams
@@ -916,6 +1168,9 @@ def render_team_landing(idx):
     _html('<div class="dbx-grid">' + "".join(
         link(f"teams/{t[2]}", f'{team_logo(t[0], t[3], 56)}<span>{esc(t[1])}</span><small>since {esc(t[4][:4])}</small>', "dbx-a dbx-card")
         for t in sorted(now, key=lambda t: t[1])) + "</div>")
+    _h("Seasons")
+    seasons = list(reversed(idx.get("s") or []))
+    _html('<div class="dbx-chipgrid">' + "".join(link(f"seasons/{x}", esc(x), "dbx-a dbx-yr") for x in seasons) + "</div>")
     if gone:
         _h("Franchises of the past")
         _html('<div class="dbx-grid">' + "".join(
@@ -962,13 +1217,13 @@ def render_season(d, idx):
                             esc(po.get(str(r[0]), "") or "")])
             _table(["#", "Team", "W", "L", "Pct", "GB", "Playoffs"], out, left=(1, 6))
     elif tab == "Team Stats":
-        key = st.selectbox("Sort by:", ["NET", "ORTG", "DRTG", "PTS", "REB", "AST", "3PM", "3P%", "FG%", "PACE"], key="dbx_s_sort",
+        key = st.selectbox("Sort by:", ["NET", "ORTG", "DRTG", "PTS", "PPS", "REB", "AST", "3PM", "3P%", "FG%", "PACE"], key="dbx_s_sort",
                            format_func=lambda k: {"NET": "Net rating", "ORTG": "Offensive rating", "DRTG": "Defensive rating",
                                                   "PACE": "Pace"}.get(k, STAT_NAMES.get(k, k)))
         teams = sorted(d.get("teams") or [], key=lambda t: (t[6].get(key) is None, (t[6].get(key) or 0) * (1 if key == "DRTG" else -1)))
-        cols = ["PTS", "REB", "AST", "STL", "BLK", "TOV", "FG%", "3PM", "3P%", "FT%", "PACE", "ORTG", "DRTG", "NET"]
+        cols = ["PTS", "REB", "AST", "STL", "BLK", "TOV", "FG%", "3PM", "3P%", "FT%", "PPS", "PACE", "ORTG", "DRTG", "NET"]
         out = [[team_logo(t[0], t[3], 22) + "&nbsp;&nbsp;" + link(f"teams/{t[2]}/{s}", esc(t[1])), f"{t[4]}-{t[5]}"]
-               + [f1(t[6].get(k)) for k in cols] for t in teams]
+               + [f1(t[6].get(k), 2 if k == "PPS" else 1) for k in cols] for t in teams]
         _table(["Team", "W-L"] + cols, out, left=(0,))
     elif tab == "Leaders":
         lead = d.get("leaders") or {}
@@ -978,7 +1233,7 @@ def render_season(d, idx):
             for c, k in zip(cs, keys[i:i + 2]):
                 with c:
                     st.markdown(f'<div class="dbx-h">{esc(STAT_NAMES.get(k, k))}{" per game" if "%" not in k else ""}</div>', unsafe_allow_html=True)
-                    _html(_bar_list([((link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1])) + f' <small style="color:#8a867c">{esc(x[3])}</small>', x[4])
+                    _html(_bar_list([((link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1])) + f' <small style="color:#8D877D">{esc(x[3])}</small>', x[4])
                                      for x in lead[k]]))
         st.caption("Qualified players: 70% of the season's games (and enough makes for the percentages).")
     elif tab == "Awards":
@@ -991,13 +1246,13 @@ def render_season(d, idx):
             label = a[0] + (f" - {['First', 'Second', 'Third'][int(a[1]) - 1]} Team" if a[1] and str(a[1]).isdigit() and int(a[1]) <= 3 else "")
             groups.setdefault(label, []).append(a)
         for label in sorted(groups, key=lambda x: (order.index(x.split(" - ")[0]) if x.split(" - ")[0] in order else 99, x)):
-            people = ", ".join((link(f"players/{a[4]}", esc(a[3])) if a[4] else esc(a[3])) + (f' <small style="color:#8a867c">{esc(a[5])}</small>' if a[5] else "")
+            people = ", ".join((link(f"players/{a[4]}", esc(a[3])) if a[4] else esc(a[3])) + (f' <small style="color:#8D877D">{esc(a[5])}</small>' if a[5] else "")
                                for a in groups[label])
             _html(f'<div class="dbx-rank" style="grid-template-columns:230px 1fr"><div style="color:#D4AF37;font-weight:600">{esc(label.replace("NBA ", ""))}</div><div>{people}</div></div>')
     else:
         teams = d.get("teams") or []
         champ_id = (d.get("champ") or [None])[0]
-        pts = [(t[6].get("ORTG"), t[6].get("DRTG"), f"{t[1]} ({t[4]}-{t[5]})", GOLD if t[0] == champ_id else "#cfc9bb", t[0] == champ_id)
+        pts = [(t[6].get("ORTG"), t[6].get("DRTG"), f"{t[1]} ({t[4]}-{t[5]})", GOLD if t[0] == champ_id else "#C9C3B8", t[0] == champ_id)
                for t in teams]
         sc = _scatter(pts, "Offensive rating (points scored per 100 possessions)", "Defensive rating (lower = better)", invert_y=True)
         if sc:
@@ -1005,7 +1260,7 @@ def render_season(d, idx):
             _html(sc)
             st.caption("Up and to the right = good at both. Dashed lines: league averages. The champion in gold.")
         else:
-            pts = [(t[6].get("PTS"), (t[7] or {}).get("PTS"), f"{t[1]} ({t[4]}-{t[5]})", GOLD if t[0] == champ_id else "#cfc9bb", t[0] == champ_id)
+            pts = [(t[6].get("PTS"), (t[7] or {}).get("PTS"), f"{t[1]} ({t[4]}-{t[5]})", GOLD if t[0] == champ_id else "#C9C3B8", t[0] == champ_id)
                    for t in teams]
             _h("Points scored vs. allowed")
             _html(_scatter(pts, "Points per game", "Allowed per game (lower = better)", invert_y=True))
@@ -1034,16 +1289,18 @@ def render_leaders(d):
     _html('<div class="dbx-eyebrow">All-time</div><h1 class="dbx-name">NBA Leaders</h1>')
     c1, c2 = st.columns([1.2, 2])
     with c1:
-        stat = st.selectbox("Stat:", ["PTS", "REB", "AST", "STL", "BLK", "3PM", "GP", "MIN", "FG%", "3P%", "FT%", "TS%"],
+        stat = st.selectbox("Stat:", ["PTS", "REB", "AST", "STL", "BLK", "3PM", "GP", "MIN", "FG%", "3P%", "FT%", "TS%", "PPS"],
                             format_func=lambda k: STAT_NAMES.get(k, k), key="dbx_l_stat")
     pct = "%" in stat
     kinds = (["Single season"] if pct else ["Career totals", "Career per game", "Single season", "Active players"])
     if stat in ("GP", "MIN"):
         kinds = ["Career totals", "Active players"]
+    if stat == "PPS":
+        kinds = ["Career", "Single season"]
     with c2:
         kind = _seg("Kind:", kinds, default=kinds[0], key=f"dbx_l_kind_{len(kinds)}") or kinds[0]
     if kind == "Career totals":
-        rows = [((link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1])) + f' <small style="color:#8a867c">{x[4]}-{x[5]}</small>', x[3])
+        rows = [((link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1])) + f' <small style="color:#8D877D">{x[4]}-{x[5]}</small>', x[3])
                 for x in (d.get("career") or {}).get(stat, [])[:50]]
         _html(_bar_list(rows, fmt="{:,.0f}"))
     elif kind == "Career per game":
@@ -1051,10 +1308,14 @@ def render_leaders(d):
         _html(_bar_list(rows))
         st.caption("At least 400 games.")
     elif kind == "Single season":
-        rows = [((link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1])) + f' <small style="color:#8a867c">{esc(x[3])} {esc(x[5])}</small>', x[4])
+        rows = [((link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1])) + f' <small style="color:#8D877D">{esc(x[3])} {esc(x[5])}</small>', x[4])
                 for x in (d.get("season") or {}).get(stat, [])[:50]]
-        _html(_bar_list(rows))
-        st.caption("Per game, qualified seasons.")
+        _html(_bar_list(rows, fmt="{:.2f}" if stat == "PPS" else "{:.1f}"))
+        st.caption("Per game, qualified seasons." + (" Points per shot: points / field goal attempts, at least 400 shots." if stat == "PPS" else ""))
+    elif kind == "Career":
+        rows = [(link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1]), x[3]) for x in (d.get("career_pg") or {}).get("PPS", [])[:50]]
+        _html(_bar_list(rows, fmt="{:.2f}"))
+        st.caption("Points per shot over a whole career (points / field goal attempts), at least 4,000 shots.")
     else:
         rows = [(link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1]), x[3]) for x in (d.get("active") or {}).get(stat, [])]
         _html(_bar_list(rows, fmt="{:,.0f}"))
@@ -1102,71 +1363,69 @@ def render(category):
     if path and page_for(path) != category:
         path = ""
     idx = index()
-    if path.startswith("players/"):
+    _css()
+    _html('<div class="dbx-top"></div>')
+    search_bar()
+    kind = path.split("/")[0] if path else ""
+    if kind == "players":
         d = page(path)
         if not d:
             _unavailable("that player's page")
             return path, None
-        if idx:
-            _search_players(idx, "dbx_p_search2")
         return path, render_player(d)
-    if category == "Player Stats":
-        _css()
-        _html('<div class="dbx-eyebrow">Player Stats</div><h1 class="dbx-name">Every player, every season</h1>'
-              '<div class="dbx-sub">Career stats for everyone who has played in the NBA since 1946-47 - per game, per 36, '
-              'totals and advanced - with charts for every career.</div><div style="height:14px"></div>')
-        if not idx:
-            _unavailable("the player search")
-            return "", None
-        _search_players(idx, "dbx_p_search")
-        _h("Popular")
-        pop = ["LeBron James", "Michael Jordan", "Stephen Curry", "Kobe Bryant", "Jayson Tatum", "Nikola Jokic",
-               "Kareem Abdul-Jabbar", "Magic Johnson", "Larry Bird", "Shaquille O'Neal", "Tim Duncan", "Wilt Chamberlain"]
-        byname = {r[1]: r for r in idx.get("p", []) if r[6]}
-        cards = [link(f"players/{byname[n_][2]}", f'{headshot(byname[n_][0], "dbx-face-s")}<span>{esc(n_)}</span>'
-                      f'<small>{byname[n_][3]}&ndash;{byname[n_][4]}</small>', "dbx-a dbx-card") for n_ in pop if n_ in byname]
-        _html('<div class="dbx-grid">' + "".join(cards).replace('class="dbx-face-s"', 'class="dbx-face-s" style="width:96px;height:70px;margin:0"') + "</div>")
-        return "", None
-    if path.startswith("teams/"):
+    if kind == "teams":
         d = page(path)
         if not d:
             _unavailable("that team's page")
             return path, None
         return path, (render_team_season(d) if d.get("kind") == "team-season" else render_franchise(d))
-    if category == "Team Stats":
-        if not idx:
-            _unavailable("the team list")
-            return "", None
-        render_team_landing(idx)
-        return "", None
-    if category == "Season Stats":
-        s = path.split("/", 1)[1] if path.startswith("seasons/") else (idx or {}).get("cur")
-        d = page(f"seasons/{s}") if s else None
+    if kind == "seasons":
+        d = page(path)
         if not d:
             _unavailable("that season")
             return path, None
         return path, render_season(d, idx)
-    if category == "Draft & Leaders":
-        if path.startswith("draft/"):
-            d = page(path)
-            if not d:
-                _unavailable("that draft")
-                return path, None
-            return path, render_draft(d)
-        which = _seg("Show:", ["All-Time Leaders", "Drafts"], "dbx_dl", "All-Time Leaders")
-        if which == "Drafts":
-            years = (idx or {}).get("d") or []
-            d = page(f"draft/{years[-1]}") if years else None
-            if d:
-                return f"draft/{d['year']}", render_draft(d)
-            _unavailable("the drafts")
-            return "", None
+    if kind == "draft":
+        d = page(path)
+        if not d:
+            _unavailable("that draft")
+            return path, None
+        return path, render_draft(d)
+    if kind == "leaders":
         d = page("leaders")
         if not d:
             _unavailable("the leaders")
-            return "", None
-        return "leaders", render_leaders(d)
+            return path, None
+        return path, render_leaders(d)
+    if not idx:
+        _unavailable("the Database")
+        return "", None
+    if category == "Player Stats":
+        render_player_landing(idx)
+    else:
+        render_team_landing(idx)
     return "", None
+
+
+def render_player_landing(idx):
+    """Player Stats: the search, then the all-time leaders and every draft (Draft & Leaders)."""
+    _html('<div class="dbx-center"><div class="dbx-eyebrow">Player Stats</div><h1 class="dbx-name">Every player, every season</h1>'
+          '<div class="dbx-sub">Career stats for everyone who has played in the NBA since 1946-47, with charts for every career. '
+          'Search above, or start with the leaders and the drafts.</div></div>')
+    _h("All-Time Leaders")
+    d = page("leaders")
+    if d:
+        cols = st.columns(3)
+        for c, (k, lab) in zip(cols, [("PTS", "Points"), ("REB", "Rebounds"), ("AST", "Assists")]):
+            with c:
+                st.markdown(f'<div class="dbx-eyebrow">{lab}</div>', unsafe_allow_html=True)
+                _html(_bar_list([((link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1])), x[3]) for x in (d.get("career") or {}).get(k, [])[:10]],
+                                fmt="{:,.0f}"))
+        _html('<div style="margin-top:10px">' + link("leaders", "Every leaderboard: career, per game, single seasons, active players &rarr;", "dbx-a g") + "</div>")
+    _h("Drafts")
+    years = list(reversed((idx or {}).get("d") or []))
+    if years:
+        _html('<div class="dbx-chipgrid">' + "".join(link(f"draft/{y}", esc(y), "dbx-a dbx-yr") for y in years) + "</div>")
 
 
 # ------------------------------------------------------------------------------------------------ Home: the search bar
@@ -1177,7 +1436,7 @@ def home_search_html(origin=""):
 <div id="hs"><div class="bar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
 <input id="q" type="text" autocomplete="off" spellcheck="false" aria-label="Search players and teams"><span id="ph"></span></div><div id="sg" role="listbox"></div></div>
 <style>
-html,body{margin:0;background:transparent;font-family:"Source Sans","Source Sans Pro",Arial,sans-serif;overflow:hidden}
+html,body{margin:0;background:transparent;font-family:"Source Sans","Source Sans Pro",Helvetica Neue, Helvetica, Arial, sans-serif;overflow:hidden}
 #hs{padding:18px 14px 16px}
 .bar{position:relative;display:flex;align-items:center;gap:12px;height:56px;padding:0 20px;border-radius:999px;background:rgba(212,175,55,.03);
  box-shadow:0 0 14px rgba(212,175,55,.3),0 0 26px rgba(212,175,55,.1),inset 0 0 14px rgba(212,175,55,.08);animation:gl 3.2s ease-in-out infinite}
@@ -1187,13 +1446,13 @@ html,body{margin:0;background:transparent;font-family:"Source Sans","Source Sans
 @keyframes gl{50%{box-shadow:0 0 18px rgba(245,211,112,.46),0 0 30px rgba(212,175,55,.16),inset 0 0 18px rgba(212,175,55,.12)}}
 .bar svg{width:21px;height:21px;color:#F5D370;flex:none}
 #q{flex:1;height:100%;border:0;outline:0;background:transparent;color:#fff;font-size:18px;caret-color:#F5D370}
-#ph{position:absolute;left:53px;top:50%;transform:translateY(-50%);pointer-events:none;color:#9c988e;font-size:18px;white-space:nowrap}
+#ph{position:absolute;left:53px;top:50%;transform:translateY(-50%);pointer-events:none;color:#8D877D;font-size:18px;white-space:nowrap}
 #ph:after{content:"";display:inline-block;width:1.5px;height:20px;background:#F5D370;margin-left:2px;vertical-align:-4px;animation:bl 1s steps(1) infinite}
 @keyframes bl{50%{opacity:0}}
 #sg{margin:10px 12px 0;border-radius:14px;overflow:hidden;border:1px solid #2a2823;background:#0f0f0d;display:none}
 #sg.on{display:block}
 .it{display:flex;align-items:center;gap:12px;padding:9px 14px;cursor:pointer;color:#ececea;font-size:15px}
-.it small{color:#8a867c;margin-left:auto;font-size:12px}
+.it small{color:#8D877D;margin-left:auto;font-size:12px}
 .it .k{font:700 9.5px/1 sans-serif;letter-spacing:.12em;color:#D4AF37;width:44px}
 .it.on,.it:hover{background:#1a1913}
 </style>

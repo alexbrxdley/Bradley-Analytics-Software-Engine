@@ -1,6 +1,8 @@
-/* A public profile (profile.html?u=alexbrxdley): the picture, @username, name, bio and favorite team, the public teams,
-   and every game's stats: plays, best (and the day), average, the last 30 results as a line, the play streak, and the
-   latest posted scores. Anyone can open a profile; the database's profile_page() shares only public things. */
+/* A public profile (profile.html?u=alexbradley), laid out like an Instagram profile: the picture, @username, follow
+   button, posts / followers / following / points, name and bio; then tabs: Uploads (their community uploads, in a grid)
+   and Game Scores (every game's stats: plays, best and the day, average, the last 30 results as a line, the play streak,
+   the latest posted scores; with a friend, your scores next to theirs). Followers and following open as lists. Anyone
+   can open a profile; the database's profile_page() shares only public things (scores and points can be private). */
 (function () {
   "use strict";
   var app = document.getElementById("profile-app");
@@ -36,28 +38,116 @@
   }
 
   function draw(d) {
-    var mine = A.username && A.username() === d.username;
+    var mine = !!d.is_me || (A.username && A.username() === d.username);
     var recent = d.recent || [], byGame = {};
     recent.slice().reverse().forEach(function (r) { (byGame[r.game] = byGame[r.game] || []).push(Number(r.score)); });
     var played = (d.games || []).reduce(function (s, g) { return s + Number(g.plays || 0); }, 0);
-    var tm = d.favorite_team;
+    var posts = d.posts || [];
     document.title = "@" + d.username + " - Bradley Analytics";
+    var signedIn = !!(A.user && A.user());
+    var followBtn = mine ? '<a class="acct-btn acct-ghost" href="account.html">Edit profile</a>' :
+      '<button type="button" class="acct-btn pf3-follow' + (d.i_follow ? " acct-ghost on" : "") + '">' + (d.i_follow ? "Following" : (d.follows_me ? "Follow back" : "Follow")) + "</button>";
+    var stat = function (v, label, cls) { return '<button type="button" class="pf3-stat' + (cls ? " " + cls : "") + '"><b>' + (v == null ? "–" : Number(v).toLocaleString()) + "</b><span>" + esc(label) + "</span></button>"; };
     app.innerHTML =
-      '<div class="acct-card pf2-head"' + (tm ? ' style="--tc:' + esc(teamColor(tm)) + '"' : "") + ">" +
-        (tm ? '<img class="pf2-teambg" alt="" src="' + esc(A.teamLogo(tm)) + '">' : "") +
-        '<div class="pf2-av">' + (d.avatar_url ? '<img alt="" src="' + esc(d.avatar_url) + '" referrerpolicy="no-referrer">' : "<span>" + esc(d.username.charAt(0).toUpperCase()) + "</span>") + "</div>" +
-        '<div class="pf2-who"><h1>@' + esc(d.username) + "</h1>" +
-          (d.display_name ? '<p class="pf2-name">' + esc(d.display_name) + "</p>" : "") +
-          (d.bio ? '<p class="pf2-bio">' + esc(d.bio) + "</p>" : "") +
-          '<p class="pf2-meta">' + (tm ? '<span class="pf2-fav"><img alt="" src="' + esc(A.teamLogo(tm)) + '">' + esc(A.teams[tm] || tm) + "</span>" : "") +
-            "<span>Joined " + esc(nice(String(d.joined).slice(0, 10))) + "</span></p>" +
-          ((d.teams || []).length ? '<p class="pf2-teams">' + d.teams.map(function (t) {
-            return '<span class="pf2-chip">' + (t.logo_url ? '<img alt="" src="' + esc(t.logo_url) + '">' : "") + esc(t.name) + ' <i>' + esc(t.role === "coach" ? "Coach" : "Player") + "</i></span>";
-          }).join("") + "</p>" : "") +
+      '<div class="pf3-head">' +
+        '<div class="pf2-av pf3-av">' + (d.avatar_url ? '<img alt="" src="' + esc(d.avatar_url) + '" referrerpolicy="no-referrer">' : "<span>" + esc(d.username.charAt(0).toUpperCase()) + "</span>") + "</div>" +
+        '<div class="pf3-main">' +
+          '<div class="pf3-top"><h1 data-ba-user="' + esc(d.username) + '">' + esc(d.username) + "</h1>" +
+            '<div class="pf3-acts">' + followBtn + '<button type="button" class="acct-btn acct-ghost pf2-share">Share</button></div></div>' +
+          '<div class="pf3-stats">' + stat(posts.length, posts.length === 1 ? "upload" : "uploads", "posts") + stat(d.followers, "followers", "fl") +
+            stat(d.following, "following", "fg") +
+            (d.points != null ? '<div class="pf3-stat pts"><b>' + window.BACoin.html(24) + Number(d.points).toLocaleString() + "</b><span>points</span></div>" : "") + "</div>" +
+          '<div class="pf3-bio">' + (d.display_name ? "<b>" + esc(d.display_name) + "</b>" : "") + (d.bio ? "<p>" + esc(d.bio) + "</p>" : "") +
+            ((d.teams || []).length ? '<p class="pf2-teams">' + d.teams.map(function (t) {
+              return '<span class="pf2-chip">' + (t.logo_url ? '<img alt="" src="' + esc(t.logo_url) + '">' : "") + esc(t.name) + ' <i>' + esc(t.role === "coach" ? "Coach" : t.role === "parent" ? "Family & Friends" : "Player") + "</i></span>";
+            }).join("") + "</p>" : "") +
+            '<p class="pf3-joined">Joined ' + esc(nice(String(d.joined).slice(0, 10))) + (d.follows_me && !mine ? " · Follows you" : "") + "</p></div>" +
         "</div>" +
-        '<div class="pf2-acts">' + (mine ? '<a class="acct-btn acct-ghost" href="account.html">Edit profile</a>' : "") +
-          '<button type="button" class="acct-btn acct-ghost pf2-share">Share</button></div>' +
       "</div>" +
+      '<div class="pf3-tabs" role="tablist"><button type="button" class="on" data-t="up">' + GRID + "Uploads</button>" +
+        '<button type="button" data-t="sc">' + TROPHY + "Game Scores</button></div>" +
+      '<div class="pf3-pane" data-p="up">' + uploads(posts, mine) + "</div>" +
+      '<div class="pf3-pane" data-p="sc" hidden>' + scores(d, mine, played, byGame, recent) + "</div>";
+    // tabs
+    app.querySelectorAll(".pf3-tabs button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        app.querySelectorAll(".pf3-tabs button").forEach(function (x) { x.classList.toggle("on", x === b); });
+        app.querySelectorAll(".pf3-pane").forEach(function (p) { p.hidden = p.getAttribute("data-p") !== b.getAttribute("data-t"); });
+      });
+    });
+    app.querySelector(".pf3-stat.posts").addEventListener("click", function () { app.querySelector('.pf3-tabs [data-t="up"]').click(); });
+    app.querySelector(".pf3-stat.fl").addEventListener("click", function () { people(d.username, "followers"); });
+    app.querySelector(".pf3-stat.fg").addEventListener("click", function () { people(d.username, "following"); });
+    // follow / unfollow
+    var fb = app.querySelector(".pf3-follow");
+    if (fb) fb.addEventListener("click", function () {
+      if (!signedIn) { location.href = "account.html"; return; }
+      var on = !d.i_follow;
+      fb.disabled = true;
+      A.client.rpc("follow_user", { u: d.username, on_: on }).then(function (r) {
+        fb.disabled = false;
+        if (r.error) return;
+        d.i_follow = on; d.followers = r.data.followers;
+        fb.className = "acct-btn pf3-follow" + (on ? " acct-ghost on" : ""); fb.textContent = on ? "Following" : (d.follows_me ? "Follow back" : "Follow");
+        app.querySelector(".pf3-stat.fl b").textContent = Number(d.followers).toLocaleString();
+        if (on && d.follows_me) compareWith(d);
+      });
+    });
+    app.querySelector(".pf2-share").addEventListener("click", function (e) {
+      var url = location.origin + "/profile.html?u=" + encodeURIComponent(d.username), b = e.currentTarget;
+      if (navigator.share) navigator.share({ title: "@" + d.username + " on Bradley Analytics", url: url }).catch(function () {});
+      else navigator.clipboard.writeText(url).then(function () { b.textContent = "Link copied"; setTimeout(function () { b.textContent = "Share"; }, 1800); });
+    });
+    app.querySelectorAll(".pf3-post").forEach(function (el) { el.addEventListener("click", function () { openPost(posts[+el.getAttribute("data-i")], d.username); }); });
+    if (!mine && d.i_follow && d.follows_me) compareWith(d);
+  }
+
+  var GRID = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>';
+  var TROPHY = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M9 17h6"/></svg>';
+
+  // their community uploads, three across like Instagram's grid
+  function uploads(posts, mine) {
+    if (!posts.length) return '<div class="pf3-empty"><b>No uploads yet</b><p class="acct-sub">' + (mine ?
+      'Charts and invented stats you share to Community Uploads in the <a href="/#dashboard">dashboard</a> show up here.' :
+      "Charts and stats they share to Community Uploads show up here.") + "</p></div>";
+    return '<div class="pf3-grid">' + posts.map(function (p, i) {
+      return '<button type="button" class="pf3-post" data-i="' + i + '" title="' + esc(p.name) + '">' + (p.image_url ? '<img alt="" loading="lazy" src="' + esc(p.image_url) + '">' :
+        '<span class="pf3-stat-card"><i>' + (p.kind === "stat" ? "Invented stat" : "Chart") + "</i><b>" + esc(p.name) + "</b></span>") +
+        '<span class="pf3-cap">' + esc(p.name) + "</span></button>";
+    }).join("") + "</div>";
+  }
+  function openPost(p, user) {
+    var sh = document.createElement("div");
+    sh.className = "pf3-shade";
+    sh.innerHTML = '<div class="pf3-modal" role="dialog"><button type="button" class="pf3-x" aria-label="Close">&times;</button>' +
+      (p.image_url ? '<img alt="" src="' + esc(p.image_url) + '">' : "") + '<div class="pf3-mt"><a href="profile.html?u=' + encodeURIComponent(user) + '">@' + esc(user) + "</a>" +
+      "<h3>" + esc(p.name) + "</h3>" + (p.description ? "<p>" + esc(p.description) + "</p>" : "") +
+      '<p class="acct-note">' + esc(p.source || (p.kind === "stat" ? "Stat Formula Creator" : "")) + " · " + esc(nice(String(p.created).slice(0, 10))) + "</p></div></div>";
+    document.body.appendChild(sh);
+    var close = function () { sh.remove(); };
+    sh.addEventListener("click", function (e) { if (e.target === sh || e.target.closest(".pf3-x")) close(); });
+    document.addEventListener("keydown", function k(e) { if (e.key === "Escape") { close(); document.removeEventListener("keydown", k); } });
+  }
+  // followers / following, as a list
+  function people(u, which) {
+    var sh = document.createElement("div");
+    sh.className = "pf3-shade";
+    sh.innerHTML = '<div class="pf3-modal pf3-list" role="dialog"><button type="button" class="pf3-x" aria-label="Close">&times;</button><h3>' +
+      (which === "followers" ? "Followers" : "Following") + '</h3><div class="pf3-ppl"><p class="acct-sub">Loading&hellip;</p></div></div>';
+    document.body.appendChild(sh);
+    sh.addEventListener("click", function (e) { if (e.target === sh || e.target.closest(".pf3-x")) sh.remove(); });
+    A.ready.then(function (c) { return c.rpc("follow_list", { u: u, which: which }); }).then(function (r) {
+      var rows = r.data || [];
+      sh.querySelector(".pf3-ppl").innerHTML = rows.length ? rows.map(function (x) {
+        return '<a class="pf3-person" href="profile.html?u=' + encodeURIComponent(x.username) + '"><span class="av">' + (x.avatar_url ? '<img alt="" src="' + esc(x.avatar_url) + '">' : esc(x.username.charAt(0).toUpperCase())) +
+          "</span><span><b>" + esc(x.username) + "</b><small>" + esc(x.display_name || "") + "</small></span></a>";
+      }).join("") : '<p class="acct-sub">No one yet.</p>';
+    });
+  }
+  // game scores (as before), or a note when they're private
+  function scores(d, mine, played, byGame, recent) {
+    if (d.scores_hidden) return '<div class="pf3-empty"><b>Game scores are private</b><p class="acct-sub">@' + esc(d.username) + " keeps their game scores to themselves.</p></div>";
+    return '<div class="pf3-compare"></div>' +
       '<div class="pf2-kpis">' +
         kpi(played, "games played") + kpi(d.days_played, "days played") + kpi(d.streak, "day streak" + (d.streak >= 3 ? " 🔥" : "")) + kpi((d.games || []).length, "of 4 games tried") +
       "</div>" +
@@ -74,17 +164,24 @@
           var ex = r.extra || {}, note = ex.record || ex.right || ex.grade || "";
           return "<tr><td>" + esc(nice(r.day)) + "</td><td>" + esc(gname(r.game)) + '</td><td class="num">' + n(r.score) + (note ? ' <span class="acct-note">' + esc(note) + "</span>" : "") + "</td></tr>";
         }).join("") + "</tbody></table>" : '<p class="acct-sub">No scores posted yet.</p>') + "</div>";
-    app.querySelector(".pf2-share").addEventListener("click", function (e) {
-      var url = location.origin + "/profile.html?u=" + encodeURIComponent(d.username), b = e.currentTarget;
-      if (navigator.share) navigator.share({ title: "@" + d.username + " on Bradley Analytics", url: url }).catch(function () {});
-      else navigator.clipboard.writeText(url).then(function () { b.textContent = "Link copied"; setTimeout(function () { b.textContent = "Share"; }, 1800); });
+  }
+  // friends (you follow each other): your best and average next to theirs, game by game
+  function compareWith(d) {
+    var box = app.querySelector(".pf3-compare"), me = A.username && A.username();
+    if (!box || !me || d.scores_hidden) return;
+    A.client.rpc("profile_page", { u: me }).then(function (r) {
+      var m = r.data; if (!m) return;
+      var rows = GAMES.map(function (G) {
+        var a = (m.games || []).filter(function (x) { return x.game === G[0]; })[0], b = (d.games || []).filter(function (x) { return x.game === G[0]; })[0];
+        if (!a && !b) return "";
+        var cell = function (x, y) { return '<td class="num' + (x != null && (y == null || +x > +y) ? " win" : "") + '">' + (x == null ? "–" : n(x)) + "</td>"; };
+        return "<tr><td>" + esc(G[1]) + "</td>" + cell(a && a.best, b && b.best) + cell(b && b.best, a && a.best) + cell(a && a.avg, b && b.avg) + cell(b && b.avg, a && a.avg) + "</tr>";
+      }).join("");
+      if (!rows) return;
+      box.innerHTML = '<div class="acct-card"><h3>You vs @' + esc(d.username) + ' <span class="acct-note">friends</span></h3><table class="acct-table pf3-vs"><thead><tr><th>Game</th>' +
+        '<th class="num">Your best</th><th class="num">Their best</th><th class="num">Your avg</th><th class="num">Their avg</th></tr></thead><tbody>' + rows + "</tbody></table>" +
+        '<p class="acct-note">Friends leaderboards: pick "Friends" on any game\'s leaderboard.</p></div>';
     });
   }
   function kpi(v, label) { return '<div class="acct-card pf2-kpi"><b>' + n(v || 0) + "</b><span>" + esc(label) + "</span></div>"; }
-  function teamColor(t) {
-    var C = { ATL: "#E03A3E", BOS: "#18A659", BKN: "#C9C9C9", CHA: "#00778B", CHI: "#E0314B", CLE: "#FDBB30", DAL: "#1E7FD6", DEN: "#FEC524", DET: "#E0314B", GS: "#FFC72C",
-      HOU: "#E0314B", IND: "#FDBB30", LAC: "#3B82F6", LAL: "#FDB927", MEM: "#7D95C9", MIA: "#F25C54", MIL: "#EEE1C6", MIN: "#1F4399", NO: "#B6995A", NY: "#F58426",
-      OKC: "#2E9BE6", ORL: "#2F8FE0", PHI: "#3B82F6", PHX: "#E56020", POR: "#E03A3E", SAC: "#A57FDB", SA: "#C4CED4", TOR: "#E0314B", UTAH: "#8D5BD6", WSH: "#E31837" };
-    return C[t] || "#D4AF37";
-  }
 })();

@@ -10,6 +10,7 @@ identical structure/styling/animation infrastructure by construction,
 rather than porting individual pieces across and risking missing one.
 """
 import os
+import html as _html_mod
 import re
 import math
 import io
@@ -205,7 +206,7 @@ with open(_icon_path, "rb") as _f:
 # item whenever a category was added or moved.
 CATEGORIES = [
     "Home",
-    "Your Team",
+    "My Team",
     "AI Search",
     "Search by Player",
     "Search by Team",
@@ -216,16 +217,45 @@ CATEGORIES = [
     "Coaching",
     "Player Stats",
     "Team Stats",
-    "Season Stats",
-    "Draft & Leaders",
     "Tableau Dashboard",
     "Community Uploads",
     "Glossary",
 ]
-_DIVIDER_ABOVE_TOOLS = CATEGORIES.index("Search by Player") + 1    # 1-based nth-of-type
-_DIVIDER_ABOVE_ORG = CATEGORIES.index("Front Office") + 1
-_DIVIDER_ABOVE_EXTRAS = CATEGORIES.index("Tableau Dashboard") + 1
-_DIVIDER_ABOVE_STATS = CATEGORIES.index("Player Stats") + 1
+# My Team is called "My Player Profile" while a player profile is open, and "My League" for a league's admins (anyone
+# else in a league sees "My Team")
+MY_TEAM_NAMES = ("My Team", "My Player Profile", "My League")
+# what an open profile adds to the sidebar, above AI Search (Family & Friends: no Assignments)
+PROFILE_SECTIONS = ["Messages", "Assignments", "Film Room", "Calendar"]
+# a gold line above each of these pages, when it's in the list
+_DIVIDERS_ABOVE = ["Messages", "Search by Player", "Front Office", "Player Stats", "Tableau Dashboard"]
+
+
+def _nav_for(profile):
+    """The sidebar's pages: CATEGORIES, or with a profile open (the Sourced Data bar) its own sections added and Community
+    Uploads left out."""
+    nav = list(CATEGORIES)
+    if profile is None:
+        return nav
+    kind_ = profile.get("kind")
+    if kind_ == "player":
+        nav[nav.index("My Team")] = "My Player Profile"
+    elif kind_ == "league" and profile.get("role") == "coach":      # only the league's admins see "My League"
+        nav[nav.index("My Team")] = "My League"
+    nav.remove("Community Uploads")
+    extra = [x for x in PROFILE_SECTIONS if not (x == "Assignments" and profile.get("role") == "parent")]
+    i = nav.index("AI Search")
+    nav[i:i] = extra
+    return nav
+
+
+def _nav_css(nav):
+    """The gold lines between the groups of pages (only the page list: never the Sourced Data bar's options)."""
+    rules = []
+    for name in _DIVIDERS_ABOVE + (["AI Search"] if "Messages" in nav else []):
+        if name in nav:
+            rules.append(f'section[data-testid="stSidebar"] .st-key-category_radio label[data-testid="stRadioOption"]:nth-of-type({nav.index(name) + 1})'
+                         f'{{border-top:1px solid transparent;border-image:{GOLD_GRADIENT} 1;margin-top:10px;padding-top:16px}}')
+    return "<style>" + "".join(rules) + "</style>"
 
 st.markdown(f"""
 <svg width="0" height="0" style="position:absolute">
@@ -266,7 +296,7 @@ st.markdown(f"""
         background: linear-gradient(135deg, #1A1A1A 0%, #070707 73%);
         background-attachment: fixed;
         background-size: 100vw 100vh;
-        font-family: Arial, sans-serif;
+        font-family: Helvetica Neue, Helvetica, Arial, sans-serif;
     }}
     section[data-testid="stSidebar"] {{
         background: linear-gradient(135deg, #1A1A1A 0%, #070707 73%);
@@ -355,7 +385,7 @@ st.markdown(f"""
     }}
     label[data-testid="stRadioOption"] p {{
         color: #c9c9c9;
-        font-family: Arial, sans-serif;
+        font-family: Helvetica Neue, Helvetica, Arial, sans-serif;
         transition: color 0.15s ease;
         margin: 0;
     }}
@@ -373,46 +403,7 @@ st.markdown(f"""
         font-weight: bold;
     }}
 
-    /* Divider between Home/AI Search and the main tools group.
-       Scoped to the sidebar specifically - confirmed as a real bug
-       without this scoping: it was applying to every st.radio() in the
-       app (e.g. Search by Criteria's "Stat mode" picker), putting a
-       stray divider line above whichever option happened to be 3rd or
-       9th in that unrelated group. The positions come from CATEGORIES
-       (_DIVIDER_ABOVE_TOOLS / _DIVIDER_ABOVE_EXTRAS), so adding a
-       category can no longer leave a divider on the wrong item. */
-    section[data-testid="stSidebar"] label[data-testid="stRadioOption"]:nth-of-type({_DIVIDER_ABOVE_TOOLS}) {{
-        border-top: 1px solid transparent;
-        border-image: {GOLD_GRADIENT} 1;
-        margin-top: 10px;
-        padding-top: 16px;
-    }}
-
-    /* Divider between the main tools group and the Tableau Dashboard / Community Uploads / Glossary group */
-    section[data-testid="stSidebar"] label[data-testid="stRadioOption"]:nth-of-type({_DIVIDER_ABOVE_EXTRAS}) {{
-        border-top: 1px solid transparent;
-        border-image: {GOLD_GRADIENT} 1;
-        margin-top: 10px;
-        padding-top: 16px;
-    }}
-
-    /* Divider above the Stats group (Player / Team / Season Stats, Draft & Leaders: the Database) */
-    section[data-testid="stSidebar"] label[data-testid="stRadioOption"]:nth-of-type({_DIVIDER_ABOVE_STATS}) {{
-        border-top: 1px solid transparent;
-        border-image: {GOLD_GRADIENT} 1;
-        margin-top: 10px;
-        padding-top: 16px;
-    }}
-
-    /* Divider above the Front Office / Coaching pair - sandwiches
-       that pair between two gold lines, the way every other grouping
-       in this sidebar is set off. */
-    section[data-testid="stSidebar"] label[data-testid="stRadioOption"]:nth-of-type({_DIVIDER_ABOVE_ORG}) {{
-        border-top: 1px solid transparent;
-        border-image: {GOLD_GRADIENT} 1;
-        margin-top: 10px;
-        padding-top: 16px;
-    }}
+    /* (The gold lines between the groups of pages are drawn by _nav_css(), from the sidebar's own list of pages.) */
 
     /* Buttons: full width, gradient-gold border AND text, glow on hover
        (not a solid fill) */
@@ -428,7 +419,7 @@ st.markdown(f"""
         border: none;
         border-radius: 10px;
         position: relative;
-        font-family: Arial, sans-serif;
+        font-family: Helvetica Neue, Helvetica, Arial, sans-serif;
         transition: box-shadow 0.2s ease;
     }}
     div[data-testid="stButton"] button::before, div[data-testid="stFormSubmitButton"] button::before, div[data-testid="stDownloadButton"] button::before {{
@@ -711,7 +702,7 @@ st.markdown(f"""
     .bq-info-card-body {{
         color: #c9c9c9;
         text-align: left;
-        font-family: Arial, sans-serif;
+        font-family: Helvetica Neue, Helvetica, Arial, sans-serif;
         font-size: 0.95rem;
         line-height: 1.5;
     }}
@@ -1011,7 +1002,7 @@ st.markdown(f"""
         .ba-sb-hint {{
             display: flex; align-items: center; justify-content: center; text-align: center;
             height: 40px; margin: -46px 0 6px 44px; cursor: pointer; -webkit-tap-highlight-color: transparent;
-            font-family: Arial, sans-serif; font-weight: bold; font-size: min(1rem, 4.05vw); color: #ffffff;
+            font-family: Helvetica Neue, Helvetica, Arial, sans-serif; font-weight: bold; font-size: min(1rem, 4.05vw); color: #ffffff;
             letter-spacing: 0.02em; white-space: nowrap;
             animation: baHintBreathe 2.4s ease-in-out infinite;
         }}
@@ -1241,7 +1232,7 @@ _PAGE_WATCH_JS = r"""
     '[role="option"].ba-opt-head { pointer-events: none !important; cursor: default !important; background: transparent !important;' +
     ' border-top: 1px solid #3a3a3a !important; }' +
     '[role="option"].ba-opt-head.ba-opt-first { border-top-color: transparent !important; }' +
-    '[role="option"].ba-opt-head, [role="option"].ba-opt-head * { font-family: Arial, Helvetica, sans-serif !important;' +
+    '[role="option"].ba-opt-head, [role="option"].ba-opt-head * { font-family: Helvetica Neue, Helvetica, Arial, sans-serif !important;' +
     ' font-weight: 700 !important; font-size: 11.5px !important; letter-spacing: .08em !important; color: #8f8f8f !important;' +
     ' -webkit-text-fill-color: #8f8f8f !important; text-transform: uppercase !important; }' +
     '[data-baseweb="tag"]:has(> span[title^="' + HEAD + '"]) { display: none !important; }';
@@ -1351,7 +1342,7 @@ _PAGE_WATCH_JS = r"""
   // The sidebar's page names are as wide as the widest of them: that width (--ba-nav-w) sizes the gold line under the
   // title and, on a phone, the open sidebar itself.
   function navWidth() {
-    var g = document.querySelector('section[data-testid="stSidebar"] [data-testid="stRadio"]');
+    var g = document.querySelector('section[data-testid="stSidebar"] .st-key-category_radio [data-testid="stRadio"]');
     if (!g) return;
     var w = g.getBoundingClientRect().width;
     if (w < 60) return;
@@ -1641,7 +1632,7 @@ _HEIGHT_JS = r"""
   // which page of the dashboard is showing, for the website (it reopens that page only when the browser reloads it)
   var lastPage = null;
   setInterval(function () {
-    var sel = document.querySelector('section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] p');
+    var sel = document.querySelector('section[data-testid="stSidebar"] .st-key-category_radio label[data-testid="stRadioOption"][data-selected="true"] p');
     var text = sel ? sel.textContent : null;
     if (text && text !== lastPage) {
       lastPage = text;
@@ -1751,7 +1742,7 @@ function bqMain(PW) {{
     sidebarBtn.style.cssText = 'margin-top: -9px; padding: 1px 6px; border-radius: 999px; border: 1px solid transparent; ' +
         'background: linear-gradient(135deg, #1a1a1a, #050505) padding-box, ' +
         'linear-gradient(135deg, #B8860B, #F5D370, #B8860B) border-box; ' +
-        'color: #ffffff; font-family: Arial, sans-serif; font-weight: bold; font-size: 6px; ' +
+        'color: #ffffff; font-family: Helvetica Neue, Helvetica, Arial, sans-serif; font-weight: bold; font-size: 6px; ' +
         'white-space: nowrap; text-align: center; position: relative; z-index: 1;';
     toggleWrapper.appendChild(sidebarBtn);
     parentDoc.body.appendChild(toggleWrapper);
@@ -2268,7 +2259,7 @@ function bqMain(PW) {{
             dollarSpan.className = 'bq-dollar-prefix';
             dollarSpan.textContent = '$';
             dollarSpan.style.cssText = 'position:absolute; left:12px; top:50%; ' +
-                'transform:translateY(calc(-50% - 1.5px)); color:#f0f0f0; font:14px "Source Sans", sans-serif; ' +
+                'transform:translateY(calc(-50% - 1.5px)); color:#f0f0f0; font:14px Helvetica Neue, Helvetica, Arial, sans-serif; ' +
                 'pointer-events:none; z-index:2;';
             inputContainer.appendChild(dollarSpan);
         }});
@@ -2304,7 +2295,7 @@ function bqMain(PW) {{
             suffixSpan.className = 'bq-pct-suffix';
             suffixSpan.textContent = '%';
             suffixSpan.style.cssText = 'position:absolute; top:50%; transform:translateY(calc(-50% - 1.5px)); ' +
-                'color:#f0f0f0; font:14px "Source Sans", sans-serif; pointer-events:none; z-index:2;';
+                'color:#f0f0f0; font:14px Helvetica Neue, Helvetica, Arial, sans-serif; pointer-events:none; z-index:2;';
             numInputContainer.style.position = 'relative';
             numInputContainer.appendChild(suffixSpan);
             positionPercentSuffix(input, suffixSpan);
@@ -2503,6 +2494,59 @@ ALL_TEAM_NAMES, TEAM_NAME_TO_RECORD = _load_all_teams()
 TEAM_ABBREVIATION_TO_NAME = {t["abbreviation"]: t["full_name"] for t in teams.get_teams()}
 
 
+# ---- The Sourced Data bar: a thin grey strip across the very top of the sidebar (signed-in people only). "NBA" and then
+#      your own profiles (players, teams, leagues; your own short names for them, editable on their My Team page). The
+#      one picked is the data the whole dashboard uses: its name in animated gold, the others in dark grey.
+_SRC_CSS = """<style>
+section[data-testid="stSidebar"] .st-key-data_source.st-key-data_source[data-testid="stElementContainer"]:has(> [data-testid="stRadio"]){
+  position:absolute!important;top:0!important;left:0!important;right:0!important;z-index:6;width:100%!important;max-width:none!important;margin:0!important;background:#2b2925;border-bottom:1px solid #3A362E;height:27px;box-sizing:border-box}
+.st-key-data_source .stRadio{display:flex;align-items:center;gap:9px;height:26px;padding:0 14px;white-space:nowrap;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none}
+.st-key-data_source .stRadio::-webkit-scrollbar{display:none}
+.st-key-data_source [data-testid="stWidgetLabel"]{margin:0!important;min-height:0!important;padding:0!important;flex:0 0 auto}
+.st-key-data_source [data-testid="stWidgetLabel"] p{font:500 11px/1 "Helvetica Neue",Helvetica,Arial,sans-serif!important;color:#C9C3B8!important;margin:0!important}
+.st-key-data_source [role="radiogroup"]{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:11px!important;align-items:center}
+section[data-testid="stSidebar"] .st-key-data_source label[data-testid="stRadioOption"]{display:inline-flex!important;width:auto!important;padding:0!important;
+  margin:0!important;border:0!important;flex:0 0 auto}
+.st-key-data_source label[data-testid="stRadioOption"]::after{display:none!important}
+.st-key-data_source label[data-testid="stRadioOption"] > div > div > div:not([data-testid]){display:none!important}
+.st-key-data_source label[data-testid="stRadioOption"] p{font:600 11px/1 "Helvetica Neue",Helvetica,Arial,sans-serif!important;color:#6f6a62!important;
+  letter-spacing:.02em;white-space:nowrap}
+.st-key-data_source label[data-testid="stRadioOption"]:hover p{color:#C9C3B8!important}
+.st-key-data_source label[data-testid="stRadioOption"][data-selected="true"] p{color:transparent!important;font-weight:700!important}
+section[data-testid="stSidebar"]:has(.st-key-data_source) div[data-testid="stSidebarHeader"]{padding-top:34px!important}
+section[data-testid="stSidebar"]:has(.st-key-data_source) [data-testid="stSidebarContent"]{position:static!important}
+</style>"""
+
+
+def _source_bar():
+    """(the open profile or None, every profile of yours). Draws the bar for signed-in people."""
+    import your_team
+    acct_, sb_ = your_team._site()
+    if not acct_ or not sb_:
+        st.session_state.pop("_pending_source", None)
+        return None, []
+    profs = your_team.profiles(st)
+    if profs is None:                     # couldn't be read this time (an expired sign-in): keep the last list
+        profs = st.session_state.get("_yt_last", [])
+    else:
+        st.session_state["_yt_last"] = profs
+    ids = ["NBA"] + [p_["id"] for p_ in profs]
+    pend = st.session_state.pop("_pending_source", None)
+    if pend in ids:
+        st.session_state["data_source"] = pend
+    if st.session_state.get("data_source") not in ids:
+        st.session_state["data_source"] = "NBA"
+    names = {p_["id"]: your_team.short_label(p_) for p_ in profs}
+    pick = st.sidebar.radio("Sourced Data:", ids, key="data_source", horizontal=True,
+                            format_func=lambda i: "NBA" if i == "NBA" else names.get(i, "?"))
+    st.sidebar.markdown(_SRC_CSS, unsafe_allow_html=True)
+    return next((p_ for p_ in profs if p_["id"] == pick), None), profs
+
+
+_team_src, _my_profiles = _source_bar()
+NAV = _nav_for(_team_src)
+
 st.sidebar.markdown(f"""
 <div class="bq-sidebar-header" style="display:flex; align-items:center; gap:10px; margin-bottom:16px;">
   <img id="bq-collapse-icon" src="data:image/png;base64,{TOGGLE_ICON_B64}" title="Hide sidebar"
@@ -2534,11 +2578,20 @@ if isinstance(_db_nav, dict):
         database.go(_db_nav["db"])
     else:
         st.session_state["db_path"] = ""
-        if _db_nav.get("page") in CATEGORIES:
+        if _db_nav.get("page") in CATEGORIES + PROFILE_SECTIONS + list(MY_TEAM_NAMES):
             st.session_state["pending_nav_target"] = _db_nav["page"]
+
+
+def _my_team_name(page):
+    """My Team under whichever name it has right now ("Your Team" was its old name)."""
+    if page in MY_TEAM_NAMES or page == "Your Team":
+        return next(n for n in NAV if n in MY_TEAM_NAMES)
+    return page
+
+
 if st.session_state.get("pending_nav_target"):
-    st.session_state["category_radio"] = st.session_state.pop("pending_nav_target")
-elif "category_radio" not in st.session_state and not _fresh_session and st.query_params.get("page") in CATEGORIES:
+    st.session_state["category_radio"] = _my_team_name(st.session_state.pop("pending_nav_target"))
+elif "category_radio" not in st.session_state and not _fresh_session and _my_team_name(st.query_params.get("page")) in NAV:
     # Mitigates a documented, currently-open Streamlit framework bug
     # (github.com/streamlit/streamlit/issues/12016): any resize event,
     # including pinch-zoom on mobile, can reset the sidebar radio's own
@@ -2548,8 +2601,13 @@ elif "category_radio" not in st.session_state and not _fresh_session and st.quer
     # param survives that reset (it lives in the URL, not component
     # state), so it's used here to restore the actual current page
     # instead of silently falling back to Home.
-    st.session_state["category_radio"] = st.query_params["page"]
-category = st.sidebar.radio("Category", CATEGORIES, label_visibility="collapsed", key="category_radio")
+    st.session_state["category_radio"] = _my_team_name(st.query_params["page"])
+if st.session_state.get("category_radio") is not None:
+    st.session_state["category_radio"] = _my_team_name(st.session_state["category_radio"])
+    if st.session_state["category_radio"] not in NAV:          # (a profile's own section, after switching back to NBA)
+        st.session_state["category_radio"] = "Home"
+category = st.sidebar.radio("Category", NAV, label_visibility="collapsed", key="category_radio")
+st.sidebar.markdown(_nav_css(NAV), unsafe_allow_html=True)
 if st.query_params.get("page") != category:
     st.query_params["page"] = category
 if category != "Search by Player":
@@ -2568,50 +2626,22 @@ def _tell_site(db_path="", title=None):
         st._emit("post", "main", data={"type": "ba-db", "db": db_path, "page": category, "title": title})
 
 
-# ---- Settings, at the bottom of the sidebar: whose data the dashboard shows -- the NBA's, or one of your teams'
-#      (team_portal.py). With a team, every section stays in the sidebar; the ones its data can't fill yet are dimmed,
-#      with what to upload when you hover them.
-def _settings_sidebar():
-    st.sidebar.markdown('<div class="bq-sidebar-rule" style="height:1px; background:' + GOLD_GRADIENT + '; margin:18px 0 12px;"></div>'
-                        '<div style="font:700 11px/1 \'Source Sans\',sans-serif;letter-spacing:.16em;text-transform:uppercase;'
-                        'color:#D4AF37;margin-bottom:8px">Settings</div>', unsafe_allow_html=True)
-    teams_ = []
-    try:
-        import your_team
-        acct_, sb_ = your_team._site()
-        if acct_ and sb_:
-            if "_yt_mine_team" not in st.session_state:
-                st.session_state["_yt_mine_team"] = your_team.my_profiles("team")
-            teams_ = st.session_state["_yt_mine_team"]
-    except Exception:  # noqa: BLE001
-        teams_ = []
-    names_ = ["NBA"] + [t["name"] for t in teams_]
-    if st.session_state.get("data_source") not in names_:
-        st.session_state["data_source"] = "NBA"
-    pick_ = st.sidebar.radio("Data:", names_, key="data_source",
-                             format_func=lambda n: "NBA data" if n == "NBA" else f"{n} (my team)")
-    if len(names_) == 1:
-        st.sidebar.caption("Create or join a team in Your Team to switch the dashboard to your own team's data.")
-    return next((t for t in teams_ if t["name"] == pick_), None)
-
-
-_team_src = _settings_sidebar()
 _team_frames = _team_meta = None
 if _team_src is not None:
     import team_portal
     try:
-        _team_frames, _team_meta = team_portal.load_frames(_team_src["id"])
+        _team_frames, _team_meta = team_portal.load_frames(_team_src)
     except Exception as _e:  # noqa: BLE001
         _team_frames, _team_meta = {}, []
     _dimmed = team_portal.unavailable(_team_frames)
-    st.markdown(team_portal.sidebar_css(CATEGORIES, _dimmed), unsafe_allow_html=True)
+    st.sidebar.markdown(team_portal.sidebar_css(NAV, _dimmed), unsafe_allow_html=True)
     if category in _dimmed:
         st.session_state["_dim_msg"] = _dimmed[category]
         st.session_state["pending_nav_target"] = st.session_state.get("_last_ok_category", "Home")
         st.rerun()
     st.session_state["_last_ok_category"] = category
 if st.session_state.get("_dim_msg"):
-    st.info(st.session_state.pop("_dim_msg"), icon="🔒")
+    st.info(st.session_state.pop("_dim_msg"))
 
 if category not in database.CATEGORIES:
     # (Search by Player's Shot Chart opened from a Database page keeps the address /shot-charts/<player>)
@@ -2895,13 +2925,22 @@ def offer_share_to_community(fig, source_section: str, widget_key: str):
         st.session_state[show_key] = True
 
     if st.session_state.get(show_key):
-        share_name = st.text_input("Your name:", key=f"{widget_key}_share_name")
+        import your_team
+        uname = your_team.my_username(st)          # signed in on the website: posted as your @username (linked to your profile)
+        if uname:
+            st.markdown(f"Posting as {your_team.user_link(uname)} - it shows on your profile too.", unsafe_allow_html=True)
+            share_name = st.text_input("Title:", key=f"{widget_key}_share_name", placeholder="ex. Tatum's shot chart, 2025-26")
+        else:
+            share_name = st.text_input("Your name:", key=f"{widget_key}_share_name")
         share_desc = st.text_area("Description:", key=f"{widget_key}_share_desc")
         if st.button("Post", key=f"{widget_key}_post_btn"):
             if not share_name.strip():
-                st.warning("Enter your name first.")
+                st.warning("Give it a title first." if uname else "Enter your name first.")
             else:
-                community_storage.save_visualization(fig, share_name.strip(), share_desc.strip(), source_section)
+                eid = community_storage.save_visualization(fig, share_name.strip(), share_desc.strip(), source_section, user=uname)
+                if uname:
+                    path_ = next((community_storage.get_image_path(i["image_filename"]) for i in community_storage.load_all() if i.get("id") == eid), None)
+                    your_team.post_to_profile(eid, share_name.strip(), share_desc.strip(), source_section, path_)
                 st.success("Posted to Community Uploads.")
                 _community_backup_notice()
                 st.session_state[show_key] = False
@@ -3134,17 +3173,17 @@ _LOADING_CSS = """
 @keyframes bq-load { 0% { width: 0%; --bq-pct: 0; } 8% { width: 30%; --bq-pct: 30; } 25% { width: 58%; --bq-pct: 58; }
   50% { width: 78%; --bq-pct: 78; } 75% { width: 90%; --bq-pct: 90; } 100% { width: 97%; --bq-pct: 97; } }
 .bq-code-loading-box { background: linear-gradient(135deg, #1A1A1A 0%, #050505 100%); border: 1px solid #2a2a2a;
-  border-radius: 10px; padding: 12px 14px 12px; margin: 8px 0; font-family: 'Roboto', Arial, sans-serif; }
+  border-radius: 10px; padding: 12px 14px 12px; margin: 8px 0; font-family: 'Roboto', Helvetica Neue, Helvetica, Arial, sans-serif; }
 /* a finished box waiting for its chart goes away with it; should nothing follow, it folds away by itself */
 .bq-code-loading-box.bq-code-done { animation: bqLoaderGone .3s ease 6s forwards; }
 @keyframes bqLoaderGone { to { opacity: 0; max-height: 0; margin: 0; padding: 0; border-width: 0; overflow: hidden; } }
 .bq-code-loading-label { color: #D4AF37; font-size: 0.82rem; margin-bottom: 8px; font-weight: 500;
-  font-family: 'Roboto', Arial, sans-serif; }
+  font-family: 'Roboto', Helvetica Neue, Helvetica, Arial, sans-serif; }
 .bq-code-window { position: relative; height: 188px; overflow: hidden;
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 86%, transparent 100%);
           mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 86%, transparent 100%); }
 .bq-code-roll { font-size: 0.74rem; line-height: 1.55; will-change: transform; }
-.bq-code-roll .cl { margin: 0; padding: 0; font-family: 'Roboto', Arial, sans-serif; font-size: 1em;
+.bq-code-roll .cl { margin: 0; padding: 0; font-family: 'Roboto', Helvetica Neue, Helvetica, Arial, sans-serif; font-size: 1em;
   line-height: 1.55; height: 1.55em; color: #c9c4b8; white-space: pre; overflow: hidden; text-overflow: clip; }
 .bq-code-roll .ct { display: inline-block; vertical-align: top; clip-path: inset(0 100% 0 0); }
 .bq-code-roll .cw { position: relative; display: inline-block; vertical-align: top; }
@@ -3166,7 +3205,7 @@ _LOADING_CSS = """
   background: linear-gradient(90deg, #8a6410 0%, #D4AF37 30%, #FFF0B8 55%, #F5D370 75%, #B8860B 100%);
   animation: bq-load 16s cubic-bezier(.25,.8,.3,1) forwards; }
 .bq-code-pct { min-width: 3.2em; text-align: right; color: #F5D370; font-size: 0.78rem; font-weight: 600;
-  font-family: 'Roboto', Arial, sans-serif; font-variant-numeric: tabular-nums; }
+  font-family: 'Roboto', Helvetica Neue, Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; }
 .bq-code-pct::after { counter-reset: bqp var(--bq-pct); content: counter(bqp) "%"; animation: bq-load 16s
   cubic-bezier(.25,.8,.3,1) forwards; }
 .bq-code-done .bq-code-progress-fill { animation: none; width: 100%; }
@@ -3328,7 +3367,7 @@ _MIN_TYPING_SECONDS = 3.0           # after RUN: this long of code typing, then 
 
 _CODE_WINDOW_CSS = """<style>
 .bq-codewin { margin: 6px 0 12px; border: 1px solid #2a2a2a; border-radius: 10px; overflow: hidden;
-  background: linear-gradient(135deg, #1A1A1A 0%, #050505 100%); font-family: 'Roboto', Arial, sans-serif; }
+  background: linear-gradient(135deg, #1A1A1A 0%, #050505 100%); font-family: 'Roboto', Helvetica Neue, Helvetica, Arial, sans-serif; }
 .bq-codewin > summary { list-style: none; cursor: pointer; display: block; padding: 8px 12px 0; }
 .bq-codewin > summary::-webkit-details-marker { display: none; }
 .bq-codewin > summary::marker { content: ""; }
@@ -3914,7 +3953,7 @@ def _roster_table_html(team_name, table, urls, cols, wide=False):
     st.markdown(f"""
 <style>
 .ba-roster-wrap {{ overflow-x: auto; margin: 4px 0 10px; }}
-.ba-roster {{ border-collapse: collapse; font-family: Arial, sans-serif; font-size: 0.88rem; width: 100%; }}
+.ba-roster {{ border-collapse: collapse; font-family: Helvetica Neue, Helvetica, Arial, sans-serif; font-size: 0.88rem; width: 100%; }}
 .ba-roster th {{ color: {head_color}; font-weight: 700; padding: 7px 8px; text-align: right; border-bottom: 1px solid #3a3730;
                 white-space: nowrap; background: transparent; }}
 .ba-roster th:nth-child(-n+3), .ba-roster td:nth-child(-n+3) {{ text-align: left; }}
@@ -3943,7 +3982,7 @@ def _display_roster_picker(key):
     """"Display roster:" -- Stats / Bradley Ratings / Tendencies, in the same gold-when-picked text style as the
     section tabs above it (a small grey bold Arial label over it)."""
     st.markdown(
-        f"<style>.st-key-{key}_wrap [data-testid='stWidgetLabel'] p {{ font-family: Arial, sans-serif !important; "
+        f"<style>.st-key-{key}_wrap [data-testid='stWidgetLabel'] p {{ font-family: Helvetica Neue, Helvetica, Arial, sans-serif !important; "
         "font-size: 0.8rem !important; }}"
         f".st-key-{key}_wrap [data-testid='stRadio'] {{ margin-top: -4px; }}</style>", unsafe_allow_html=True)
     with st.container(key=f"{key}_wrap"):
@@ -4091,10 +4130,10 @@ def render_front_office_salary_cap(team_name):
         '@media (max-width: 760px) { .ba-cap-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }'
         '.ba-cap-card { border: 1px solid #2c2c2c; border-radius: 6px; overflow: hidden; '
         'background: linear-gradient(135deg, #1A1A1A 0%, #070707 73%); }'
-        f'.ba-cap-card .h {{ background: {head_bg}; color: {head_fg}; font: 700 0.8rem Roboto, Arial, sans-serif; '
+        f'.ba-cap-card .h {{ background: {head_bg}; color: {head_fg}; font: 700 0.8rem Roboto, Helvetica Neue, Helvetica, Arial, sans-serif; '
         'text-align: center; padding: 6px 6px 7px; letter-spacing: 0.02em; line-height: 1.3; }'
         '.ba-cap-card .h span { display: block; }'
-        '.ba-cap-card .v { color: #ffffff; font: 400 1.25rem Roboto, Arial, sans-serif; text-align: center; '
+        '.ba-cap-card .v { color: #ffffff; font: 400 1.25rem Roboto, Helvetica Neue, Helvetica, Arial, sans-serif; text-align: center; '
         'padding: 13px 6px 14px; white-space: nowrap; }'
         '@media (max-width: 760px) { .ba-cap-card .v { font-size: 1.05rem; } }'
         '</style><div class="ba-cap-cards">' +
@@ -4159,7 +4198,7 @@ def render_front_office_salary_cap(team_name):
     st.markdown(f"""
 <style>
 .ba-cap-wrap {{ overflow-x: auto; margin: 4px 0 10px; }}
-.ba-cap {{ border-collapse: collapse; font-family: Arial, sans-serif; font-size: 0.86rem; min-width: 100%; }}
+.ba-cap {{ border-collapse: collapse; font-family: Helvetica Neue, Helvetica, Arial, sans-serif; font-size: 0.86rem; min-width: 100%; }}
 .ba-cap th {{ background: #111111; color: {th_color}; font-weight: 700; padding: 7px 10px; text-align: right;
              border-bottom: 1px solid #3a3730; white-space: nowrap; }}
 .ba-cap th.cur {{ background: {cur_bg}; color: {cur_fg}; }}
@@ -4178,7 +4217,7 @@ def render_front_office_salary_cap(team_name):
 .ba-cap .dm {{ color: #9d9d9d; font-weight: 400; font-style: italic; }}
 .ba-cap tr.tot td {{ border-top: 1px solid #D4AF37; border-bottom: none; color: #F5D370; font-weight: 700; }}
 .ba-cap-legend {{ display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }}
-.ba-cap-legend .chip {{ font: 700 0.75rem Arial, sans-serif; padding: 3px 8px; border-radius: 4px; }}
+.ba-cap-legend .chip {{ font: 700 0.75rem Helvetica Neue, Helvetica, Arial, sans-serif; padding: 3px 8px; border-radius: 4px; }}
 </style>
 <div class="ba-cap-legend">{legend}</div>
 <div class="ba-cap-wrap"><table class="ba-cap">
@@ -4263,7 +4302,7 @@ def render_coaching_player_minutes(team_name):
     file_name = f"bradley-analytics-{re.sub(r'[^a-z0-9]+', '-', team_name.lower()).strip('-')}-{season}-rotation.png"
     _doc = f"""<!doctype html><html><head><meta charset="utf-8"><style>
 html, body {{ margin: 0; padding: 0; background: transparent; }}
-body {{ font-family: Arial, sans-serif; color: #e6e6e6; }}
+body {{ font-family: Helvetica Neue, Helvetica, Arial, sans-serif; color: #e6e6e6; }}
 .wrap {{ overflow-x: auto; }}
 table {{ border-collapse: collapse; font-size: 14px; width: 100%; }}
 th {{ color: {head_color}; font-weight: 700; padding: 7px 8px; text-align: right; border-bottom: 1px solid #3a3730;
@@ -4290,7 +4329,7 @@ td.sl {{ width: 60%; min-width: 110px; padding-left: 14px; padding-right: 14px; 
 td.min {{ text-align: right; font-weight: 700; color: #ffffff; min-width: 2.2em; }}
 td.mpg {{ text-align: right; color: #7d7d7d; min-width: 2.6em; }}
 tr.eob td {{ height: auto; padding: 14px 0 3px; border-bottom: none; border-top: 1px solid #5a5a5a; color: #9a9a9a;
-  font: 700 12.5px Arial, sans-serif; letter-spacing: .02em; }}
+  font: 700 12.5px Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .02em; }}
 tr.eob.empty {{ display: none; }}
 input[type=range] {{ -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 3px; margin: 0;
   background: linear-gradient(to right, {fill} 0%, {fill} var(--p, 0%), #2a2a2a var(--p, 0%), #2a2a2a 100%); outline: none;
@@ -4441,16 +4480,16 @@ input[type=range]::-moz-range-track {{ background: transparent; }}
     var g = c.getContext('2d');
     g.scale(S, S);
     g.textBaseline = 'middle';
-    g.fillStyle = '#ffffff'; g.font = '700 24px Arial, sans-serif'; g.textAlign = 'left';
+    g.fillStyle = '#ffffff'; g.font = '700 24px Helvetica Neue, Helvetica, Arial, sans-serif'; g.textAlign = 'left';
     g.fillText(TEAM + ' Rotation', 0, 22);
-    g.fillStyle = '#9a9a9a'; g.font = '400 14px Arial, sans-serif';
+    g.fillStyle = '#9a9a9a'; g.font = '400 14px Helvetica Neue, Helvetica, Arial, sans-serif';
     g.fillText(SEASON, 0, 48);
     var X = {{ pic: 0, name: 60, pos: 300, bar: 350, barW: 330, min: 740, mpg: W }};
     var hy = 78;
     // "TOTAL MINUTES: 240/240" above the bars, as on the page
-    g.textAlign = 'center'; g.font = '700 13px Arial, sans-serif'; g.fillStyle = '#2ECC71';
+    g.textAlign = 'center'; g.font = '700 13px Helvetica Neue, Helvetica, Arial, sans-serif'; g.fillStyle = '#2ECC71';
     g.fillText('TOTAL MINUTES: 240/240', X.bar + X.barW / 2, hy);
-    g.fillStyle = HEAD; g.font = '700 13px Arial, sans-serif'; g.textAlign = 'left';
+    g.fillStyle = HEAD; g.font = '700 13px Helvetica Neue, Helvetica, Arial, sans-serif'; g.textAlign = 'left';
     g.fillText('Player', X.name, hy); g.fillText('Pos', X.pos, hy);
     g.textAlign = 'right'; g.fillText('MIN', X.min, hy); g.fillText('MPG', X.mpg, hy);
     g.fillStyle = '#3a3730'; g.fillRect(0, top - 6, W, 1);
@@ -4462,16 +4501,16 @@ input[type=range]::-moz-range-track {{ background: transparent; }}
         var sw = bw / s, sh = bh / s;
         g.drawImage(img, (img.naturalWidth - sw) / 2, 0, sw, sh, X.pic, cy - bh / 2, bw, bh);
       }}
-      g.textAlign = 'left'; g.fillStyle = '#f0f0f0'; g.font = '700 16px Arial, sans-serif';
+      g.textAlign = 'left'; g.fillStyle = '#f0f0f0'; g.font = '700 16px Helvetica Neue, Helvetica, Arial, sans-serif';
       g.fillText(r.getAttribute('data-name'), X.name, cy);
-      g.fillStyle = '#e6e6e6'; g.font = '400 15px Arial, sans-serif';
+      g.fillStyle = '#e6e6e6'; g.font = '400 15px Helvetica Neue, Helvetica, Arial, sans-serif';
       g.fillText(r.getAttribute('data-pos'), X.pos, cy);
       var m = mins(r);
       g.fillStyle = '#2a2a2a'; g.fillRect(X.bar, cy - 4, X.barW, 8);
       g.fillStyle = FILL; g.fillRect(X.bar, cy - 4, X.barW * m / 48, 8);
-      g.textAlign = 'right'; g.fillStyle = '#ffffff'; g.font = '700 16px Arial, sans-serif';
+      g.textAlign = 'right'; g.fillStyle = '#ffffff'; g.font = '700 16px Helvetica Neue, Helvetica, Arial, sans-serif';
       g.fillText(String(m), X.min, cy);
-      g.fillStyle = '#7d7d7d'; g.font = '400 15px Arial, sans-serif';
+      g.fillStyle = '#7d7d7d'; g.font = '400 15px Helvetica Neue, Helvetica, Arial, sans-serif';
       g.fillText(r.getAttribute('data-mpg'), X.mpg, cy);
       g.fillStyle = '#242424'; g.fillRect(0, y + rowH - 4, W, 1);
     }});
@@ -4653,7 +4692,7 @@ def render_front_office_cba_guide(team_name):
     import cba_guide
     st.markdown("### NBA Collective Bargaining Agreement")
     st.markdown(
-        "<span style=\"font-family:Arial, sans-serif; color:#999999; font-size:0.9rem;\">CBA 2023 \u2013 2029</span>",
+        "<span style=\"font-family:Helvetica Neue, Helvetica, Arial, sans-serif; color:#999999; font-size:0.9rem;\">CBA 2023 \u2013 2029</span>",
         unsafe_allow_html=True,
     )
     pdf_path = os.path.join(os.path.dirname(__file__), "assets", "NBA-Collective-Bargaining-Agreement.pdf")
@@ -5276,9 +5315,22 @@ def _upload_helpers():
 
 
 # A team's own data (Settings at the bottom of the sidebar): its sections are drawn from what the team saved
-if _team_src is not None and category not in ("Your Team", "Tableau Dashboard", "Community Uploads", "Glossary"):
+if _team_src is not None and category not in MY_TEAM_NAMES + ("Tableau Dashboard", "Glossary"):
     if category == "Home":
         team_portal.team_home(st, _team_src, _team_frames, _team_meta)
+    elif category == "Messages":
+        team_portal.messages_page(st, _team_src)
+    elif category == "Assignments":
+        team_portal.assignments_page(st, _team_src)
+    elif category == "Film Room":
+        team_portal.film_page(st, _team_src)
+    elif category == "Calendar":
+        team_portal.calendar_page(st, _team_src)
+    elif category in team_portal.EMPTY_SECTIONS:
+        def _go_upload():
+            st.session_state["_tp_jump"] = "Upload Data"
+            nav_to(_my_team_name("My Team"))
+        team_portal.empty_section(st, category, _team_src, _go_upload)
     else:
         team_portal.render_section(st, _upload_helpers(), category, _team_src, _team_frames)
     st.stop()
@@ -5296,12 +5348,23 @@ if category == "Home":
     if banner_src:
         with st.container(key="home_banner"):
             st.image(banner_src, use_container_width=True)
-    st.subheader("Bradley Analytics Software Engine")
+    # the title: big, centred, breathing the same gold glow the website's home title has on hover (always, here)
+    st.markdown(
+        '<style>.ba-home-title{text-align:center;font-family:"Playfair Display",serif;font-weight:500;font-size:2.7rem;'
+        'line-height:1.1;margin:10px 0 4px;color:#fff;animation:baHomeGlow 3s ease-in-out infinite}'
+        '.ba-home-title span{background:linear-gradient(135deg,#B8860B,#F5D370 45%,#FFF0B8 55%,#B8860B);-webkit-background-clip:text;'
+        'background-clip:text;color:transparent}'
+        '@keyframes baHomeGlow{0%,100%{filter:drop-shadow(0 0 .5px #FFF0B8) drop-shadow(0 0 1.1px #F5D370) drop-shadow(0 0 2.2px rgba(212,175,55,.8)) drop-shadow(0 0 8px rgba(245,211,112,.35))}'
+        '50%{filter:drop-shadow(0 0 .6px #FFF8DC) drop-shadow(0 0 1.4px #FFE08A) drop-shadow(0 0 2.8px rgba(230,190,70,.9)) drop-shadow(0 0 11px rgba(245,211,112,.45))}}'
+        '@media (max-width:640px){.ba-home-title{font-size:1.9rem}}'
+        '.st-key-home_center [data-testid="stMetric"]{text-align:center}.st-key-home_center [data-testid="stMetric"] > div{justify-content:center}'
+        '</style><h1 class="ba-home-title">Bradley Analytics <span>Software Engine</span></h1>', unsafe_allow_html=True)
     # the search: any player or team in NBA history -> its Database page (database.home_search_html)
     components.html(database.home_search_html(database._origin()), height=94)
     # The animated tape: one window per kind of visualization, each with buttons that open it (home_tape.py)
     home_tape.render(_tape_navigate)
-    col1, col2, col3 = st.columns(3)
+    home_center = st.container(key="home_center")
+    col1, col2, col3 = home_center.columns(3)
     col1.metric("Visualization Types", "6")
     col2.metric("Dashboard Sections", "10")
     col3.metric("Data Source", "NBA API")
@@ -5790,7 +5853,7 @@ elif category == "Front Office":
                         chips = "".join(
                             f'<span style="display:inline-block; margin:2px 4px 2px 0; padding:4px 10px; '
                             f'border-radius:6px; border:1px solid #D4AF37; color:#F5D370; '
-                            f'font-family:Arial, sans-serif; font-size:0.9rem;">{item} &times;</span>'
+                            f'font-family:Helvetica Neue, Helvetica, Arial, sans-serif; font-size:0.9rem;">{item} &times;</span>'
                             for item in items
                         )
                         st.markdown(chips, unsafe_allow_html=True)
@@ -6855,13 +6918,19 @@ elif category == "Stat Formula Creator":
             if not formula_share_name.strip():
                 st.warning("Give your formula a name first.")
             else:
-                community_storage.save_formula(formula_share_name.strip(), formula_share_desc.strip(), components)
-                st.success("Posted - also appears on the Community Uploads page.")
+                import your_team
+                uname = your_team.my_username(st)
+                eid = community_storage.save_formula(formula_share_name.strip(), formula_share_desc.strip(), components, user=uname)
+                if uname:
+                    path_ = next((community_storage.get_image_path(i["image_filename"]) for i in community_storage.load_all() if i.get("id") == eid), None)
+                    your_team.post_to_profile(eid, formula_share_name.strip(), formula_share_desc.strip(), "Stat Formula Creator", path_, kind="stat")
+                st.success("Posted - also appears on the Community Uploads page" + (" and your profile." if uname else "."))
                 _community_backup_notice()
 
     st.markdown("#### Community Formulas")
     st.caption("Every formula shared here so far - browse for inspiration or to reuse as a component above.")
     gallery_formulas = community_storage.load_all_formulas()
+    import your_team as your_team_mod
     if not gallery_formulas:
         st.write("No formulas shared yet - be the first.")
     else:
@@ -6871,7 +6940,8 @@ elif category == "Stat Formula Creator":
                 image_path = community_storage.get_image_path(entry["image_filename"])
                 if os.path.exists(image_path):
                     st.image(image_path, use_container_width=True)
-                st.markdown(f"**{entry['name']}**")
+                st.markdown(f"**{_html_mod.escape(entry['name'])}**" + (f" &nbsp;·&nbsp; {your_team_mod.user_link(entry['user'])}" if entry.get("user") else ""),
+                            unsafe_allow_html=True)
                 if entry.get("description"):
                     st.caption(entry["description"])
                 component_summary = ", ".join(f"{c['label']} (x{c['weight']:g})" for c in entry["formula_data"])
@@ -7077,7 +7147,7 @@ elif category == "Tableau Dashboard":
         st.caption("No charts added yet.")
     st.stop()
 
-elif category == "Your Team":
+elif category in MY_TEAM_NAMES:
     import upload_stats
     upload_stats.render_upload_stats_page(_upload_helpers())
     st.stop()
@@ -7103,7 +7173,9 @@ elif category == "Community Uploads":
                 with cols[0]:
                     st.image(img_path, use_container_width=True)
                 with cols[1]:
-                    st.markdown(f"**{item['name']}**")
+                    import your_team as your_team_mod
+                    st.markdown(f"**{_html_mod.escape(item['name'])}**" + (f"<br>by {your_team_mod.user_link(item['user'])}" if item.get("user") else ""),
+                                unsafe_allow_html=True)
                     if item.get("description"):
                         st.markdown(item["description"])
                     st.caption(f"From {item['source_section']}")
@@ -7262,7 +7334,7 @@ elif category == "Glossary":
                     unsafe_allow_html=True)
     if not shown:
         st.caption("Nothing matches that - try another word.")
-    st.markdown("<style>.ba-gloss-head { font-family: Arial, Helvetica, sans-serif; font-weight: 700; color: #8f8f8f; "
+    st.markdown("<style>.ba-gloss-head { font-family: Helvetica Neue, Helvetica, Arial, sans-serif; font-weight: 700; color: #8f8f8f; "
                 "letter-spacing: .08em; text-transform: uppercase; font-size: 0.8rem; border-top: 1px solid #3a3a3a; "
                 "padding-top: 12px; margin: 18px 0 8px; } .ba-gloss-row { margin: 0 0 8px; line-height: 1.5; }</style>",
                 unsafe_allow_html=True)

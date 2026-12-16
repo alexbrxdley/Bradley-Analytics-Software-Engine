@@ -1,18 +1,22 @@
 """
-team_portal.py -- a team's own space on the dashboard (Your Team > The Team), different for each role, the way a
-school's course site is different for teachers and students:
+team_portal.py -- a profile's own page on My Team (a team, a player profile or a league), different for each role, the
+way a school's course site is different for teachers and students:
 
-  Coach / admin  Upload Data (any file: Excel, CSV, GameChanger, iScore, MaxPreps, Hudl, your own sheets, photos of
-                 paper scoresheets) -> organized and saved to the team; Team Data; Charts; Shot Tracker; Lineup
-                 Tracker; Assignments; Members (codes, parents waiting for approval)
-  Player         Charts, My Stats, Assignments
-  Parent         Team Stats, My Player (their child's stats only; never assignments)
+  Coach / Admin     Overview, Upload Data (any file: Excel, CSV, GameChanger, iScore, MaxPreps, Hudl, your own sheets,
+  (Owner, Admin)    PDFs, photos of paper scoresheets -> read, cleaned up, organized and saved), Saved Data, Charts, Shot
+                    Tracker, Lineup Tracker, Members, Joined Profiles
+  Player            Overview, My Stats, Charts
+  Family & Friends  Overview, My Player, Team Stats (their own player's stats and the team's; never assignments)
 
-Joining: coaches use the coach code, players the player code; a parent uses the player code with their child's name
-and waits for a coach to approve them (supabase/schema-6.sql).
+and the sidebar sections an open profile adds (above AI Search): Messages (team chat + direct messages, live),
+Assignments, Film Room and Calendar. Family & Friends message only their player and the coaches, and don't see
+assignments.
 
-Saved data (`team_data`: kind, title, columns, rows) is what the dashboard's other sections use when the sidebar's
-Settings say "My team's data" (see sources_for / app.py).
+Profiles join profiles (supabase/schema-7.sql): a player profile joins a team, a team a league, a league another league;
+the one that joined decides whether its data is shared with the one it joined.
+
+Saved data (`team_data`: kind, title, columns, rows) is what the dashboard's other sections use while the Sourced Data
+bar at the top of the sidebar has this profile picked (app.py).
 """
 from __future__ import annotations
 
@@ -109,6 +113,75 @@ def my_status():
 def mark_done(aid, done=True):
     _call("POST", "/rest/v1/assignment_status", body={"assignment_id": aid, "done_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) if done else None},
           headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+
+
+def links(team_id):
+    try:
+        return _call("POST", "/rest/v1/rpc/profile_links_of", body={"t": team_id}) or []
+    except yt.SiteError:
+        return []           # (before supabase/schema-7.sql)
+
+
+def request_link(team_id, code):
+    return _call("POST", "/rest/v1/rpc/request_link", body={"child": team_id, "code": code}) or {}
+
+
+def answer_link(link_id, ok):
+    _call("POST", "/rest/v1/rpc/answer_link", body={"link": link_id, "ok": bool(ok)})
+
+
+def set_link_share(link_id, share):
+    _call("POST", "/rest/v1/rpc/set_link_share", body={"link": link_id, "share": bool(share)})
+
+
+def remove_link(link_id):
+    _call("POST", "/rest/v1/rpc/remove_link", body={"link": link_id})
+
+
+def film(team_id):
+    try:
+        return _call("GET", "/rest/v1/team_film", params={"team_id": f"eq.{team_id}", "select": "id,title,url,kind,played_on,note,created_at",
+                                                           "order": "played_on.desc.nullslast,created_at.desc"}) or []
+    except yt.SiteError:
+        return []
+
+
+def add_film(team_id, title, url, kind, played_on, note):
+    _call("POST", "/rest/v1/team_film", body={"team_id": team_id, "title": title, "url": url, "kind": kind,
+                                              "played_on": played_on.isoformat() if played_on else None, "note": note or None},
+          headers={"Prefer": "return=minimal"})
+
+
+def _cached(st, key, fn, default):
+    if key not in st.session_state:
+        try:
+            st.session_state[key] = fn()
+        except yt.SiteError as e:
+            st.error(str(e))
+            return default
+    return st.session_state[key]
+
+
+def header_stats(team):
+    """[(label, number)] for the profile's header: members, saved files, joined profiles."""
+    import streamlit as st
+    tid = team["id"]
+    ppl = _cached(st, f"_tp_ppl_{tid}", lambda: people(tid), [])
+    lk = _cached(st, f"_tp_links_{tid}", lambda: links(tid), [])
+    try:
+        _f, meta = load_frames(team)
+    except yt.SiteError:
+        meta = []
+    joined = [x for x in lk if x.get("status") == "approved"]
+    noun = {"team": "players & coaches", "league": "admins", "player": "followers"}.get(team.get("kind"), "members")
+    out = [(noun if team.get("kind") != "player" else "people", len(ppl)), ("saved files", len(meta))]
+    if team.get("kind") == "league":
+        out.append(("teams & leagues", sum(1 for x in joined if x.get("side") == "member")))
+    elif team.get("kind") == "team":
+        out.append(("leagues", sum(1 for x in joined if x.get("side") == "joined")))
+    else:
+        out.append(("teams", sum(1 for x in joined if x.get("side") == "joined")))
+    return out
 
 
 # ===================================================================================================== reading anything
@@ -251,12 +324,19 @@ def box_with_game(df):
 
 
 # ===================================================================================================== a team's data
-def load_frames(team_id, kinds=None):
-    """{kind: DataFrame} with every saved dataset of that kind stacked together (cached for this session)."""
+def load_frames(team, kinds=None):
+    """{kind: DataFrame} with every saved dataset of that kind stacked together (cached for this session). `team` is the
+    profile (or its id); the data of profiles that joined it and share their data is included."""
     import streamlit as st
+    team_id = team["id"] if isinstance(team, dict) else team
     key = f"_tp_frames_{team_id}"
     if key not in st.session_state:
-        meta = list_data(team_id)
+        ids = [team_id]
+        if isinstance(team, dict):
+            ids += [x["other_id"] for x in links(team_id)
+                    if x.get("side") == "member" and x.get("status") == "approved" and x.get("share") and x.get("other_id")]
+        meta = list_data(team_id) if len(ids) == 1 else (_call("GET", "/rest/v1/team_data", params={
+            "team_id": f"in.({','.join(ids)})", "select": "id,team_id,kind,title,source,n_rows,created_at", "order": "created_at.desc"}) or [])
         got = get_rows([m["id"] for m in meta if m["kind"] != "other"])
         frames = {}
         for g in got:
@@ -265,14 +345,16 @@ def load_frames(team_id, kinds=None):
             except Exception:  # noqa: BLE001
                 continue
             frames.setdefault(g["kind"], []).append(df)
-        st.session_state[key] = ({k: pd.concat(v, ignore_index=True, sort=False) for k, v in frames.items()}, meta)
+        own = [m for m in meta if m.get("team_id", team_id) == team_id]
+        st.session_state[key] = ({k: pd.concat(v, ignore_index=True, sort=False) for k, v in frames.items()}, own)
     frames, meta = st.session_state[key]
     return ({k: v for k, v in frames.items() if not kinds or k in kinds}), meta
 
 
 def forget(team_id):
     import streamlit as st
-    st.session_state.pop(f"_tp_frames_{team_id}", None)
+    for k in (f"_tp_frames_{team_id}", f"_tp_ppl_{team_id}", f"_tp_links_{team_id}", f"_tp_film_{team_id}", f"_tp_as_{team_id}"):
+        st.session_state.pop(k, None)
 
 
 def set_presets(frames, only_player=None):
@@ -315,33 +397,60 @@ CSS = """<style>
 .st-key-tp_upload [data-testid="stFileUploaderDropzone"]{min-height:230px;align-items:center;border:1.5px dashed rgba(212,175,55,.55)!important;
   background:rgba(212,175,55,.03)!important;border-radius:14px!important}
 .st-key-tp_upload [data-testid="stFileUploaderDropzoneInstructions"] span{white-space:normal}
-.tp-src{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
-.tp-src span{font:700 11px/1 'Source Sans',sans-serif;letter-spacing:.05em;padding:6px 10px;border-radius:999px;color:#F5D370;
-  border:1px solid rgba(212,175,55,.4);background:rgba(212,175,55,.06)}
 .tp-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border:1px solid #24221e;border-radius:10px;margin-bottom:8px}
-.tp-row small{color:#9c988e}
-.tp-k{font:700 10px/1 'Source Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#D4AF37}
+.tp-row small{color:#8D877D}
+.tp-k{font:700 10px/1 Helvetica Neue, Helvetica, Arial, sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#D4AF37}
+.tp-found{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 6px}
+.tp-found div{border:1px solid #3A362E;border-radius:12px;padding:10px 14px;min-width:120px}
+.tp-found b{display:block;font:500 1.5rem/1.1 "Playfair Display",serif;color:#fff}.tp-found small{color:#8D877D}
+.tp-note{color:#8D877D;font-size:.82rem;margin:2px 0 0 0}
+.tp-tag{display:inline-block;font:700 9.5px/1 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;
+  padding:4px 7px;border-radius:999px;border:1px solid rgba(212,175,55,.45);color:#F5D370;margin-left:6px;vertical-align:2px}
+.tp-tag.grey{border-color:#3A362E;color:#8D877D}
+.tp-empty{border:1px dashed #3A362E;border-radius:14px;padding:26px 22px;text-align:center;color:#C9C3B8;margin:8px 0 14px}
+.tp-empty b{display:block;color:#fff;font:500 1.25rem/1.3 "Playfair Display",serif;margin-bottom:6px}
 .st-key-tp_shot_inbox,.st-key-tp_lu_inbox{display:none!important}
 </style>"""
+
+SECTIONS = {
+    "coach": ["Overview", "Upload Data", "Saved Data", "Charts", "Shot Tracker", "Lineup Tracker", "Members", "Joined Profiles"],
+    "player": ["Overview", "My Stats", "Charts"],
+    "parent": ["Overview", "My Player", "Team Stats"],
+}
+
+
+def sections_for(team):
+    role = team.get("role") or "player"
+    secs = list(SECTIONS.get(role, ["Overview", "Charts"]))
+    kind = team.get("kind") or "team"
+    if role == "coach" and kind == "player":
+        secs = [x for x in secs if x != "Lineup Tracker"]
+        secs[secs.index("Members")] = "People"
+    if role == "coach" and kind == "league":
+        secs = [x for x in secs if x not in ("Shot Tracker", "Lineup Tracker")]
+    return secs
 
 
 def render(st, h, team):
     st.markdown(CSS, unsafe_allow_html=True)
     role = team.get("role") or "player"
     tid = team["id"]
-    sections = {"coach": ["Upload Data", "Team Data", "Charts", "Shot Tracker", "Lineup Tracker", "Assignments", "Members"],
-                "player": ["Charts", "My Stats", "Assignments"],
-                "parent": ["Team Stats", "My Player"]}.get(role, ["Charts"])
-    sec = st.radio("Section:", sections, horizontal=True, key=f"tp_sec_{role}")
+    secs = sections_for(team)
+    jump = st.session_state.pop("_tp_jump", None)
+    if jump in secs:
+        st.session_state[f"tp_sec_{tid}"] = jump
+    sec = st.radio("Section:", secs, horizontal=True, key=f"tp_sec_{tid}", label_visibility="collapsed")
     try:
-        frames, meta = load_frames(tid)
+        frames, meta = load_frames(team)
     except yt.SiteError as e:
         st.error(str(e))
         return
     clear_presets()
-    if sec == "Upload Data":
-        _upload(st, h, team)
-    elif sec == "Team Data":
+    if sec == "Overview":
+        _overview(st, h, team, frames, meta)
+    elif sec == "Upload Data":
+        _upload(st, h, team, meta)
+    elif sec == "Saved Data":
         _team_data(st, team, meta)
     elif sec in ("Charts", "Team Stats"):
         _charts(st, h, frames, None)
@@ -351,67 +460,150 @@ def render(st, h, team):
         _shot_tracker(st, team, frames)
     elif sec == "Lineup Tracker":
         _lineup_tracker(st, team, frames)
-    elif sec == "Assignments":
-        _assignments(st, team, role)
-    elif sec == "Members":
+    elif sec in ("Members", "People"):
         _members(st, team)
+    elif sec == "Joined Profiles":
+        _joined(st, team)
 
 
-def _upload(st, h, team):
-    st.markdown('<div class="tp-k">Any kind of data you keep</div>'
-                '<div class="tp-src">' + "".join(f"<span>{html.escape(s)}</span>" for s in SOURCES) + "</div>",
-                unsafe_allow_html=True)
-    files = st.file_uploader("Upload your team's stats - any file", accept_multiple_files=True, key="tp_upload",
-                             help="Box scores, shot charts, lineups, rosters, schedules, league standings - from any app or "
-                                  "your own sheets. Photos of paper scoresheets are read for you.")
+def _empty(st, title, body):
+    st.markdown(f'<div class="tp-empty"><b>{html.escape(title)}</b>{html.escape(body)}</div>', unsafe_allow_html=True)
+
+
+def _overview(st, h, team, frames, meta):
+    """The profile's home: its numbers at a glance, what's coming up, what's saved."""
+    tid, role = team["id"], team.get("role") or "player"
+    box = frames.get("box")
+    if box is not None and not box.empty:
+        try:
+            mapping = up.auto_map(box.columns, up.BOX_ALIASES)
+            games, _p, rep = up.build_box_frame(box_with_game(box), mapping)
+            tab = up.player_table(games, "Per Game")
+            c = st.columns(4)
+            c[0].metric("Games", rep["games"])
+            c[1].metric("Players", rep["players"])
+            top = tab["PTS"].idxmax() if "PTS" in tab and len(tab) else None
+            c[2].metric("Top scorer", top or "-", f"{tab.loc[top, 'PTS']:.1f} ppg" if top else None)
+            c[3].metric("Points / game", f"{games.groupby('GAME')['PTS'].sum().mean():.1f}")
+        except Exception:  # noqa: BLE001
+            pass
+    elif role == "coach":
+        _empty(st, "Nothing saved yet", "Start with Upload Data - drop in any box score, spreadsheet, export, PDF or photo of a "
+                                        "scoresheet - or record a game with the Shot Tracker.")
+    else:
+        _empty(st, "No stats yet", "They show up here as soon as a coach saves the first game.")
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown('<div class="tp-k" style="margin:14px 0 8px">Coming up</div>', unsafe_allow_html=True)
+        items = [] if role == "parent" else _cached(st, f"_tp_as_{tid}", lambda: assignments(tid), [])
+        soon = sorted([a for a in items if a.get("due_on")], key=lambda a: a["due_on"])[:3]
+        if not soon:
+            st.markdown('<div class="tp-row"><div>Nothing due</div><small>Assignments and games show here</small></div>', unsafe_allow_html=True)
+        for a in soon:
+            st.markdown(f'<div class="tp-row"><div>{html.escape(a["title"])}</div><small>due {html.escape(a["due_on"])}</small></div>',
+                        unsafe_allow_html=True)
+    with c2:
+        st.markdown('<div class="tp-k" style="margin:14px 0 8px">Saved</div>', unsafe_allow_html=True)
+        kinds = sorted({m["kind"] for m in meta})
+        st.markdown("".join(f'<div class="tp-row"><div>{html.escape(KINDS.get(k, k).split(" (")[0])}</div>'
+                            f'<small>{sum(1 for m in meta if m["kind"] == k)} file(s)</small></div>' for k in kinds)
+                    or f'<div class="tp-row"><div>Nothing saved yet</div><small>{"Upload Data" if role == "coach" else ""}</small></div>',
+                    unsafe_allow_html=True)
+    st.markdown('<div style="height:10px"></div>', unsafe_allow_html=True)
+    yt.label_editor(st, team)
+
+
+# ----------------------------------------------------------------------------------------------------- Upload Data
+def _upload(st, h, team, meta):
+    import smart_upload as su
+    import source_examples
+    st.markdown(source_examples.chips_html(), unsafe_allow_html=True)
+    files = st.file_uploader(f"Upload anything for {team['name']} - as many files as you like", accept_multiple_files=True, key="tp_upload",
+                             help="Box scores, season stats, shot charts, lineups, rosters, schedules, league standings - from any app, "
+                                  "your own sheets, PDFs or photos of paper scoresheets. Every file is read, cleaned up and sorted for you.")
+    _flash(st)
     if not files:
-        st.caption("Drop in anything - an Excel workbook (every sheet is read), a CSV or text export from GameChanger, iScore, "
-                   "MaxPreps or Hudl, a PDF, or a photo of a paper scoresheet. Each table is sorted into box scores, shots, lineups, "
-                   "rosters, schedules or league stats, and saved to the team.")
         return
-    for f in files if isinstance(files, list) else [files]:
-        data, name = f.getvalue(), f.name
-        sig = f"tp_read_{name}_{len(data)}"
-        if sig not in st.session_state:
-            try:
-                with h.loading(f"Reading {name}"):
-                    st.session_state[sig] = ("ok", read_any(data, name))
-            except Exception as e:  # noqa: BLE001
-                st.session_state[sig] = ("err", str(e) if isinstance(e, up.UploadError) else f"Couldn't read it ({type(e).__name__}: {e})")
-        status, got = st.session_state[sig]
-        if status == "err":
-            st.error(f"{name}: {got}")
-            continue
-        for i, (label, df) in enumerate(got):
-            k = f"{sig}_{i}"
-            st.markdown(f"**{html.escape(label)}** - {len(df)} rows, {len(df.columns)} columns")
-            st.dataframe(df.head(12))
-            guess = classify(df)
-            c1, c2, c3 = st.columns([2, 2, 1])
-            kind = c1.selectbox("This is:", list(KINDS), index=list(KINDS).index(guess), format_func=KINDS.get, key=f"{k}_kind")
-            title = c2.text_input("Name it:", value=re.sub(r"\.[a-z0-9]+$", "", label, flags=re.I)[:80], key=f"{k}_title")
-            with c3:
-                st.markdown('<div style="height:28px"></div>', unsafe_allow_html=True)
-                if st.session_state.get(f"{k}_saved"):
-                    st.success("Saved")
-                elif st.button("Save to team", key=f"{k}_save", type="primary"):
-                    try:
-                        save_data(team["id"], kind, title or label, name, df)
-                        st.session_state[f"{k}_saved"] = True
-                        forget(team["id"])
-                        st.rerun()
-                    except yt.SiteError as e:
-                        st.error(f"Couldn't save it: {e}")
+    files = files if isinstance(files, list) else [files]
+    sig = "tp_read_" + "|".join(f"{f.name}:{len(f.getvalue())}" for f in files)
+    if sig not in st.session_state:
+        with h.loading(f"Reading {len(files)} file{'s' if len(files) != 1 else ''}"):
+            got = su.read_files(files, read_any)
+            existing = {(m["title"], m.get("n_rows") or 0) for m in meta}
+            items = su.organize([(f, l, d) for f, l, d, e in got if d is not None], classify, existing)
+            st.session_state[sig] = ([(f, e) for f, l, d, e in got if e], items)
+    errors, items = st.session_state[sig]
+    for f, e in errors:
+        st.error(f"{f}: {e}")
+    if not items:
+        return
+    # what was found
+    summ = su.summary(items)
+    tiles = []
+    if "box" in summ:
+        b = summ["box"]
+        tiles += [(len(b["games"]) or b["tables"], "games of box scores"), (len(b["players"]), "players")]
+    for k, lbl in (("shots", "shots"), ("lineups", "lineups"), ("roster", "players on rosters"), ("schedule", "games on schedules"),
+                   ("league", "rows of league stats"), ("passes", "passing rows"), ("other", "other rows")):
+        if k in summ:
+            tiles.append((summ[k]["rows"] if k != "roster" else len(summ[k]["players"]) or summ[k]["rows"], lbl))
+    dates = [d for v in summ.values() for d in v["dates"]]
+    span = f"{min(dates):%b %d, %Y} - {max(dates):%b %d, %Y}" if dates else ""
+    st.markdown('<div class="tp-k" style="margin-top:14px">What we found</div><div class="tp-found">'
+                + "".join(f"<div><b>{n}</b><small>{html.escape(l)}</small></div>" for n, l in tiles)
+                + (f"<div><b style='font-size:1rem;padding-top:6px'>{span}</b><small>dates</small></div>" if span else "") + "</div>",
+                unsafe_allow_html=True)
+    av = su.box_averages(items)
+    if av is not None:
+        tab, rep = av
+        st.markdown('<div class="tp-k" style="margin:12px 0 6px">Per game, across everything you uploaded</div>', unsafe_allow_html=True)
+        show = tab.copy()
+        for c in show.columns:
+            if c.endswith("%"):
+                show[c] = show[c].map(lambda v: "-" if pd.isna(v) else f"{v:.1%}")
+        st.dataframe(show.round(1), use_container_width=True)
+    # every table, organized
+    st.markdown(f'<div class="tp-k" style="margin:18px 0 8px">Each table ({len(items)})</div>', unsafe_allow_html=True)
+    plan = []
+    for i, it in enumerate(items):
+        k = f"{sig}_{i}"
+        tag = f'<span class="tp-tag">{html.escape(KINDS[it["kind"]].split(" (")[0])}</span>'
+        dup = f'<span class="tp-tag grey">{html.escape(it["dup"])}</span>' if it["dup"] else ""
+        with st.expander(f'{it["title"]}  ·  {len(it["df"])} rows', expanded=False):
+            st.markdown(f'<div style="margin-bottom:6px">{html.escape(it["file"])}{tag}{dup}</div>'
+                        + "".join(f'<div class="tp-note">• {html.escape(n)}</div>' for n in it["notes"]), unsafe_allow_html=True)
+            st.dataframe(it["df"].head(15), use_container_width=True)
+            c1, c2, c3 = st.columns([2, 3, 1.2], vertical_alignment="bottom")
+            kind = c1.selectbox("This is:", list(KINDS), index=list(KINDS).index(it["kind"]), format_func=KINDS.get, key=f"{k}_kind")
+            title = c2.text_input("Name it:", value=it["title"], key=f"{k}_title", max_chars=80)
+            keep = c3.checkbox("Save it", value=not it["dup"], key=f"{k}_keep")
             if kind == "other":
-                st.caption("Kept as it is: it's saved with the team, but no chart reads it yet.")
+                st.caption("Kept as it is: it's saved, but no chart reads it yet.")
+        plan.append((keep, kind, title or it["title"], it))
+    n = sum(1 for p in plan if p[0])
+    if st.button(f"Save {n} table{'s' if n != 1 else ''} to {team['name']}", key=f"{sig}_saveall", type="primary", disabled=not n):
+        saved = 0
+        for keep, kind, title, it in plan:
+            if not keep:
+                continue
+            try:
+                save_data(team["id"], kind, title, it["file"], it["df"])
+                saved += 1
+            except yt.SiteError as e:
+                st.error(f"Couldn't save {title}: {e}")
+        forget(team["id"])
+        st.session_state.pop(sig, None)
+        st.session_state.pop("tp_upload", None)
+        st.session_state["_tp_msg"] = f"Saved {saved} table{'s' if saved != 1 else ''} to {team['name']}. Every chart and section now uses them."
+        st.rerun()
 
 
 def _team_data(st, team, meta):
     if not meta:
-        st.info("Nothing saved yet - start with Upload Data, the Shot Tracker or the Lineup Tracker.")
+        _empty(st, "Nothing saved yet", "Upload Data reads any file and saves it here; the Shot and Lineup Trackers save here too.")
         return
     for m in meta:
-        c1, c2 = st.columns([6, 1])
+        c1, c2 = st.columns([6, 1], vertical_alignment="center")
         c1.markdown(f'<div class="tp-row"><div><div class="tp-k">{html.escape(KINDS.get(m["kind"], m["kind"]).split(" (")[0])}</div>'
                     f'{html.escape(m["title"])}</div><small>{m.get("n_rows") or 0} rows &middot; {html.escape((m.get("created_at") or "")[:10])}</small></div>',
                     unsafe_allow_html=True)
@@ -427,7 +619,8 @@ def _team_data(st, team, meta):
 def _charts(st, h, frames, only_player):
     have = [k for k in ("box", "shots", "lineups", "league") if frames.get(k) is not None and not frames[k].empty]
     if not have:
-        st.info("No stats saved for this team yet." + (" A coach adds them in Upload Data, the Shot Tracker or the Lineup Tracker." if not only_player else ""))
+        _empty(st, "No stats saved yet", "A coach adds them in Upload Data, the Shot Tracker or the Lineup Tracker."
+               if not only_player else "They show up here once your games are saved.")
         return
     set_presets(frames, only_player)
     views = []
@@ -460,8 +653,9 @@ def _mine(st, h, team, frames, role):
                 except yt.SiteError as e:
                     st.error(str(e))
     if not me:
-        st.info("Your player isn't set yet." if role == "player" else
-                "Your child's name will show here once the coach has approved you and their stats are uploaded.")
+        _empty(st, "Your player isn't set yet" if role == "player" else "Your player shows here soon",
+               "Pick your name above once your team's stats are saved." if role == "player" else
+               "Once the coach approves you and your player's stats are saved.")
         return
     st.markdown(f'<div class="tp-k">{"My stats" if role == "player" else "My player"}</div><h3 style="margin-top:4px">{html.escape(me)}</h3>',
                 unsafe_allow_html=True)
@@ -469,36 +663,118 @@ def _mine(st, h, team, frames, role):
 
 
 def _members(st, team):
-    st.markdown(f'<div class="tp-row"><div><div class="tp-k">Player code</div><b style="color:#F5D370;letter-spacing:.1em">{html.escape(team.get("player_code") or "")}</b>'
-                f'</div><small>Players join with it. Parents use it too, and wait for your approval.</small></div>'
-                f'<div class="tp-row"><div><div class="tp-k">Coach code</div><b style="color:#F5D370;letter-spacing:.1em">{html.escape(team.get("coach_code") or "")}</b>'
-                f'</div><small>Only for other coaches and admins.</small></div>', unsafe_allow_html=True)
     try:
-        reqs = requests_list(team["id"])
+        reqs = requests_list(team["id"]) if team.get("kind") == "team" else []
         ppl = people(team["id"])
     except yt.SiteError as e:
         st.error(str(e))
         return
-    st.subheader(f"Waiting for approval ({len(reqs)})")
-    if not reqs:
-        st.caption("No parents waiting.")
-    for r in reqs:
-        c1, c2, c3 = st.columns([5, 1, 1])
-        who = r.get("display_name") or r.get("username") or "A parent"
-        c1.markdown(f'<div class="tp-row"><div>{html.escape(who)} <small>parent of</small> <b>{html.escape(r["child"])}</b></div>'
-                    f'<small>{html.escape(r.get("note") or "")}</small></div>', unsafe_allow_html=True)
-        if c2.button("Approve", key=f"tp_ok_{r['id']}", type="primary"):
-            answer(r["id"], True)
-            st.rerun()
-        if c3.button("Deny", key=f"tp_no_{r['id']}"):
-            answer(r["id"], False)
-            st.rerun()
+    st.markdown(f'<div class="tp-row"><div><div class="tp-k">Join code</div><b style="color:#F5D370;letter-spacing:.1em">{html.escape(team.get("player_code") or "")}</b>'
+                f'</div><small>Players join with it. Family & Friends use it too, and wait for your approval. Teams and leagues joining this one use it too.</small></div>'
+                f'<div class="tp-row"><div><div class="tp-k">Coach code</div><b style="color:#F5D370;letter-spacing:.1em">{html.escape(team.get("coach_code") or "")}</b>'
+                f'</div><small>Only for other coaches and admins.</small></div>', unsafe_allow_html=True)
+    if team.get("kind") == "team":
+        st.subheader(f"Family & Friends waiting ({len(reqs)})")
+        if not reqs:
+            st.caption("No one waiting.")
+        for r in reqs:
+            c1, c2, c3 = st.columns([5, 1, 1], vertical_alignment="center")
+            who = r.get("display_name") or r.get("username") or "Someone"
+            c1.markdown(f'<div class="tp-row"><div>{html.escape(who)} <small>following</small> <b>{html.escape(r["child"])}</b></div>'
+                        f'<small>{html.escape(r.get("note") or "")}</small></div>', unsafe_allow_html=True)
+            if c2.button("Approve", key=f"tp_ok_{r['id']}", type="primary"):
+                answer(r["id"], True)
+                forget(team["id"])
+                st.rerun()
+            if c3.button("Deny", key=f"tp_no_{r['id']}"):
+                answer(r["id"], False)
+                st.rerun()
     st.subheader(f"Members ({len(ppl)})")
     for p in ppl:
-        role = {"coach": "Coach / admin", "player": "Player", "parent": "Parent"}.get(p.get("role"), p.get("role"))
+        role = yt.ROLE_NAME.get(p.get("role"), p.get("role"))
         extra = f' - {html.escape(p["player_name"])}' if p.get("player_name") else ""
         st.markdown(f'<div class="tp-row"><div>{html.escape(p.get("display_name") or p.get("username") or "Member")}{extra}</div>'
                     f'<small>{role}</small></div>', unsafe_allow_html=True)
+
+
+def _joined(st, team):
+    """Profiles joining profiles: a player profile joins a team, a team a league, a league another league."""
+    tid, kind = team["id"], team.get("kind") or "team"
+    lk = links(tid)
+    target = {"player": "a team", "team": "a league", "league": "another league"}[kind]
+    st.markdown(f'<div class="tp-k" style="margin:4px 0 8px">Join {target}</div>', unsafe_allow_html=True)
+    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+    code = c1.text_input("Its join code:", key=f"tp_link_code_{tid}", max_chars=12,
+                         help=f"Ask {target}'s coach or admin for its join code. They approve it, and you decide whether your data is shared with it.")
+    if c2.button("Ask to join", key=f"tp_link_go_{tid}", type="primary", use_container_width=True):
+        try:
+            r = request_link(tid, (code or "").strip())
+            st.session_state.pop(f"tp_link_code_{tid}", None)
+            st.session_state["_tp_msg"] = f"Asked to join {r.get('name', 'it')} - its coach or admin approves it."
+            forget(tid)
+            st.rerun()
+        except yt.SiteError as e:
+            st.error(str(e))
+    _flash(st)
+    joined = [x for x in lk if x.get("side") == "joined"]
+    members = [x for x in lk if x.get("side") == "member"]
+    st.markdown(f'<div class="tp-k" style="margin:18px 0 8px">{team["name"]} joined ({len(joined)})</div>', unsafe_allow_html=True)
+    if not joined:
+        st.caption(f"Not part of {target} yet.")
+    for x in joined:
+        c1, c2, c3 = st.columns([4, 2, 1], vertical_alignment="center")
+        status = {"pending": "waiting for approval", "approved": "joined", "denied": "not approved"}.get(x.get("status"), x.get("status"))
+        c1.markdown(f'<div class="tp-row"><div>{html.escape(x.get("other_name") or "")}</div><small>{yt.KIND_NAME.get(x.get("other_kind"), "")} · {status}</small></div>',
+                    unsafe_allow_html=True)
+        share = c2.toggle("Share my data with it", value=bool(x.get("share")), key=f"tp_share_{x['id']}")
+        if share != bool(x.get("share")):
+            try:
+                set_link_share(x["id"], share)
+                forget(tid)
+                st.rerun()
+            except yt.SiteError as e:
+                st.error(str(e))
+        if c3.button("Leave", key=f"tp_leave_{x['id']}"):
+            remove_link(x["id"])
+            forget(tid)
+            st.rerun()
+    if kind != "player":
+        st.markdown(f'<div class="tp-k" style="margin:18px 0 8px">Joined {team["name"]} ({len(members)})</div>', unsafe_allow_html=True)
+        if not members:
+            st.caption("No one has asked to join yet. Share the join code on the Members tab.")
+        for x in members:
+            c1, c2, c3 = st.columns([4, 1, 1], vertical_alignment="center")
+            shared = "sharing its data" if x.get("share") else "not sharing its data"
+            status = {"pending": "wants to join", "approved": f"joined · {shared}", "denied": "declined"}.get(x.get("status"), x.get("status"))
+            c1.markdown(f'<div class="tp-row"><div>{html.escape(x.get("other_name") or "")}</div><small>{yt.KIND_NAME.get(x.get("other_kind"), "")} · {status}</small></div>',
+                        unsafe_allow_html=True)
+            if x.get("status") == "pending":
+                if c2.button("Approve", key=f"tp_lok_{x['id']}", type="primary"):
+                    answer_link(x["id"], True)
+                    forget(tid)
+                    st.rerun()
+                if c3.button("Decline", key=f"tp_lno_{x['id']}"):
+                    answer_link(x["id"], False)
+                    forget(tid)
+                    st.rerun()
+            elif c3.button("Remove", key=f"tp_lrm_{x['id']}"):
+                remove_link(x["id"])
+                forget(tid)
+                st.rerun()
+    st.caption("Shared data shows up in the joined profile's charts and sections next to its own. Only the profile that joined "
+               "decides whether its data is shared, and can stop sharing at any time.")
+
+
+# ----------------------------------------------------------------------------------------------------- the sidebar sections
+def _section_title(st, title, team):
+    st.title(title)
+    st.caption(f"{team['name']}")
+
+
+def assignments_page(st, team):
+    st.markdown(CSS, unsafe_allow_html=True)
+    _section_title(st, "Assignments", team)
+    _assignments(st, team, team.get("role") or "player")
 
 
 def _assignments(st, team, role):
@@ -510,17 +786,11 @@ def _assignments(st, team, role):
         return
     if role == "coach":
         with st.expander("New assignment", expanded=not items):
-            t = st.text_input("Title:", key="tp_as_title", max_chars=80, placeholder="ex. 100 corner threes before Friday")
-            b = st.text_area("Details:", key="tp_as_body", max_chars=2000)
+            t = st.text_input("Title:", key="tp_as_title", max_chars=80, placeholder="ex. Watch the 4th quarter and the shot chart before practice")
+            b = st.text_area("Details:", key="tp_as_body", max_chars=2000, placeholder="What to look at, and what the next practice is about")
             c1, c2 = st.columns(2)
-            due_txt = c1.text_input("Due (optional):", key="tp_as_due", max_chars=10, placeholder="ex. 2027-01-15")
-            try:
-                import datetime as _dt
-                due = _dt.date.fromisoformat(due_txt.strip()) if (due_txt or "").strip() else None
-            except ValueError:
-                due = None
-                st.caption("Write the due date like 2027-01-15.")
-            chart = c2.text_input("Chart or stat to look at (optional):", key="tp_as_chart", max_chars=30)
+            due = c1.date_input("Due (optional):", value=None, key="tp_as_due")
+            chart = c2.text_input("Chart or stat to look at (optional):", key="tp_as_chart", max_chars=30, placeholder="ex. Shot Chart")
             if st.button("Post to the team", key="tp_as_go", type="primary"):
                 if len((t or "").strip()) < 2:
                     st.error("Give it a title.")
@@ -528,14 +798,16 @@ def _assignments(st, team, role):
                     add_assignment(team["id"], t.strip(), (b or "").strip(), due, (chart or "").strip())
                     for k in ("tp_as_title", "tp_as_body", "tp_as_chart", "tp_as_due"):
                         st.session_state.pop(k, None)
+                    forget(team["id"])
                     st.rerun()
     if not items:
-        st.caption("No assignments yet.")
+        _empty(st, "No assignments yet", "Your coach posts them here: stats and charts to look at, and what the next practice is about."
+               if role != "coach" else "Post the first one above.")
     for a in items:
         is_done = bool((done.get(a["id"]) or {}).get("done_at"))
         due = f" &middot; due {html.escape(a['due_on'])}" if a.get("due_on") else ""
         st.markdown(f'<div class="tp-row" style="display:block"><div class="tp-k">{"Done" if is_done else "Assignment"}{due}</div>'
-                    f'<b>{html.escape(a["title"])}</b><div style="color:#cfc9bb;margin-top:4px;white-space:pre-wrap">{html.escape(a.get("body") or "")}</div>'
+                    f'<b>{html.escape(a["title"])}</b><div style="color:#C9C3B8;margin-top:4px;white-space:pre-wrap">{html.escape(a.get("body") or "")}</div>'
                     + (f'<small>Look at: {html.escape(a["chart"])}</small>' if a.get("chart") else "") + "</div>", unsafe_allow_html=True)
         if role == "player":
             if st.button("Mark not done" if is_done else "Mark done", key=f"tp_done_{a['id']}"):
@@ -543,7 +815,283 @@ def _assignments(st, team, role):
                 st.rerun()
         elif role == "coach" and st.button("Delete", key=f"tp_asdel_{a['id']}"):
             _call("DELETE", "/rest/v1/team_assignments", params={"id": f"eq.{a['id']}"})
+            forget(team["id"])
             st.rerun()
+
+
+def film_page(st, team):
+    """Film Room: links to every recorded game and practice (YouTube, Hudl, Google Drive...)."""
+    import datetime as _dt
+    st.markdown(CSS, unsafe_allow_html=True)
+    _section_title(st, "Film Room", team)
+    tid = team["id"]
+    items = _cached(st, f"_tp_film_{tid}", lambda: film(tid), [])
+    if team.get("role") == "coach":
+        with st.expander("Add a game or practice", expanded=not items):
+            c1, c2 = st.columns([3, 1])
+            title = c1.text_input("Title:", key="tp_fm_title", max_chars=120, placeholder="ex. vs Lincoln - full game")
+            kind = c2.selectbox("It's a:", ["game", "practice", "other"], format_func=str.title, key="tp_fm_kind")
+            url = st.text_input("Link to the video:", key="tp_fm_url", max_chars=600, placeholder="https://youtube.com/... or Hudl, Google Drive, Vimeo")
+            c3, c4 = st.columns([1, 3])
+            day = c3.date_input("Played on:", value=_dt.date.today(), key="tp_fm_day")
+            note = c4.text_input("Note (optional):", key="tp_fm_note", max_chars=500)
+            if st.button("Add to the Film Room", key="tp_fm_go", type="primary"):
+                if not (title or "").strip() or not re.match(r"^https?://", (url or "").strip()):
+                    st.error("Give it a title and a link that starts with https://")
+                else:
+                    try:
+                        add_film(tid, title.strip(), url.strip(), kind, day, (note or "").strip())
+                        for k in ("tp_fm_title", "tp_fm_url", "tp_fm_note"):
+                            st.session_state.pop(k, None)
+                        forget(tid)
+                        st.rerun()
+                    except yt.SiteError as e:
+                        st.error(f"Couldn't add it: {e}")
+    if not items:
+        _empty(st, "No film yet", "Recorded games and practices are linked here." + (" Add the first one above." if team.get("role") == "coach" else ""))
+        return
+    view = st.radio("Show:", ["All", "Games", "Practices"], horizontal=True, key=f"tp_fm_view_{tid}")
+    want = {"Games": "game", "Practices": "practice"}.get(view)
+    cards = []
+    for f in items:
+        if want and f.get("kind") != want:
+            continue
+        yt_id = re.search(r"(?:youtu\.be/|v=|/embed/|/shorts/|/live/)([\w-]{11})", f["url"])
+        thumb = (f'<img src="https://i.ytimg.com/vi/{yt_id.group(1)}/mqdefault.jpg" alt="">' if yt_id else
+                 '<div class="fm-ph">&#9654;</div>')
+        cards.append(f'<a class="fm-card" href="{html.escape(f["url"])}" target="_blank" rel="noopener">{thumb}<div class="fm-t">'
+                     f'<span class="tp-k">{html.escape((f.get("kind") or "").title())}{" · " + html.escape(f["played_on"]) if f.get("played_on") else ""}</span>'
+                     f'<b>{html.escape(f["title"])}</b><small>{html.escape(f.get("note") or "")}</small></div></a>')
+    st.markdown('<style>.fm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:6px}'
+                '.fm-card{display:block;border:1px solid #3A362E;border-radius:12px;overflow:hidden;text-decoration:none!important;color:#ECECEA!important;'
+                'transition:border-color .2s,transform .2s}.fm-card:hover{border-color:#D4AF37;transform:translateY(-2px)}'
+                '.fm-card img,.fm-ph{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#14130f}'
+                '.fm-ph{display:flex;align-items:center;justify-content:center;color:#D4AF37;font-size:30px}'
+                '.fm-t{padding:10px 12px}.fm-t b{display:block;margin-top:5px;color:#fff}.fm-t small{color:#8D877D}</style>'
+                '<div class="fm-grid">' + "".join(cards) + "</div>", unsafe_allow_html=True)
+    st.markdown('<div style="height:12px"></div>', unsafe_allow_html=True)
+    c1, c2 = st.columns(2)
+    if c1.button("Track stats from film", key="tp_fm_track", use_container_width=True):
+        st.toast("Film tracking is coming soon: tag every shot, rebound and assist while the video plays.")
+    if c2.button("Clip & tag plays", key="tp_fm_clip", use_container_width=True):
+        st.toast("Clipping and tagging plays is coming soon.")
+
+
+def calendar_page(st, team):
+    """Calendar: assignments' due dates, games and practices. (Built out later; for now the month view and the two
+    buttons that add it to Google Calendar or Apple Calendar.)"""
+    import streamlit.components.v1 as components
+    st.markdown(CSS, unsafe_allow_html=True)
+    _section_title(st, "Calendar", team)
+    tid, role = team["id"], team.get("role") or "player"
+    events = []
+    if role != "parent":
+        for a in _cached(st, f"_tp_as_{tid}", lambda: assignments(tid), []):
+            if a.get("due_on"):
+                events.append({"d": a["due_on"][:10], "t": "Due: " + a["title"], "k": "due"})
+    for f in _cached(st, f"_tp_film_{tid}", lambda: film(tid), []):
+        if f.get("played_on"):
+            events.append({"d": f["played_on"][:10], "t": f["title"], "k": f.get("kind") or "game"})
+    try:
+        frames, _m = load_frames(team)
+    except yt.SiteError:
+        frames = {}
+    sch = frames.get("schedule")
+    if sch is not None and not sch.empty:
+        m = up.auto_map(sch.columns, {k: up.BOX_ALIASES[k] for k in ("date", "opp")})
+        if m["date"]:
+            for _i, r in sch.iterrows():
+                d = pd.to_datetime(r[m["date"]], errors="coerce")
+                if pd.notna(d):
+                    events.append({"d": d.strftime("%Y-%m-%d"), "t": ("vs " + str(r[m["opp"]])) if m["opp"] else "Game", "k": "game"})
+    seen, ev = set(), []
+    for e in events:
+        if (e["d"], e["t"]) not in seen:
+            seen.add((e["d"], e["t"]))
+            ev.append(e)
+    icon = ('<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" '
+            'height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>')
+    components.html(CALENDAR.replace("__EVENTS__", json.dumps(ev)).replace("__NAME__", json.dumps(team["name"])).replace("__ICON__", icon),
+                    height=720)
+
+
+CALENDAR = """<style>
+html,body{margin:0;background:transparent;color:#ececea;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:300}
+.ex{display:flex;gap:6px;justify-content:flex-end;margin:2px 0 10px}
+.ex button{font:600 11px/1 inherit;padding:6px 10px;border-radius:999px;border:1px solid #3A362E;background:transparent;color:#C9C3B8;cursor:pointer;display:flex;gap:6px;align-items:center}
+.ex button:hover{border-color:#D4AF37;color:#F5D370}
+.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.hd b{font:500 22px/1 "Playfair Display",serif;color:#fff}
+.hd button{background:transparent;border:1px solid #3A362E;color:#C9C3B8;border-radius:8px;width:32px;height:28px;cursor:pointer}
+.g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dw{font:700 10px/1 inherit;letter-spacing:.12em;text-transform:uppercase;color:#8D877D;padding:4px 6px}
+.c{min-height:74px;border:1px solid #24221e;border-radius:8px;padding:5px 6px;font-size:12px;overflow:hidden}
+.c.o{opacity:.35}.c.t{border-color:#D4AF37}.c .n{color:#8D877D;font-size:11px}
+.e{margin-top:3px;font-size:10.5px;line-height:1.25;padding:2px 5px;border-radius:5px;background:rgba(212,175,55,.14);color:#F5D370;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.e.practice{background:rgba(143,179,255,.14);color:#b9cdfa}.e.due{background:rgba(236,236,234,.08);color:#ECECEA}
+.empty{color:#8D877D;font-size:12px;margin-top:10px}
+@media(max-width:600px){.c{min-height:52px}.e{font-size:9px}}
+</style>
+<div class="ex"><button id="gc">__ICON__ Google Calendar</button><button id="ac">__ICON__ Apple Calendar</button></div>
+<div class="hd"><button id="pv">&lsaquo;</button><b id="mt"></b><button id="nx">&rsaquo;</button></div>
+<div class="g" id="g"></div><div class="empty" id="em"></div>
+<script>
+var EV = __EVENTS__, NAME = __NAME__, now = new Date(), y = now.getFullYear(), m = now.getMonth();
+function key(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function draw(){
+  var first = new Date(y, m, 1), start = new Date(y, m, 1 - first.getDay()), h = '';
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(function(d){ h += '<div class="dw">'+d+'</div>'; });
+  for (var i = 0; i < 42; i++){ var d = new Date(start); d.setDate(start.getDate()+i); var k = key(d);
+    var ev = EV.filter(function(e){ return e.d === k; });
+    h += '<div class="c'+(d.getMonth()!==m?' o':'')+(k===key(now)?' t':'')+'"><div class="n">'+d.getDate()+'</div>'+
+      ev.map(function(e){ return '<div class="e '+e.k+'" title="'+e.t.replace(/"/g,'&quot;')+'">'+e.t.replace(/</g,'&lt;')+'</div>'; }).join('')+'</div>'; }
+  document.getElementById('g').innerHTML = h;
+  document.getElementById('mt').textContent = first.toLocaleString(undefined,{month:'long', year:'numeric'});
+  document.getElementById('em').textContent = EV.length ? '' : 'Nothing on the calendar yet: assignment due dates, games and practices show up here.';
+}
+document.getElementById('pv').onclick = function(){ m--; if (m < 0){ m = 11; y--; } draw(); };
+document.getElementById('nx').onclick = function(){ m++; if (m > 11){ m = 0; y++; } draw(); };
+draw();
+function ics(){
+  var L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Bradley Analytics//My Team//EN','X-WR-CALNAME:'+NAME];
+  EV.forEach(function(e, i){ var d = e.d.replace(/-/g,''); var n = new Date(e.d+'T00:00:00'); n.setDate(n.getDate()+1);
+    L.push('BEGIN:VEVENT','UID:ba-'+i+'-'+d+'@bradley-analytics.com','DTSTAMP:'+d+'T000000Z','DTSTART;VALUE=DATE:'+d,
+           'DTEND;VALUE=DATE:'+key(n).replace(/-/g,''),'SUMMARY:'+e.t.replace(/[,;]/g,' '),'END:VEVENT'); });
+  L.push('END:VCALENDAR'); return L.join('\\r\\n');
+}
+function download(){ var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics()], {type:'text/calendar'}));
+  a.download = NAME.replace(/[^\\w]+/g,'-')+'.ics'; document.body.appendChild(a); a.click(); a.remove(); }
+document.getElementById('ac').onclick = function(){ download(); };
+document.getElementById('gc').onclick = function(){ download(); window.open('https://calendar.google.com/calendar/r/settings/export', '_blank'); };
+</script>"""
+
+
+def messages_page(st, team):
+    """Messages: the team chat and direct messages, delivered live (Supabase Realtime), in a chat window."""
+    import streamlit.components.v1 as components
+    st.markdown(CSS, unsafe_allow_html=True)
+    _section_title(st, "Messages", team)
+    acct, sb = yt._site()
+    tid, role = team["id"], team.get("role") or "player"
+    ppl = _cached(st, f"_tp_ppl_{tid}", lambda: people(tid), [])
+    me = next((p for p in ppl if p.get("user_id") == acct["user_id"]), {"role": role, "player_name": team.get("player_name")})
+
+    def can_dm(a, b):          # the same rule as the database's can_dm()
+        if a.get("user_id") == b.get("user_id"):
+            return False
+        if a.get("role") != "parent" and b.get("role") != "parent":
+            return True
+        par, other = (a, b) if a.get("role") == "parent" else (b, a)
+        return other.get("role") == "coach" or (other.get("role") == "player" and (other.get("player_name") or "").lower() == (par.get("player_name") or "").lower())
+    people_ = [{"id": p["user_id"], "name": p.get("display_name") or ("@" + p["username"] if p.get("username") else "Member"),
+                "role": yt.ROLE_NAME.get(p.get("role"), ""), "avatar": p.get("avatar_url") or ""}
+               for p in ppl if p.get("user_id") and can_dm(me, p)]
+    cfg = {"url": sb["url"], "key": sb["key"], "token": acct["access_token"], "team": tid, "me": acct["user_id"],
+           "teamChat": role != "parent", "teamName": team["name"], "people": people_}
+    if not people_ and role == "parent":
+        _empty(st, "No one to message yet", "Your player and the coaches show up here once they're on the team.")
+        return
+    components.html(MESSAGES.replace("__CFG__", json.dumps(cfg)), height=620)
+
+
+MESSAGES = """<style>
+html,body{margin:0;background:transparent;color:#ececea;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:300;height:100%}
+.w{display:flex;height:600px;border:1px solid #3A362E;border-radius:14px;overflow:hidden;background:rgba(13,13,13,.55)}
+.l{width:230px;flex:0 0 230px;border-right:1px solid #3A362E;overflow-y:auto}
+.it{display:flex;gap:10px;align-items:center;padding:11px 12px;cursor:pointer;border-bottom:1px solid #1d1c19;position:relative}
+.it:hover{background:rgba(212,175,55,.05)}.it.on{background:rgba(212,175,55,.1)}
+.av{width:34px;height:34px;border-radius:50%;flex:0 0 34px;background:#24221e center/cover;display:flex;align-items:center;justify-content:center;
+  font:700 13px/1 inherit;color:#F5D370;border:1px solid #3A362E}
+.it b{display:block;font-weight:600;font-size:13.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.it small{color:#8D877D;font-size:11px}
+.un{position:absolute;right:12px;top:50%;transform:translateY(-50%);min-width:18px;height:18px;border-radius:9px;background:#D4AF37;color:#0d0d0d;
+  font:700 10px/18px inherit;text-align:center;padding:0 5px;box-sizing:border-box}
+.r{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{padding:12px 16px;border-bottom:1px solid #3A362E;display:flex;align-items:center;gap:10px}.top b{color:#fff;font-weight:600}
+.top .bk{display:none;background:none;border:0;color:#F5D370;font-size:20px;cursor:pointer;padding:0 6px 0 0}
+.live{margin-left:auto;font-size:10.5px;color:#8D877D;display:flex;align-items:center;gap:6px}.live i{width:7px;height:7px;border-radius:50%;background:#555}
+.live.on i{background:#3fb950;box-shadow:0 0 6px #3fb950}
+.ms{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:72%;padding:8px 12px;border-radius:16px;font-size:14px;line-height:1.35;white-space:pre-wrap;word-wrap:break-word;align-self:flex-start;background:#24221e}
+.m.me{align-self:flex-end;background:linear-gradient(135deg,#B8860B,#D4AF37);color:#0d0d0d;font-weight:400}
+.m small{display:block;font-size:10px;opacity:.65;margin-top:3px}.who{font-size:11px;color:#D4AF37;margin:6px 0 -2px 4px}
+.f{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #3A362E}
+.f textarea{flex:1;resize:none;height:40px;background:#14130f;color:#fff;border:1px solid #3A362E;border-radius:20px;padding:10px 14px;font:14px/1.3 inherit;outline:none}
+.f textarea:focus{border-color:#D4AF37}
+.f button{border:0;border-radius:20px;padding:0 18px;background:linear-gradient(135deg,#B8860B,#F5D370 50%,#B8860B);color:#0d0d0d;font:700 13px/1 inherit;cursor:pointer}
+.e{margin:auto;color:#8D877D;font-size:13px;text-align:center}
+@media(max-width:640px){.l{width:100%;flex:1 1 auto;border-right:0}.r{display:none}.w.chat .l{display:none}.w.chat .r{display:flex}.top .bk{display:block}.m{max-width:85%}}
+</style>
+<div class="w" id="w"><div class="l" id="list"></div>
+<div class="r"><div class="top"><button class="bk" id="bk">&lsaquo;</button><b id="title"></b><span class="live" id="live"><i></i><span>connecting</span></span></div>
+<div class="ms" id="ms"></div>
+<div class="f"><textarea id="tx" placeholder="Message..." maxlength="2000"></textarea><button id="send">Send</button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var C = __CFG__, msgs = [], cur = C.teamChat ? 'team' : (C.people[0] && C.people[0].id), unread = {}, seen = {};
+var names = {}; C.people.forEach(function(p){ names[p.id] = p.name; }); names[C.me] = 'You';
+function tok(){                      // the freshest sign-in the page has (the website refreshes it), else the one handed over
+  try { var w = window.top || window.parent; var a = w.BAAccount && w.BAAccount.token && w.BAAccount.token(); if (a) return a; } catch (e) {}
+  try { var s = window.parent.localStorage; for (var i = 0; i < s.length; i++){ var k = s.key(i);
+    if (/^sb-.*-auth-token$/.test(k)) { var o = JSON.parse(s.getItem(k) || 'null'); if (o && o.access_token) return o.access_token; } } } catch (e) {}
+  return C.token; }
+function H(){ return { apikey: C.key, Authorization: 'Bearer ' + tok(), 'Content-Type': 'application/json' }; }
+function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function convOf(m){ return m.recipient ? (m.sender === C.me ? m.recipient : m.sender) : 'team'; }
+function initials(n){ return esc((n || '?').replace('@','').split(/\\s+/).map(function(x){ return x[0]; }).join('').slice(0,2).toUpperCase()); }
+function list(){
+  var items = (C.teamChat ? [{id:'team', name: C.teamName, role:'Team chat', avatar:''}] : []).concat(C.people);
+  document.getElementById('list').innerHTML = items.map(function(p){
+    var last = msgs.filter(function(m){ return convOf(m) === p.id; }).slice(-1)[0];
+    return '<div class="it'+(p.id===cur?' on':'')+'" data-id="'+p.id+'"><div class="av" style="'+(p.avatar?'background-image:url('+esc(p.avatar)+')':'')+'">'+
+      (p.avatar ? '' : (p.id==='team' ? '&#9673;' : initials(p.name)))+'</div><div style="min-width:0"><b>'+esc(p.name)+'</b><small>'+
+      esc(last ? (last.sender===C.me?'You: ':'')+last.body.slice(0,40) : p.role)+'</small></div>'+(unread[p.id]?'<span class="un">'+unread[p.id]+'</span>':'')+'</div>'; }).join('');
+  [].forEach.call(document.querySelectorAll('.it'), function(el){ el.onclick = function(){ cur = el.getAttribute('data-id'); unread[cur] = 0;
+    document.getElementById('w').classList.add('chat'); list(); show(); }; });
+}
+function show(){
+  var p = cur === 'team' ? {name: C.teamName + ' · team chat'} : (C.people.filter(function(x){ return x.id === cur; })[0] || {name:''});
+  document.getElementById('title').textContent = p.name;
+  var box = document.getElementById('ms'), mine = msgs.filter(function(m){ return convOf(m) === cur; }), prev = null;
+  box.innerHTML = mine.length ? mine.map(function(m){
+    var t = new Date(m.created_at), who = (cur === 'team' && m.sender !== C.me && m.sender !== prev) ? '<div class="who">'+esc(names[m.sender] || 'Member')+'</div>' : '';
+    prev = m.sender;
+    return who + '<div class="m'+(m.sender===C.me?' me':'')+'">'+esc(m.body)+'<small>'+t.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</small></div>'; }).join('')
+    : '<div class="e">No messages yet - say hi.</div>';
+  box.scrollTop = box.scrollHeight;
+}
+function add(m){ if (seen[m.id]) return; seen[m.id] = 1; msgs.push(m); msgs.sort(function(a,b){ return a.id - b.id; });
+  var c = convOf(m); if (c !== cur && m.sender !== C.me) unread[c] = (unread[c] || 0) + 1; }
+function load(){
+  return fetch(C.url + '/rest/v1/messages?team_id=eq.' + C.team + '&select=id,sender,recipient,body,created_at&order=id.asc&limit=500', {headers: H()})
+    .then(function(r){ return r.ok ? r.json() : []; }).then(function(rows){ var n = msgs.length; (rows || []).forEach(add); if (msgs.length !== n || !n) { list(); show(); } })
+    .catch(function(){});
+}
+function send(){
+  var tx = document.getElementById('tx'), body = tx.value.trim(); if (!body || !cur) return;
+  tx.value = '';
+  fetch(C.url + '/rest/v1/messages', {method:'POST', headers: Object.assign(H(), {Prefer:'return=representation'}),
+    body: JSON.stringify({team_id: C.team, recipient: cur === 'team' ? null : cur, body: body})})
+    .then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.message || 'not sent'); return j; }); })
+    .then(function(rows){ (rows || []).forEach(add); list(); show(); })
+    .catch(function(e){ tx.value = body; alert("Couldn't send it: " + e.message); });
+}
+document.getElementById('send').onclick = send;
+document.getElementById('tx').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+document.getElementById('bk').onclick = function(){ document.getElementById('w').classList.remove('chat'); };
+var live = false, poll = null;
+function setLive(on){ live = on; var el = document.getElementById('live'); el.className = 'live' + (on ? ' on' : ''); el.lastChild.textContent = on ? 'live' : 'updating';
+  clearInterval(poll); poll = setInterval(load, on ? 60000 : 4000); }
+load().then(function(){ list(); show(); });
+setLive(false);
+try {
+  var sbc = window.supabase.createClient(C.url, C.key, {auth: {persistSession: false, autoRefreshToken: false}});
+  sbc.realtime.setAuth(tok());
+  setInterval(function(){ try { sbc.realtime.setAuth(tok()); } catch (e) {} }, 300000);
+  sbc.channel('messages-' + C.team).on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'messages', filter: 'team_id=eq.' + C.team},
+    function(p){ if (p && p.new) { add(p.new); list(); show(); } })
+    .subscribe(function(status){ setLive(status === 'SUBSCRIBED'); });
+} catch (e) {}
+</script>"""
 
 
 # ===================================================================================================== the trackers
@@ -603,19 +1151,19 @@ def _flash(st):
 
 _TRACK_CSS = """
 <style>
-html,body{margin:0;background:transparent;color:#ececea;font-family:"Source Sans","Source Sans Pro",Arial,sans-serif}
+html,body{margin:0;background:transparent;color:#ececea;font-family:"Source Sans","Source Sans Pro",Helvetica Neue, Helvetica, Arial, sans-serif}
 .w{padding:4px 2px}
 .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
-input,select{background:#14130f;color:#fff;border:1px solid #3a372f;border-radius:8px;padding:8px 10px;font-size:14px}
+input,select{background:#14130f;color:#fff;border:1px solid #3A362E;border-radius:8px;padding:8px 10px;font-size:14px}
 button{cursor:pointer;border-radius:999px;padding:8px 14px;font:700 13px/1 inherit;border:1px solid rgba(212,175,55,.55);background:transparent;color:#F5D370}
 button.on{background:linear-gradient(135deg,#B8860B,#F5D370 50%,#B8860B);color:#0d0d0d;border-color:transparent}
-button.ghost{border-color:#3a372f;color:#cfc9bb}
+button.ghost{border-color:#3A362E;color:#C9C3B8}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
-.chip{padding:6px 11px;border-radius:999px;border:1px solid #3a372f;color:#cfc9bb;cursor:pointer;font-size:13px;user-select:none}
+.chip{padding:6px 11px;border-radius:999px;border:1px solid #3A362E;color:#C9C3B8;cursor:pointer;font-size:13px;user-select:none}
 .chip.on{border-color:#F5D370;color:#F5D370;background:rgba(212,175,55,.08)}
 .k{font:700 10.5px/1 sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#D4AF37;margin:8px 0 4px}
 .save{width:100%;margin-top:10px;padding:12px}
-.note{color:#9c988e;font-size:12px}
+.note{color:#8D877D;font-size:12px}
 </style>"""
 
 _SEND = """
@@ -654,7 +1202,7 @@ document.getElementById('mk').onclick=function(){made=1;this.className='on';docu
 document.getElementById('ms').onclick=function(){made=0;this.className='on';document.getElementById('mk').className='';};
 var svg=document.getElementById('court'), dots=document.getElementById('dots');
 function draw(){ dots.innerHTML = shots.map(function(s){ return s[3] ? '<circle cx="'+s[1]+'" cy="'+s[2]+'" r="7" fill="#F5D370" stroke="#0d0d0d" stroke-width="1.5"/>'
-  : '<path d="M'+(s[1]-6)+' '+(s[2]-6)+'L'+(s[1]+6)+' '+(s[2]+6)+'M'+(s[1]+6)+' '+(s[2]-6)+'L'+(s[1]-6)+' '+(s[2]+6)+'" stroke="#9c988e" stroke-width="2.5"/>'; }).join('');
+  : '<path d="M'+(s[1]-6)+' '+(s[2]-6)+'L'+(s[1]+6)+' '+(s[2]+6)+'M'+(s[1]+6)+' '+(s[2]-6)+'L'+(s[1]-6)+' '+(s[2]+6)+'" stroke="#8D877D" stroke-width="2.5"/>'; }).join('');
   var m = shots.filter(function(s){return s[3];}).length; document.getElementById('count').textContent = shots.length+' shots, '+m+' made'; }
 svg.addEventListener('click',function(e){ if(!who){ alert('Pick or add the shooter first.'); return; }
   var p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; var c=p.matrixTransform(svg.getScreenCTM().inverse());
@@ -712,26 +1260,22 @@ document.getElementById('save').onclick=function(){ endStint(); var by={};
 </script>"""
 
 
-# ===================================================================================================== the dashboard's Settings
+# ===================================================================================================== the dashboard with a profile open
 NEEDS = {
-    "Search by Player": ("shots", "Not enough data available to generate shot charts. Upload shot locations (x, y and made or "
-                                  "missed) in Your Team > Upload Data, or record them with the Shot Tracker."),
-    "Search by Team": ("box", "Not enough data available for team charts. Upload box scores (a row per player per game) in "
-                              "Your Team > Upload Data."),
-    "Player Stats": ("box", "Not enough data available for player pages. Upload box scores in Your Team > Upload Data."),
-    "Team Stats": ("box", "Not enough data available for the team page. Upload box scores in Your Team > Upload Data."),
-    "Season Stats": ("league", "Not enough data available for league pages. Upload every team's season stats in Your Team > "
-                               "Upload Data."),
-    "On/Off Lineup Network": ("lineups", "Not enough data available for lineup networks. Upload lineups, or record substitutions "
-                                         "with the Lineup Tracker."),
+    "Search by Player": ("shots", "Needs shot locations (x, y, made or missed). Upload them in My Team > Upload Data, or record "
+                                  "them with the Shot Tracker."),
+    "Search by Team": ("box", "Needs box scores (a row per player per game). Upload them in My Team > Upload Data."),
+    "Player Stats": ("box", "Needs box scores. Upload them in My Team > Upload Data."),
+    "Team Stats": ("box", "Needs box scores. Upload them in My Team > Upload Data."),
+    "On/Off Lineup Network": ("lineups", "Needs lineups. Upload them, or record substitutions with the Lineup Tracker."),
 }
-NBA_ONLY = {"AI Search", "Search by Criteria", "Stat Formula Creator", "Front Office", "Coaching", "Draft & Leaders"}
-NBA_ONLY_MSG = "Uses NBA data only for now - switch Settings (bottom of the sidebar) back to NBA to open it."
+# sections that don't read a profile's data yet: they open empty, ready for it (never with NBA data in its place)
+EMPTY_SECTIONS = {"AI Search", "Search by Criteria", "Stat Formula Creator", "Front Office", "Coaching"}
 
 
 def unavailable(frames):
-    """{category: reason} for the sections a team's saved data can't fill."""
-    out = {c: NBA_ONLY_MSG for c in NBA_ONLY}
+    """{category: what to upload} for the sections a profile's saved data can't fill yet."""
+    out = {}
     for cat, (kind, msg) in NEEDS.items():
         df = frames.get(kind)
         if df is None or df.empty:
@@ -740,26 +1284,42 @@ def unavailable(frames):
 
 
 def sidebar_css(categories, dimmed):
+    """Dims the sections a profile's data can't fill yet; hovering one shows what to upload, in a box that fits the sidebar."""
     rules = []
     for cat, msg in dimmed.items():
         if cat not in categories:
             continue
         n = categories.index(cat) + 1
-        sel = f'section[data-testid="stSidebar"] label[data-testid="stRadioOption"]:nth-of-type({n})'
+        sel = f'section[data-testid="stSidebar"] .st-key-category_radio label[data-testid="stRadioOption"]:nth-of-type({n})'
         rules.append(f"{sel}{{cursor:not-allowed;position:relative}}"
                      f"{sel} > div{{opacity:.36}}"
                      f"{sel}:hover > div{{opacity:.55}}"
-                     f"{sel}:hover::after{{content:{json.dumps(msg)};position:absolute;left:0;width:230px;top:100%;z-index:50;"
-                     "background:#0d0d0d;border:1px solid rgba(212,175,55,.6);border-radius:8px;padding:8px 10px;color:#ececea;"
-                     "font-size:12px;line-height:1.4;white-space:normal;box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none}")
+                     f"{sel}::after{{display:none!important}}"
+                     f"{sel}:hover::before{{content:{json.dumps(msg)};display:block;position:absolute;left:0;right:0;top:calc(100% + 4px);bottom:auto;"
+                     "z-index:50;box-sizing:border-box;width:auto;height:auto;max-width:100%;transform:none;background:#0d0d0d;"
+                     "border:1px solid rgba(212,175,55,.6);border-radius:10px;padding:9px 11px;color:#ECECEA;"
+                     "font:400 12px/1.45 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:0;white-space:normal;overflow-wrap:break-word;"
+                     "text-transform:none;box-shadow:0 10px 26px rgba(0,0,0,.65);pointer-events:none}")
     return "<style>" + "".join(rules) + "</style>"
+
+
+def empty_section(st, category, team, go):
+    """A section that doesn't read the profile's data yet: open, empty, ready for it."""
+    st.markdown(CSS, unsafe_allow_html=True)
+    st.title(category)
+    st.caption(team["name"])
+    _empty(st, f"Nothing here yet for {team['name']}",
+           f"{category} fills in from this profile's own data as it's added. Upload box scores, shots, lineups or anything else "
+           "in My Team, and it's ready here.")
+    if st.button("Upload data in My Team", key="tp_empty_up", type="primary"):
+        go()
 
 
 def team_home(st, team, frames, meta):
     from your_team import _badge
     kinds = sorted({m["kind"] for m in meta})
     st.markdown(f'<div style="display:flex;gap:16px;align-items:center;margin:6px 0 16px">{_badge(team)}<div>'
-                f'<div class="tp-k">Your team\'s data</div><h1 style="margin:2px 0 0;font-family:Playfair Display,serif;font-weight:500">'
+                f'<div class="tp-k">Sourced data</div><h1 style="margin:2px 0 0;font-family:Playfair Display,serif;font-weight:500">'
                 f'{html.escape(team["name"])}</h1></div></div>', unsafe_allow_html=True)
     box = frames.get("box")
     if box is not None and not box.empty:
@@ -772,14 +1332,15 @@ def team_home(st, team, frames, meta):
             c[1].metric("Players", rep["players"])
             top = tab["PTS"].idxmax() if "PTS" in tab and len(tab) else None
             c[2].metric("Top scorer", top or "-", f"{tab.loc[top, 'PTS']:.1f} ppg" if top else None)
-            c[3].metric("Team points / game", f"{games.groupby('GAME')['PTS'].sum().mean():.1f}")
+            c[3].metric("Points / game", f"{games.groupby('GAME')['PTS'].sum().mean():.1f}")
         except Exception:  # noqa: BLE001
             pass
-    st.markdown('<div class="tp-k" style="margin-top:14px">Saved</div>' + "".join(
+    st.markdown(CSS + '<div class="tp-k" style="margin-top:14px">Saved</div>' + ("".join(
         f'<div class="tp-row"><div>{html.escape(KINDS[k].split(" (")[0])}</div><small>{sum(1 for m in meta if m["kind"] == k)} file(s)</small></div>'
-        for k in kinds) if kinds else '<div class="tp-row"><div>Nothing saved yet</div><small>Your Team &gt; Upload Data</small></div>',
+        for k in kinds) if kinds else '<div class="tp-row"><div>Nothing saved yet</div><small>My Team &gt; Upload Data</small></div>'),
         unsafe_allow_html=True)
-    st.caption("The sidebar's sections now use this team's data. Dimmed ones need data that hasn't been uploaded yet - hover one to see what.")
+    st.caption("Every section of the sidebar now uses this data. Dimmed ones need data that hasn't been uploaded yet - hover one to see what. "
+               "NBA, at the left of the Sourced Data bar at the top of the sidebar, switches back.")
 
 
 def render_section(st, h, category, team, frames):
@@ -787,15 +1348,13 @@ def render_section(st, h, category, team, frames):
     st.markdown(CSS, unsafe_allow_html=True)
     set_presets(frames)
     st.title(f"{category}")
-    st.caption(f"{team['name']} - your team's saved data")
+    st.caption(f"{team['name']} - its own saved data")
     if category == "Search by Player":
         up._player_tab(st, h)
     elif category in ("Search by Team", "Player Stats", "Team Stats"):
         if category == "Player Stats":
             st.session_state.setdefault("up_tm_viz", "Roster Table")
         up._team_tab(st, h)
-    elif category == "Season Stats":
-        up._league_tab(st, h)
     elif category == "On/Off Lineup Network":
         st.session_state["up_tm_viz"] = "Lineup Network"
         up._lineup_section(st, h, __import__("visuals"), _lineup_show(st, h))

@@ -273,7 +273,8 @@
   };
   Banner.prototype.load = function () {
     var self = this, o = this.opts, pick = this.pickLogo(this.measure().logoPx);
-    var pFont = (o.font && window.FontFace) ? new FontFace('BAPlayfair', 'url(' + o.font + ')').load().then(function (f) { document.fonts.add(f); return 'BAPlayfair'; })
+    this.wordSize = o.wordSize || 68.5; this.wordWeight = o.wordWeight || 400;
+    var pFont = (o.font && window.FontFace) ? new FontFace('BAWords', 'url(' + o.font + ')', { weight: String(this.wordWeight) }).load().then(function (f) { document.fonts.add(f); return 'BAWords'; })
       .catch(function () { return 'Playfair Display'; }) : Promise.resolve('Playfair Display');
     return Promise.all([loadLayers(pick), pFont]).then(function (r) { self.logo = r[0]; self.logoSrc = pick.size; self.font = r[1]; });
   };
@@ -333,7 +334,7 @@
     drawCourt(cx, mapL); drawCourt(cx, mapR);
     // the words, with their soft glow
     var words = this.off(), wx = this.ctxOf(words);
-    wx.font = '400 68.5px "' + this.font + '", "Playfair Display", Georgia, serif'; wx.textBaseline = 'alphabetic'; wx.fillStyle = '#ffffff';
+    wx.font = this.wordWeight + ' ' + this.wordSize + 'px "' + this.font + '", "Playfair Display", Georgia, serif'; wx.textBaseline = 'alphabetic'; wx.fillStyle = '#ffffff';
     [['BRADLEY', 294.5], ['ANALYTICS', 1240.5]].forEach(function (pair) {
       var txt = pair[0], sp = 7, ws = [], tot = -sp;
       for (var i = 0; i < txt.length; i++) { ws.push(wx.measureText(txt[i]).width); tot += ws[i] + sp; }
@@ -441,14 +442,14 @@
     });
     // defenders (X, numbered) then the offence (numbered O's)
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = '700 ' + (9 * G).toFixed(1) + 'px Arial, Helvetica, sans-serif';
+    c.font = '700 ' + (9 * G).toFixed(1) + 'px Helvetica Neue, Helvetica, Arial, sans-serif';
     for (var w = 1; w <= 5; w++) {
       var dpt = map(defenderAt(w, t)), x = dpt[0], y = dpt[1], s = 6.2 * G;
       c.beginPath(); c.moveTo(x - s, y - s); c.lineTo(x + s, y + s); c.moveTo(x + s, y - s); c.lineTo(x - s, y + s);
       c.lineWidth = 2.2 * G; c.strokeStyle = CH(0.5); c.lineCap = 'round'; c.stroke();
       c.fillStyle = CH(0.6); c.fillText(String(w), x + 9.5 * G, y + 7.5 * G);
     }
-    c.font = '700 ' + (11 * G).toFixed(1) + 'px Arial, Helvetica, sans-serif';
+    c.font = '700 ' + (11 * G).toFixed(1) + 'px Helvetica Neue, Helvetica, Arial, sans-serif';
     for (var o = 1; o <= 5; o++) {
       var op = map(playerAt(o, t));
       c.beginPath(); c.arc(op[0], op[1], 10 * G, 0, Math.PI * 2); c.lineWidth = 2.2 * G; c.strokeStyle = CH(0.78); c.stroke();
@@ -664,7 +665,7 @@
   // disc and silver ring; the basketball in animated gradient gold -- its light drifting slowly along the gold, and
   // every few seconds a white-and-gold glare sweeping across it -- under the letters' glow (screen) and the letters;
   // then the silver ring's own silver-blue glare.
-  var BALL_T = 12, BALL_SWEEP = 3.6;               // a glare every 12 s, taking 3.6 s to cross the ball
+  var BALL_T = 3, BALL_SWEEP = 1.5;                // a glare every 3 s, taking 1.5 s to cross the ball
   // the basketball's gold: the logo's own gradient (deep gold, gold, light gold, near-white, gold, deep gold), as a loop
   var BALL_GOLD = [[138, 101, 8], [184, 134, 11], [245, 211, 112], [255, 240, 184], [224, 184, 72], [184, 134, 11]];
   function ballGold(u) {

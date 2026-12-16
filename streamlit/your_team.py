@@ -1,9 +1,11 @@
 """
-your_team.py -- the first step of the "Your Team" page: whose data this is.
+your_team.py -- the "My Team" page (or "My Player Profile" when a player profile is open): your profiles.
 
-"This data is for:" The Player / The Team / The League. Each one first needs its profile: a team (or a player's
-profile, or a league) that you created or joined. Pick one of yours, or Create / Join one; the upload tools open once
-one is chosen.
+Every profile is a player profile, a team or a league that you created or joined. The one that's open is the one picked
+in the "Sourced Data" bar at the top of the sidebar (NBA, or one of yours), and the whole dashboard uses its data.
+My Team shows the open profile's own page (team_portal.py): its header with a switcher to your other profiles (like
+switching accounts on Instagram), then its sections. With NBA open it lists your profiles to open one, and a smaller
+box creates or joins another.
 
 Profiles live in the website's accounts (Supabase: the `teams` table, with kind = player / team / league; joining uses
 the same codes as the website's teams: the player code makes you a member, the coach code a coach). The dashboard on
@@ -19,6 +21,8 @@ import time
 LEVELS = ["High School", "College / University", "AAU", "Little League", "Middle School", "Rec / Adult", "Pro", "Other"]
 NOUN = {"player": "Player Profile", "team": "Team", "league": "League"}
 FIELDS = "id,name,short_name,level,season,logo_url,color_primary,color_secondary,kind,player_code,coach_code"
+ROLE_NAME = {"coach": "Coach / Admin", "player": "Player", "parent": "Family & Friends"}
+KIND_NAME = {"player": "Player Profile", "team": "Team", "league": "League"}
 
 
 class SiteError(Exception):
@@ -66,21 +70,115 @@ def _call(method, path, *, body=None, params=None, headers=None, raw=None, conte
         return None
 
 
-def my_profiles(kind):
+def _member_rows(acct):
+    last = None
+    for sel in (f"role,player_name,label,teams({FIELDS})", f"role,player_name,teams({FIELDS})", f"role,teams({FIELDS})"):
+        try:            # (older databases: no label before schema-7.sql, no player_name before schema-6.sql)
+            return _call("GET", "/rest/v1/team_members", params={"select": sel, "user_id": f"eq.{acct['user_id']}"}) or []
+        except SiteError as e:
+            last = e
+            if "expired" in str(e):
+                raise
+    raise last
+
+
+def all_profiles():
+    """Every profile you created or joined (players, teams and leagues), each with your role on it."""
     acct, _ = _site()
-    try:
-        rows = _call("GET", "/rest/v1/team_members", params={"select": f"role,player_name,teams({FIELDS})", "user_id": f"eq.{acct['user_id']}"}) or []
-    except SiteError:       # (before supabase/schema-6.sql: no player_name yet)
-        rows = _call("GET", "/rest/v1/team_members", params={"select": f"role,teams({FIELDS})", "user_id": f"eq.{acct['user_id']}"}) or []
     out = []
-    for r in rows:
+    for r in _member_rows(acct):
         t = r.get("teams") or {}
-        if t and (t.get("kind") or "team") == kind:
+        if t:
             t = dict(t)
+            t["kind"] = t.get("kind") or "team"
             t["role"] = r.get("role")
             t["player_name"] = r.get("player_name")
+            t["label"] = r.get("label")
             out.append(t)
-    return sorted(out, key=lambda t: t["name"].lower())
+    order = {"player": 0, "team": 1, "league": 2}
+    return sorted(out, key=lambda t: (order.get(t["kind"], 3), t["name"].lower()))
+
+
+def my_profiles(kind):
+    return [t for t in all_profiles() if t["kind"] == kind]
+
+
+def profiles(st, refresh=False):
+    """all_profiles(), kept for this session (per signed-in account). [] when signed out; None when it couldn't be read."""
+    acct, sb = _site()
+    if not acct or not sb:
+        return []
+    key = "_yt_all_" + str(acct.get("user_id"))
+    if refresh:
+        st.session_state.pop(key, None)
+    if key not in st.session_state:
+        try:
+            st.session_state[key] = all_profiles()
+        except SiteError:
+            return None             # not cached: the next run tries again (an expired sign-in is refreshed by the page)
+    return st.session_state[key]
+
+
+def forget_profiles(st):
+    for k in [k for k in list(st.session_state) if str(k).startswith("_yt_all_")]:
+        st.session_state.pop(k, None)
+
+
+def my_username(st):
+    """Your @username on the website (without the @), when the dashboard runs there and you're signed in; else None."""
+    acct, sb = _site()
+    if not acct or not sb:
+        return None
+    key = "_yt_uname_" + str(acct.get("user_id"))
+    if key not in st.session_state:
+        try:
+            st.session_state[key] = _call("POST", "/rest/v1/rpc/my_username", body={}) or None
+        except SiteError:
+            return None
+    return st.session_state[key]
+
+
+def post_to_profile(entry_id, name, description, source, image_path, kind="chart"):
+    """A community upload also shows on your profile (supabase/schema-8.sql): its picture and a post. Best effort."""
+    acct, sb = _site()
+    if not acct or not sb:
+        return
+    url = None
+    try:
+        if image_path:
+            ext = image_path.rsplit(".", 1)[-1].lower()
+            path = f"{acct['user_id']}/{entry_id}.{ext}"
+            with open(image_path, "rb") as f:
+                _call("POST", f"/storage/v1/object/community/{path}", raw=f.read(),
+                      content_type={"gif": "image/gif", "jpg": "image/jpeg"}.get(ext, "image/png"), headers={"x-upsert": "true"})
+            url = f"{sb['url'].rstrip('/')}/storage/v1/object/public/community/{path}"
+        _call("POST", "/rest/v1/community_posts", body={"kind": kind, "name": name[:120], "description": (description or None) and description[:600],
+                                                         "image_url": url, "source": (source or "")[:80], "ref": entry_id},
+              headers={"Prefer": "return=minimal"})
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def user_link(user):
+    """@username, linking to their profile on the website (opens the whole page, not inside the dashboard)."""
+    u = html.escape(str(user).lstrip("@"))
+    return f'<a href="/profile.html?u={u}" target="_top" data-ba-user="{u}" style="color:#F5D370;text-decoration:none;font-weight:600">@{u}</a>'
+
+
+def short_label(t):
+    """The profile's name in the Sourced Data bar: your own short name for it, else its abbreviation, else its name."""
+    n = (t.get("label") or t.get("short_name") or t.get("name") or "?").strip()
+    return n if len(n) <= 16 else n[:15].rstrip() + "…"
+
+
+def set_label(team_id, label):
+    _call("POST", "/rest/v1/rpc/set_profile_label", body={"t": team_id, "label": (label or "").strip()[:16]})
+
+
+def role_name(t):
+    if t.get("role") == "coach":
+        return {"player": "Owner", "league": "Admin"}.get(t.get("kind"), "Coach / Admin")
+    return ROLE_NAME.get(t.get("role"), "Member")
 
 
 def create_profile(kind, values, logo=None):
@@ -109,74 +207,162 @@ def _season_now():
     return f"{y}-{str(y + 1)[2:]}"
 
 
+
+
 # ----------------------------------------------------------------------------------------------------- the page
-def _badge(t):
+def switch_to(st, profile_id):
+    """Opens a profile (or "NBA"): the Sourced Data bar picks it on the next run, and the whole dashboard follows."""
+    st.session_state["_pending_source"] = profile_id
+    st.rerun()
+
+
+def _badge(t, size=46):
     """The logo itself (no circle around it); without a logo, the abbreviation in the team's colors."""
     if t.get("logo_url"):
         return (f'<img src="{html.escape(t["logo_url"])}" alt="" '
-                f'style="width:46px;height:46px;object-fit:contain;flex:0 0 46px">')
+                f'style="width:{size}px;height:{size}px;object-fit:contain;flex:0 0 {size}px">')
     c1 = t.get("color_primary") or "#FFFFFF"
-    short = html.escape((t.get("short_name") or t.get("name") or "?")[:6].upper())
-    return f'<span style="color:{c1};font-weight:700;font-size:1.05rem;letter-spacing:.04em;flex:0 0 auto">{short}</span>'
+    if c1.upper() in ("#FFFFFF", "#111111", "#000000"):
+        c1 = "#F5D370"
+    short = html.escape((t.get("short_name") or t.get("name") or "?")[:4].upper())
+    fs = max(12, int(size * (0.34 if len(short) > 2 else 0.42)))
+    return (f'<span style="width:{size}px;height:{size}px;flex:0 0 {size}px;border-radius:50%;display:inline-flex;align-items:center;'
+            f'justify-content:center;border:1.5px solid {c1};color:{c1};font:700 {fs}px/1 Helvetica Neue,Helvetica,Arial,sans-serif;'
+            f'letter-spacing:.03em">{short}</span>')
 
 
-def _card(st, t, kind):
-    bits = [x for x in (t.get("level") if kind != "player" else None, t.get("season")) if x]
-    codes = ""
-    if t.get("role") == "coach":
-        codes = (f'<div style="margin-top:6px;font-size:.8rem;color:#9a9a9a">Invite codes - player: '
-                 f'<b style="color:#F5D370;letter-spacing:.08em">{html.escape(t.get("player_code") or "")}</b> &nbsp; '
-                 f'coach: <b style="color:#F5D370;letter-spacing:.08em">{html.escape(t.get("coach_code") or "")}</b></div>')
-    st.markdown(
-        f'<div class="bq-info-card" style="display:flex;gap:14px;align-items:center">{_badge(t)}<div>'
-        f'<div class="bq-info-card-title" style="margin:0">{html.escape(t["name"])}</div>'
-        f'<div class="bq-info-card-body" style="font-size:.85rem">{html.escape(" - ".join(bits) or NOUN[kind])}'
-        f'{" - " + {"coach": "Coach / admin", "parent": "Parent"}.get(t.get("role"), "Player" if kind == "team" else "Member")}</div>{codes}</div></div>',
-        unsafe_allow_html=True)
+CSS = """<style>
+.st-key-mt_head{margin-top:26px}
+.mt-head{display:flex;gap:26px;align-items:center;margin:4px 0 6px}
+.mt-name{font-family:"Playfair Display",serif;font-weight:500;font-size:2.1rem;line-height:1.1;color:#fff;margin:0}
+.mt-meta{color:#C9C3B8;font-size:.92rem;margin-top:6px}
+.mt-stats{display:flex;gap:22px;margin-top:10px;flex-wrap:wrap}
+.mt-stats div{color:#C9C3B8;font-size:.9rem}.mt-stats b{color:#fff;font-weight:700;margin-right:4px}
+.mt-k{font:700 10.5px/1 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#D4AF37}
+.mt-code{display:inline-block;margin:8px 14px 0 0;font-size:.82rem;color:#8D877D}.mt-code b{color:#F5D370;letter-spacing:.1em}
+.st-key-mt_switch button[data-testid="stPopoverButton"]{border:0!important;background:transparent!important;
+  padding:0!important;min-height:0!important;box-shadow:none!important;width:auto!important}
+.st-key-mt_switch button[data-testid="stPopoverButton"] p{font-family:"Playfair Display",serif!important;font-weight:500!important;font-size:2.1rem!important;
+  line-height:1.15!important;color:#fff!important;-webkit-text-fill-color:#fff!important;background:none!important}
+.st-key-mt_switch button[data-testid="stPopoverButton"]:hover p{color:#F5D370!important;-webkit-text-fill-color:#F5D370!important}
+.st-key-mt_switch [data-testid="stPopoverBody"]{min-width:300px}
+.st-key-mt_switch [data-testid="stPopoverBody"] button{justify-content:flex-start!important}
+.mt-card{display:flex;gap:14px;align-items:center;padding:12px 14px;border:1px solid #3A362E;border-radius:12px;margin-bottom:4px}
+.mt-card small{color:#8D877D;display:block;margin-top:3px}
+@media (max-width:640px){
+  .st-key-mt_head [data-testid="stHorizontalBlock"]{flex-wrap:nowrap!important;gap:14px!important;align-items:center!important}
+  .st-key-mt_head [data-testid="stColumn"]:first-child{flex:0 0 78px!important;min-width:78px!important;width:78px!important}
+  .st-key-mt_head [data-testid="stColumn"]:first-child span,.st-key-mt_head [data-testid="stColumn"]:first-child img{width:74px!important;height:74px!important;
+    flex-basis:74px!important;font-size:22px!important}
+  .st-key-mt_head [data-testid="stColumn"]:last-child{flex:1 1 auto!important;min-width:0!important}
+  .mt-stats{gap:12px}.mt-stats div{font-size:.8rem}
+  .mt-head{gap:16px}.mt-name,.st-key-mt_switch button[data-testid="stPopoverButton"] p{font-size:1.55rem!important}}
+</style>"""
 
 
-def gate(st, h, kind):
-    """Draws the "whose data" step. Returns the chosen profile (a dict) once there is one, else None."""
-    noun = NOUN[kind]
-    create, join = f"Create a {noun}", f"Join a {noun}"
+def page(st, h):
+    """The My Team page. `h` carries the app's helpers (see upload_stats.render_upload_stats_page)."""
+    st.markdown(CSS, unsafe_allow_html=True)
     acct, sb = _site()
     if not acct or not sb:
-        h.info_card(f"Sign in to start",
-                    f"Your {noun.lower()} keeps your uploads together. Sign in (or create a free account) with the "
-                    "profile button at the top right of the website, then come back here to create or join one.")
-        return None
-    cache_key = f"_yt_mine_{kind}"
-    if cache_key not in st.session_state:
+        st.title("My Team")
+        h.info_card("Sign in to start",
+                    "My Team is where your own data lives: a player profile, a team or a league that you create or join. Sign in "
+                    "(or create a free account) with the profile button at the top right of the website, then come back here.")
+        return
+    mine = profiles(st)
+    if mine is None:
+        st.title("My Team")
+        st.warning("Couldn't load your profiles just now - your sign-in is being refreshed. Reload the page if this stays.")
+        return
+    active = next((t for t in mine if t["id"] == st.session_state.get("data_source")), None)
+    if active is None:
+        _home(st, h, mine)
+        return
+    _header(st, active, mine)
+    import team_portal
+    team_portal.render(st, h, active)
+    st.markdown('<div style="height:26px"></div>', unsafe_allow_html=True)
+    with st.expander("Create or join another player profile, team or league", expanded=bool(st.session_state.pop("_mt_cj_open", False))):
+        _create_join(st, h)
+
+
+def _home(st, h, mine):
+    """NBA data is open: your profiles to open one (like picking an account), and creating or joining one."""
+    st.title("My Team")
+    if not mine:
+        st.caption("Your own stats, in the same dashboard: create a profile for yourself, your team or your league - or join one "
+                   "with its code - and the Sourced Data bar at the top of the sidebar switches the whole dashboard to it.")
+        _create_join(st, h)
+        return
+    st.markdown('<div class="mt-k" style="margin:4px 0 10px">Your profiles</div>', unsafe_allow_html=True)
+    for t in mine:
+        c1, c2 = st.columns([5, 1], vertical_alignment="center")
+        bits = [KIND_NAME.get(t["kind"], "Team"), role_name(t)] + [x for x in (t.get("level") if t["kind"] != "player" else None, t.get("season")) if x]
+        c1.markdown(f'<div class="mt-card">{_badge(t)}<div><b style="color:#fff">{html.escape(t["name"])}</b>'
+                    f'<small>{html.escape(" · ".join(bits))}</small></div></div>', unsafe_allow_html=True)
+        if c2.button("Open", key=f"mt_open_{t['id']}", use_container_width=True):
+            switch_to(st, t["id"])
+    st.caption("Opening one switches the whole dashboard to its data. NBA (at the left of the Sourced Data bar) switches back.")
+    st.markdown('<div style="height:18px"></div>', unsafe_allow_html=True)
+    with st.expander("Create or join another player profile, team or league"):
+        _create_join(st, h)
+
+
+def _header(st, t, mine):
+    """The open profile's header: logo, its name with the switcher, what it is, its numbers."""
+    import team_portal
+    stats = team_portal.header_stats(t)
+    c1, c2 = st.container(key="mt_head").columns([1, 5], vertical_alignment="center")
+    c1.markdown(f'<div style="display:flex;justify-content:center">{_badge(t, 104)}</div>', unsafe_allow_html=True)
+    with c2:
+        with st.container(key="mt_switch"):
+            with st.popover(t["name"]):
+                st.markdown('<div class="mt-k" style="margin-bottom:6px">Switch profile</div>', unsafe_allow_html=True)
+                for o in mine:
+                    on = o["id"] == t["id"]
+                    if st.button(("✓  " if on else "") + f"{o['name']}  ·  {KIND_NAME.get(o['kind'], 'Team')}", key=f"mt_sw_{o['id']}",
+                                 use_container_width=True, disabled=on):
+                        switch_to(st, o["id"])
+                if st.button("NBA data (no profile)", key="mt_sw_nba", use_container_width=True):
+                    switch_to(st, "NBA")
+                if st.button("+  Create or join another", key="mt_sw_new", use_container_width=True):
+                    st.session_state["_mt_cj_open"] = True
+                    st.rerun()
+        bits = [KIND_NAME.get(t["kind"], "Team")] + [x for x in (t.get("level") if t["kind"] != "player" else None, t.get("season")) if x]
+        bits.append(role_name(t) + (f" - {t['player_name']}" if t.get("role") == "parent" and t.get("player_name") else ""))
+        nums = "".join(f"<div><b>{v}</b>{html.escape(k)}</div>" for k, v in stats)
+        codes = ""
+        if t.get("role") == "coach":
+            codes = (f'<span class="mt-code">Join code <b>{html.escape(t.get("player_code") or "")}</b></span>'
+                     f'<span class="mt-code">Coach code <b>{html.escape(t.get("coach_code") or "")}</b></span>')
+        st.markdown(f'<div class="mt-meta">{html.escape(" · ".join(bits))}</div><div class="mt-stats">{nums}</div>{codes}',
+                    unsafe_allow_html=True)
+
+
+def label_editor(st, t):
+    """Your own short name for this profile, shown in the Sourced Data bar."""
+    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+    v = c1.text_input("Its name in the Sourced Data bar (only you see it):", value=t.get("label") or "", max_chars=16,
+                      placeholder=short_label(dict(t, label=None)), key=f"mt_label_{t['id']}")
+    if c2.button("Save name", key=f"mt_label_go_{t['id']}", use_container_width=True):
         try:
-            st.session_state[cache_key] = my_profiles(kind)
+            set_label(t["id"], v)
+            forget_profiles(st)
+            st.rerun()
         except SiteError as e:
-            st.error(str(e))
-            return None
-    mine = st.session_state[cache_key]
-    names = [t["name"] for t in mine]
-    pick_key = f"yt_pick_{kind}"
-    if st.session_state.get(f"_yt_select_{kind}"):
-        st.session_state[pick_key] = st.session_state.pop(f"_yt_select_{kind}")
-    choice = st.radio(f"{noun}:", names + [create, join], horizontal=True, key=pick_key)
+            st.error(f"Couldn't save it: {e}")
 
-    if choice == create:
+
+def _create_join(st, h):
+    kind_lbl = st.radio("Profile for:", ["A Player", "A Team", "A League"], horizontal=True, key="mt_cj_kind")
+    kind = {"A Player": "player", "A Team": "team", "A League": "league"}[kind_lbl]
+    noun = NOUN[kind]
+    what = st.radio("I want to:", [f"Create a {noun}", f"Join a {noun}"], horizontal=True, key=f"mt_cj_what_{kind}")
+    if what.startswith("Create"):
         _create_form(st, h, kind, noun)
-        return None
-    if choice == join:
+    else:
         _join_form(st, kind, noun)
-        return None
-    t = next((x for x in mine if x["name"] == choice), None)
-    if t is None:
-        return None
-    _card(st, t, kind)
-    return t
-
-
-def _refresh(st, kind, select=None):
-    st.session_state.pop(f"_yt_mine_{kind}", None)
-    if select:
-        st.session_state[f"_yt_select_{kind}"] = select
-    st.rerun()
 
 
 def _create_form(st, h, kind, noun):
@@ -204,20 +390,21 @@ def _create_form(st, h, kind, noun):
             return
         for k in ("name", "short", "season", "level", "c1", "c2", "logo"):
             st.session_state.pop(f"{p}_{k}", None)
-        _refresh(st, kind, t.get("name"))
+        forget_profiles(st)
+        switch_to(st, t.get("id") or "NBA")
 
 
 def _join_form(st, kind, noun):
     if kind == "team":
-        as_ = st.radio("I'm joining as:", ["Coach / Admin", "Player", "Parent"], horizontal=True, key="yt_join_as")
-        if as_ == "Parent":
-            _parent_form(st)
+        as_ = st.radio("I'm joining as:", ["Coach / Admin", "Player", "Family & Friends"], horizontal=True, key="yt_join_as")
+        if as_ == "Family & Friends":
+            _family_form(st)
             return
-        st.caption({"Coach / Admin": "Use the team's coach code (any coach on the team sees it on the team's card).",
-                    "Player": "Use the team's player code - your coach has it."}[as_])
+        st.caption({"Coach / Admin": "Use the team's coach code (any coach on the team sees it on the team's page).",
+                    "Player": "Use the team's join code - your coach has it."}[as_])
     code = st.text_input(f"{noun} code:", key=f"yt_join_{kind}", max_chars=12,
-                         help=f"The {noun.lower()}'s coach or owner finds its codes on its card here. The player code "
-                              "makes you a member; the coach code a coach.")
+                         help=f"The {noun.lower()}'s coach or owner sees its codes on its page here. The join code makes you a member; "
+                              "the coach code a coach.")
     if st.button(f"Join {noun}", key=f"yt_join_{kind}_go", type="primary"):
         if not (code or "").strip():
             st.error("Type the code first.")
@@ -228,19 +415,20 @@ def _join_form(st, kind, noun):
             st.error(str(e))
             return
         st.session_state.pop(f"yt_join_{kind}", None)
-        _refresh(st, kind, r.get("name"))
+        forget_profiles(st)
+        switch_to(st, r.get("team_id") or "NBA")
 
 
-def _parent_form(st):
-    """A parent asks to see their child's stats: the team's player code + the child's name; a coach approves it."""
-    st.caption("Parents see their child's stats and the team's stats (not the coach's assignments). Use the team's player code; "
-               "a coach approves you.")
-    code = st.text_input("Team's player code:", key="yt_par_code", max_chars=12)
-    child = st.text_input("Your child's name (as the team lists it):", key="yt_par_child", max_chars=60, placeholder="ex. Player Name")
+def _family_form(st):
+    """Family & Friends ask to follow a player: the team's join code + the player's name; a coach approves it."""
+    st.caption("Family & Friends see their player's stats and the team's stats, message their player and the coaches, and see the "
+               "calendar (not the coach's assignments). Use the team's join code; a coach approves you.")
+    code = st.text_input("Team's join code:", key="yt_par_code", max_chars=12)
+    child = st.text_input("Your player's name (as the team lists it):", key="yt_par_child", max_chars=60, placeholder="ex. Player Name")
     note = st.text_input("A note for the coach (optional):", key="yt_par_note", max_chars=300)
     if st.button("Ask to join", key="yt_par_go", type="primary"):
         if not (code or "").strip() or not (child or "").strip():
-            st.error("Fill in the code and your child's name.")
+            st.error("Fill in the code and your player's name.")
         else:
             try:
                 import team_portal
@@ -252,9 +440,9 @@ def _parent_form(st):
                 st.error(str(e))
     try:
         import team_portal
-        mine = team_portal.my_requests()
+        reqs = team_portal.my_requests()
     except Exception:  # noqa: BLE001
-        mine = []
-    for r in mine:
-        st.markdown(f"- **{html.escape(r.get('team', ''))}** - parent of {html.escape(r.get('child', ''))}: "
+        reqs = []
+    for r in reqs:
+        st.markdown(f"- **{html.escape(r.get('team', ''))}** - following {html.escape(r.get('child', ''))}: "
                     f"{ {'pending': 'waiting for the coach', 'approved': 'approved', 'denied': 'not approved'}.get(r.get('status'), r.get('status')) }")

@@ -13,6 +13,94 @@
 (function () {
   "use strict";
   if (window.BAAccount) return;
+
+  // ---- the gold verified check: next to a verified @username wherever it shows (every link to a profile, the
+  //      profile and account headers). The list is kept here; BAVerified.html(name) gives the badge for scripts.
+  var VERIFIED = { alexbradley: 1 };
+  var VSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="baVg" x1="0" y1="0" x2="1" y2="1">' +
+    '<stop offset="0" stop-color="#B8860B"/><stop offset=".45" stop-color="#F5D370"/><stop offset=".55" stop-color="#FFF0B8"/><stop offset="1" stop-color="#B8860B"/></linearGradient></defs>' +
+    '<path fill="url(#baVg)" d="M12 1.6l2.5 1.9 3.1-.3 1.1 2.9 2.9 1.1-.3 3.1 1.9 2.5-1.9 2.5.3 3.1-2.9 1.1-1.1 2.9-3.1-.3L12 22.4l-2.5-1.9-3.1.3-1.1-2.9-2.9-1.1.3-3.1L.8 12l1.9-2.5-.3-3.1 2.9-1.1 1.1-2.9 3.1.3z"/>' +
+    '<path d="M7.6 12.3l3 3 5.9-6.2" fill="none" stroke="#0d0d0d" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  window.BAVerified = {
+    is: function (u) { return !!VERIFIED[String(u || "").replace(/^@/, "").toLowerCase()]; },
+    html: function (u) { return window.BAVerified.is(u) ? '<span class="ba-vf" title="Verified" aria-label="Verified">' + VSVG + '<i></i><i></i></span>' : ""; }
+  };
+  (function () {
+    var st = document.createElement("style");
+    st.textContent = ".ba-vf{position:relative;display:inline-block;width:.95em;height:.95em;margin-left:.28em;vertical-align:-.1em;flex:none}" +
+      ".ba-vf svg{width:100%;height:100%;display:block;filter:drop-shadow(0 0 2px rgba(245,211,112,.55));animation:baVfGlow 3s ease-in-out infinite}" +
+      ".ba-vf i{position:absolute;width:.28em;height:.28em;pointer-events:none;background:radial-gradient(circle,#fff 0 18%,rgba(255,240,184,.9) 30%,transparent 70%);" +
+      "clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);opacity:0;animation:baVfTw 2.6s ease-in-out infinite}" +
+      ".ba-vf i:nth-of-type(1){top:-.12em;right:-.1em}.ba-vf i:nth-of-type(2){bottom:-.08em;left:-.12em;animation-delay:1.3s}" +
+      "@keyframes baVfTw{0%,70%,100%{opacity:0;transform:scale(.3) rotate(0)}80%{opacity:1;transform:scale(1) rotate(45deg)}90%{opacity:0;transform:scale(.4) rotate(90deg)}}" +
+      "@keyframes baVfGlow{0%,100%{filter:drop-shadow(0 0 1.5px rgba(245,211,112,.45))}50%{filter:drop-shadow(0 0 4px rgba(245,211,112,.85))}}" +
+      "@media (prefers-reduced-motion:reduce){.ba-vf svg,.ba-vf i{animation:none}}";
+    (document.head || document.documentElement).appendChild(st);
+    function mark(root) {
+      if (!root || !root.querySelectorAll) return;
+      var links = root.matches && root.matches('a[href*="profile.html?u="]') ? [root] : [];
+      links = links.concat([].slice.call(root.querySelectorAll('a[href*="profile.html?u="], [data-ba-user]')));
+      links.forEach(function (a) {
+        if (a.querySelector(".ba-vf") || (a.nextElementSibling && a.nextElementSibling.classList.contains("ba-vf"))) return;
+        var u = a.getAttribute("data-ba-user") || ((a.getAttribute("href") || "").match(/[?&]u=([^&#]+)/) || [])[1];
+        try { u = decodeURIComponent(u || ""); } catch (e) {}
+        if (!window.BAVerified.is(u) || !/\S/.test(a.textContent) || a.querySelector("img") && !/@/.test(a.textContent)) return;
+        a.insertAdjacentHTML("beforeend", window.BAVerified.html(u));
+      });
+    }
+    function start() {
+      mark(document.body);
+      new MutationObserver(function (ms) {
+        for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) {
+          var n = ms[i].addedNodes[j];
+          if (n.nodeType === 1 && (n.matches('a[href*="profile.html?u="], [data-ba-user]') || n.querySelector('a[href*="profile.html?u="], [data-ba-user]'))) mark(n);
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+    if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+  })();
+
+  // ---- points: a 3D gold basketball coin (the ball in the Bradley Analytics logo). It floats and wobbles a little all
+  //      the time; hovered, it jumps up and spins all the way around, like a coin in a Mario game. BACoin.html(size).
+  (function () {
+    var face = function (id) {
+      return '<svg viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="' + id + '" cx=".38" cy=".32" r=".75">' +
+        '<stop offset="0" stop-color="#FFF6CF"/><stop offset=".28" stop-color="#F5D370"/><stop offset=".7" stop-color="#C99A1C"/><stop offset="1" stop-color="#8A6508"/></radialGradient></defs>' +
+        '<circle cx="20" cy="20" r="19" fill="url(#' + id + ')"/><circle cx="20" cy="20" r="18.2" fill="none" stroke="#FFF0B8" stroke-opacity=".55" stroke-width=".8"/>' +
+        '<g fill="none" stroke="#7A5806" stroke-width="1.6" stroke-linecap="round"><path d="M20 1.5v37"/><path d="M1.5 20h37"/>' +
+        '<path d="M7.2 6.6C12 11 12 29 7.2 33.4"/><path d="M32.8 6.6C28 11 28 29 32.8 33.4"/></g>' +
+        '<ellipse cx="14" cy="11" rx="6.5" ry="3.4" fill="#fff" opacity=".28" transform="rotate(-28 14 11)"/></svg>';
+    };
+    var n = 0;
+    window.BACoin = {
+      html: function (size) {
+        var id = "baCoinG" + (++n), edges = "";
+        for (var k = 1; k <= 6; k++) edges += '<i class="e" style="transform:translateZ(-' + (k * 0.5).toFixed(1) + 'px)"></i>';
+        return '<span class="ba-coin" style="--s:' + (size || 26) + 'px" aria-hidden="true"><span class="c">' + edges +
+          '<span class="f">' + face(id) + '</span><span class="f b">' + face(id + "b") + "</span></span></span>";
+      }
+    };
+    var st = document.createElement("style");
+    st.textContent = ".ba-coin{display:inline-block;width:var(--s);height:var(--s);perspective:calc(var(--s) * 8);vertical-align:middle;flex:none;cursor:default}" +
+      ".ba-coin .c{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d;animation:baCoinIdle 3.4s ease-in-out infinite}" +
+      ".ba-coin .f,.ba-coin .e{position:absolute;inset:0;border-radius:50%;display:block}" +
+      ".ba-coin .f{backface-visibility:hidden;-webkit-backface-visibility:hidden}.ba-coin .f svg{width:100%;height:100%;display:block}" +
+      ".ba-coin .f.b{transform:rotateY(180deg) translateZ(3px)}" +
+      ".ba-coin .e{background:radial-gradient(circle,#B8860B 55%,#7A5806 100%);box-shadow:0 0 0 .5px #6b4d05 inset}" +
+      ".ba-coin:hover .c{animation:baCoinJump .95s cubic-bezier(.25,.75,.35,1) 1 both}" +
+      ".ba-coin .c{filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}" +
+      "@keyframes baCoinIdle{0%,100%{transform:translateY(0) rotateY(-16deg) rotateX(4deg)}50%{transform:translateY(-6%) rotateY(16deg) rotateX(-4deg)}}" +
+      "@keyframes baCoinJump{0%{transform:translateY(0) rotateY(0)}35%{transform:translateY(-75%) rotateY(180deg)}65%{transform:translateY(-75%) rotateY(300deg)}" +
+      "100%{transform:translateY(0) rotateY(360deg)}}" +
+      ".ba-pts{display:inline-flex;align-items:center;gap:.4em;font-weight:700;color:#F5D370}" +
+      ".ba-toast{position:fixed;right:18px;bottom:18px;z-index:9999;display:flex;gap:12px;align-items:center;padding:12px 16px;border-radius:14px;" +
+      "background:#0d0d0d;border:1px solid rgba(212,175,55,.6);color:#ECECEA;font:400 14px/1.35 'Helvetica Neue',Helvetica,Arial,sans-serif;" +
+      "box-shadow:0 14px 34px rgba(0,0,0,.6);transform:translateY(30px);opacity:0;transition:transform .4s,opacity .4s}" +
+      ".ba-toast.on{transform:none;opacity:1}.ba-toast b{color:#F5D370}" +
+      "@media (prefers-reduced-motion:reduce){.ba-coin .c{animation:none}.ba-coin:hover .c{animation:none}}";
+    (document.head || document.documentElement).appendChild(st);
+  })();
+
   var CFG = window.BA_SB || {};
   // (only the address itself: anything after .supabase.co, like /rest/v1, is dropped)
   var URL_ = String(CFG.url || "").trim().replace(/^(https:\/\/[^/]+).*$/, "$1"), KEY = String(CFG.key || "").trim();
@@ -78,6 +166,70 @@
   }
   var PERSON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20c.9-3.6 3.9-5.6 7.5-5.6s6.6 2 7.5 5.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", paintButton); else paintButton();
+
+  // ------------------------------------------------------------ hover menus in the menu bar (the picture, the bell)
+  //   BADropdown(anchor, build): on a computer, resting the mouse on the anchor opens a small menu under it; build(menu)
+  //   fills it each time it opens. (Phones keep the tap: it goes straight to the page / panel.)
+  var HOVER = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
+  (function () {
+    var st = document.createElement("style");
+    st.textContent = ".ba-dd{position:fixed;z-index:4000;min-width:230px;max-width:300px;padding:8px;border-radius:14px;background:rgba(14,13,12,.97);" +
+      "border:1px solid rgba(212,175,55,.35);box-shadow:0 18px 44px rgba(0,0,0,.6);opacity:0;transform:translateY(-6px);pointer-events:none;" +
+      "transition:opacity .16s ease,transform .16s ease;font:300 14px/1.35 Helvetica Neue,Helvetica,Arial,sans-serif;color:#ECECEA;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}" +
+      ".ba-dd.open{opacity:1;transform:none;pointer-events:auto}" +
+      ".ba-dd-h{display:flex;align-items:center;gap:10px;padding:8px 10px 10px;border-bottom:1px solid #2C2923;margin-bottom:6px}" +
+      ".ba-dd-h img,.ba-dd-h .av{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#1A1A1A;display:grid;place-items:center;color:#D4AF37;font-weight:700}" +
+      ".ba-dd-h b{display:block;font-weight:700}.ba-dd-h small{color:#8D877D}" +
+      ".ba-dd-pts{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 10px 10px;border-bottom:1px solid #2C2923;margin-bottom:6px}" +
+      ".ba-dd-pts small{color:#8D877D;font-size:11px;letter-spacing:.08em;text-transform:uppercase}" +
+      ".ba-dd a,.ba-dd button.it{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:9px;background:none;color:#ECECEA;" +
+      "text-decoration:none;font:inherit;cursor:pointer;text-align:left}.ba-dd a:hover,.ba-dd button.it:hover{background:rgba(212,175,55,.09);color:#F5D370}" +
+      ".ba-dd a::after{display:none!important}.ba-dd .sep{height:1px;background:#2C2923;margin:6px 4px}" +
+      ".ba-dd-k{font:700 10.5px/1 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#D4AF37;padding:8px 10px 6px}" +
+      ".ba-dd-sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;cursor:pointer}" +
+      ".ba-dd-sw:hover{background:rgba(255,255,255,.03)}.ba-dd-sw input{position:absolute;opacity:0;pointer-events:none}" +
+      ".ba-dd-sw i{position:relative;flex:none;width:34px;height:20px;border-radius:999px;background:#3A362E;transition:background .18s}" +
+      ".ba-dd-sw i::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#ECECEA;transition:transform .18s}" +
+      ".ba-dd-sw input:checked+i{background:linear-gradient(135deg,#B8860B,#F5D370 50%,#B8860B)}.ba-dd-sw input:checked+i::after{transform:translateX(14px);background:#0d0d0d}" +
+      ".ba-dd-sw.dim{opacity:.45;pointer-events:none}.ba-dd-note{color:#8D877D;font-size:12px;padding:4px 10px 8px}";
+    (document.head || document.documentElement).appendChild(st);
+  })();
+  window.BADropdown = function (anchor, build) {
+    if (!HOVER || !anchor || anchor._baDD) return;
+    var dd = document.createElement("div"); dd.className = "ba-dd"; dd.setAttribute("role", "menu");
+    document.body.appendChild(dd); anchor._baDD = dd;
+    var t = 0;
+    function place() {
+      var r = anchor.getBoundingClientRect(), w = dd.offsetWidth || 240;
+      dd.style.top = (r.bottom + 8) + "px"; dd.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + "px";
+    }
+    function open() { clearTimeout(t); if (dd.classList.contains("open")) return; build(dd); place(); dd.classList.add("open"); }
+    function shut() { clearTimeout(t); t = setTimeout(function () { dd.classList.remove("open"); }, 220); }
+    [anchor, dd].forEach(function (el) { el.addEventListener("mouseenter", function () { clearTimeout(t); t = setTimeout(open, el === anchor ? 120 : 0); }); el.addEventListener("mouseleave", shut); });
+    window.addEventListener("scroll", function () { if (dd.classList.contains("open")) place(); }, { passive: true });
+    anchor.addEventListener("click", function () { dd.classList.remove("open"); });
+    return dd;
+  };
+  function acctMenu(dd) {
+    var u = api.username(), pic = state.user ? avatarOf(state.profile, state.user) : "";
+    function e(x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+    if (!state.user) {
+      dd.innerHTML = '<div class="ba-dd-k">Your account</div><a href="account.html">Sign in</a><a href="account.html">Create an account</a>' +
+        '<div class="ba-dd-note">Your own @username on every leaderboard, a profile, points and your teams.</div>';
+      return;
+    }
+    dd.innerHTML = '<div class="ba-dd-h">' + (pic ? '<img alt="" src="' + e(pic) + '" referrerpolicy="no-referrer">' : '<span class="av">' + e((u || "?").charAt(0).toUpperCase()) + "</span>") +
+      "<div><b" + (u ? ' data-ba-user="' + e(u) + '"' : "") + ">" + (u ? "@" + e(u) : "Your account") + "</b><small>" + e((state.profile || {}).display_name || "") + "</small></div></div>" +
+      '<div class="ba-dd-pts"><span class="ba-pts">' + window.BACoin.html(22) + '<span class="n">' + (state.points != null ? Number(state.points).toLocaleString() : "&hellip;") + "</span></span><small>points</small></div>" +
+      (u ? '<a href="profile.html?u=' + encodeURIComponent(u) + '" data-nv="1">Profile</a>' : "") +
+      '<a href="account.html">Account</a><a href="database.html?page=My%20Team">My Team</a><a href="account.html#settings">Settings</a>' +
+      '<div class="sep"></div><button type="button" class="it ba-dd-out">Log out</button>';
+    var b = dd.querySelector("b[data-ba-user]"); if (b && window.BAVerified && window.BAVerified.is(u)) b.insertAdjacentHTML("beforeend", window.BAVerified.html(u));
+    dd.querySelector(".ba-dd-out").addEventListener("click", function () { api.signOut().then(function () { location.reload(); }); });
+    api.points().then(function (p) { var el = dd.querySelector(".ba-dd-pts .n"); if (el && p) el.textContent = Number(p.total).toLocaleString(); });
+  }
+  function hookAcctMenu() { document.querySelectorAll(".ba-acct").forEach(function (b) { window.BADropdown(b, acctMenu); }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hookAcctMenu); else hookAcctMenu();
 
   // your picture: only the one you uploaded (never your Google picture), else the default. While your profile is
   // still loading, the picture from your last visit is shown, so it doesn't flicker.
@@ -168,7 +320,7 @@
     if (!c || !state.user) { state.profile = null; emit(); return Promise.resolve(null); }
     return c.from("profiles").select("*").eq("id", state.user.id).maybeSingle().then(function (r) {
       state.profile = r.data || { id: state.user.id };
-      syncAlerts(); syncName();
+      syncAlerts(); syncName(); dailyLogin();
       c.from("profiles").update({ last_seen: new Date().toISOString() }).eq("id", state.user.id).then(function () {});
       emit();
       return state.profile;
@@ -186,6 +338,37 @@
       api.client.from("profiles").update({ alert_prefs: val }).eq("id", state.user.id).then(function () { state.profile.alert_prefs = val; });
     }
   }
+  // a day's first visit, signed in: the day's login points (and your login streak's), once a day
+  function dailyLogin() {
+    var c = api.client, uid = state.user && state.user.id; if (!c || !uid) return;
+    var day = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }), key = "ba:login:" + uid;
+    if (store(key) === day) return;
+    c.rpc("claim_login").then(function (r) {
+      if (r.error || !r.data) return;
+      store(key, day);
+      state.points = r.data.total;
+      if (r.data.new && r.data.earned) toast("<b>+" + r.data.earned + " points</b> for today's visit" + (r.data.streak >= 2 ? " · " + r.data.streak + "-day streak" : ""));
+    });
+  }
+  function toast(html) {
+    var t = document.createElement("div");
+    t.className = "ba-toast"; t.innerHTML = window.BACoin.html(30) + "<div>" + html + "</div>";
+    document.body.appendChild(t);
+    requestAnimationFrame(function () { t.classList.add("on"); });
+    setTimeout(function () { t.classList.remove("on"); setTimeout(function () { t.remove(); }, 500); }, 4200);
+  }
+  api.toast = toast;
+  // your points (for the menu and your profile)
+  api.points = function () {
+    if (!api.client || !state.user) return Promise.resolve(null);
+    return api.client.rpc("my_points").then(function (r) { if (r.data) state.points = r.data.total; return r.data || null; });
+  };
+  // your friends: people you follow who follow you back (@usernames, for the friends leaderboards)
+  var friendsP = null;
+  api.friends = function () {
+    if (!api.client || !state.user) return Promise.resolve([]);
+    return friendsP || (friendsP = api.client.rpc("my_friends").then(function (r) { return (r.data || []).map(function (x) { return String(x).toLowerCase(); }); }, function () { return []; }));
+  };
   // the games use your account's name on the leaderboards
   function syncName() { if (state.profile && state.profile.username) store("bag:name", "@" + state.profile.username); }
 
