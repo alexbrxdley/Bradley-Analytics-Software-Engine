@@ -65,7 +65,7 @@ CURATED = {
     "Juwan Howard": "PF/C", "Rasheed Wallace": "PF/C", "Antoine Walker": "PF/SF", "Stephon Marbury": "PG", "Ray Allen": "SG",
     "Kobe Bryant": "SG/SF", "Vince Carter": "SG/SF", "Paul Pierce": "SF/SG/PF", "Sam Cassell": "PG", "Tim Thomas": "PF/SF",
     # 2000s
-    "Dirk Nowitzki": "PF/C/SF", "Steve Nash": "PG", "Tracy McGrady": "SF/SG", "Pau Gasol": "PF/C", "Amar'e Stoudemire": "PF/C",
+    "Dirk Nowitzki": "PF/C", "Steve Nash": "PG", "Tracy McGrady": "SF/SG", "Pau Gasol": "PF/C", "Amar'e Stoudemire": "PF/C",
     "Yao Ming": "C", "Dwyane Wade": "SG/PG", "Chris Paul": "PG", "Dwight Howard": "C", "Carmelo Anthony": "SF/PF", "Chris Bosh": "PF/C",
     "Tony Parker": "PG", "Manu Ginobili": "SG/SF", "Ben Wallace": "C/PF", "Jermaine O'Neal": "PF/C", "Elton Brand": "PF",
     "Shawn Marion": "SF/PF", "Peja Stojakovic": "SF", "Baron Davis": "PG", "Gilbert Arenas": "PG/SG", "Deron Williams": "PG",

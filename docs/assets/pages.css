@@ -29,7 +29,7 @@
   background: var(--pg-card) padding-box, var(--pg-gold) border-box;
   background-size: 100% 100%, 320px 100%;
   background-repeat: no-repeat, repeat-x;
-  animation: pg-border-shimmer 7s linear infinite;
+  animation: pg-border-shimmer 7s steps(84) infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .game-card, .cs-card, .pf-soon, .lb, .sd-conf, .ig-card, .pf-book-frame, .cs-form, .nt-panel { animation: none; }
@@ -54,7 +54,7 @@ html.bq-js-ready .page-content :is(.game-card, .cs-card, .cs-steps, .cs-form, .p
   background: var(--pg-card) padding-box, var(--pg-gold) border-box;
   background-size: 100% 100%, 320px 100%;
   background-repeat: no-repeat, repeat-x;
-  animation: pg-border-shimmer 7s linear infinite;
+  animation: pg-border-shimmer 7s steps(84) infinite;
 }
 
 .page-content.wide { max-width: 1180px; }
@@ -344,14 +344,14 @@ a.ig-more, .page-content a.ig-more {
 .lbx-open { display: inline-flex; align-items: center; gap: 10px; padding: 12px 26px; border-radius: 999px; cursor: pointer;
   border: 1.5px solid transparent; color: #F5D370; font: 700 14px/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase;
   background: linear-gradient(135deg, #1A1A1A 0%, #070707 73%) padding-box, var(--pg-gold) border-box; background-size: 100% 100%, 320px 100%;
-  background-repeat: no-repeat, repeat-x; animation: pg-border-shimmer 7s linear infinite; transition: transform .2s, box-shadow .2s; }
+  background-repeat: no-repeat, repeat-x; animation: pg-border-shimmer 7s steps(84) infinite; transition: transform .2s, box-shadow .2s; }
 .lbx-open:hover { transform: translateY(-1px); box-shadow: 0 0 18px rgba(212,175,55,.25); }
 .lbx-open i { width: 8px; height: 8px; border-radius: 50%; background: #F5D370; box-shadow: 0 0 8px rgba(245,211,112,.95); animation: nt-breathe 1.6s ease-in-out infinite; }
 .lbx-open .caret { transition: transform .25s; }
 .lbx-open.open .caret { transform: rotate(180deg); }
 .lbx-win { text-align: left; margin-top: 16px; padding: 16px 16px 12px; border: 1.5px solid transparent; border-radius: 14px;
   background: var(--pg-card) padding-box, var(--pg-gold) border-box; background-size: 100% 100%, 320px 100%; background-repeat: no-repeat, repeat-x;
-  animation: pg-border-shimmer 7s linear infinite, lbx-in .35s ease; scroll-margin-top: 90px; }
+  animation: pg-border-shimmer 7s steps(84) infinite, lbx-in .35s ease; scroll-margin-top: 90px; }
 .lbx-win[hidden] { display: none; }
 @keyframes lbx-in { from { opacity: 0; transform: translateY(8px); } }
 .lbx-top { display: flex; align-items: center; gap: 10px; }
@@ -438,7 +438,7 @@ a.ig-more, .page-content a.ig-more {
 .pf-book { text-align: center; }
 .pf-book-stage { position: relative; width: min(100%, calc(80vh * .8)); aspect-ratio: 4 / 5; margin: 0 auto; border-radius: 12px; overflow: hidden;
   border: 1.5px solid transparent; background: #000 padding-box, var(--pg-gold) border-box; background-size: 100% 100%, 320px 100%;
-  animation: pg-border-shimmer 7s linear infinite; }
+  animation: pg-border-shimmer 7s steps(84) infinite; }
 .pf-book-stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
 .pf-bk { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #34302a; background: #141414; color: #F5D370;
   font: 700 18px/1 Helvetica Neue, Helvetica, Arial, sans-serif; cursor: pointer; transition: border-color .2s, background .2s; }
@@ -495,7 +495,7 @@ html.bq-js-ready .page-content .gm-back, html.bq-js-ready .page-content :is(.gm-
 .page-content .gm-app a, .page-content .gm-board-box a { background: none; color: #F5D370; -webkit-text-fill-color: currentColor; animation: none; }
 .gm-app { max-width: 900px; margin: 0 auto; padding: 18px; border: 1.5px solid transparent; border-radius: 14px;
   background: var(--pg-card) padding-box, var(--pg-gold) border-box; background-size: 100% 100%, 320px 100%; background-repeat: no-repeat, repeat-x;
-  animation: pg-border-shimmer 7s linear infinite; text-align: left; color: #e6e1d6; }
+  animation: pg-border-shimmer 7s steps(84) infinite; text-align: left; color: #e6e1d6; }
 .gm-empty { text-align: center; color: #9d988f; padding: 24px 6px; margin: 0; }
 .gm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .gm-btn { border: 0; cursor: pointer; padding: 11px 22px; border-radius: 999px; font: 700 13.5px/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .07em; text-transform: uppercase; color: #111;

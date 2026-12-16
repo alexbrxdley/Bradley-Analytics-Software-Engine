@@ -333,7 +333,9 @@
     idx.day = day;
     idx.games = games;
     var cards = games;
-    if ((day > today || idx.cardsFallback) && !games.some(started)) {
+    // before a day's first tip-off (tomorrow's games, or today's before the first one starts), the windows keep
+    // showing the last games played; they move to the day's games when its first game goes live (applyBoard)
+    if ((day >= today || idx.cardsFallback) && !games.some(started)) {
       var k = idx.days.indexOf(day), prev = idx.days[k + 1];
       if (idx.cardsFallback) cards = idx.cardsFallback;            // the day before opening night: the last Finals
       else if (prev && (idx.dayGames[prev] || []).length) cards = idx.dayGames[prev];

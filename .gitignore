@@ -7,3 +7,5 @@ __pycache__/
 .DS_Store
 streamlit/.streamlit/secrets.toml
 secrets.toml
+
+.venv/

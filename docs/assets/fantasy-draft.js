@@ -177,11 +177,15 @@
     var d = pickOne(ds);
     return land(sp.tri, d, pickOne(yearsIn(sp.tri, d)));
   }
-  // once a draft: another team (in the same decade if it played then, else another one)
+  // once a draft: another team, in the very same season (only the team changes)
   function respinTeam() {
-    var sp = state.spin, tri = pickOne(ALLTRI.filter(function (t) { return t !== sp.tri; }));
-    var dec = decadesOf(tri).indexOf(sp.decade) >= 0 ? sp.decade : pickOne(decadesOf(tri));
-    return land(tri, dec, pickOne(yearsIn(tri, dec)));
+    var sp = state.spin;
+    return loadSeason(sp.year).then(function (teams) {
+      var others = Object.keys(teams).filter(function (t) { return fr(t) !== sp.tri && ALLTRI.indexOf(fr(t)) >= 0; });
+      if (!others.length) throw new Error("no other team");
+      var k = pickOne(others);
+      return { year: sp.year, decade: sp.decade, tri: fr(k), team: teams[k], teams: teams };
+    });
   }
 
   // ------------------------------------------------------------ the screen
@@ -401,13 +405,14 @@
       yrs.push(s.decade + 1 + Math.floor(Math.random() * 10));
     }
     tris.push(s.team.tri); decs.push(s.decade); yrs.push(s.year);
-    var spinT = which === "both" || which === "team", spinD = spinT || which === "decade", spinY = true;
+    // a new team: only the team reel; a new decade: the decade and the season; the free respin: only the season
+    var spinT = which === "both" || which === "team", spinD = which === "both" || which === "decade", spinY = which !== "team";
     var tItems = (spinT ? tris : [s.team.tri]).map(function (t, k, a) {
       var last = k === a.length - 1, lp = { tri: s.team.tri, year: s.year, logo: s.team.logo }, logo = last ? teamLogo(lp) : B.logo(t);
       return '<div class="fd-ri"><img alt="" draggable="false"' + (last ? eraAttr(lp) : "") + ' src="' + B.esc(logo) + '" onerror="this.style.visibility=\'hidden\'"><b>' + B.esc(last ? teamName(s.team, s.year) : (B.names[t] || t)) + "</b></div>";
     }).join("");
     var dItems = (spinD ? decs : [s.decade]).map(function (d) { return '<div class="fd-ri"><em>' + decadeLabel(d) + "</em></div>"; }).join("");
-    var yItems = yrs.map(function (y) { return '<div class="fd-ri"><em>' + season(Math.min(y, LAST)) + "</em></div>"; }).join("");
+    var yItems = (spinY ? yrs : [s.year]).map(function (y) { return '<div class="fd-ri"><em>' + season(Math.min(y, LAST)) + "</em></div>"; }).join("");
     box.innerHTML = '<div class="fd-slots three" aria-live="polite"><div class="fd-reel t"><div class="fd-strip">' + tItems + '</div></div><div class="fd-reel d"><div class="fd-strip">' + dItems +
       '</div></div><div class="fd-reel y"><div class="fd-strip">' + yItems + "</div></div></div>";
     var left = 3;

@@ -13,7 +13,7 @@ sitemap: false
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="streamlit.css?v=4">
 <link rel="stylesheet" href="dashboard.css?v=3">
-<script>window.BA_DASH_VERSION = "7"; window.BA_SUPABASE = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}" };</script>
+<script>window.BA_DASH_VERSION = "8"; window.BA_SUPABASE = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}" };</script>
 </head>
 <body class="embedded">
 <script>if (/[?&]bg=none\b/.test(location.search)) { document.documentElement.className += " bg-none"; document.documentElement.style.colorScheme = "dark"; }</script>
@@ -62,7 +62,13 @@ sitemap: false
       }
     } catch (e) {}
     try { ctx.source = localStorage.getItem("ba:src") || "NBA"; } catch (e) {}
-    if (window.BA_SUPABASE_DEV) { ctx.auth = { access_token: "dev", user_id: "tester" }; ctx.supabase = { url: location.origin + "/__sb", key: "dev" }; return ctx; }
+    // your profiles as this browser last saw them (only for the account signed in here, or a saved sign-in)
+    try {
+      var kp = JSON.parse(localStorage.getItem("ba:profiles") || "null"), saved = false;
+      for (var j = 0; j < localStorage.length; j++) if (/^sb-.*-auth-token$/.test(localStorage.key(j))) saved = true;
+      if (kp && kp.list && (ctx.auth ? kp.user === ctx.auth.user_id : saved)) ctx.profiles = kp;
+    } catch (e) {}
+    if (window.BA_SUPABASE_DEV) { ctx.auth = { access_token: "dev", user_id: "tester" }; ctx.supabase = { url: location.origin + "/__sb", key: "dev" }; try { var kd = JSON.parse(localStorage.getItem("ba:profiles") || "null"); if (kd && kd.list) ctx.profiles = kd; } catch (e) {} return ctx; }
     var sb = window.BA_SUPABASE;
     if (sb && /^https:/.test(sb.url || "") && sb.key && sb.key.length > 20) ctx.supabase = sb;
     return ctx;

@@ -225,6 +225,7 @@ CATEGORIES = [
 # My Team is called "My Player Profile" while a player profile is open, and "My League" for a league's admins (anyone
 # else in a league sees "My Team")
 MY_TEAM_NAMES = ("My Team", "My Player Profile", "My League")
+JOIN_CREATE = "Join/Create a Team"
 # what an open profile adds to the sidebar, above AI Search (Family & Friends: no Assignments)
 PROFILE_SECTIONS = ["Messages", "Assignments", "Film Room", "Calendar"]
 # a gold line above each of these pages, when it's in the list
@@ -243,6 +244,10 @@ def _nav_for(profile):
     elif kind_ == "league" and profile.get("role") == "coach":      # only the league's admins see "My League"
         nav[nav.index("My Team")] = "My League"
     nav.remove("Community Uploads")
+    # a profile open: no Home; its own "Join/Create a Team" page right under My Team (creating or joining another)
+    nav.remove("Home")
+    mt = next(n for n in nav if n in MY_TEAM_NAMES)
+    nav.insert(nav.index(mt) + 1, JOIN_CREATE)
     extra = [x for x in PROFILE_SECTIONS if not (x == "Assignments" and profile.get("role") == "parent")]
     i = nav.index("AI Search")
     nav[i:i] = extra
@@ -2527,16 +2532,35 @@ def _source_bar():
     """(the open profile or None, every profile of yours). Draws the bar for signed-in people."""
     import your_team
     acct_, sb_ = your_team._site()
+    try:
+        import ba_web
+        cached = ba_web.cached_profiles()
+    except Exception:  # noqa: BLE001
+        cached = []
     if not acct_ or not sb_:
         st.session_state.pop("_pending_source", None)
-        return None, []
-    profs = your_team.profiles(st)
+        if not cached:
+            return None, []
+        # the sign-in isn't ready yet, but this browser knows your profiles: they're shown now, and read again as soon
+        # as it is
+        profs = None
+    else:
+        profs = your_team.profiles(st)
     if profs is None:                     # couldn't be read this time (an expired sign-in): keep the last list
-        profs = st.session_state.get("_yt_last", [])
+        profs = st.session_state.get("_yt_last") or cached
         if hasattr(st, "_emit"):          # ...and run again in a moment, once the page has a fresh sign-in
+            st._emit("post", "main", data={"type": "ba-retry"})
+    elif not profs and cached:            # read as none, but this browser had some: a sign-in not ready yet
+        profs = cached
+        if st.session_state.get("_yt_empty_checks", 0) < 4 and hasattr(st, "_emit"):
+            st.session_state["_yt_empty_checks"] = st.session_state.get("_yt_empty_checks", 0) + 1
             st._emit("post", "main", data={"type": "ba-retry"})
     else:
         st.session_state["_yt_last"] = profs
+        # the page keeps your profiles in this browser for next time (the bar is never without them)
+        if profs and hasattr(st, "_emit"):
+            keep = [{k: v for k, v in p_.items() if isinstance(v, (str, int, float, bool)) or v is None} for p_ in profs]
+            st._emit("post", "main", data={"type": "ba-profiles", "list": keep})
         # none found right as the page opened (a sign-in still being set up reads as "no profiles"): look twice more
         if not profs and st.session_state.get("_yt_empty_checks", 0) < 2 and hasattr(st, "_emit"):
             st.session_state["_yt_empty_checks"] = st.session_state.get("_yt_empty_checks", 0) + 1
@@ -2546,7 +2570,6 @@ def _source_bar():
     # every dashboard window on the site shares the bar's pick (the home page's window and the Database page): one
     # switched in another window is followed here
     try:
-        import ba_web
         shared = ba_web.source()
     except Exception:  # noqa: BLE001
         shared = None
@@ -2628,8 +2651,8 @@ elif "category_radio" not in st.session_state and not _fresh_session and _my_tea
     st.session_state["category_radio"] = _my_team_name(st.query_params["page"])
 if st.session_state.get("category_radio") is not None:
     st.session_state["category_radio"] = _my_team_name(st.session_state["category_radio"])
-    if st.session_state["category_radio"] not in NAV:          # (a profile's own section, after switching back to NBA)
-        st.session_state["category_radio"] = "Home"
+    if st.session_state["category_radio"] not in NAV:          # (a profile's own section, after switching back to NBA;
+        st.session_state["category_radio"] = "Home" if "Home" in NAV else NAV[0]      # Home, with a profile open: My Team)
 category = st.sidebar.radio("Category", NAV, label_visibility="collapsed", key="category_radio")
 st.sidebar.markdown(_nav_css(NAV), unsafe_allow_html=True)
 if st.query_params.get("page") != category:
@@ -5349,6 +5372,9 @@ if _team_src is not None and category not in MY_TEAM_NAMES + ("Tableau Dashboard
         team_portal.assignments_page(st, _team_src)
     elif category == "Film Room":
         team_portal.film_page(st, _team_src)
+    elif category == JOIN_CREATE:
+        import your_team
+        your_team.join_create_page(st, _upload_helpers())
     elif category == "Calendar":
         team_portal.calendar_page(st, _team_src)
     elif category in team_portal.EMPTY_SECTIONS:
@@ -5379,7 +5405,7 @@ if category == "Home":
         '<style>.ba-home-title,.stMarkdown h1.ba-home-title{text-align:center;font-family:"Playfair Display",serif!important;font-weight:500!important;'
         'font-size:clamp(2rem,3.6vw,3.1rem)!important;line-height:1.15!important;letter-spacing:normal!important;margin:10px 0 4px!important;'
         'padding:0!important;color:#fff;white-space:nowrap;'
-        'filter:drop-shadow(0 0 .5px #FFF0B8) drop-shadow(0 0 1.2px #F5D370) drop-shadow(0 0 2.6px rgba(212,175,55,.85)) drop-shadow(0 0 9px rgba(245,211,112,.42)) drop-shadow(0 0 18px rgba(245,211,112,.18))}'
+        'filter:drop-shadow(0 0 .4px #FFF0B8) drop-shadow(0 0 1px rgba(245,211,112,.8)) drop-shadow(0 0 2.4px rgba(212,175,55,.45))}'
         '.ba-home-title span{background:linear-gradient(135deg,#B8860B,#F5D370 45%,#FFF0B8 55%,#B8860B);-webkit-background-clip:text;'
         'background-clip:text;color:transparent}'
         '@media (max-width:640px){.ba-home-title,.stMarkdown h1.ba-home-title{font-size:1.85rem!important;white-space:normal}.ba-home-title span{display:block}}'
@@ -7174,6 +7200,11 @@ elif category == "Tableau Dashboard":
         )
     else:
         st.caption("No charts added yet.")
+    st.stop()
+
+elif category == JOIN_CREATE:
+    import your_team
+    your_team.join_create_page(st, _upload_helpers())
     st.stop()
 
 elif category in MY_TEAM_NAMES:

@@ -235,7 +235,7 @@
 .ls-team .ls-to { font: 700 12px/1 "Roboto Condensed Numbers", Helvetica Neue, Helvetica, Arial, sans-serif; color: #a9a39a; margin-left: 2px; white-space: nowrap; }
 .ls-team .ls-bonus { font: 700 12px/1 "Roboto Condensed Numbers", Helvetica Neue, Helvetica, Arial, sans-serif; white-space: nowrap; letter-spacing: .04em;
   background: linear-gradient(90deg, #B8860B, #F5D370, #FFF0B8, #F5D370, #B8860B); background-size: 200% 100%;
-  -webkit-background-clip: text; background-clip: text; color: transparent; animation: lsGoldText 3s linear infinite; }
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: lsGoldText 3s steps(72) infinite; }
 @keyframes lsGoldText { to { background-position: -200% 0; } }
 
 /* lineup network: the group that's lit up glows in the team colour, the rest fade back; its line of text grows */
@@ -561,7 +561,7 @@
   padding: 7px 10px; border-radius: 10px; box-sizing: border-box; border: 2px solid transparent;
   background-image: linear-gradient(135deg, #1A1A1A 0%, #0b0b0b 55%, #030303 100%), linear-gradient(90deg, #9c7a1e, #F5D370, #fff6da, #F5D370, #9c7a1e);
   background-origin: border-box; background-clip: padding-box, border-box; background-size: 100% 100%, 300% 100%;
-  animation: lsTipGold 6s linear infinite; box-shadow: 0 8px 22px rgba(0,0,0,.55);
+  animation: lsTipGold 6s steps(120) infinite; box-shadow: 0 8px 22px rgba(0,0,0,.55);
   font: 11.5px/1.4 "Roboto Condensed Numbers", Helvetica Neue, Helvetica, Arial, sans-serif; color: #ececea; text-align: left; white-space: normal; }
 @keyframes lsTipGold { 0% { background-position: 0 0, 0% 50%; } 100% { background-position: 0 0, 300% 50%; } }
 .ls-tip.show { display: block; }

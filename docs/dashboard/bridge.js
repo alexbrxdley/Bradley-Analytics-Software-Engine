@@ -89,6 +89,12 @@
     if (op === "post") {
       // the Sourced Data bar's pick: kept for every dashboard window on the site (the home page's and the Database page's)
       if (d.data && d.data.type === "ba-src") { try { localStorage.setItem("ba:src", String(d.data.id || "NBA")); } catch (e) {} return; }
+      // your profiles, kept in this browser (for the account they belong to): the Sourced Data bar has them at once
+      // on the next page
+      if (d.data && d.data.type === "ba-profiles") {
+        try { var pc0 = BA.pageContext ? BA.pageContext() : {}; localStorage.setItem("ba:profiles", JSON.stringify({ user: pc0.auth && pc0.auth.user_id || null, list: d.data.list || [] })); } catch (e) {}
+        return;
+      }
       // signed in, but your profiles couldn't be read this run (the sign-in was still being refreshed): run again shortly,
       // so the Sourced Data bar fills in without a click
       if (d.data && d.data.type === "ba-retry") {
@@ -218,7 +224,10 @@
     d.className = "ba-src-ph";
     d.setAttribute("style", "position:absolute;top:0;left:0;right:0;z-index:6;height:27px;box-sizing:border-box;background:#2b2925;border-bottom:1px solid #3A362E;" +
       "display:flex;align-items:center;gap:9px;padding:0 14px;white-space:nowrap;overflow:hidden;font:500 11px/1 'Helvetica Neue',Helvetica,Arial,sans-serif;color:#C9C3B8");
-    d.innerHTML = 'Sourced Data: <b style="font-weight:700;color:' + (!src || src === "NBA" ? "#F5D370" : "#6f6a62") + '">NBA</b>';
+    var kept = [];
+    try { kept = (JSON.parse(localStorage.getItem("ba:profiles") || "null") || {}).list || []; } catch (e) {}
+    d.innerHTML = 'Sourced Data: <b style="font-weight:700;color:' + (!src || src === "NBA" ? "#F5D370" : "#6f6a62") + '">NBA</b>' +
+      kept.map(function (p) { var nm = p.label || p.short_name || p.name || ""; return '<b style="font-weight:600;color:' + (src === p.id ? "#F5D370" : "#6f6a62") + '">' + String(nm).replace(/[<>&"]/g, "") + "</b>"; }).join("");
     sb.appendChild(d);
     var hd = sb.querySelector('[data-testid="stSidebarHeader"]'); if (hd) hd.style.setProperty("padding-top", "34px", "important");
   }

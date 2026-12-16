@@ -20,6 +20,12 @@ def _table(cls, head=_H, rows=_ROWS, letters=False):
     return f"<table class='{cls}'>{lt}{first}{r}</table>"
 
 
+def _film():
+    # the Film Room's own demo: game film tracked into players, the ball, the play-by-play, the box score and the set
+    return ("<div class='mk film'><video src='/assets/film/film-demo.mp4' poster='/assets/film/film-demo.jpg' autoplay muted loop playsinline "
+            "preload='none'></video></div>")
+
+
 def _excel():
     return ("<div class='mk xl'><div class='bar'><b>X</b> season_stats.xlsx</div><div class='rib'>Home &nbsp; Insert &nbsp; Data &nbsp; View</div>"
             "<div class='fx'><i>fx</i> =SUM(I2:I5)</div>" + _table("grid", letters=True) +
@@ -89,7 +95,7 @@ def _iscore():
             + _table("app", head, rows) + "<div class='foot'>Exported as CSV / PDF</div></div>")
 
 
-EXAMPLES = [("Excel", _excel), ("CSV", _csv), ("GameChanger", lambda: _app("gc", "Box Score", "Eagles vs Lincoln")),
+EXAMPLES = [("Film/Video", _film), ("Excel", _excel), ("CSV", _csv), ("GameChanger", lambda: _app("gc", "Box Score", "Eagles vs Lincoln")),
             ("iScore", _iscore), ("MaxPreps", _maxpreps), ("Hudl", _hudl), ("Google Sheets", _gsheets),
             ("Your own spreadsheet", _own), ("Photos of paper scoresheets", _paper), ("PDF box scores", _pdf)]
 
@@ -137,9 +143,12 @@ CSS = """<style>
 .pdf{background:#525659}.pdf .bar{background:#323639;color:#eee;font-weight:400}.pdf .bar b{background:#d93025;color:#fff;border-radius:3px;padding:0 4px;margin-right:6px;font-size:9px}
 .pdf .bar small{float:right;color:#aaa}.pdf .page{background:#fff;margin:8px 14px 0;padding:8px 8px 10px}.pdf .ph{font:700 11px/1 Georgia,serif;text-align:center}
 .pdf .ps{font-size:9px;text-align:center;color:#555;margin:3px 0 5px}.pdf .app th{border-bottom:1px solid #000}
+.film{background:#000;padding:0;line-height:0}.film video{display:block;width:100%;height:auto;aspect-ratio:16/9}
 </style>"""
 
 _CAPS = {
+    "Film/Video": "Game or practice film (a YouTube link or a video file): the Film Room tracks every player and the ball "
+                  "and turns it into a box score, shot charts, heat maps and your plays. Open it from the Film Room.",
     "Excel": "Any workbook: every sheet is read. One sheet per game works - its name (\"vs Lincoln 1-12\") becomes the game.",
     "CSV": "A text export with commas, tabs or semicolons, from any app or scorebook program.",
     "GameChanger": "Export a game's or the season's box score from the app and upload the file as it is.",

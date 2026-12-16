@@ -106,3 +106,6 @@
 .fr-edit { display: inline-flex; gap: 4px; margin-left: 6px; }
 .fr-edit button { background: #15130f; border: 1px solid #2a2823; color: #cfc9bd; border-radius: 6px; font-size: .72rem; padding: 2px 6px; cursor: pointer; }
 .fr-save-bar { position: sticky; bottom: 10px; z-index: 5; display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 12px; }
+.fr-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 470px); gap: 24px; align-items: center; margin-bottom: 6px; }
+.fr-demo { width: 100%; border-radius: 14px; border: 1px solid #2a2823; box-shadow: 0 14px 40px rgba(0,0,0,.5); background: #000; }
+@media (max-width: 900px) { .fr-hero { grid-template-columns: 1fr; } }

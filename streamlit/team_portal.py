@@ -531,7 +531,7 @@ def _film_card(st, team, full=False):
     """The Film Room (film.html): game and practice film tracked in the browser, for everyone on the team."""
     import urllib.parse
     url = "/film.html?team=" + urllib.parse.quote(str(team["id"]))
-    st.markdown(_FILM_CSS + f'''<div class="tp-film"><div><b>Film Room</b><span>Add a game or practice (a YouTube link or a video file) and it tracks every
+    st.markdown(_FILM_CSS + f'''<div class="tp-film"><div><b>Track your game and practice film</b><span>Add a game or practice (a YouTube link or a video file) and it tracks every
 player, the ball, shots and makes, passes and assists, rebounds, distance and speed, heat maps, lineups and your plays and your opponent's, right in your
 browser. Everyone on {html.escape(team["name"])} can watch it.</span></div><a class="go" href="{url}" target="_top">Open the Film Room</a></div>''', unsafe_allow_html=True)
     if not full:

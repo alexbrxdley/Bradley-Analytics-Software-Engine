@@ -55,10 +55,11 @@
   }
   function shell() {
     app.innerHTML =
-      '<h1>Film <span>Room</span></h1>' +
+      '<div class="fr-hero"><div><h1>Film <span>Room</span></h1>' +
       '<p class="fr-sub">Track your games and practices from the film itself: every player\'s movement, the ball, shots and makes, passes and assists, ' +
       'rebounds, turnovers, distance and speed, heat maps, lineups, and your team\'s plays (and your opponent\'s), rebuilt from the film. ' +
-      'It all runs on this device, in the browser, with YOLO11 and a multi-player tracker: the film never has to be uploaded to be tracked.</p>' +
+      'It all runs on this device, in the browser, with YOLO11 and a multi-player tracker: the film never has to be uploaded to be tracked.</p></div>' +
+      '<video class="fr-demo" src="assets/film/film-demo.mp4" poster="assets/film/film-demo.jpg" autoplay muted loop playsinline aria-label="What the Film Room does"></video></div>' +
       (teams.length ? '<div class="fr-top"><label style="margin:0">Team</label><select class="fr-team">' + teams.map(function (t) {
         return '<option value="' + esc(t.id) + '"' + (team && t.id === team.id ? " selected" : "") + ">" + esc(t.name) + (t.kind === "player" ? " (player profile)" : "") + "</option>";
       }).join("") + '</select><button class="fr-btn fr-add" type="button">+ Add film</button></div>' : '<div class="fr-empty"><b>You\'re not on a team yet.</b><p>Create or join a team (or your player profile) in My Team, then come back to add film.</p><a class="fr-btn" href="database.html?page=My%20Team">Open My Team</a></div>') +
@@ -117,6 +118,7 @@
       '<div><label>Camera</label><select class="f-cam"><option value="moving">Moving (a broadcast, someone filming)</option><option value="fixed">Fixed (on a tripod, never moves)</option></select></div>' +
       '<div><label>Your jersey colour</label><input type="color" class="f-color" value="#ffffff" style="width:100%;height:40px;padding:2px;border-radius:10px;border:1px solid #2a2823;background:#0f0f0d"></div>' +
       '<div><label>Detail</label><select class="f-fps"><option value="5">Fast (5 frames a second)</option><option value="8" selected>Standard (8 a second)</option><option value="12">Fine (12 a second)</option></select></div></div>' +
+      '<div class="fr-row src-yt-live"><div><label><input type="checkbox" class="f-live"> It\'s a live game: track it as it\'s played, and show the players live on the home page (beta)</label></div></div>' +
       '<div class="fr-row"><div><label><input type="checkbox" class="f-pose"> Body tracking too (each player\'s joints: feet exactly on the floor, shooting form). About twice as slow.</label></div></div>' +
       '<p class="fr-note">Best results: the whole court (or the half being played) in view, a steady camera, 720p or better. Works on a computer with Chrome or Edge (it uses the graphics card); ' +
       'phones work too, more slowly. A YouTube video plays in this page while it\'s tracked (in real time), so keep this tab open and in front.</p>' +
@@ -125,13 +127,14 @@
     $$(".fr-pill", w).forEach(function (p) { p.addEventListener("click", function () {
       src = p.getAttribute("data-src"); $$(".fr-pill", w).forEach(function (q) { q.classList.toggle("on", q === p); });
       $(".src-yt", w).classList.toggle("fr-hidden", src !== "youtube"); $(".src-up", w).classList.toggle("fr-hidden", src !== "upload");
+      $(".src-yt-live", w).classList.toggle("fr-hidden", src !== "youtube");
     }); });
     $(".f-cancel", w).addEventListener("click", function () { job = null; w.innerHTML = ""; });
     $(".f-has", w).addEventListener("change", function (e) { $(".f-track", w).classList.toggle("fr-hidden", !e.target.checked); });
     $(".f-next", w).addEventListener("click", function () {
       var m = job.meta, msg = $(".f-msg", w);
       m.title = $(".f-title", w).value.trim(); m.kind = $(".f-kind", w).value; m.date = $(".f-date", w).value; m.opponent = $(".f-opp", w).value.trim();
-      m.court = $(".f-court", w).value; m.fixed = $(".f-cam", w).value === "fixed"; m.ourColor = $(".f-color", w).value; m.fps = +$(".f-fps", w).value; m.pose = $(".f-pose", w).checked;
+      m.court = $(".f-court", w).value; m.fixed = $(".f-cam", w).value === "fixed"; m.ourColor = $(".f-color", w).value; m.fps = +$(".f-fps", w).value; m.pose = $(".f-pose", w).checked; m.live = src === "youtube" && $(".f-live", w).checked;
       m.teamNames = { A: team.short_name || team.name, B: m.opponent || "Opponent" };
       if (!m.title) m.title = (m.kind === "game" ? "Game" : "Practice") + (m.opponent ? " vs " + m.opponent : "") + " · " + m.date;
       if (src === "youtube") {
@@ -359,6 +362,7 @@
     $(".trk-court", w).appendChild(mini);
     var Hk = job.calib.keyframes[0] && job.calib.keyframes[0].H;
     job.frames = []; job.running = true; job.paused = false;
+    if (job.meta.live && sb.channel) { job.liveId = Math.random().toString(36).slice(2, 10); job.chan = sb.channel("film-live"); job.chan.subscribe(); }
     var worker = new Worker(BASE + "film-worker.js");
     job.worker = worker;
     var waiting = null, ids = {}, t0 = performance.now(), done = 0, curH = Hk, lastMs = 60;
@@ -393,6 +397,13 @@
       if (curH && !job.meta.fixed && res.M) { var Mi = FA.inv3([res.M[0], res.M[1], res.M[2], res.M[3], res.M[4], res.M[5], 0, 0, 1]); if (Mi) curH = mul3(curH, Mi); }
       if (curH) (res.P || []).forEach(function (q) { var c = FA.apply(curH, [(q[1] + q[3]) / 2, q[4]]); if (Math.abs(c[0]) < C.L / 2 + 4 && Math.abs(c[1]) < C.W / 2 + 4) FC.dot(miniG, c[0], c[1], 0.9, "#F5D370"); });
       (res.P || []).forEach(function (q) { ids[q[0]] = 1; });
+      // live on the home page: everyone's spot, once a second (film-live.js shows it; nothing is stored)
+      if (job.meta.live && curH && job.chan && performance.now() - (job.sentAt || 0) > 1000) {
+        job.sentAt = performance.now();
+        var dots = [];
+        (res.P || []).forEach(function (q) { var c2 = FA.apply(curH, [(q[1] + q[3]) / 2, q[4]]); if (Math.abs(c2[0]) < C.L / 2 + 2 && Math.abs(c2[1]) < C.W / 2 + 2) dots.push([Math.round(c2[0] * 10) / 10, Math.round(c2[1] * 10) / 10, "A"]); });
+        try { job.chan.send({ type: "broadcast", event: "frame", payload: { sid: job.liveId, team: job.meta.teamNames.A, opp: job.meta.opponent || "", L: C.L, W: C.W, clock: fmtT(job.player ? job.player.getCurrentTime() : 0), dots: dots.slice(0, 14) } }); } catch (e) {}
+      }
       $(".k-pl", w).textContent = (res.P || []).length; $(".k-ids", w).textContent = Object.keys(ids).length;
     }
     function progress(t) {
@@ -433,7 +444,8 @@
     function runYouTube() {
       var p = job.player, fps = job.meta.fps, i = 0, nextT = 0;
       return startCapture().then(function () {
-        p.seekTo(0, true); p.playVideo(); job.rate = 1;
+        if (!job.meta.live) p.seekTo(0, true);              // (a live game: tracked from now on)
+        p.playVideo(); job.rate = 1;
         return new Promise(function (resolve) {
           var behind = 0;
           (function tick() {
@@ -441,7 +453,7 @@
             if (job.paused) { p.pauseVideo(); return setTimeout(tick, 250); }
             if (p.getPlayerState() === 2 && !job.paused) p.playVideo();
             var t = p.getCurrentTime();
-            if (p.getPlayerState() === 0 || t >= job.duration - 0.05) { return resolve(); }
+            if (p.getPlayerState() === 0 || (!job.meta.live && t >= job.duration - 0.05)) { return resolve(); }
             if (t + 0.02 < nextT) { return setTimeout(tick, 15); }
             grab().then(function (bm) {
               var idx = i++;
@@ -463,6 +475,8 @@
     }
     function finishTracking() {
       job.running = false;
+      if (job.chan) { try { sb.removeChannel(job.chan); } catch (e) {} job.chan = null; }
+      if (job.meta.live && job.player) job.duration = job.player.getCurrentTime();
       $(".trk-txt", w).textContent = "Finishing…";
       job.frames = job.frames.filter(Boolean);
       // calibration frame index (the frame nearest its time)

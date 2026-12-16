@@ -287,9 +287,16 @@ def page(st, h):
     _header(st, active, mine)
     import team_portal
     team_portal.render(st, h, active)
-    st.markdown('<div style="height:26px"></div>', unsafe_allow_html=True)
-    with st.expander("Create or join another player profile, team or league", expanded=bool(st.session_state.pop("_mt_cj_open", False))):
-        _create_join(st, h)
+
+
+def join_create_page(st, h):
+    """Join/Create a Team (in the sidebar, under My Team, while a profile is open): creating or joining another player
+    profile, team or league."""
+    st.markdown(CSS, unsafe_allow_html=True)
+    st.title("Join/Create a Team")
+    st.caption("Create a profile for yourself, a team or a league, or join one with the code its coach or admin gave you. "
+               "It's added to the Sourced Data bar at the top of the sidebar.")
+    _create_join(st, h)
 
 
 def _home(st, h, mine):
@@ -332,7 +339,7 @@ def _header(st, t, mine):
                 if st.button("NBA data (no profile)", key="mt_sw_nba", use_container_width=True):
                     switch_to(st, "NBA")
                 if st.button("+  Create or join another", key="mt_sw_new", use_container_width=True):
-                    st.session_state["_mt_cj_open"] = True
+                    st.session_state["pending_nav_target"] = "Join/Create a Team"
                     st.rerun()
         bits = [KIND_NAME.get(t["kind"], "Team")] + [x for x in (t.get("level") if t["kind"] != "player" else None, t.get("season")) if x]
         bits.append(role_name(t) + (f" - {t['player_name']}" if t.get("role") == "parent" and t.get("player_name") else ""))
