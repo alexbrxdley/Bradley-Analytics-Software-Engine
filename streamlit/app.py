@@ -245,13 +245,15 @@ def _nav_for(profile):
     extra = [x for x in PROFILE_SECTIONS if not (x == "Assignments" and profile.get("role") == "parent")]
     i = nav.index("AI Search")
     nav[i:i] = extra
+    nav.remove("AI Search")                   # with a profile open, AI Search sits at the bottom, under Glossary
+    nav.append("AI Search")
     return nav
 
 
 def _nav_css(nav):
     """The gold lines between the groups of pages (only the page list: never the Sourced Data bar's options)."""
     rules = []
-    for name in _DIVIDERS_ABOVE + (["AI Search"] if "Messages" in nav else []):
+    for name in _DIVIDERS_ABOVE:
         if name in nav:
             rules.append(f'section[data-testid="stSidebar"] .st-key-category_radio label[data-testid="stRadioOption"]:nth-of-type({nav.index(name) + 1})'
                          f'{{border-top:1px solid transparent;border-image:{GOLD_GRADIENT} 1;margin-top:10px;padding-top:16px}}')
@@ -2533,6 +2535,17 @@ def _source_bar():
         st.session_state["_yt_last"] = profs
     ids = ["NBA"] + [p_["id"] for p_ in profs]
     pend = st.session_state.pop("_pending_source", None)
+    # every dashboard window on the site shares the bar's pick (the home page's window and the Database page): one
+    # switched in another window is followed here
+    try:
+        import ba_web
+        shared = ba_web.source()
+    except Exception:  # noqa: BLE001
+        shared = None
+    if shared and shared != st.session_state.get("_src_shared_seen"):
+        st.session_state["_src_shared_seen"] = shared
+        if pend is None and shared in ids:
+            pend = shared
     if pend in ids:
         st.session_state["data_source"] = pend
     if st.session_state.get("data_source") not in ids:
@@ -2541,6 +2554,9 @@ def _source_bar():
     pick = st.sidebar.radio("Sourced Data:", ids, key="data_source", horizontal=True,
                             format_func=lambda i: "NBA" if i == "NBA" else names.get(i, "?"))
     st.sidebar.markdown(_SRC_CSS, unsafe_allow_html=True)
+    if pick != st.session_state.get("_src_told") and hasattr(st, "_emit"):
+        st.session_state["_src_told"] = st.session_state["_src_shared_seen"] = pick
+        st._emit("post", "main", data={"type": "ba-src", "id": pick})
     return next((p_ for p_ in profs if p_["id"] == pick), None), profs
 
 

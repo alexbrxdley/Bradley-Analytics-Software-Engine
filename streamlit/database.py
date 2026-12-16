@@ -205,8 +205,10 @@ CSS = """
 .dbx-phero .dbx-face{width:290px}
 .dbx-phero .dbx-name{font-size:3.1rem}
 .dbx-bar{color:#6F6A62;padding:0 2px}
-.dbx-acc{display:grid;grid-template-columns:repeat(2,minmax(0,auto));gap:7px;align-self:start;margin:0;max-width:360px}
-.dbx-acc .dbx-chip{text-align:center;padding:8px 12px;border-radius:8px}
+.dbx-acc{display:flex;flex-wrap:wrap;justify-content:flex-end;align-content:flex-start;gap:5px;align-self:start;margin:0;max-width:380px}
+.dbx-acc .dbx-chip{padding:5px 8px;border-radius:3px;border:1px solid rgba(212,175,55,.45);background:linear-gradient(#1d1b16,#121110);
+  font:700 12px/1.15 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:0;text-transform:none;color:#F5D370;white-space:nowrap;
+  box-shadow:inset 0 1px 0 rgba(255,240,184,.08)}
 .dbx-chipgrid{display:flex;flex-wrap:wrap;gap:7px}
 a.dbx-yr{padding:6px 11px;border:1px solid #2C2923;border-radius:999px;font-size:.82rem;color:#C9C3B8}
 a.dbx-yr:hover{border-color:rgba(212,175,55,.6);color:#F5D370}
@@ -272,7 +274,7 @@ a.dbx-a.g{color:#F5D370}
 .dbx-two{display:grid;grid-template-columns:1fr 1fr;gap:26px}
 .dbx-nav{display:flex;justify-content:space-between;gap:10px;font-size:.84rem;margin:-6px 0 8px}
 .dbx-note{color:#8D877D;font-size:.78rem;margin-top:6px}
-@media (max-width:900px){.dbx-phero{grid-template-columns:auto 1fr}.dbx-acc{grid-column:1/-1;max-width:none;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+@media (max-width:900px){.dbx-phero{grid-template-columns:auto 1fr}.dbx-acc{grid-column:1/-1;max-width:none;justify-content:flex-start}}
 @media (max-width:700px){.dbx-name,.dbx-phero .dbx-name{font-size:2rem}.dbx-hero .dbx-face,.dbx-phero .dbx-face{width:150px}.dbx-two{grid-template-columns:1fr}
   .dbx-tiles.six{grid-template-columns:repeat(3,minmax(0,1fr))}.dbx-phero{grid-template-columns:1fr;justify-items:start}
   .dbx-pct{grid-template-columns:92px 1fr 40px}}

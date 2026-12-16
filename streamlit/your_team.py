@@ -114,8 +114,8 @@ def profiles(st, refresh=False):
     if key not in st.session_state:
         try:
             st.session_state[key] = all_profiles()
-        except SiteError:
-            return None             # not cached: the next run tries again (an expired sign-in is refreshed by the page)
+        except Exception:  # noqa: BLE001 -- not cached: the next run tries again (an expired sign-in is refreshed by the page)
+            return None
     return st.session_state[key]
 
 

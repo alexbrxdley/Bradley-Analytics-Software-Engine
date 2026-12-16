@@ -349,7 +349,13 @@
     bell.addEventListener("click", function (e) { e.stopPropagation(); panel(); });
     // a computer: resting the mouse on the bell opens a quick menu -- a switch for each kind of alert (and alerts on or
     // off); the bell's click still opens every setting
-    if (window.BADropdown) window.BADropdown(bell, function (dd) {
+    hookMenu();
+    goRest();
+  }
+  // the bell's hover menu (assets/account.js makes the menus; it can load after this file, so wait for it)
+  function hookMenu(tries) {
+    if (!window.BADropdown) { if ((tries || 0) < 100) setTimeout(function () { hookMenu((tries || 0) + 1); }, 100); return; }
+    window.BADropdown(bell, function (dd) {
       var p = prefs();
       function e(x) { return esc(x); }
       dd.innerHTML = '<div class="ba-dd-k">Live game alerts</div>' +
@@ -377,6 +383,8 @@
       });
       dd.querySelector("[data-more]").addEventListener("click", function () { dd.classList.remove("open"); panel(); });
     });
+  }
+  function goRest() {
     if (!load(NUDGED, 0)) {
       bell.classList.add("nudge");
       // one gentle pointer to the bell, the first time someone visits the home or Live page on a phone

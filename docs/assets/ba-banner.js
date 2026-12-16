@@ -273,7 +273,7 @@
   };
   Banner.prototype.load = function () {
     var self = this, o = this.opts, pick = this.pickLogo(this.measure().logoPx);
-    this.wordSize = o.wordSize || 68.5; this.wordWeight = o.wordWeight || 400;
+    this.wordSize = o.wordSize || 68.5; this.wordWeight = o.wordWeight || 400; this.wordStretch = o.wordStretch || 1;
     var pFont = (o.font && window.FontFace) ? new FontFace('BAWords', 'url(' + o.font + ')', { weight: String(this.wordWeight) }).load().then(function (f) { document.fonts.add(f); return 'BAWords'; })
       .catch(function () { return 'Playfair Display'; }) : Promise.resolve('Playfair Display');
     return Promise.all([loadLayers(pick), pFont]).then(function (r) { self.logo = r[0]; self.logoSrc = pick.size; self.font = r[1]; });
@@ -341,8 +341,10 @@
       var passes = [[0.55, 26], [0.35, 9], [0, 0]];
       passes.forEach(function (ps) {
         wx.shadowColor = 'rgba(255,255,255,' + ps[0] + ')'; wx.shadowBlur = ps[1] * s;
-        var x = pair[1] - tot / 2;
-        for (var j = 0; j < txt.length; j++) { wx.fillText(txt[j], x, 265); x += ws[j] + sp; }
+        var x = pair[1] - tot / 2, k = self.wordStretch, base = 265 + 0.68 * self.wordSize * (k - 1) / 2;   // (taller letters, same centre)
+        wx.save(); wx.translate(0, base); wx.scale(1, k);
+        for (var j = 0; j < txt.length; j++) { wx.fillText(txt[j], x, 0); x += ws[j] + sp; }
+        wx.restore();
       });
       wx.shadowBlur = 0;
     });
@@ -665,7 +667,7 @@
   // disc and silver ring; the basketball in animated gradient gold -- its light drifting slowly along the gold, and
   // every few seconds a white-and-gold glare sweeping across it -- under the letters' glow (screen) and the letters;
   // then the silver ring's own silver-blue glare.
-  var BALL_T = 3, BALL_SWEEP = 1.5;                // a glare every 3 s, taking 1.5 s to cross the ball
+  var BALL_T = 3.4, BALL_SWEEP = 2.2;              // a glare every 3.4 s, taking 2.2 s to cross the ball (slower)
   // the basketball's gold: the logo's own gradient (deep gold, gold, light gold, near-white, gold, deep gold), as a loop
   var BALL_GOLD = [[138, 101, 8], [184, 134, 11], [245, 211, 112], [255, 240, 184], [224, 184, 72], [184, 134, 11]];
   function ballGold(u) {

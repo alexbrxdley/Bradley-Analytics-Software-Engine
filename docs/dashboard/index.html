@@ -11,14 +11,14 @@ sitemap: false
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="streamlit.css?v=3">
 <link rel="stylesheet" href="dashboard.css?v=3">
-<script>window.BA_DASH_VERSION = "4"; window.BA_SUPABASE = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}" };</script>
+<script>window.BA_DASH_VERSION = "5"; window.BA_SUPABASE = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}" };</script>
 </head>
 <body class="embedded">
 <script>if (/[?&]bg=none\b/.test(location.search)) { document.documentElement.className += " bg-none"; document.documentElement.style.colorScheme = "dark"; }</script>
 <div id="root"></div>
 <script src="../assets/dash/st-tpl.js?v=2"></script>
-<script src="../assets/dash/st.js?v=4"></script>
-<script src="bridge.js?v=3"></script>
+<script src="../assets/dash/st.js?v=5"></script>
+<script src="bridge.js?v=4"></script>
 <script>
 (function () {
   // the signed-in account (the website's own sign-in, same site), handed to the Python side with every run
@@ -59,12 +59,15 @@ sitemap: false
         }
       }
     } catch (e) {}
+    try { ctx.source = localStorage.getItem("ba:src") || "NBA"; } catch (e) {}
     if (window.BA_SUPABASE_DEV) { ctx.auth = { access_token: "dev", user_id: "tester" }; ctx.supabase = { url: location.origin + "/__sb", key: "dev" }; return ctx; }
     var sb = window.BA_SUPABASE;
     if (sb && /^https:/.test(sb.url || "") && sb.key && sb.key.length > 20) ctx.supabase = sb;
     return ctx;
   };
   BADash.startDashboard(document.getElementById("root"));
+  // the Sourced Data bar was switched in another dashboard window (the home page's or the Database page's): follow it
+  window.addEventListener("storage", function (e) { if (e.key === "ba:src" && BADash._app) BADash._app.rerun(); });
 })();
 </script>
 </body>

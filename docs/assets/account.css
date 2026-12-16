@@ -213,7 +213,8 @@
 .pf3-acts .acct-btn { padding: 8px 18px; min-height: 0; }
 .pf3-follow:not(.acct-ghost) { background: linear-gradient(135deg, #B8860B, #F5D370 50%, #B8860B); color: #0d0d0d; border-color: transparent; }
 .pf3-stats { display: flex; flex-wrap: wrap; gap: 8px 34px; margin: 20px 0 16px; }
-.pf3-stat { background: none; border: 0; padding: 0; color: #ECECEA; font: inherit; cursor: pointer; display: inline-flex; align-items: baseline; gap: 6px; }
+.pf3-stat { background: none; border: 0; padding: 0; color: #ECECEA; font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  white-space: nowrap; line-height: 1.2; }
 .pf3-stat b { font-weight: 700; color: #fff; display: inline-flex; align-items: center; gap: 6px; }
 .pf3-stat span { color: #C9C3B8; }
 .pf3-stat.pts { cursor: default; }
@@ -261,8 +262,8 @@
   .pf3-top { gap: 10px; }
   .pf3-acts { width: 100%; }
   .pf3-acts .acct-btn { flex: 1; padding: 7px 10px; }
-  .pf3-stats { gap: 6px 18px; margin: 12px 0 10px; font-size: 14px; }
-  .pf3-stat { flex-direction: column; align-items: flex-start; gap: 0; }
+  .pf3-stats { gap: 8px 16px; margin: 12px 0 10px; font-size: 14px; }
+  .pf3-stat { gap: 4px; }
   .pf3-tabs { gap: 30px; }
   .pf3-grid { gap: 2px; }
 }

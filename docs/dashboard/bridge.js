@@ -86,7 +86,11 @@
       return;
     }
     if (op === "toast") return;
-    if (op === "post") { try { if (window.parent !== window) window.parent.postMessage(d.data, location.origin); } catch (e) {} return; }
+    if (op === "post") {
+      // the Sourced Data bar's pick: kept for every dashboard window on the site (the home page's and the Database page's)
+      if (d.data && d.data.type === "ba-src") { try { localStorage.setItem("ba:src", String(d.data.id || "NBA")); } catch (e) {} return; }
+      try { if (window.parent !== window) window.parent.postMessage(d.data, location.origin); } catch (e) {} return;
+    }
     if (op === "clear") { var cc = ctx.get(d.parent); if (cc) cc._clear(); return; }
     var c = ctx.get(d.parent);
     if (!c) return;
@@ -199,6 +203,19 @@
     }).catch(function () {});
   }
 
+  // the Sourced Data bar, drawn here until Python draws the real one (same look as app.py's _SRC_CSS)
+  function srcPlaceholder(mount, src) {
+    var sb = mount.querySelector('section[data-testid="stSidebar"]');
+    if (!sb || sb.querySelector(".ba-src-ph")) return;
+    var d = document.createElement("div");
+    d.className = "ba-src-ph";
+    d.setAttribute("style", "position:absolute;top:0;left:0;right:0;z-index:6;height:27px;box-sizing:border-box;background:#2b2925;border-bottom:1px solid #3A362E;" +
+      "display:flex;align-items:center;gap:9px;padding:0 14px;white-space:nowrap;overflow:hidden;font:500 11px/1 'Helvetica Neue',Helvetica,Arial,sans-serif;color:#C9C3B8");
+    d.innerHTML = 'Sourced Data: <b style="font-weight:700;color:' + (!src || src === "NBA" ? "#F5D370" : "#6f6a62") + '">NBA</b>';
+    sb.appendChild(d);
+    var hd = sb.querySelector('[data-testid="stSidebarHeader"]'); if (hd) hd.style.setProperty("padding-top", "34px", "important");
+  }
+
   BA.startDashboard = function (mount) {
     var app = BA.createApp({
       mount: mount,
@@ -211,6 +228,10 @@
               if (!batches) return realRun(st);
               var ctx = runContext(app);
               batches.forEach(function (b) { b.forEach(function (d) { try { apply(app, ctx, d); } catch (e) { if (e && e.name === "RerunNow") throw e; console.error(e); } }); });
+              // signed in: the Sourced Data bar shows at once, and Python draws the real page (with your profiles) as soon
+              // as it's ready, without waiting for a click
+              var pc = BA.pageContext ? BA.pageContext() : {};
+              if (pc.auth && pc.supabase) { srcPlaceholder(mount, pc.source); setTimeout(function () { app.rerun(); }, 0); }
             });
           }
         }
@@ -226,6 +247,7 @@
         var ctx = runContext(app), gen = app._gen, err = null;
         return backend.run(request, function (batch) {
           gotBatch = true; if (preview) { preview.remove(); preview = null; }
+          var ph = mount.querySelector(".ba-src-ph"); if (ph) ph.remove();
           if (gen !== app._gen || err) return;               // a newer interaction already started another run
           for (var i = 0; i < batch.length; i++) {
             try { apply(app, ctx, batch[i]); }

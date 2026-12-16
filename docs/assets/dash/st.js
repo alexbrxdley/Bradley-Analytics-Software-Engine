@@ -1052,7 +1052,8 @@
     drawDropdown(app);
     if (input) input.focus();
   }
-  function closeDropdown(app) { if (app._dd) { if (app._dd.el) app._dd.el.remove(); var w = app._w[app._dd.key], inp = app._dd.input; if (inp && w && w.type === "selectbox") { var v = app.state[app._dd.key]; inp.value = v === null || v === undefined ? "" : w.labels[w.options.indexOf(v)] || ""; } app._dd = null; } }
+  function closeDropdown(app) { var sp_ = document.getElementById("bd-dd-space"); if (sp_) { sp_.remove(); if (window.__bqReportHeight) try { window.__bqReportHeight(); } catch (e) {} }
+    if (app._dd) { if (app._dd.el) app._dd.el.remove(); var w = app._w[app._dd.key], inp = app._dd.input; if (inp && w && w.type === "selectbox") { var v = app.state[app._dd.key]; inp.value = v === null || v === undefined ? "" : w.labels[w.options.indexOf(v)] || ""; } app._dd = null; } }
   function matchList(w, q, multi, chosen) {
     q = (q || "").toLowerCase();
     var items = w.options.map(function (o, i) { return { o: o, i: i, l: w.labels[i] }; });
@@ -1069,9 +1070,17 @@
     dd.items = items;
     var r = dd.widget.querySelector('[role="group"]').getBoundingClientRect();
     var rowH = 40, height = Math.min(items.length, 7) * rowH || rowH;
-    var below = window.innerHeight - r.bottom - 8, place = below < Math.min(height, 200) && r.top > below ? "top" : "bottom";
-    // (at most about 7 rows, like Streamlit's own -- inside the website's frame the "window" is the whole tall page)
-    var maxH = Math.min(300, Math.max(120, (place === "bottom" ? below : r.top - 8)));
+    // Always drops down from the box, like Streamlit's own. Near the bottom of the page there isn't room below it, so
+    // the page is made taller for as long as the list is open (inside the website the frame grows with it).
+    var need = Math.min(Math.max(height, rowH), 300), below = window.innerHeight - r.bottom - 8, place = "bottom";
+    var sp = document.getElementById("bd-dd-space");
+    if (below < need) {
+      if (!sp) { sp = document.createElement("div"); sp.id = "bd-dd-space"; (document.querySelector('[data-testid="stMainBlockContainer"]') || document.body).appendChild(sp); }
+      sp.style.height = (Math.ceil(need - below) + 16 + (parseFloat(sp.style.height) || 0)) + "px";
+      if (window.__bqReportHeight) try { window.__bqReportHeight(); } catch (e) {}
+    }
+    // (at most about 7 rows, like Streamlit's own)
+    var maxH = need;
     var html_ = '<div class="bd-dd" style="display: contents;"><div data-testid="' + (multi ? "stMultiSelectDropdown" : "stSelectboxVirtualDropdown") + '" dir="ltr" class="' + TPL.dd_class + '" style="position: fixed; z-index: 100000; max-height: ' + maxH + "px; width: " + r.width + "px; left: " + r.left + "px; " +
       (place === "bottom" ? "top: " + (r.bottom + 4) + "px;" : "bottom: " + (window.innerHeight - r.top + 4) + "px;") + '" data-placement="' + place + '"><div class="' + TPL.dd_listbox_class + '" role="listbox" style="max-height:' + maxH + 'px;overflow:auto">' +
       (items.length ? items.map(function (x, k) {

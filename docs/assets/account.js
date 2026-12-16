@@ -19,8 +19,8 @@
   var VERIFIED = { alexbradley: 1 };
   var VSVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="baVg" x1="0" y1="0" x2="1" y2="1">' +
     '<stop offset="0" stop-color="#B8860B"/><stop offset=".45" stop-color="#F5D370"/><stop offset=".55" stop-color="#FFF0B8"/><stop offset="1" stop-color="#B8860B"/></linearGradient></defs>' +
-    '<path fill="url(#baVg)" d="M12 1.6l2.5 1.9 3.1-.3 1.1 2.9 2.9 1.1-.3 3.1 1.9 2.5-1.9 2.5.3 3.1-2.9 1.1-1.1 2.9-3.1-.3L12 22.4l-2.5-1.9-3.1.3-1.1-2.9-2.9-1.1.3-3.1L.8 12l1.9-2.5-.3-3.1 2.9-1.1 1.1-2.9 3.1.3z"/>' +
-    '<path d="M7.6 12.3l3 3 5.9-6.2" fill="none" stroke="#0d0d0d" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    '<path fill="url(#baVg)" d="M12.00 0.60 L12.49 0.72 L12.96 1.07 L13.38 1.54 L13.76 2.03 L14.12 2.42 L14.51 2.63 L14.95 2.64 L15.46 2.49 L16.04 2.25 L16.64 2.05 L17.21 1.99 L17.70 2.13 L18.06 2.48 L18.30 3.01 L18.42 3.63 L18.51 4.24 L18.63 4.76 L18.86 5.14 L19.24 5.37 L19.76 5.49 L20.37 5.58 L20.99 5.70 L21.52 5.94 L21.87 6.30 L22.01 6.79 L21.95 7.36 L21.75 7.96 L21.51 8.54 L21.36 9.05 L21.37 9.49 L21.58 9.88 L21.97 10.24 L22.46 10.62 L22.93 11.04 L23.28 11.51 L23.40 12.00 L23.28 12.49 L22.93 12.96 L22.46 13.38 L21.97 13.76 L21.58 14.12 L21.37 14.51 L21.36 14.95 L21.51 15.46 L21.75 16.04 L21.95 16.64 L22.01 17.21 L21.87 17.70 L21.52 18.06 L20.99 18.30 L20.37 18.42 L19.76 18.51 L19.24 18.63 L18.86 18.86 L18.63 19.24 L18.51 19.76 L18.42 20.37 L18.30 20.99 L18.06 21.52 L17.70 21.87 L17.21 22.01 L16.64 21.95 L16.04 21.75 L15.46 21.51 L14.95 21.36 L14.51 21.37 L14.12 21.58 L13.76 21.97 L13.38 22.46 L12.96 22.93 L12.49 23.28 L12.00 23.40 L11.51 23.28 L11.04 22.93 L10.62 22.46 L10.24 21.97 L9.88 21.58 L9.49 21.37 L9.05 21.36 L8.54 21.51 L7.96 21.75 L7.36 21.95 L6.79 22.01 L6.30 21.87 L5.94 21.52 L5.70 20.99 L5.58 20.37 L5.49 19.76 L5.37 19.24 L5.14 18.86 L4.76 18.63 L4.24 18.51 L3.63 18.42 L3.01 18.30 L2.48 18.06 L2.13 17.70 L1.99 17.21 L2.05 16.64 L2.25 16.04 L2.49 15.46 L2.64 14.95 L2.63 14.51 L2.42 14.12 L2.03 13.76 L1.54 13.38 L1.07 12.96 L0.72 12.49 L0.60 12.00 L0.72 11.51 L1.07 11.04 L1.54 10.62 L2.03 10.24 L2.42 9.88 L2.63 9.49 L2.64 9.05 L2.49 8.54 L2.25 7.96 L2.05 7.36 L1.99 6.79 L2.13 6.30 L2.48 5.94 L3.01 5.70 L3.63 5.58 L4.24 5.49 L4.76 5.37 L5.14 5.14 L5.37 4.76 L5.49 4.24 L5.58 3.63 L5.70 3.01 L5.94 2.48 L6.30 2.13 L6.79 1.99 L7.36 2.05 L7.96 2.25 L8.54 2.49 L9.05 2.64 L9.49 2.63 L9.88 2.42 L10.24 2.03 L10.62 1.54 L11.04 1.07 L11.51 0.72Z"/>' +
+    '<path d="M7.4 12.2l3.2 3.2 6-6.3" fill="none" stroke="#0d0d0d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   window.BAVerified = {
     is: function (u) { return !!VERIFIED[String(u || "").replace(/^@/, "").toLowerCase()]; },
     html: function (u) { return window.BAVerified.is(u) ? '<span class="ba-vf" title="Verified" aria-label="Verified">' + VSVG + '<i></i><i></i></span>' : ""; }
@@ -63,30 +63,24 @@
   // ---- points: a 3D gold basketball coin (the ball in the Bradley Analytics logo). It floats and wobbles a little all
   //      the time; hovered, it jumps up and spins all the way around, like a coin in a Mario game. BACoin.html(size).
   (function () {
-    var face = function (id) {
-      return '<svg viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="' + id + '" cx=".38" cy=".32" r=".75">' +
-        '<stop offset="0" stop-color="#FFF6CF"/><stop offset=".28" stop-color="#F5D370"/><stop offset=".7" stop-color="#C99A1C"/><stop offset="1" stop-color="#8A6508"/></radialGradient></defs>' +
-        '<circle cx="20" cy="20" r="19" fill="url(#' + id + ')"/><circle cx="20" cy="20" r="18.2" fill="none" stroke="#FFF0B8" stroke-opacity=".55" stroke-width=".8"/>' +
-        '<g fill="none" stroke="#7A5806" stroke-width="1.6" stroke-linecap="round"><path d="M20 1.5v37"/><path d="M1.5 20h37"/>' +
-        '<path d="M7.2 6.6C12 11 12 29 7.2 33.4"/><path d="M32.8 6.6C28 11 28 29 32.8 33.4"/></g>' +
-        '<ellipse cx="14" cy="11" rx="6.5" ry="3.4" fill="#fff" opacity=".28" transform="rotate(-28 14 11)"/></svg>';
-    };
-    var n = 0;
+    // the ball from the logo, in the logo's gold (assets/coin-face.webp, drawn from assets/ba-logo-1440-ball.webp)
+    var src = (document.currentScript && document.currentScript.src || "/assets/account.js").replace(/account\.js(\?.*)?$/, "coin-face.webp?v=1");
+    var face = function () { return '<img alt="" src="' + src + '" draggable="false">'; };
     window.BACoin = {
       html: function (size) {
-        var id = "baCoinG" + (++n), edges = "";
+        var edges = "";
         for (var k = 1; k <= 6; k++) edges += '<i class="e" style="transform:translateZ(-' + (k * 0.5).toFixed(1) + 'px)"></i>';
         return '<span class="ba-coin" style="--s:' + (size || 26) + 'px" aria-hidden="true"><span class="c">' + edges +
-          '<span class="f">' + face(id) + '</span><span class="f b">' + face(id + "b") + "</span></span></span>";
+          '<span class="f">' + face() + '</span><span class="f b">' + face() + "</span></span></span>";
       }
     };
     var st = document.createElement("style");
     st.textContent = ".ba-coin{display:inline-block;width:var(--s);height:var(--s);perspective:calc(var(--s) * 8);vertical-align:middle;flex:none;cursor:default}" +
       ".ba-coin .c{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d;animation:baCoinIdle 3.4s ease-in-out infinite}" +
       ".ba-coin .f,.ba-coin .e{position:absolute;inset:0;border-radius:50%;display:block}" +
-      ".ba-coin .f{backface-visibility:hidden;-webkit-backface-visibility:hidden}.ba-coin .f svg{width:100%;height:100%;display:block}" +
+      ".ba-coin .f{backface-visibility:hidden;-webkit-backface-visibility:hidden}.ba-coin .f img{width:100%;height:100%;display:block;user-select:none}" +
       ".ba-coin .f.b{transform:rotateY(180deg) translateZ(3px)}" +
-      ".ba-coin .e{background:radial-gradient(circle,#B8860B 55%,#7A5806 100%);box-shadow:0 0 0 .5px #6b4d05 inset}" +
+      ".ba-coin .e{background:linear-gradient(135deg,#8A6508,#F5D370 50%,#8A6508)}" +
       ".ba-coin:hover .c{animation:baCoinJump .95s cubic-bezier(.25,.75,.35,1) 1 both}" +
       ".ba-coin .c{filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}" +
       "@keyframes baCoinIdle{0%,100%{transform:translateY(0) rotateY(-16deg) rotateX(4deg)}50%{transform:translateY(-6%) rotateY(16deg) rotateX(-4deg)}}" +
@@ -100,6 +94,55 @@
       "@media (prefers-reduced-motion:reduce){.ba-coin .c{animation:none}.ba-coin:hover .c{animation:none}}";
     (document.head || document.documentElement).appendChild(st);
   })();
+
+  // ------------------------------------------------------------ hover menus in the menu bar (the picture, the bell)
+  //   BADropdown(anchor, build): on a computer, resting the mouse on the anchor opens a small menu under it; build(menu)
+  //   fills it each time it opens. (Phones keep the tap: it goes straight to the page / panel.)
+  (function () {
+    var st = document.createElement("style");
+    st.textContent = ".ba-dd{position:fixed;z-index:4000;min-width:230px;max-width:300px;padding:8px;border-radius:14px;background:rgba(14,13,12,.97);" +
+      "border:1px solid rgba(212,175,55,.35);box-shadow:0 18px 44px rgba(0,0,0,.6);opacity:0;transform:translateY(-6px);pointer-events:none;" +
+      "transition:opacity .16s ease,transform .16s ease;font:300 14px/1.35 Helvetica Neue,Helvetica,Arial,sans-serif;color:#ECECEA;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}" +
+      ".ba-dd.open{opacity:1;transform:none;pointer-events:auto}" +
+      ".ba-dd-h{display:flex;align-items:center;gap:10px;padding:8px 10px 10px;border-bottom:1px solid #2C2923;margin-bottom:6px}" +
+      ".ba-dd-h img,.ba-dd-h .av{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#1A1A1A;display:grid;place-items:center;color:#D4AF37;font-weight:700}" +
+      ".ba-dd-h b{display:block;font-weight:700}.ba-dd-h small{color:#8D877D}" +
+      ".ba-dd-pts{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 10px 10px;border-bottom:1px solid #2C2923;margin-bottom:6px}" +
+      ".ba-dd-pts small{color:#8D877D;font-size:11px;letter-spacing:.08em;text-transform:uppercase}" +
+      ".ba-dd a,.ba-dd button.it{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:9px;background:none;color:#ECECEA;" +
+      "text-decoration:none;font:inherit;cursor:pointer;text-align:left}.ba-dd a:hover,.ba-dd button.it:hover{background:rgba(212,175,55,.09);color:#F5D370}" +
+      ".ba-dd a::after{display:none!important}.ba-dd .sep{height:1px;background:#2C2923;margin:6px 4px}" +
+      ".ba-dd-k{font:700 10.5px/1 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#D4AF37;padding:8px 10px 6px}" +
+      ".ba-dd-sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;cursor:pointer}" +
+      ".ba-dd-sw:hover{background:rgba(255,255,255,.03)}.ba-dd-sw input{position:absolute;opacity:0;pointer-events:none}" +
+      ".ba-dd-sw i{position:relative;flex:none;width:34px;height:20px;border-radius:999px;background:#3A362E;transition:background .18s}" +
+      ".ba-dd-sw i::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#ECECEA;transition:transform .18s}" +
+      ".ba-dd-sw input:checked+i{background:linear-gradient(135deg,#B8860B,#F5D370 50%,#B8860B)}.ba-dd-sw input:checked+i::after{transform:translateX(14px);background:#0d0d0d}" +
+      ".ba-dd-sw.dim{opacity:.45;pointer-events:none}.ba-dd-note{color:#8D877D;font-size:12px;padding:4px 10px 8px}";
+    (document.head || document.documentElement).appendChild(st);
+  })();
+  window.BADropdown = function (anchor, build) {
+    if (!anchor || anchor._baDD) return anchor && anchor._baDD;
+    var dd = document.createElement("div"); dd.className = "ba-dd"; dd.setAttribute("role", "menu");
+    document.body.appendChild(dd); anchor._baDD = dd;
+    var t = 0;
+    function place() {
+      var r = anchor.getBoundingClientRect(), w = dd.offsetWidth || 240;
+      dd.style.top = (r.bottom + 8) + "px"; dd.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + "px";
+    }
+    function open() { clearTimeout(t); if (dd.classList.contains("open")) return; build(dd); place(); dd.classList.add("open"); }
+    function shut() { clearTimeout(t); t = setTimeout(function () { dd.classList.remove("open"); }, 220); }
+    // a mouse (any computer, touchscreen laptops too): resting it on the anchor opens the menu; a finger keeps the tap
+    [anchor, dd].forEach(function (el) {
+      el.addEventListener("pointerenter", function (e) { if (e.pointerType !== "mouse") return; clearTimeout(t); t = setTimeout(open, el === anchor ? 90 : 0); });
+      el.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") shut(); });
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") dd.classList.remove("open"); });
+    window.addEventListener("scroll", function () { if (dd.classList.contains("open")) place(); }, { passive: true });
+    anchor.addEventListener("click", function () { dd.classList.remove("open"); });
+    return dd;
+  };
+
 
   var CFG = window.BA_SB || {};
   // (only the address itself: anything after .supabase.co, like /rest/v1, is dropped)
@@ -167,49 +210,6 @@
   var PERSON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20c.9-3.6 3.9-5.6 7.5-5.6s6.6 2 7.5 5.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", paintButton); else paintButton();
 
-  // ------------------------------------------------------------ hover menus in the menu bar (the picture, the bell)
-  //   BADropdown(anchor, build): on a computer, resting the mouse on the anchor opens a small menu under it; build(menu)
-  //   fills it each time it opens. (Phones keep the tap: it goes straight to the page / panel.)
-  var HOVER = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
-  (function () {
-    var st = document.createElement("style");
-    st.textContent = ".ba-dd{position:fixed;z-index:4000;min-width:230px;max-width:300px;padding:8px;border-radius:14px;background:rgba(14,13,12,.97);" +
-      "border:1px solid rgba(212,175,55,.35);box-shadow:0 18px 44px rgba(0,0,0,.6);opacity:0;transform:translateY(-6px);pointer-events:none;" +
-      "transition:opacity .16s ease,transform .16s ease;font:300 14px/1.35 Helvetica Neue,Helvetica,Arial,sans-serif;color:#ECECEA;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}" +
-      ".ba-dd.open{opacity:1;transform:none;pointer-events:auto}" +
-      ".ba-dd-h{display:flex;align-items:center;gap:10px;padding:8px 10px 10px;border-bottom:1px solid #2C2923;margin-bottom:6px}" +
-      ".ba-dd-h img,.ba-dd-h .av{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#1A1A1A;display:grid;place-items:center;color:#D4AF37;font-weight:700}" +
-      ".ba-dd-h b{display:block;font-weight:700}.ba-dd-h small{color:#8D877D}" +
-      ".ba-dd-pts{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 10px 10px;border-bottom:1px solid #2C2923;margin-bottom:6px}" +
-      ".ba-dd-pts small{color:#8D877D;font-size:11px;letter-spacing:.08em;text-transform:uppercase}" +
-      ".ba-dd a,.ba-dd button.it{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:9px;background:none;color:#ECECEA;" +
-      "text-decoration:none;font:inherit;cursor:pointer;text-align:left}.ba-dd a:hover,.ba-dd button.it:hover{background:rgba(212,175,55,.09);color:#F5D370}" +
-      ".ba-dd a::after{display:none!important}.ba-dd .sep{height:1px;background:#2C2923;margin:6px 4px}" +
-      ".ba-dd-k{font:700 10.5px/1 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#D4AF37;padding:8px 10px 6px}" +
-      ".ba-dd-sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:9px;cursor:pointer}" +
-      ".ba-dd-sw:hover{background:rgba(255,255,255,.03)}.ba-dd-sw input{position:absolute;opacity:0;pointer-events:none}" +
-      ".ba-dd-sw i{position:relative;flex:none;width:34px;height:20px;border-radius:999px;background:#3A362E;transition:background .18s}" +
-      ".ba-dd-sw i::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#ECECEA;transition:transform .18s}" +
-      ".ba-dd-sw input:checked+i{background:linear-gradient(135deg,#B8860B,#F5D370 50%,#B8860B)}.ba-dd-sw input:checked+i::after{transform:translateX(14px);background:#0d0d0d}" +
-      ".ba-dd-sw.dim{opacity:.45;pointer-events:none}.ba-dd-note{color:#8D877D;font-size:12px;padding:4px 10px 8px}";
-    (document.head || document.documentElement).appendChild(st);
-  })();
-  window.BADropdown = function (anchor, build) {
-    if (!HOVER || !anchor || anchor._baDD) return;
-    var dd = document.createElement("div"); dd.className = "ba-dd"; dd.setAttribute("role", "menu");
-    document.body.appendChild(dd); anchor._baDD = dd;
-    var t = 0;
-    function place() {
-      var r = anchor.getBoundingClientRect(), w = dd.offsetWidth || 240;
-      dd.style.top = (r.bottom + 8) + "px"; dd.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + "px";
-    }
-    function open() { clearTimeout(t); if (dd.classList.contains("open")) return; build(dd); place(); dd.classList.add("open"); }
-    function shut() { clearTimeout(t); t = setTimeout(function () { dd.classList.remove("open"); }, 220); }
-    [anchor, dd].forEach(function (el) { el.addEventListener("mouseenter", function () { clearTimeout(t); t = setTimeout(open, el === anchor ? 120 : 0); }); el.addEventListener("mouseleave", shut); });
-    window.addEventListener("scroll", function () { if (dd.classList.contains("open")) place(); }, { passive: true });
-    anchor.addEventListener("click", function () { dd.classList.remove("open"); });
-    return dd;
-  };
   function acctMenu(dd) {
     var u = api.username(), pic = state.user ? avatarOf(state.profile, state.user) : "";
     function e(x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }

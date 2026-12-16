@@ -17,3 +17,8 @@ def supabase():
 
 def origin():
     return st._rt.context.get("origin") or ""
+
+
+def source():
+    """The Sourced Data bar's pick shared by every dashboard window on the site ("NBA" or a profile's id), or None."""
+    return st._rt.context.get("source") or None

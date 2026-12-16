@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard/pyodide/
+
+Sitemap: https://www.bradley-analytics.com/db/sitemap.txt

@@ -679,6 +679,10 @@ def build(folder, site):
 
     # ---- the list of pages for search engines
     with open(os.path.join(site, "db", "sitemap.txt"), "w", encoding="utf-8") as f:
+        for main in ("", "database", "games", "todays-play", "fantasy-draft", "gm-challenge", "guess-the-analytics",
+                     "portfolio", "consulting", "overview", "author"):      # the website's own pages
+            if main == "" or os.path.exists(os.path.join(site, main + ".html")):
+                f.write(f"https://www.bradley-analytics.com/{main}\n")
         for root, _dirs, files in os.walk(site):
             rel = os.path.relpath(root, site)
             if rel.split(os.sep)[0] not in ("players", "teams", "seasons", "draft") and not (rel == "." and "leaders.html" in files):
