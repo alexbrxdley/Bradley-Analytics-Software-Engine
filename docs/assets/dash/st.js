@@ -125,7 +125,7 @@
     var h = markdown(body, !!(opts.unsafe_allow_html || opts.unsafe));
     var inner = fill(TPL.markdown, { HTML: h });
     if (opts.help) inner = inner.replace('class="stMarkdown"', 'class="stMarkdown" data-bd-help="' + esc(opts.help) + '"');
-    var isStyle = /^\s*<style[\s>]/i.test(body) && !/<\/style>\s*\S/i.test(body);
+    var isStyle = /^\s*(<style[\s\S]*?<\/style>\s*)+$/i.test(body);      // (style blocks only, one or several: no room taken)
     this._place("md|" + h, ec("text", inner, opts.key, isStyle ? ' style="display:none"' : ""));
     return this;
   };

@@ -1,11 +1,15 @@
 /* Bradley Radio (assets/radio.js): the little radio in the corner, and the radio opened up */
-.br-fab { position: fixed; right: 18px; bottom: 18px; z-index: 9000; width: 74px; height: 64px; padding: 0; border: 0; border-radius: 18px; cursor: pointer;
-  background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03)), rgba(14,14,14,.55);
-  -webkit-backdrop-filter: blur(8px) saturate(180%); backdrop-filter: blur(8px) saturate(180%);
-  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.38), inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.6), 0 12px 30px rgba(0,0,0,.5);
+/* (just the radio: no box behind it) */
+.br-fab { position: fixed; right: 18px; bottom: 18px; z-index: 9000; width: 74px; height: 64px; padding: 0; border: 0; cursor: pointer; background: none;
   animation: brIn .5s cubic-bezier(.22,1,.36,1) both; transition: transform .25s cubic-bezier(.22,1,.36,1); }
 .br-fab:hover { transform: translateY(-3px) rotate(-3deg); }
-.br-fab svg { position: absolute; left: 9px; top: 8px; width: 56px; height: 46px; transform-origin: 50% 85%; }
+.br-fab:hover svg { filter: drop-shadow(0 0 12px rgba(245,211,112,.55)) drop-shadow(0 8px 14px rgba(0,0,0,.55)); }
+.br-fab svg { position: absolute; left: 2px; top: 2px; width: 70px; height: 60px; transform-origin: 50% 85%; overflow: visible;
+  filter: drop-shadow(0 8px 14px rgba(0,0,0,.55)); transition: filter .25s; }
+.br-fab svg .ant { transform-origin: 60px 30px; animation: brAntSway 3.2s ease-in-out infinite; }
+.br-fab.talk svg .ndl { animation: brNdl 1.4s ease-in-out infinite; }
+@keyframes brAntSway { 50% { transform: rotate(-7deg); } }
+@keyframes brNdl { 0%, 100% { transform: translateX(-6px); } 50% { transform: translateX(8px); } }
 .br-fab.talk svg { animation: brTalk .42s ease-in-out infinite alternate; }
 .br-fab.bye { animation: brOut .4s cubic-bezier(.6,0,.8,.4) both; }
 .br-fab .br-w { position: absolute; left: -6px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border: 2.5px solid #F5D370; border-right: 0; border-top-color: transparent;
@@ -51,8 +55,21 @@
 @keyframes brDot { 70% { box-shadow: 0 0 0 9px rgba(238,51,51,0); } }
 .br-list { flex: 1; overflow-y: auto; padding: 6px 10px 30px; scrollbar-width: thin;
   -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
-.br-row { display: grid; grid-template-columns: 70px 1fr 34px 60px; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 12px;
-  border-left: 2px solid var(--tc, #555); margin: 3px 0; font: 13.5px/1.35 Inter, Helvetica Neue, Arial, sans-serif; color: #D9D4CA; transition: background .3s; }
+/* each play: its team's logo, the time, the play, the points and the score (with logos); a click listens from there */
+.br-row { display: grid; grid-template-columns: 18px 62px 1fr 30px auto; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 12px;
+  margin: 3px 0; font: 13.5px/1.35 Inter, Helvetica Neue, Arial, sans-serif; color: #D9D4CA; transition: background .2s; cursor: pointer; }
+.br-row:hover { background: rgba(255,255,255,.06); }
+.br-row .lg { display: flex; }
+.br-row img, .br-nologo { width: 16px; height: 16px; object-fit: contain; display: inline-block; }
+.br-row .s { display: inline-flex; align-items: center; gap: 5px; justify-content: flex-end; }
+/* a live game's top row: LIVE (back to the newest play) */
+.br-livepill { display: inline-flex; align-items: center; gap: 8px; margin: 8px 10px 6px; padding: 7px 16px; border-radius: 999px; cursor: pointer;
+  background: transparent; border: 1.5px solid #ff3b30; color: #ff4b40; font: 800 12px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .16em;
+  box-shadow: 0 0 14px rgba(255,59,48,.45), inset 0 0 10px rgba(255,59,48,.18); transition: box-shadow .2s, transform .2s; }
+.br-livepill:hover { transform: translateY(-1px); box-shadow: 0 0 22px rgba(255,59,48,.65), inset 0 0 12px rgba(255,59,48,.25); }
+.br-livepill i { width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; animation: brBreathe 1.6s ease-in-out infinite; }
+.br-livepill.on { background: rgba(255,59,48,.12); }
+@keyframes brBreathe { 0%, 100% { transform: scale(.8); box-shadow: 0 0 0 0 rgba(255,59,48,.6); } 50% { transform: scale(1.15); box-shadow: 0 0 0 6px rgba(255,59,48,0); } }
 .br-row .t { color: #8D877D; font-size: 12px; font-variant-numeric: tabular-nums; }
 .br-row .p { color: #F5D370; font-weight: 700; text-align: center; }
 .br-row .s { text-align: right; color: #ECECEA; font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -81,8 +98,8 @@
 html.br-open { overflow: hidden; }
 @media (max-width: 640px) {
   .br-fab { right: 12px; bottom: 12px; width: 64px; height: 56px; }
-  .br-fab svg { left: 8px; top: 7px; width: 48px; height: 40px; }
-  .br-row { grid-template-columns: 52px 1fr 28px 48px; gap: 6px; font-size: 12.5px; }
+  .br-fab svg { left: 2px; top: 2px; width: 60px; height: 52px; }
+  .br-row { grid-template-columns: 16px 50px 1fr 26px auto; gap: 6px; font-size: 12.5px; }
   .br-top { top: 2vh; height: 44vh; }
 }
 @media (prefers-reduced-motion: reduce) { .br-fab, .br-fab svg, .br-top, .br-bottom, .br-cone { animation: none !important; } }

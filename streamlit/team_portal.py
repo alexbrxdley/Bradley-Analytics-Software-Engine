@@ -886,6 +886,14 @@ def _section_title(st, title, team):
         return
     st.title(title)
     st.caption(f"{team['name']}")
+    dim_notice(st)
+
+
+def dim_notice(st):
+    """What a page is waiting for (\"Needs box scores...\"), under its title (not above it)."""
+    msg = st.session_state.pop("_dim_msg", None)
+    if msg:
+        st.info(msg)
 
 
 def assignments_page(st, team):
@@ -1438,6 +1446,7 @@ def empty_section(st, category, team, go):
     st.markdown(CSS, unsafe_allow_html=True)
     st.title(category)
     st.caption(team["name"])
+    dim_notice(st)
     _empty(st, f"Nothing here yet for {team['name']}",
            f"{category} fills in from this profile's own data as it's added. Upload box scores, shots, lineups or anything else "
            "in My Team, and it's ready here.")
@@ -1479,6 +1488,7 @@ def render_section(st, h, category, team, frames):
     set_presets(frames)
     st.title(f"{category}")
     st.caption(f"{team['name']} - its own saved data")
+    dim_notice(st)
     if category == "Search by Player":
         up._player_tab(st, h)
     elif category in ("Search by Team", "Player Stats", "Team Stats"):

@@ -2694,8 +2694,9 @@ if _team_src is not None:
         st.session_state["pending_nav_target"] = st.session_state.get("_last_ok_category", "Home")
         st.rerun()
     st.session_state["_last_ok_category"] = category
-if st.session_state.get("_dim_msg"):
+if st.session_state.get("_dim_msg") and _team_src is None:
     st.info(st.session_state.pop("_dim_msg"))
+# (a team's page: the note goes under the page's title -- team_portal.dim_notice -- so every page starts on the same line)
 
 if category not in database.CATEGORIES:
     # (Search by Player's Shot Chart opened from a Database page keeps the address /shot-charts/<player>)

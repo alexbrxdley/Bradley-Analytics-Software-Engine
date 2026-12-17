@@ -797,36 +797,58 @@ a.ls-tk::after { display: none !important; }
 
 /* ------------------------------------------------------------ PLAY BY PLAY */
 .ls-pbp { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-.ls-radio-btn { position: absolute; top: -4px; right: 0; z-index: 3; display: grid; grid-template-columns: 58px auto; grid-template-rows: auto auto;
-  column-gap: 10px; align-items: center; padding: 8px 14px 8px 10px; border-radius: 18px; cursor: pointer; color: #ECECEA;
-  background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.03)), rgba(12,12,12,.55); border: 0;
-  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.35), inset 1px 1px 1px -.5px rgba(255,255,255,.6), 0 8px 24px rgba(0,0,0,.45);
-  transition: transform .25s cubic-bezier(.22,1,.36,1), box-shadow .25s; }
-.ls-radio-btn:hover { transform: translateY(-2px) rotate(-1.5deg); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.4), 0 12px 30px rgba(0,0,0,.5), 0 0 18px rgba(245,211,112,.25); }
-.ls-radio-btn svg { grid-row: span 2; width: 58px; height: 46px; animation: lsRadioBob 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
-.ls-radio-btn span { font: 600 14px/1.1 "Playfair Display", Georgia, serif; color: #F5D370; text-align: left; }
-.ls-radio-btn small { font: 700 9.5px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #8D877D; text-align: left; }
+/* Bradley Radio's button: the words on the left (the name in animated gold, Fraunces at its heaviest -- a free face
+   in the spirit of the Stranger Things lettering -- with a soft gold glow; under it LISTEN LIVE with a breathing red dot,
+   or LISTEN TO AN ARCHIVE), the radio itself on the right. No box around it. */
+.ls-radio-btn { position: absolute; top: -6px; right: 0; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 2px 0 2px 6px; border: 0;
+  background: none; cursor: pointer; color: #ECECEA; transition: transform .25s cubic-bezier(.22,1,.36,1); }
+.ls-radio-btn:hover { transform: translateY(-2px); }
+.ls-radio-btn:hover svg { filter: drop-shadow(0 0 10px rgba(245,211,112,.45)); }
+.ls-radio-btn svg { width: 60px; height: 50px; flex: none; animation: lsRadioBob 2.4s ease-in-out infinite; transform-origin: 50% 90%; overflow: visible;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); transition: filter .25s; }
+.ls-radio-btn svg .ant { transform-origin: 60px 30px; animation: lsAnt 3.2s ease-in-out infinite; }
+.ls-radio-btn.live svg .ndl { animation: lsNdl 2.6s ease-in-out infinite; }
+.ls-rb-t { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+.ls-rb-name { font: 900 21px/1 Fraunces, "Playfair Display", Georgia, serif; letter-spacing: .01em; white-space: nowrap;
+  background: linear-gradient(100deg, #8a6a1d 0%, #D4AF37 22%, #FFF1B8 40%, #F5D370 52%, #B8901F 70%, #F5D370 88%, #8a6a1d 100%); background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 6px rgba(245,211,112,.45)); animation: lsGold 4.5s linear infinite; }
+.ls-rb-t small { display: inline-flex; align-items: center; gap: 6px; font: 700 9.5px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .14em;
+  text-transform: uppercase; color: #C9C3B8; white-space: nowrap; }
+.ls-radio-btn.live .ls-rb-t small { color: #ff6b62; }
+.ls-rb-dot { width: 7px; height: 7px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 0 rgba(255,59,48,.6); animation: lsBreathe 1.6s ease-in-out infinite; }
+@keyframes lsGold { to { background-position: -220% 0; } }
+@keyframes lsBreathe { 0%, 100% { transform: scale(.85); box-shadow: 0 0 0 0 rgba(255,59,48,.55); } 50% { transform: scale(1.1); box-shadow: 0 0 0 5px rgba(255,59,48,0); } }
+@keyframes lsAnt { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-6deg); } }
+@keyframes lsNdl { 0%, 100% { transform: translateX(-6px); } 50% { transform: translateX(8px); } }
 @keyframes lsRadioBob { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-3deg) translateY(-1px); } }
-.ls-pbp-head, .ls-pbp-row { display: grid; grid-template-columns: 74px 22px 1fr 40px 64px; gap: 8px; align-items: center; }
-.ls-pbp-head { margin-top: 66px; padding: 0 8px 6px; border-bottom: 1px solid rgba(255,255,255,.1);
+/* each play: its time, its team's logo, and the play -- with, under it and the same size, the points and the score */
+.ls-pbp-head, .ls-pbp-row { display: grid; grid-template-columns: 70px 20px 1fr; gap: 8px; align-items: start; }
+.ls-pbp-head { margin-top: 64px; padding: 0 8px 6px; border-bottom: 1px solid rgba(255,255,255,.1);
   font: 700 9.5px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #8D877D; }
 .ls-pbp-list { max-height: 420px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
   -webkit-mask-image: linear-gradient(180deg, #000 85%, transparent); mask-image: linear-gradient(180deg, #000 85%, transparent); }
-.ls-pbp-row { padding: 8px; border-bottom: 1px solid rgba(255,255,255,.05); border-left: 2px solid var(--tc, #555); font: 13px/1.35 Inter, Helvetica Neue, Arial, sans-serif; color: #D9D4CA; }
-.ls-pbp-row .t { font-variant-numeric: tabular-nums; color: #8D877D; font-size: 12px; }
-.ls-pbp-row .pt { justify-self: center; min-width: 30px; text-align: center; padding: 3px 6px; border-radius: 999px; font: 700 11px/1 Inter, Helvetica Neue, Arial, sans-serif; color: #6f6a62; background: rgba(255,255,255,.04); }
-.ls-pbp-row .pt.on { color: #111; background: linear-gradient(135deg, #F5D370, #D4AF37); }
-.ls-pbp-row .sc { text-align: right; font-variant-numeric: tabular-nums; color: #ECECEA; font-weight: 600; }
-.ls-pbp-row.sc .tx { color: #fff; }
+.ls-pbp-row { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,.05); font: 13px/1.35 Inter, Helvetica Neue, Arial, sans-serif; color: #D9D4CA; }
+.ls-pbp-row .t { font-variant-numeric: tabular-nums; color: #8D877D; font-size: 13px; white-space: nowrap; }
+.ls-pbp-row .lg { display: flex; padding-top: 1px; }
+.ls-pbp-row .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ls-pbp-row .m { display: flex; align-items: center; gap: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ls-pbp-row .pt { color: #6f6a62; font-weight: 700; }
+.ls-pbp-row .pt.on { color: #F5D370; }
+.ls-pbp-row .scr { display: inline-flex; align-items: center; gap: 5px; color: #ECECEA; font-weight: 600; }
+.ls-pbp-row.sc .d { color: #fff; }
 .ls-pbp-row.new { animation: lsPbpIn .6s cubic-bezier(.22,1,.36,1) both; }
 @keyframes lsPbpIn { from { opacity: 0; transform: translateY(-10px); background: rgba(245,211,112,.12); } }
 @media (max-width: 640px) {
-  .ls-pbp-head, .ls-pbp-row { grid-template-columns: 52px 18px 1fr 34px 52px; gap: 6px; }
-  .ls-pbp-row { font-size: 12px; }
-  .ls-radio-btn { grid-template-columns: 46px auto; padding: 6px 10px 6px 8px; }
-  .ls-radio-btn svg { width: 46px; height: 37px; }
+  .ls-pbp-head, .ls-pbp-row { grid-template-columns: 62px 18px 1fr; gap: 6px; }
+  .ls-pbp-row, .ls-pbp-row .t, .ls-pbp-row .m { font-size: 12px; }
+  .ls-rb-name { font-size: 18px; }
+  .ls-radio-btn svg { width: 48px; height: 40px; }
 }
 /* ALL GAMES: a game is clicked to show it in every window */
 .ls-watch .ls-w-row[data-id] { cursor: pointer; border-radius: 10px; transition: background .2s, box-shadow .2s; }
 .ls-watch .ls-w-row[data-id]:hover { background: rgba(255,255,255,.06); }
 .ls-watch .ls-w-row.on { box-shadow: inset 0 0 0 1px rgba(245,211,112,.55); background: rgba(245,211,112,.07); }
+/* the Film Room's windows (a film's own game): no date tape or date list -- just the windows */
+.ls-film .ls-ticker, .ls-film .ls-daypick, .ls-film .ls-full-btn, .ls-film .ls-hl { display: none !important; }
+.ls-film .ls-badge { pointer-events: none; }

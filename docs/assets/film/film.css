@@ -222,3 +222,35 @@ html.fr-embed .fr-stage { max-width: 100%; }
 .vw-pli .mk { color: #F5D370; font-weight: 700; }
 .vw-pli .ms { color: #8D877D; }
 .fr-offscreen { position: fixed; left: -10000px; top: 0; width: 320px; height: 180px; opacity: 0; pointer-events: none; }
+/* the film's digital court: on the floor now, or a team's plays (the court, and the list of plays beside it) */
+.vw-dc { border: 1px solid #3A362E; border-radius: 14px; padding: 12px 14px 14px; }
+.vw-dc-bar { margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vw-dc-bar button i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+.vw-dc-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.vw-dc.plays .vw-dc-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+@media (max-width: 760px) { .vw-dc.plays .vw-dc-grid { grid-template-columns: 1fr; } }
+.vw-mini svg { display: block; width: 100%; max-width: 900px; margin: 0 auto; }
+.vw-dc.plays .vw-mini svg { max-width: 460px; }
+.vw-pinfo { margin: 0 0 8px; }
+.vw-plist { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow: auto; }
+.vw-plist li { display: grid; grid-template-columns: 48px 1fr auto; gap: 8px; padding: 7px 6px; border-bottom: 1px solid #1d1c18; font-size: .84rem; cursor: pointer; border-radius: 8px; }
+.vw-plist li:hover, .vw-plist li.on { background: rgba(212,175,55,.08); }
+.vw-plist .tm { color: #8D877D; font-variant-numeric: tabular-nums; }
+.vw-plist .mk { color: #F5D370; font-weight: 700; } .vw-plist .ms { color: #8D877D; }
+.vw-tools { border: 1px solid #3A362E; border-radius: 14px; padding: 12px 14px; margin: 12px 0 0; }
+.vw-lw { margin: 0 -4px; }
+.vw-lw .ls { margin: 0; }
+/* the player card (pointing at a player on the film) */
+.fr-tip { width: 236px; }
+.fr-pc { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+.fr-pc-img { flex: none; width: 54px; height: 54px; border-radius: 50%; border: 2px solid #D4AF37; background: #15130f center/cover no-repeat; display: flex; align-items: center; justify-content: center; }
+.fr-pc-img span { font: 800 15px/1 Helvetica Neue, Helvetica, Arial, sans-serif; color: #fff; }
+.fr-pc b { display: block; font-size: 1rem; }
+.fr-pc-k { font: 700 .62rem/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #8D877D; margin: 8px 0 4px; }
+/* calibration: the steps, the tip-off bar, the dots (easier to hit) */
+.cal-how { margin: 0 0 14px; padding: 12px 16px 12px 34px; border: 1px solid #3A362E; border-radius: 12px; background: rgba(212,175,55,.04); color: #C9C3B8; font-size: .9rem; line-height: 1.5; }
+.cal-how li { margin: 2px 0; } .cal-how b { color: #F5D370; font-weight: 600; }
+.cal-time { flex-wrap: wrap; gap: 6px; }
+.cal-tip { color: #F5D370 !important; font-weight: 700; }
+.fr-court .lm circle.hit, .fr-court .lm.on circle.hit, .fr-court .lm.done circle.hit { fill: transparent; stroke: none; }
+.fr-court .lm:hover circle:not(.hit) { fill: #F5D370; }

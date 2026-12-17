@@ -268,7 +268,7 @@ def _badge(t, size=46):
 
 CSS = """<style>
 .st-key-mt_head{margin-top:0}
-@media (min-width:641px){.st-key-mt_head{margin-top:24px}}
+@media (min-width:641px){.st-key-mt_head{margin-top:34px}}
 .mt-head{display:flex;gap:26px;align-items:center;margin:4px 0 6px}
 .mt-name{font-family:"Playfair Display",serif;font-weight:500;font-size:2.1rem;line-height:1.1;color:#fff;margin:0}
 .mt-meta{color:#C9C3B8;font-size:.92rem;margin-top:0}
@@ -282,8 +282,8 @@ CSS = """<style>
 .st-key-mt_switch{max-width:100%}
 .st-key-mt_switch .stSelectbox [role="group"],.st-key-mt_switch .stSelectbox [role="group"] *,.st-key-mt_switch .stSelectbox input{border-color:transparent!important;background:transparent!important;box-shadow:none!important}
 .st-key-mt_switch .stSelectbox [role="group"]{padding:0!important;min-height:0!important}
-.st-key-mt_switch .stSelectbox input{font-family:"Playfair Display",serif!important;font-weight:500!important;font-size:2.1rem!important;line-height:1.15!important;
-  color:#fff!important;-webkit-text-fill-color:#fff!important;padding:0!important;height:auto!important;cursor:pointer;caret-color:transparent}
+.st-key-mt_switch .stSelectbox input{font-family:"Playfair Display",serif!important;font-weight:500!important;line-height:1.15!important;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;padding:0!important;height:auto!important;cursor:pointer;caret-color:transparent;font-size:2.75rem!important}
 .st-key-mt_switch .stSelectbox:hover input{color:#F5D370!important;-webkit-text-fill-color:#F5D370!important}
 .st-key-mt_switch .stSelectbox button{color:#D4AF37!important}
 .mt-card{display:flex;gap:14px;align-items:center;padding:12px 14px;border:1px solid #3A362E;border-radius:12px;margin-bottom:4px}

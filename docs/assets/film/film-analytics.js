@@ -30,27 +30,23 @@
   function court(kind) { return COURTS[kind] || COURTS.hs; }
   function rimX(c, side) { return side * (c.L / 2 - c.rimIn); }
   // the court's landmarks, for calibration (a click on the film for each one picked)
+  // The spots to calibrate with: the court's four corners, both ends of the half-court line, each free-throw line's two
+  // ends, and each three-point line (where it meets the baseline on both sides, and the top of the arc).
   function landmarks(c) {
     var X = c.L / 2, Y = c.W / 2, lw = c.lane / 2;      // (the free-throw line: 15 ft from the backboard, which is 4 ft in: 19 ft from the baseline)
     var out = [];
     [-1, 1].forEach(function (s) {
       var n = s < 0 ? "Left" : "Right";
-      out.push({ k: "corner-top-" + s, name: n + " baseline, far corner", p: [s * X, -Y] });
-      out.push({ k: "corner-bot-" + s, name: n + " baseline, near corner", p: [s * X, Y] });
-      out.push({ k: "lane-base-top-" + s, name: n + " lane, baseline (far side)", p: [s * X, -lw] });
-      out.push({ k: "lane-base-bot-" + s, name: n + " lane, baseline (near side)", p: [s * X, lw] });
-      out.push({ k: "ft-top-" + s, name: n + " free-throw line, far corner", p: [s * (X - 19), -lw] });
-      out.push({ k: "ft-bot-" + s, name: n + " free-throw line, near corner", p: [s * (X - 19), lw] });
-      out.push({ k: "ft-mid-" + s, name: n + " free-throw line, middle", p: [s * (X - 19), 0] });
-      out.push({ k: "three-top-" + s, name: n + " three-point line meets baseline (far)", p: [s * X, -c.corner] });
-      out.push({ k: "three-bot-" + s, name: n + " three-point line meets baseline (near)", p: [s * X, c.corner] });
-      out.push({ k: "three-top-arc-" + s, name: n + " top of the three-point arc", p: [s * (X - c.rimIn - c.three), 0] });
+      out.push({ k: "corner-top-" + s, name: n + " baseline, far corner of the court", p: [s * X, -Y] });
+      out.push({ k: "corner-bot-" + s, name: n + " baseline, near corner of the court", p: [s * X, Y] });
+      out.push({ k: "ft-top-" + s, name: n + " free-throw line, far end", p: [s * (X - 19), -lw] });
+      out.push({ k: "ft-bot-" + s, name: n + " free-throw line, near end", p: [s * (X - 19), lw] });
+      out.push({ k: "three-top-" + s, name: n + " three-point line at the baseline (far)", p: [s * X, -c.corner] });
+      out.push({ k: "three-bot-" + s, name: n + " three-point line at the baseline (near)", p: [s * X, c.corner] });
+      out.push({ k: "three-top-arc-" + s, name: n + " three-point line, top of the arc", p: [s * (X - c.rimIn - c.three), 0] });
     });
     out.push({ k: "mid-top", name: "Half-court line, far sideline", p: [0, -Y] });
     out.push({ k: "mid-bot", name: "Half-court line, near sideline", p: [0, Y] });
-    out.push({ k: "circle-top", name: "Centre circle, far edge", p: [0, -6] });
-    out.push({ k: "circle-bot", name: "Centre circle, near edge", p: [0, 6] });
-    out.push({ k: "center", name: "Centre of the court", p: [0, 0] });
     return out;
   }
 

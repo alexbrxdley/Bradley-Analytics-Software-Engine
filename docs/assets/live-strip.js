@@ -34,9 +34,14 @@
   var TOP = 330, BASE_Y = TOP + 47.5, Y89 = TOP - 89.5;
   var cache = {};
   var index = null;
+  // Film mode (the Film Room's film, assets/film/film.js): the page hands over its own game -- ESPN's format, worked out
+  // from the film up to the moment being watched -- as window.BA_LIVE_FILM.json(url), and every window shows it,
+  // "live" while the film plays. Nothing is read from ESPN then (no highlights, no radio: they're the NBA's).
+  var FILM = window.BA_LIVE_FILM || null;
 
   // ------------------------------------------------------------ helpers
   function getJSON(url) {
+    if (FILM && /espn\.com/.test(url)) return Promise.resolve().then(function () { return FILM.json(url); });
     return fetch(url, { cache: "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
@@ -88,6 +93,7 @@
   }
   function logoSrc(team) {
     var t = String((team && team.tri) || "").toUpperCase();
+    if (FILM) return (team && team.logo) || "";        // (a film's teams: their own logo, or none)
     return TEAM_LOGO[t] || (team && team.logo) || logoFor(t);
   }
   function logoImg(team, size) {
@@ -136,6 +142,7 @@
   }
   function isNbaTeam(c) { var n = parseInt(c && c.team && c.team.id, 10); return n >= 1 && n <= 30; }
   function realEvent(e) {
+    if (FILM) return !!(e && e.competitions && e.competitions[0]);
     // regular season, play-in, playoffs -- never preseason, and never the All-Star game (not two real NBA teams)
     var t = e && e.season && e.season.type;
     var comp = e && e.competitions && e.competitions[0];
@@ -144,9 +151,9 @@
   function teamBrief(c) {
     var tri = triOf(c.team);
     var t = c.team || {};
-    var logo = TEAM_LOGO[tri] || t.logo || (t.logos && t.logos[0] && t.logos[0].href) || logoFor(tri);
+    var logo = FILM ? (t.logo || "") : TEAM_LOGO[tri] || t.logo || (t.logos && t.logos[0] && t.logos[0].href) || logoFor(tri);
     return { tri: tri, name: t.name || t.shortDisplayName || tri, city: t.location || "", logo: logo,
-      score: num(c.score), color: TEAM_COLORS[tri] || "#D4AF37", alt: TEAM_ALT[tri] || "#ECECEA", record: recordOf(c) };
+      score: num(c.score), color: TEAM_COLORS[tri] || (FILM && t.color ? "#" + t.color : "#D4AF37"), alt: TEAM_ALT[tri] || "#ECECEA", record: recordOf(c) };
   }
   // the team's season record ("3-1"): the summary's competitor has record[], the scoreboard's has records[]
   function recordOf(c) {
@@ -2755,27 +2762,27 @@
     return [["all", "All plays"], ["scoring", "Scoring plays"], ["away", logoImg(g.away, 14) + esc(g.away.name)], ["home", logoImg(g.home, 14) + esc(g.home.name)]];
   }
   function perName(p) { return p <= 4 ? "Q" + p : p === 5 ? "OT" : (p - 4) + "OT"; }
-  var RADIO_SVG = '<svg viewBox="0 0 120 96" aria-hidden="true"><path d="M14 22 L92 6" stroke="#9a9a9a" stroke-width="4" stroke-linecap="round"/>' +
-    '<circle cx="93" cy="7" r="5" fill="#8a8a8a"/><rect x="4" y="30" width="112" height="62" rx="12" fill="#B95A06"/><rect x="0" y="48" width="6" height="20" rx="2" fill="#777"/>' +
-    '<rect x="114" y="48" width="6" height="20" rx="2" fill="#777"/><rect x="10" y="35" width="100" height="34" rx="4" fill="#F7C98F"/>' +
-    '<g fill="#C9A17A">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<rect x="10" y="' + (37 + i * 5.5) + '" width="100" height="2.6"/>'; }).join("") + "</g>" +
-    '<circle cx="40" cy="52" r="13" fill="#8a6a4a" opacity=".55"/><rect x="10" y="72" width="100" height="16" rx="3" fill="#2a2a2a"/>' +
-    '<circle cx="22" cy="80" r="6" fill="#111"/><circle cx="22" cy="80" r="4" fill="#C88A4A"/><circle cx="98" cy="80" r="6" fill="#111"/><circle cx="98" cy="80" r="4" fill="#C88A4A"/>' +
-    '<rect x="40" y="75" width="40" height="10" rx="2" fill="#1a1a1a"/><rect x="62" y="74" width="2.5" height="12" fill="#d11"/></svg>';
+  // the radio: a little retro set, no box around it (the same drawing as the one in the corner: assets/radio.js)
+  var RADIO_SVG = '<svg viewBox="0 0 120 100" aria-hidden="true"><path class="ant" d="M60 30 L96 4" stroke="#BFBFBF" stroke-width="4" stroke-linecap="round"/><circle cx="97" cy="4" r="4" fill="#E6E6E6"/>' +
+    '<rect x="6" y="28" width="108" height="66" rx="16" fill="#C2600A"/><rect x="6" y="28" width="108" height="10" rx="5" fill="#E07A1A" opacity=".55"/>' +
+    '<rect x="14" y="38" width="58" height="46" rx="9" fill="#F7C98F"/><g fill="#C9A17A">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<rect x="14" y="' + (42 + i * 7) + '" width="58" height="3"/>'; }).join("") + "</g>" +
+    '<circle class="cone" cx="43" cy="61" r="13" fill="#8a6a4a" opacity=".6"/><rect x="78" y="38" width="28" height="18" rx="3" fill="#2a2420"/><rect class="ndl" x="90" y="40" width="2" height="14" fill="#E0211B"/>' +
+    '<circle cx="85" cy="72" r="8" fill="#2a2420"/><circle cx="85" cy="72" r="5.5" fill="#E7A86A"/><circle cx="102" cy="72" r="6" fill="#2a2420"/><circle cx="102" cy="72" r="4" fill="#E7A86A"/></svg>';
   function renderPbp(body, g, sub, card) {
     var list = (g.pbp || []).slice();
     if (sub === "scoring") list = list.filter(function (p) { return p[4] > 0; });
     else if (sub === "home" || sub === "away") list = list.filter(function (p) { return p[5] === (sub === "home" ? 0 : 1); });
     list.reverse();
     var wrap = el("div", "ls-pbp");
-    var radio = el("button", "ls-radio-btn", RADIO_SVG + '<span>Bradley Radio</span><small>Listen live</small>');
-    radio.type = "button"; radio.setAttribute("aria-label", "Listen to this game on Bradley Radio");
+    var radio = el("button", "ls-radio-btn" + (g.live ? " live" : ""), '<span class="ls-rb-t"><b class="ls-rb-name">Bradley Radio</b>' +
+      '<small>' + (g.live ? '<i class="ls-rb-dot"></i>Listen live' : "Listen to an archive") + "</small></span>" + RADIO_SVG);
+    radio.type = "button"; radio.setAttribute("aria-label", g.live ? "Listen to this game live on Bradley Radio" : "Listen to this game on Bradley Radio");
     radio.addEventListener("click", function (e) {
       e.stopPropagation();
-      if (window.BARadio) window.BARadio.tune({ id: g.id, home: { tri: g.home.tri, name: g.home.name, logo: g.home.logo, color: sideColor(g, "home") },
+      if (window.BARadio) window.BARadio.tune({ id: g.id, live: !!g.live, home: { tri: g.home.tri, name: g.home.name, logo: g.home.logo, color: sideColor(g, "home") },
         away: { tri: g.away.tri, name: g.away.name, logo: g.away.logo, color: sideColor(g, "away") } }, radio);
     });
-    wrap.appendChild(radio);
+    if (!FILM) wrap.appendChild(radio);
     if (!list.length) {
       wrap.appendChild(el("div", "ls-foot", g.pre ? "The plays show up here from the opening tip." : "No plays for this yet."));
       body.appendChild(wrap);
@@ -2786,11 +2793,12 @@
       seen[p[0]] = 1;
       var team = p[5] === 0 ? g.home : p[5] === 1 ? g.away : null, col = p[5] === 0 ? sideColor(g, "home") : p[5] === 1 ? sideColor(g, "away") : "#8D877D";
       var fresh = known && !known[p[0]] ? " new" : "";
+      // (under the play, the same size as it: the points it was worth, then the score with each team's logo)
       return '<div class="ls-pbp-row' + (p[4] > 0 ? " sc" : "") + fresh + '" style="--tc:' + col + '"><span class="t">' + perName(p[1]) + " " + esc(p[2]) + "</span>" +
-        '<span class="lg">' + (team ? logoImg(team, 16) : "") + '</span><span class="tx">' + esc(p[3]) + "</span>" +
-        '<span class="pt' + (p[4] > 0 ? " on" : "") + '">+' + p[4] + '</span><span class="sc">' + p[7] + "–" + p[6] + "</span></div>";
+        '<span class="lg">' + (team ? logoImg(team, 16) : "") + '</span><span class="tx"><span class="d">' + esc(p[3]) + '</span><span class="m">' +
+        '<span class="pt' + (p[4] > 0 ? " on" : "") + '">+' + p[4] + '</span><span class="scr">' + logoImg(g.away, 14) + p[7] + " – " + p[6] + logoImg(g.home, 14) + "</span></span></span></div>";
     }).join("");
-    wrap.appendChild(el("div", "ls-pbp-head", '<span>Time</span><span></span><span>Play</span><span>Pts</span><span>' + esc(g.away.tri) + "–" + esc(g.home.tri) + "</span>"));
+    wrap.appendChild(el("div", "ls-pbp-head", "<span>Time</span><span></span><span>Play</span>"));
     wrap.appendChild(el("div", "ls-pbp-list", rows));
     body.appendChild(wrap);
     if (card) card._pbpSeen = seen;
@@ -3323,6 +3331,7 @@
   var HL_URL = "data/highlights.json", hlData = {}, hlOpenFor = null;
   var hlBox = root.querySelector(".ls-hl");
   function loadHighlights() {
+    if (FILM) return Promise.resolve();
     return fetch(HL_URL + "?t=" + Math.floor(Date.now() / 300000), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; })
       .then(function (d) { hlData = (d && d.games) || d || {}; updateHighlights(); }).catch(function () {});
   }
@@ -3673,12 +3682,14 @@
     return !!index && (index.games.some(function (g) { return g.live; }) || (index.cardGames || []).some(function (g) { return g.live; }));
   }
   function needsRefresh() {
+    if (FILM && index) return true;                    // (a film: it follows the video, back and forth, as long as it's open)
     if (!index || source !== "espn") return false;
     if (anyLive()) return true;
     if (index.autoToday) return true;                  // (watching for today's first tip-off)
     return index.mode === "season" && index.day === etDay(new Date().toISOString()) && !index.games.every(function (g) { return g.final; });
   }
   function pollGap() {
+    if (FILM) return onScreen ? 1000 : 4000;
     if (!anyLive()) {
       var soon = index.games.concat(index.autoToday && index.dayGames[index.autoToday] || []).some(function (g) { return g.pre && Date.parse(g.when) - Date.now() < 10 * 60000; });
       return soon ? 5000 : 30000;
