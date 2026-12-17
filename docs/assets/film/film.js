@@ -735,9 +735,31 @@
     else if (s.youtube_id) {
       stage.innerHTML = '<div class="fr-yt"><div id="fr-vw-player"></div></div>'; stage.firstChild.appendChild(ov);
       ytApi().then(function () {
-        view.player = new YT.Player("fr-vw-player", { videoId: s.youtube_id, playerVars: { rel: 0, modestbranding: 1, playsinline: 1 }, events: { onReady: function () { ov.width = d.meta.W; ov.height = d.meta.H; } } });
+        view.player = new YT.Player("fr-vw-player", { videoId: s.youtube_id, playerVars: { rel: 0, modestbranding: 1, playsinline: 1, controls: 0, disablekb: 1 }, events: { onReady: function () { ov.width = d.meta.W; ov.height = d.meta.H; } } });
         view.time = function () { return view.player.getCurrentTime ? view.player.getCurrentTime() : 0; }; view.seek = function (t) { view.player.seekTo(t, true); };
+        view.playing = function () { return view.player.getPlayerState && view.player.getPlayerState() === 1; };
+        view.toggle = function () { if (!view.player.playVideo) return; if (view.playing()) view.player.pauseVideo(); else view.player.playVideo(); };
       });
+      // the tracking sits on top of the YouTube player (so pointing at players works there too), with its own controls
+      ov.style.pointerEvents = "auto"; stage.classList.add("fr-ytv");
+      var ctl = document.createElement("div"); ctl.className = "fr-ctl";
+      ctl.innerHTML = '<button type="button" class="fr-play" aria-label="Play">▶</button><span class="fr-clock">0:00</span><span class="fr-note">Click the film to play or pause · ← → skip 5 s</span>';
+      stage.parentNode.insertBefore(ctl, stage.nextSibling);
+      $(".fr-play", ctl).addEventListener("click", function () { if (view.toggle) view.toggle(); });
+      view.keys = function (e) {
+        if (!view || !view.alive || /input|select|textarea/i.test((e.target.tagName || ""))) return;
+        if (e.key === " " && view.toggle) { e.preventDefault(); view.toggle(); }
+        else if (e.key === "ArrowRight" && view.seek) view.seek(view.time() + 5);
+        else if (e.key === "ArrowLeft" && view.seek) view.seek(Math.max(0, view.time() - 5));
+      };
+      document.addEventListener("keydown", view.keys);
+      (function tick() {
+        if (!view || !view.alive) { if (view && view.keys) document.removeEventListener("keydown", view.keys); return; }
+        var b = $(".fr-play", ctl), c = $(".fr-clock", ctl);
+        if (b && view.playing) { var on = view.playing(); b.textContent = on ? "❚❚" : "▶"; b.setAttribute("aria-label", on ? "Pause" : "Play"); }
+        if (c && view.time) c.textContent = fmtT(view.time()) + " / " + fmtT(R.duration || 0);
+        setTimeout(tick, 250);
+      })();
     } else {
       stage.innerHTML = '<div style="padding:30px;text-align:center"><p class="fr-note">The video isn\'t saved with this film. Pick the file to watch it with the tracking, or watch the mini court.</p><input type="file" accept="video/*" class="vw-file"></div>';
       $(".vw-file", stage).addEventListener("change", function (e) { if (e.target.files[0]) attachVideo(URL.createObjectURL(e.target.files[0])); });
@@ -803,7 +825,8 @@
     });
     stage.addEventListener("pointerleave", function () { vis.hot = null; tip.classList.add("fr-hidden"); });
     stage.addEventListener("click", function (e) {
-      var p = under(e); if (!p) return;
+      var p = under(e);
+      if (!p) { if (view.toggle && e.target === ov) view.toggle(); return; }
       e.preventDefault(); e.stopPropagation();
       vis.focus = vis.focus === p.id ? null : p.id;
       tip.innerHTML = tipHtml(p);
@@ -835,7 +858,8 @@
         var c = FA.apply(H, [(q[1] + q[3]) / 2, q[4]]);
         if (pp && (pp.id === vis.hot || pp.id === vis.focus)) FC.dot(mg, c[0], c[1], 2.1, "none", { stroke: "#F5D370", "stroke-width": 0.45 });
         if (Math.abs(c[0]) > C.L / 2 + 3 || Math.abs(c[1]) > C.W / 2 + 3) return;
-        FC.dot(mg, c[0], c[1], tm === "ref" ? 0.6 : 1, teamCol[tm] || "#fff", { stroke: R.hold && R.hold[fi] != null && R.players.some(function (p) { return p.id === R.hold[fi] && p.pieces.indexOf(q[0]) >= 0; }) ? "#ff4b3a" : "none", "stroke-width": 0.5 });
+        var dt = FC.dot(mg, c[0], c[1], tm === "ref" ? 0.6 : 1, teamCol[tm] || "#fff", { stroke: R.hold && R.hold[fi] != null && R.players.some(function (p) { return p.id === R.hold[fi] && p.pieces.indexOf(q[0]) >= 0; }) ? "#ff4b3a" : "none", "stroke-width": 0.5 });
+        if (pp && dt) { var tt = FC.el("title", {}, dt); tt.textContent = (pp.name || "#" + pp.id) + " · " + teamName(pp.team); }
       });
       var now = $(".vw-tl .now", w); if (now && R.duration) now.style.left = (100 * t / R.duration) + "%";
       view.raf = requestAnimationFrame(loop);

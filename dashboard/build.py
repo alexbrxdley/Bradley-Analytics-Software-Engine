@@ -39,6 +39,31 @@ PYODIDE_PACKAGES = ["numpy", "pandas", "matplotlib", "pillow", "requests", "pyod
 EXTRA_WHEELS = ["nba_api==1.11.4", "openpyxl", "et_xmlfile", "pypdf"]
 
 
+def seal_pyodide(out):
+    """Moves Python and its packages into a folder named after their contents (pyodide/<code>/) and writes that name
+    to pyodide.json. Browsers keep these files for a long time (docs/_headers); a new set always gets a new address,
+    so a browser can never mix files from two different versions (which made packages fail to load)."""
+    import hashlib
+    import shutil
+    src = os.path.join(out, "pyodide")
+    if not os.path.isfile(os.path.join(src, "pyodide-lock.json")):
+        return None
+    h = hashlib.sha256()
+    for root, _, files in sorted(os.walk(src)):
+        for fn in sorted(files):
+            with open(os.path.join(root, fn), "rb") as f:
+                h.update(fn.encode()); h.update(hashlib.sha256(f.read()).digest())
+    code = h.hexdigest()[:12]
+    tmp = os.path.join(out, "_pyodide_" + code)
+    os.rename(src, tmp)
+    os.makedirs(src)
+    os.rename(tmp, os.path.join(src, code))
+    with open(os.path.join(out, "pyodide.json"), "w") as f:
+        json.dump({"dir": "pyodide/" + code + "/"}, f)
+    print(f"pyodide files sealed in pyodide/{code}/")
+    return code
+
+
 def build_pyodide(out_dir):
     """Python for the browser (Pyodide) and its packages, served by the site itself: fast and dependable, instead of
     every visitor downloading ~40 MB from a public CDN that can be slow on some networks."""
@@ -164,6 +189,7 @@ if __name__ == "__main__":
         subprocess.run([py314, os.path.join(REPO, "dashboard", "pycompile.py"), out], check=True)
     else:
         print("::warning::Python 3.14 isn't installed, so the dashboard's Python wasn't compiled ahead of time (it still works, it just starts slower).")
+    seal_pyodide(out)
     if "--no-home" not in sys.argv:
         try:
             h = build_home(out)

@@ -2,8 +2,8 @@
    own code (streamlit/app.py and its modules, unchanged) with a small Streamlit stand-in (dashboard/py/streamlit),
    in this Web Worker so the page never freezes while it works. Each interaction arrives as {type:"run"}; the
    elements it draws go back as {type:"batch"} messages, then {type:"done"}. */
-// Python itself and its packages are served by the site (dashboard/build.py puts them in /dashboard/pyodide/)
-import { loadPyodide } from "./pyodide/pyodide.mjs";
+// Python itself and its packages are served by the site, in a folder named after their contents (dashboard/build.py
+// writes its name to pyodide.json): browsers keep those files, and a new version always comes from a new folder
 
 const HERE = new URL("./", self.location.href).href;               // .../dashboard/
 const VERSION = new URL(self.location.href).searchParams.get("v") || "1";
@@ -12,26 +12,40 @@ const progress = (stage) => self.postMessage({ type: "progress", stage });
 let py = null, runJson = null, session = null, extras = null;
 
 const PACKAGES = ["numpy", "pandas", "matplotlib", "pillow", "requests", "pyodide-http", "networkx", "python-dateutil", "pytz", "tzdata"];
+const NEEDED = ["numpy", "pandas", "requests", "pyodide_http", "dateutil", "pytz"];
 
+const where = fetch(HERE + "pyodide.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+  .then((j) => HERE + (j && j.dir ? j.dir : "pyodide/"));
 // every file the start needs is requested at once, while Python itself is still loading (the browser keeps them, so
 // Pyodide's own requests for them a moment later are answered at once instead of one after another)
-const lock = fetch(HERE + "pyodide/pyodide-lock.json").then((r) => r.json()).catch(() => null);
+const lock = where.then((base) => fetch(base + "pyodide-lock.json")).then((r) => r.json()).catch(() => null);
 const app = fetch(HERE + "app.zip?v=" + VERSION).then((r) => { if (!r.ok) throw new Error("app.zip: HTTP " + r.status); return r.arrayBuffer(); });
-const wheels = fetch(HERE + "pyodide/extra/wheels.json?v=" + VERSION).then((r) => r.json())
-  .then((list) => Promise.all(list.map((w) => fetch(HERE + "pyodide/extra/" + w).then((r) => { if (!r.ok) throw new Error(w + ": HTTP " + r.status); return r.arrayBuffer(); }))));
+const wheels = where.then((base) => fetch(base + "extra/wheels.json?v=" + VERSION).then((r) => r.json())
+  .then((list) => Promise.all(list.map((w) => fetch(base + "extra/" + w).then((r) => { if (!r.ok) throw new Error(w + ": HTTP " + r.status); return r.arrayBuffer(); })))));
 app.catch(() => {}); wheels.catch(() => {});
-lock.then((l) => {
+Promise.all([where, lock]).then(([base, l]) => {
   if (!l || !l.packages) return;
   const need = new Set(), todo = PACKAGES.slice();
   while (todo.length) { const n = todo.pop(); if (need.has(n) || !l.packages[n]) continue; need.add(n); todo.push(...(l.packages[n].depends || [])); }
-  need.forEach((n) => fetch(HERE + "pyodide/" + l.packages[n].file_name).catch(() => {}));
+  need.forEach((n) => fetch(base + l.packages[n].file_name).catch(() => {}));
 });
 
 async function boot() {
   progress("python");
-  py = await loadPyodide({ indexURL: HERE + "pyodide/", lockFileURL: HERE + "pyodide/pyodide-lock.json" });
+  const base = await where;
+  const { loadPyodide } = await import(base + "pyodide.mjs");
+  py = await loadPyodide({ indexURL: base, lockFileURL: base + "pyodide-lock.json" });
   progress("packages");
-  await py.loadPackage(PACKAGES, { messageCallback: () => {} });
+  const failed = [];
+  await py.loadPackage(PACKAGES, { messageCallback: () => {}, errorCallback: (m) => failed.push(m) });
+  // a package that didn't load (a network hiccup, or a file the browser kept from before): tried once more
+  const missing = () => py.runPython("import importlib.util as u; [m for m in " + JSON.stringify(NEEDED) + " if u.find_spec(m) is None]").toJs();
+  let gone = missing();
+  if (gone.length) {
+    await py.loadPackage(PACKAGES, { messageCallback: () => {}, errorCallback: () => {}, checkIntegrity: false });
+    gone = missing();
+    if (gone.length) throw new Error("Python packages didn't load (" + gone.join(", ") + "). " + (failed[0] || ""));
+  }
   progress("app");
   py.unpackArchive(await app, "zip", { extractDir: "/app" });
   // the pure-Python packages that aren't part of Pyodide (nba_api, openpyxl, ...): unpacked straight into place

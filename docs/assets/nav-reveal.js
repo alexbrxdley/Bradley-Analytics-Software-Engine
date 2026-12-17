@@ -131,6 +131,23 @@
     var links = nav.querySelector(".nav-links");
     if (links && window.MutationObserver) new MutationObserver(function () { nav.classList.toggle("menu-open", links.classList.contains("nav-open")); })
       .observe(links, { attributes: true, attributeFilter: ["class"] });
+    // phones: each page's underline sits just under its name (as wide as the word, a few pixels below it), measured
+    // whenever the menu opens
+    function fitUnderlines() {
+      if (!links || document.documentElement.clientWidth > 800) return;
+      [].forEach.call(links.querySelectorAll("a"), function (a) {
+        var t = [].filter.call(a.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); })[0];
+        if (!t) return;
+        var rg = document.createRange(); rg.selectNodeContents(t);
+        var r = rg.getBoundingClientRect(), b = a.getBoundingClientRect();
+        if (!r.width || !b.width) return;
+        a.style.setProperty("--ul-l", Math.round(r.left - b.left) + "px");
+        a.style.setProperty("--ul-w", Math.round(r.width) + "px");
+        a.style.setProperty("--ul-b", Math.max(2, Math.round(b.bottom - r.bottom - 6)) + "px");
+      });
+    }
+    if (links) new MutationObserver(function () { if (links.classList.contains("nav-open")) requestAnimationFrame(fitUnderlines); })
+      .observe(links, { attributes: true, attributeFilter: ["class"] });
     // phones: the page you tap in the menu turns gold, with its gold underline, while the next page opens
     if (links) links.addEventListener("click", function (e) {
       var a = e.target.closest && e.target.closest("a[href]");
@@ -143,4 +160,38 @@
     update();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+})();
+
+/* Smoother pages: every looping animation (gold shimmers, glows, border sweeps...) pauses while it's off the screen,
+   and starts again as it scrolls into view. The page looks the same; the browser just stops repainting what no one
+   can see. */
+(function () {
+  if (!("IntersectionObserver" in window) || !document.getAnimations) return;
+  var st = document.createElement("style");
+  st.textContent = ".ba-offscreen, .ba-offscreen::before, .ba-offscreen::after { animation-play-state: paused !important; }";
+  document.head.appendChild(st);
+  var seen = new WeakSet();
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { e.target.classList.toggle("ba-offscreen", !e.isIntersecting); });
+  }, { rootMargin: "120px 0px" });
+  function scan() {
+    var list;
+    try { list = document.getAnimations(); } catch (e) { return; }
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i], fx = a.effect, el = fx && fx.target;
+      if (!el || seen.has(el) || !(a instanceof CSSAnimation)) continue;
+      var t = fx.getComputedTiming ? fx.getComputedTiming() : null;
+      if (!t || t.iterations !== Infinity) continue;
+      if (el.closest && el.closest(".site-nav")) continue;          // (the menu bar is always on screen)
+      seen.add(el); io.observe(el);
+    }
+  }
+  var idle = window.requestIdleCallback || function (f) { return setTimeout(f, 300); };
+  function later() { idle(scan, { timeout: 2000 }); }
+  if (document.readyState === "complete") later(); else window.addEventListener("load", later);
+  setTimeout(later, 1500); setTimeout(later, 5000);
+  // windows, cards and tiles drawn later by the page's scripts are picked up too
+  var queued = false;
+  new MutationObserver(function () { if (queued) return; queued = true; setTimeout(function () { queued = false; later(); }, 1200); })
+    .observe(document.body, { childList: true, subtree: true });
 })();

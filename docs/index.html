@@ -23,7 +23,7 @@
 <title>Bradley Analytics Software Engine</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=16">
+<link rel="stylesheet" href="site.css?v=17">
 {% include head-extra.html %}
 <script>document.documentElement.classList.add('bq-js-ready');</script>
 <style>
@@ -372,8 +372,14 @@
       function start() { if (started) return; started = true; load(); }
       if (open || location.hash === '#dashboard') start();
       else {
-        var later = function () { (window.requestIdleCallback || function (fn) { setTimeout(fn, 1200); })(start, { timeout: 2500 }); };
+        // (otherwise it starts once you've stopped scrolling for a few seconds, so it never competes with scrolling)
+        var calm = null;
+        var later = function () {
+          clearTimeout(calm);
+          calm = setTimeout(function () { (window.requestIdleCallback || function (fn) { setTimeout(fn, 300); })(start, { timeout: 2000 }); }, 3500);
+        };
         if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
+        window.addEventListener('scroll', function () { if (!started && calm) later(); }, { passive: true });
         if ('IntersectionObserver' in window) {
           var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { io.disconnect(); start(); } }, { rootMargin: '1200px 0px' });
           io.observe(f);

@@ -1,7 +1,9 @@
-# Cloudflare static asset headers (the website's server). Python and its packages for the dashboard rarely change:
-# browsers keep them for a day and then refresh them in the background, so the dashboard opens much faster the
-# second time.
+# Cloudflare static asset headers (the website's server). Python and its packages for the dashboard sit in a folder
+# named after their contents (dashboard/build.py), so browsers can keep them for good: a new version always has a new
+# address, named in pyodide.json (checked on every visit).
 /dashboard/pyodide/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+  Cache-Control: public, max-age=31536000, immutable
 /assets/fonts/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+/dashboard/pyodide.json
+  Cache-Control: no-cache
