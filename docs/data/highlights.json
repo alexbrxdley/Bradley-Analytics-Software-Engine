@@ -147,6 +147,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "FreeDawkins",
+     "id": "-tGq70njpwA",
+     "title": "New York Knicks vs Philadelphia 76ers Full Game Highlights | Oct 20, 2026 | FreeDawkins"
+    },
+    {
+     "blocked": [],
+     "channel": "Ximo Pierto",
+     "id": "hVWGPZ8bOQQ",
+     "title": "Philadelphia 76ers vs New York Knicks - FULL GAME HIGHLIGHTS | October 20, 2026 NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "Nuo3EtthS7k",
+     "title": "Philadelphia 76ers vs New York Knicks Full Game Highlights - October 20, 2026 | NBA Season"
+    }
+   ],
    "blocked": [],
    "day": "20261020",
    "id": "mF7pmQEkS_A",
@@ -20177,6 +20197,291 @@
    ],
    "title": "NUGGETS at TRAIL BLAZERS | FULL GAME HIGHLIGHTS | December 15, 2026"
   },
+  "401910117": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "ZYRONEX MC",
+     "id": "-zNMchEnVnI",
+     "title": "Boston Celtics vs Washington Wizards Full Game Highlights | Dec 16, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "TXNwIgaWXaI",
+     "title": "Boston Celtics vs Washington Wizards Full Game Highlights - December 16, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "HaoBao888",
+     "id": "Yo9l6ePugPQ",
+     "title": "Boston Celtics vs Washington Wizards Game 1st Highlights - December 16, 2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261216",
+   "id": "GVC-l24zL-c",
+   "published": "2026-12-17T03:00:30+00:00",
+   "teams": [
+    "WSH",
+    "BOS"
+   ],
+   "title": "WIZARDS at CELTICS | FULL GAME HIGHLIGHTS | December 16, 2026"
+  },
+  "401910118": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "ZYRONEX MC",
+     "id": "5POcgUNWOSI",
+     "title": "Charlotte Hornets vs Los Angeles Clippers Full Game Highlights | Dec 16, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "ZYRONEX MC",
+     "id": "yswwVrb8Wpw",
+     "title": "Charlotte Hornets vs Los Angeles Clippers Game 1st+2nd Highlights | Dec 16, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "Sports Strom ",
+     "id": "J2z9vCoQjvY",
+     "title": "Charlotte Hornets vs LA Clippers \ud83d\udd25 | NBA Game Recap &amp; Highlights | 109-86"
+    }
+   ],
+   "blocked": [],
+   "day": "20261216",
+   "id": "9arHN5LJmqk",
+   "published": "2026-12-17T02:57:49+00:00",
+   "teams": [
+    "LAC",
+    "CHA"
+   ],
+   "title": "CLIPPERS at HORNETS | FULL GAME HIGHLIGHTS | December 16, 2026"
+  },
+  "401910119": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "KRISHI TV RAJSHAHI 0.2",
+     "id": "wmeKLDLN7HE",
+     "title": "Phoenix Suns vs Detroit Pistons Full Game Highlights - December 16, 2026 | NBA TODAY"
+    },
+    {
+     "blocked": [],
+     "channel": "ZYRONEX MC",
+     "id": "xELe7GLYFxc",
+     "title": "Detroit Pistons vs Phoenix Suns Full Game Highlights | Dec 16, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "nvci52pEHBE",
+     "title": "Detroit Pistons vs Phoenix Suns Full Game Highlights - December 16, 2026 | NBA Season"
+    }
+   ],
+   "blocked": [],
+   "day": "20261216",
+   "id": "61HFtGpPtgo",
+   "published": "2026-12-17T02:40:07+00:00",
+   "teams": [
+    "PHX",
+    "DET"
+   ],
+   "title": "SUNS at PISTONS | FULL GAME HIGHLIGHTS | December 16, 2026"
+  },
+  "401910120": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "ksCsv6ObS30",
+     "title": "Golden State Warriors vs Indiana Pacers Full Game Highlights - December 16, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "ZYRONEX MC",
+     "id": "BaQpJI3k1vU",
+     "title": "Golden State Warriors vs Indiana Pacers Full Game Highlights | Dec 16, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "ZYRONEX MC",
+     "id": "4lgscUngvZQ",
+     "title": "Golden State Warriors vs Indiana Pacers Game 2nd Highlights | Dec 16, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261216",
+   "id": "62z9oaf2LtE",
+   "published": "2026-12-17T02:41:39+00:00",
+   "teams": [
+    "GS",
+    "IND"
+   ],
+   "title": "WARRIORS at PACERS | FULL GAME HIGHLIGHTS | December 16, 2026"
+  },
+  "401910121": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "ZYRONEX MC",
+     "id": "mrMQiHf2Bso",
+     "title": "Cleveland Cavaliers vs Orlando Magic Full Game Highlights | Dec 16, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "E2QwU8UG-gs",
+     "title": "Cleveland Cavaliers vs Orlando Magic Full Game Highlights - December 16, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Orlando Magic",
+     "id": "m18xUe8PVLM",
+     "title": "FULL GAME HIGHLIGHTS: CLEVELAND CAVALIERS VS. ORLANDO MAGIC 12.16.26"
+    }
+   ],
+   "blocked": [],
+   "day": "20261216",
+   "id": "4UguZeBTmZ0",
+   "published": "2026-12-17T02:43:59+00:00",
+   "teams": [
+    "CLE",
+    "ORL"
+   ],
+   "title": "CAVALIERS at MAGIC | FULL GAME HIGHLIGHTS | December 16, 2026"
+  },
   "401937079": {
    "allowed": [
     "AR",
@@ -21603,5 +21908,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-16T23:00:47+00:00"
+ "updated": "2026-12-17T03:12:34+00:00"
 }
