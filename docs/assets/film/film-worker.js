@@ -13,7 +13,7 @@
    for each player's joints (feet on the floor, a shooting motion). */
 /* global ort, BAFilmTrack */
 "use strict";
-self.importScripts("film-track.js?v=2");
+self.importScripts("film-track.js?v=3");
 
 var SW = 640, SH = 640;                          // the models' input size (640 x 384 for widescreen film: no bars to look at)
 var det = null, pose = null, backend = "", tracker = null, balls = null, usePose = false;
@@ -279,7 +279,23 @@ async function keepThumb(bm, t) {
   } catch (e) {}
 }
 
-var lastPeople = [];
+var lastPeople = [], lastT = null, floor = null;
+// the court's own colour (the wood): measured just under the players' feet, frame by frame (smoothed), so it can be
+// left out of each player's jersey colour
+function floorColor(img, lb, people) {
+  var d = img.data, sum = [0, 0, 0], n = 0;
+  people.forEach(function (p) {
+    var b = p.box, h = b[3] - b[1]; if (p.score < 0.4 || h < 20) return;
+    var y1 = Math.round((b[3] + h * 0.03) * lb.k + lb.oy), y2 = Math.round((b[3] + h * 0.1) * lb.k + lb.oy);
+    var x1 = Math.round((b[0] - (b[2] - b[0]) * 0.4) * lb.k + lb.ox), x2 = Math.round((b[2] + (b[2] - b[0]) * 0.4) * lb.k + lb.ox);
+    for (var y = Math.max(0, y1); y < Math.min(SH, y2); y += 2) for (var x = Math.max(0, x1); x < Math.min(SW, x2); x += 2) {
+      var o = (y * SW + x) * 4; sum[0] += d[o]; sum[1] += d[o + 1]; sum[2] += d[o + 2]; n++;
+    }
+  });
+  if (n < 30) return;
+  var c = [sum[0] / n, sum[1] / n, sum[2] / n];
+  floor = floor ? [0.8 * floor[0] + 0.2 * c[0], 0.8 * floor[1] + 0.2 * c[1], 0.8 * floor[2] + 0.2 * c[2]] : c;
+}
 async function frame(m) {
   var bm = m.bitmap, W = bm.width, H = bm.height, t0 = performance.now();
   var lb = letterbox(bm);
@@ -300,20 +316,22 @@ async function frame(m) {
   // only the area the film's court covers (a fixed camera, calibrated): the crowd and the benches stay out
   if (roi) found.people = found.people.filter(function (p) { return inPoly([(p.box[0] + p.box[2]) / 2, p.box[3]], roi); });
   found.people.forEach(function (p) { p.emb = appearance(lb.img, lb, p.box); });
+  floorColor(lb.img, lb, found.people);
   var gray = grayOf(bm), motion = cameraMotion(gray, { prev: lastPeople }, W), cut = false;
   if (motion && motion.cut) { cut = true; motion = null; }
   prevGray = gray; lastPeople = found.people;
   if (cut) {                                       // a different camera: start the boxes' motion over (identities stay)
     tracker.tracks.forEach(function (t) { t.kf.v = [0, 0, 0, 0]; });
   }
-  var live = tracker.update(found.people, motion);
+  var dtF = lastT != null && m.t != null ? m.t - lastT : 0; lastT = m.t;
+  var live = tracker.update(found.people, motion, dtF);
   var b = balls.update(found.ball, motion);
   frameNo++;
   live.forEach(function (t) {
     var rgb = torsoColor(lb.img, lb, t.box);                    // (his torso in this frame)
     if (rgb) { var c0 = colorOf[t.id]; colorOf[t.id] = c0 ? [0.85 * c0[0] + 0.15 * rgb[0], 0.85 * c0[1] + 0.15 * rgb[1], 0.85 * c0[2] + 0.15 * rgb[2]] : rgb; }
   });
-  if (frameNo - lastTeams >= fps) { lastTeams = frameNo; updateTeams(); }
+  if (frameNo - lastTeams >= fps) { lastTeams = frameNo; updateTeams(); } else joinNearest(live);
   await maybeRead(bm, live, H);
   var show = shownNow(live), N = {};
   Object.keys(show).forEach(function (id) { var nm = numberNow(id); if (nm) N[id] = nm; });
@@ -460,11 +478,7 @@ function updateTeams() {
   var ts = tracker.all().filter(function (t) { return t.emb && (t.hits || 0) >= Math.max(3, fps / 2) && colorOf[t.id]; });
   if (ts.length < 4) return;
   // each player: his jersey's colour histogram plus his shirt's average colour (its tint and brightness)
-  var X = ts.map(function (t) {
-    var c = colorOf[t.id], f = t.emb.slice();
-    f.push(1.6 * (c[0] - c[1]) / 255, 1.6 * (c[1] - c[2]) / 255, 1.2 * (c[0] + c[1] + c[2]) / 765);
-    return f;
-  }), w = ts.map(function (t) { return Math.sqrt(t.hits || 1); });
+  var X = ts.map(featOf), w = ts.map(function (t) { return Math.sqrt(t.hits || 1); });
   var km = kmeans(X, w, 3), sz = [0, 0, 0];
   km.labels.forEach(function (l, i) { sz[l] += w[i]; });
   // referees: stripes, so both a lot of black and a lot of white at once (a white or a black jersey has only one)
@@ -488,10 +502,27 @@ function updateTeams() {
     if (rgb[tm]) { var cc = colorOf[t.id]; rgb[tm][0] += cc[0] * w[i]; rgb[tm][1] += cc[1] * w[i]; rgb[tm][2] += cc[2] * w[i]; rgb[tm][3] += w[i]; }
   });
   ["A", "B"].forEach(function (k) { var r = rgb[k]; if (r[3]) teamColor[k] = vivid([r[0] / r[3], r[1] / r[3], r[2] / r[3]]); });
+  teamCenters = {}; Object.keys(names).forEach(function (j) { teamCenters[names[j]] = km.centers[j]; });
+}
+function featOf(t) {                                  // a player's jersey: its colour histogram, tint and brightness
+  var c = colorOf[t.id], f = t.emb.slice();
+  f.push(1.6 * (c[0] - c[1]) / 255, 1.6 * (c[1] - c[2]) / 255, 1.2 * (c[0] + c[1] + c[2]) / 765);
+  return f;
+}
+// a player who's just appeared joins the team whose jerseys his is nearest straight away (not at the next regroup)
+var teamCenters = {};
+function joinNearest(live) {
+  var names = Object.keys(teamCenters); if (names.length < 2) return;
+  live.forEach(function (t) {
+    if (teamNow[t.id] || !t.emb || !colorOf[t.id]) return;
+    var f = featOf(t), best = null, bd = 1e9;
+    names.forEach(function (k) { var c = teamCenters[k], d = 0; for (var i = 0; i < f.length; i++) d += (f[i] - c[i]) * (f[i] - c[i]); if (d < bd) { bd = d; best = k; } });
+    if (best) teamNow[t.id] = best;
+  });
 }
 function vivid(c) {                                   // a jersey's colour, made bright enough to see on the film
   var mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]);
-  if ((mx - mn) / Math.max(1, mx) < 0.18) return mx > 105 ? "#F4F4F4" : "#9AA3AD";     // white / dark grey jerseys
+  if ((mx - mn) / Math.max(1, mx) < 0.3) return mx > 105 ? "#F4F4F4" : "#9AA3AD";     // white / dark grey jerseys
   // a coloured jersey: its hue, made rich and bright (a TV picture or a gym's light washes it out)
   var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, M = mx / 255, d = (mx - mn) / 255, h;
   h = M === r ? ((g - b) / d) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4;
@@ -504,14 +535,16 @@ function torsoColor(img, lb, b) {                     // the torso's main colour
   var bw = b[2] - b[0], bh = b[3] - b[1];
   var x1 = Math.round((b[0] + bw * 0.3) * lb.k + lb.ox), x2 = Math.round((b[2] - bw * 0.3) * lb.k + lb.ox);
   var y1 = Math.round((b[1] + bh * 0.2) * lb.k + lb.oy), y2 = Math.round((b[1] + bh * 0.48) * lb.k + lb.oy);
-  var d = img.data, s = [0, 0, 0], n = 0, all = [0, 0, 0], na = 0;
+  var d = img.data, s = [0, 0, 0], n = 0, all = [0, 0, 0], na = 0, F = floor;
   for (var y = Math.max(0, y1); y < Math.min(SH, y2); y++) for (var x = Math.max(0, x1); x < Math.min(SW, x2); x++) {
     var o = (y * SW + x) * 4, r = d[o], g = d[o + 1], bl = d[o + 2], mx = Math.max(r, g, bl), mn = Math.min(r, g, bl);
+    // (the floor showing around him isn't his jersey)
+    if (F && Math.abs(r - F[0]) + Math.abs(g - F[1]) + Math.abs(bl - F[2]) < 70) continue;
     all[0] += r; all[1] += g; all[2] += bl; na++;
     if (mx > 40 && (mx - mn) / mx > 0.25) { s[0] += r; s[1] += g; s[2] += bl; n++; }
   }
-  if (n > na * 0.3) return [s[0] / n, s[1] / n, s[2] / n];
-  return na ? [all[0] / na, all[1] / na, all[2] / na] : null;
+  if (n > na * 0.45) return [s[0] / n, s[1] / n, s[2] / n];
+  return na > 6 ? [all[0] / na, all[1] / na, all[2] / na] : null;
 }
 function shownNow(live) {                              // what's drawn while tracking: no referees, at most 5 a team
   var by = { A: [], B: [] };
@@ -546,6 +579,6 @@ self.onmessage = function (e) {
     if (m.type === "frame") return frame(m).catch(function (err) { post({ type: "error", where: "frame", i: m.i, text: String(err && err.message || err) }); try { m.bitmap.close(); } catch (e2) {} });
     if (m.type === "finish") return finish();
     if (m.type === "reset") { tracker = new BAFilmTrack.Tracker({ fps: m.fps || fps }); balls = new BAFilmTrack.BallTracker(m.fps || fps); prevGray = null; thumbs = {}; frameNo = 0;
-      nums = {}; colorOf = {}; teamNow = {}; teamColor = {}; lastTeams = 0; return; }
+      nums = {}; colorOf = {}; teamNow = {}; teamColor = {}; lastTeams = 0; lastT = null; floor = null; teamCenters = {}; return; }
   });
 };

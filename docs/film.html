@@ -1,15 +1,19 @@
 ---
-layout: page
-title: Film Room
-hide_title: true
-description: Track basketball game and practice film in the browser - players, the ball, shots, passes, speed and distance, heat maps, lineups and the team's playbook.
+layout: null
 ---
-<!-- The Film Room: game and practice film tracked in the browser (YOLO11 + a multi-player tracker, on the visitor's own
-     device), for everyone on a team. Built by assets/film/film.js; the tracking itself is assets/film/film-worker.js and
-     film-track.js, the basketball is film-analytics.js, the drawings film-court.js. Tables: supabase/schema-9.sql. -->
-<link rel="stylesheet" href="assets/film/film.css?v=5">
-<div class="fr" id="film-app"><p class="fr-note">Loading the Film Room…</p></div>
-<script src="assets/film/film-track.js?v=2" defer></script>
-<script src="assets/film/film-analytics.js?v=2" defer></script>
-<script src="assets/film/film-court.js?v=2" defer></script>
-<script src="assets/film/film.js?v=5" defer></script>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<title>Film Room - Bradley Analytics</title>
+<!-- The Film Room moved into the Database dashboard (its Film Room page, which shows film-app.html). Old links land
+     there; a link to one film (?open=<id>) opens it. -->
+<script>
+  var q = new URLSearchParams(location.search), o = q.get("open");
+  try { if (o) sessionStorage.setItem("ba-film-open", o); } catch (e) {}
+  location.replace("database.html?page=Film%20Room");
+</script>
+</head>
+<body style="background:#0d0d0d"></body>
+</html>

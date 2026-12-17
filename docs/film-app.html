@@ -1,0 +1,35 @@
+---
+layout: null
+---
+<!DOCTYPE html>
+<html lang="en" class="fr-embed">
+<head>
+<!-- The Film Room app itself, shown inside the Database dashboard's Film Room page (in a frame that grows with it):
+     film-app.html?embed=1&team=<team id>. Built by assets/film/film.js; the tracking is film-worker.js and
+     film-track.js, the basketball film-analytics.js, the drawings film-court.js. Tables: supabase/schema-9.sql. -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<title>Film Room - Bradley Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/film/film.css?v=6">
+<script>
+  // opened on its own (not inside the dashboard): the Film Room is the Database's Film Room page
+  if (window.top === window.self && !/[?&]standalone=1\b/.test(location.search)) {
+    var o = new URLSearchParams(location.search).get("open"); try { if (o) sessionStorage.setItem("ba-film-open", o); } catch (e) {}
+    location.replace("database.html?page=Film%20Room");
+  }
+</script>
+<script>window.BA_SB = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}", google: "{{ site.google_client_id }}" };</script>
+<script src="assets/account.js?v=8" defer></script>
+</head>
+<body>
+<div class="fr" id="film-app"><p class="fr-note">Loading the Film Room…</p></div>
+<script src="assets/film/film-track.js?v=3" defer></script>
+<script src="assets/film/film-analytics.js?v=3" defer></script>
+<script src="assets/film/film-court.js?v=2" defer></script>
+<script src="assets/film/film.js?v=6" defer></script>
+</body>
+</html>

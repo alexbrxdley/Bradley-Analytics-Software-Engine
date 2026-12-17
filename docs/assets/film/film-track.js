@@ -135,8 +135,19 @@
     }
   };
 
-  Tracker.prototype.update = function (dets, motion) {
+  // how far apart (in body heights, feet to feet) a track's prediction and a detection may be and still be the same
+  // player: what a player can cover in the time since the last frame (film tracked a few frames a second -- or
+  // slowed down to keep up -- moves players well past their old boxes, where overlap alone loses them)
+  function feetDist(a, b) {
+    var dx = (a[0] + a[2]) / 2 - (b[0] + b[2]) / 2, dy = a[3] - b[3], h = Math.max(20, a[3] - a[1]);
+    return Math.sqrt(dx * dx + dy * dy) / h;
+  }
+  function sameSize(a, b) { var r = (b[3] - b[1]) / Math.max(1, a[3] - a[1]); return r > 0.62 && r < 1.6; }
+  Tracker.prototype.update = function (dets, motion, dt) {
     var self = this, f = ++this.frame;
+    dt = dt > 0 ? Math.min(dt, 2) : 1 / this.fps;
+    var gate = Math.min(2.6, Math.max(0.55, dt * 3.4));              // (a sprint: about 3 body heights a second)
+    var confirmAt = dt > 0.15 ? 2 : 3;
     // every detection is marked "clean" when it's confident and overlaps nobody (its colours are the player's own)
     dets.forEach(function (d, i) {
       var maxo = 0;
@@ -150,15 +161,12 @@
 
     // 1) confirmed and lost tracks <-> confident detections: overlap and jersey together
     var cost = confirmed.map(function (t) {
+      var g = t.state === LOST ? gate * (1 + Math.min(3, f - t.last - 1) * 0.5) : gate;
       return high.map(function (d) {
-        var ov = iou(t.box, d.box), c = 1 - ov;
-        if (ov <= 0.02) {
-          // no overlap: only a lost track's prediction that drifted, near enough, with the same jersey
-          var cx = (t.box[0] + t.box[2]) / 2 - (d.box[0] + d.box[2]) / 2, cy = (t.box[1] + t.box[3]) / 2 - (d.box[1] + d.box[3]) / 2;
-          var dist = Math.sqrt(cx * cx + cy * cy) / Math.max(20, t.box[3] - t.box[1]);
-          if (t.state !== LOST || dist > 1.2) return 9;
-          c = 0.75 + 0.2 * dist;
-        }
+        var ov = iou(t.box, d.box), dist = feetDist(t.box, d.box);
+        if (ov <= 0.02 && (dist > g || !sameSize(t.box, d.box))) return 9;
+        // overlap, or (no overlap) near enough for the time that's passed: the nearer, the cheaper
+        var c = Math.min(1 - ov, 0.32 + 0.48 * dist / g);
         var ap = cosd(t.emb, d.emb);
         if (ap > 0.55 && t.nEmb > 3 && d.clean) return 9;              // clearly a different jersey
         return (1 - self.appW) * c + self.appW * ap * (ov > 0.02 ? 1 : 0.6);
@@ -174,10 +182,15 @@
     hungarian(cost2, 0.5).forEach(function (rc) { var t = rest[rc[0]]; t.feed(low[rc[1]], f); t.state = TRACKED; usedT[t.id] = 1; });
 
     // 3) tracks only just started <-> the confident detections left
-    var cost3 = unconf.map(function (t) { return restHigh.map(function (d) { return 1 - iou(t.box, d.box); }); });
+    var cost3 = unconf.map(function (t) { return restHigh.map(function (d) {
+      var dist = feetDist(t.box, d.box);
+      if (dist > gate || !sameSize(t.box, d.box)) return 9;
+      var ap = t.emb && d.emb && t.nEmb ? cosd(t.emb, d.emb) : 0.3;
+      return Math.min(1 - iou(t.box, d.box), 0.3 + 0.45 * dist / gate) * 0.8 + 0.2 * ap;
+    }); });
     var usedR = {};
-    hungarian(cost3, 0.7).forEach(function (rc) { var t = unconf[rc[0]]; t.feed(restHigh[rc[1]], f); usedT[t.id] = 1; usedR[rc[1]] = 1; if (t.hits >= 3) t.state = TRACKED; });
-    unconf.forEach(function (t) { if (!usedT[t.id]) t.state = REMOVED; });           // a start seen once: noise
+    hungarian(cost3, 0.72).forEach(function (rc) { var t = unconf[rc[0]]; t.feed(restHigh[rc[1]], f); usedT[t.id] = 1; usedR[rc[1]] = 1; if (t.hits >= confirmAt) t.state = TRACKED; });
+    unconf.forEach(function (t) { if (!usedT[t.id] && f - t.last > 1) t.state = REMOVED; });   // a start not seen again: noise
 
     // lost and removed
     confirmed.forEach(function (t) {

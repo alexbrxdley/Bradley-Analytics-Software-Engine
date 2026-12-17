@@ -422,11 +422,20 @@ SECTIONS = {
 _IN_WINDOW = False
 WIN_CSS = """<style>
 .st-key-tp_win_cal,.st-key-tp_win_film,.st-key-tp_win_as,.st-key-tp_win_me,.st-key-tp_win_members{
-  border:1px solid rgba(255,255,255,.13)!important;border-radius:20px!important;padding:14px 18px 16px!important;margin:0 0 18px!important;
-  background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015) 55%)!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 14px 40px rgba(0,0,0,.35)!important}
-.st-key-tp_win_cal{max-height:560px;overflow:auto}
+  border:1px solid #3A362E!important;border-radius:14px!important;padding:16px 18px!important;margin:0 0 18px!important;
+  background:rgba(255,255,255,.02)!important;box-shadow:none!important}
 .st-key-tp_win_as{max-height:680px;overflow:auto}
+.rf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:760px){.rf-grid{grid-template-columns:1fr}}
+.rf-card{display:block;border:1px solid #3A362E;border-radius:14px;overflow:hidden;text-decoration:none!important;color:#ECECEA!important;cursor:pointer;
+  transition:border-color .2s,transform .2s;background:#0d0c0a}
+.rf-card:hover{border-color:#D4AF37;transform:translateY(-2px)}
+.rf-im{position:relative;aspect-ratio:16/9;background:#15130f center/cover no-repeat}
+.rf-im span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#D4AF37;font-size:28px}
+.rf-im b{position:absolute;left:10px;bottom:8px;background:rgba(0,0,0,.7);border-radius:6px;padding:2px 7px;font:700 .72rem/1.4 Helvetica Neue,Helvetica,Arial,sans-serif;
+  color:#F5D370;letter-spacing:.08em;text-transform:uppercase}
+.rf-im em{position:absolute;right:10px;top:8px;background:rgba(0,0,0,.7);border-radius:6px;padding:2px 7px;font:700 .78rem/1.4 Helvetica Neue,Helvetica,Arial,sans-serif;color:#fff;font-style:normal}
+.rf-t{padding:10px 12px 12px}.rf-t strong{display:block;color:#fff;font-size:.96rem;margin-bottom:3px}.rf-t small{color:#8D877D;font-size:.8rem}
 .tp-win-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px}
 .tp-win-h span{font:500 1.5rem/1.2 "Playfair Display",serif;color:#fff}
 .tp-win-h a{font:700 .72rem/1 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#F5D370!important;
@@ -453,11 +462,12 @@ def sections_for(team):
 
 
 def render(st, h, team):
-    """The My Team (My Player Profile / My League) page: Calendar, Film Room and Assignments in windows, your own stats
-    (players and family), then Members (with Joined Profiles at its bottom). Uploading has its own page in the sidebar
-    (Upload Data, with Saved Data), and the Shot and Lineup Trackers are in Film Room."""
+    """The My Team (My Player Profile / My League) page, in cards: the three most recent films (Film Room), the
+    Calendar (this week and next), Assignments, your own stats (players and family), then Members (with Joined Profiles
+    at its bottom). Uploading has its own page in the sidebar (Upload Data, with Saved Data), and the Shot and Lineup
+    Trackers are in Film Room."""
     global _IN_WINDOW
-    st.markdown(CSS + WIN_CSS + yt.GLASS_CSS, unsafe_allow_html=True)
+    st.markdown(CSS + WIN_CSS, unsafe_allow_html=True)
     role = team.get("role") or "player"
     try:
         frames, meta = load_frames(team)
@@ -467,10 +477,11 @@ def render(st, h, team):
     clear_presets()
     _IN_WINDOW = True
     try:
+        with _window(st, "tp_win_film"):
+            _section_title(st, "Film Room", team)
+            _recent_film(st, team)
         with _window(st, "tp_win_cal"):
             calendar_page(st, team)
-        with _window(st, "tp_win_film"):
-            film_page(st, team)
         if role != "parent":
             with _window(st, "tp_win_as"):
                 assignments_page(st, team)
@@ -600,11 +611,11 @@ def _overview(st, h, team, frames, meta):
 
 # ----------------------------------------------------------------------------------------------------- Upload Data
 _FILM_CSS = """<style>
-.tp-film{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;border:1px solid #3A362E;border-radius:16px;padding:16px 18px;margin:4px 0 16px;
-  background:linear-gradient(135deg,rgba(212,175,55,.10),rgba(212,175,55,0) 60%)}
+.tp-film{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;border:1px solid #3A362E;border-radius:14px;padding:16px 18px;margin:4px 0 16px;
+  background:rgba(255,255,255,.02)}
 .tp-film b{display:block;color:#fff;font:500 1.3rem/1.25 "Playfair Display",serif;margin-bottom:4px}
 .tp-film span{color:#C9C3B8;font-size:.86rem;line-height:1.5}
-.tp-film a.go{display:inline-block;white-space:nowrap;border-radius:999px;padding:10px 18px;font-weight:700;color:#111!important;text-decoration:none!important;
+.tp-film a.go{display:inline-block;cursor:pointer;white-space:nowrap;border-radius:999px;padding:10px 18px;font-weight:700;color:#111!important;text-decoration:none!important;
   background:linear-gradient(135deg,#C9A23A,#F5D370 45%,#FFF0B8 70%,#F5D370)}
 .tp-films a{display:flex;justify-content:space-between;gap:10px;padding:9px 4px;border-bottom:1px solid #23211c;color:#E9E5DC!important;text-decoration:none!important}
 .tp-films a small{color:#8D877D}
@@ -612,31 +623,11 @@ _FILM_CSS = """<style>
 </style>"""
 
 
-def _film_card(st, team, full=False):
-    """The Film Room (film.html): game and practice film tracked in the browser, for everyone on the team."""
-    import urllib.parse
-    url = "/film.html?team=" + urllib.parse.quote(str(team["id"]))
-    st.markdown(_FILM_CSS + f'''<div class="tp-film"><div><b>Track your game and practice film</b><span>Add a game or practice (a YouTube link or a video file) and it tracks every
+def _film_card(st, team):
+    """Upload Data's pointer to Film Room: game and practice film tracked in the browser, for everyone on the team."""
+    st.markdown(_FILM_CSS + f'''<div class="tp-film"><div><b>Track your game and practice film</b><span>Add a game or practice (a YouTube or Hudl link, or a video file) and it tracks every
 player, the ball, shots and makes, passes and assists, rebounds, distance and speed, heat maps, lineups and your plays and your opponent's, right in your
-browser. Everyone on {html.escape(team["name"])} can watch it.</span></div><a class="go" href="{url}" target="_top">Open the Film Room</a></div>''', unsafe_allow_html=True)
-    if not full:
-        return
-    try:
-        rows = yt._call("GET", "/rest/v1/film_sessions", params={"team_id": f"eq.{team['id']}", "select": "id,title,kind,played_on,opponent,summary",
-                                                               "order": "created_at.desc", "limit": "20"}) or []
-    except Exception:  # noqa: BLE001 -- (the Film Room's tables aren't set up yet)
-        rows = []
-    if not rows:
-        _empty(st, "No tracked film yet", "Open the Film Room to track your first game or practice.")
-        return
-    items = []
-    for r in rows:
-        sc = (r.get("summary") or {}).get("score") or {}
-        score = f' · {sc.get("A", 0)}-{sc.get("B", 0)}' if sc else ""
-        link = url + "&open=" + urllib.parse.quote(str(r["id"]))
-        items.append(f'<a href="{link}" target="_top"><span>{html.escape(r.get("title") or "Film")}</span><small>{html.escape(r.get("kind") or "")} · '
-                     f'{html.escape(str(r.get("played_on") or ""))}{html.escape(score)}</small></a>')
-    st.markdown('<div class="tp-films">' + "".join(items) + "</div>", unsafe_allow_html=True)
+browser. Everyone on {html.escape(team["name"])} can watch it.</span></div><a class="go" data-ba-nav="Film Room">Open the Film Room</a></div>''', unsafe_allow_html=True)
 
 
 def _upload(st, h, team, meta):
@@ -946,61 +937,49 @@ def _assignments(st, team, role):
 
 
 def film_page(st, team):
-    """Film Room: links to every recorded game and practice (YouTube, Hudl, Google Drive...)."""
-    import datetime as _dt
+    """Film Room: the Film Room app itself (docs/film-app.html, in a frame that grows with it) -- the Celtics demo, the
+    team's saved film (tracked games and practices, and plain links), and + Add Film (a YouTube or Hudl link, or a
+    video file: 1. Film, 2. Calibrate, 3. Track, 4. Review, 5. Save). Then the Shot and Lineup Trackers (coaches)."""
+    import urllib.parse
     st.markdown(CSS, unsafe_allow_html=True)
     _section_title(st, "Film Room", team)
-    tid = team["id"]
-    # the tracked film (film.html) first, then the links to other film
-    _film_card(st, team, full=True)
-    st.markdown('<div style="font:700 .78rem/1 Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#D4AF37;margin:22px 0 10px">Film links</div>', unsafe_allow_html=True)
-    items = _cached(st, f"_tp_film_{tid}", lambda: film(tid), [])
-    if team.get("role") == "coach":
-        with st.expander("Add a game or practice", expanded=not items):
-            c1, c2 = st.columns([3, 1])
-            title = c1.text_input("Title:", key="tp_fm_title", max_chars=120, placeholder="ex. vs Lincoln - full game")
-            kind = c2.selectbox("It's a:", ["game", "practice", "other"], format_func=str.title, key="tp_fm_kind")
-            url = st.text_input("Link to the video:", key="tp_fm_url", max_chars=600, placeholder="https://youtube.com/... or Hudl, Google Drive, Vimeo")
-            c3, c4 = st.columns([1, 3])
-            day = c3.date_input("Played on:", value=_dt.date.today(), key="tp_fm_day")
-            note = c4.text_input("Note (optional):", key="tp_fm_note", max_chars=500)
-            if st.button("Add to the Film Room", key="tp_fm_go", type="primary"):
-                if not (title or "").strip() or not re.match(r"^https?://", (url or "").strip()):
-                    st.error("Give it a title and a link that starts with https://")
-                else:
-                    try:
-                        add_film(tid, title.strip(), url.strip(), kind, day, (note or "").strip())
-                        for k in ("tp_fm_title", "tp_fm_url", "tp_fm_note"):
-                            st.session_state.pop(k, None)
-                        forget(tid)
-                        st.rerun()
-                    except yt.SiteError as e:
-                        st.error(f"Couldn't add it: {e}")
-    if not items:
-        _empty(st, "No film yet", "Recorded games and practices are linked here." + (" Add the first one above." if team.get("role") == "coach" else ""))
-        _film_trackers(st, team)
-        return
-    view = st.radio("Show:", ["All", "Games", "Practices"], horizontal=True, key=f"tp_fm_view_{tid}")
-    want = {"Games": "game", "Practices": "practice"}.get(view)
-    cards = []
-    for f in items:
-        if want and f.get("kind") != want:
-            continue
-        yt_id = re.search(r"(?:youtu\.be/|v=|/embed/|/shorts/|/live/)([\w-]{11})", f["url"])
-        thumb = (f'<img src="https://i.ytimg.com/vi/{yt_id.group(1)}/mqdefault.jpg" alt="">' if yt_id else
-                 '<div class="fm-ph">&#9654;</div>')
-        cards.append(f'<a class="fm-card" href="{html.escape(f["url"])}" target="_blank" rel="noopener">{thumb}<div class="fm-t">'
-                     f'<span class="tp-k">{html.escape((f.get("kind") or "").title())}{" · " + html.escape(f["played_on"]) if f.get("played_on") else ""}</span>'
-                     f'<b>{html.escape(f["title"])}</b><small>{html.escape(f.get("note") or "")}</small></div></a>')
-    st.markdown('<style>.fm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:6px}'
-                '.fm-card{display:block;border:1px solid #3A362E;border-radius:12px;overflow:hidden;text-decoration:none!important;color:#ECECEA!important;'
-                'transition:border-color .2s,transform .2s}.fm-card:hover{border-color:#D4AF37;transform:translateY(-2px)}'
-                '.fm-card img,.fm-ph{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#14130f}'
-                '.fm-ph{display:flex;align-items:center;justify-content:center;color:#D4AF37;font-size:30px}'
-                '.fm-t{padding:10px 12px}.fm-t b{display:block;margin-top:5px;color:#fff}.fm-t small{color:#8D877D}</style>'
-                '<div class="fm-grid">' + "".join(cards) + "</div>", unsafe_allow_html=True)
-    st.markdown('<div style="height:12px"></div>', unsafe_allow_html=True)
+    st.iframe("/film-app.html?embed=1&team=" + urllib.parse.quote(str(team["id"])), height="content")
     _film_trackers(st, team)
+
+
+def _recent_film(st, team):
+    """My Team: the team's three most recent films, as cards (a click opens the film in Film Room)."""
+    tid = team["id"]
+    def fetch():
+        try:
+            return yt._call("GET", "/rest/v1/film_sessions", params={"team_id": f"eq.{tid}", "select": "id,title,kind,played_on,opponent,youtube_id,duration,summary",
+                                                                      "order": "created_at.desc", "limit": "3"}) or []
+        except Exception:  # noqa: BLE001 -- (the Film Room's tables aren't set up yet)
+            return []
+    rows = _cached(st, f"_tp_recent_{tid}", fetch, [])
+    if not rows:
+        _empty(st, "No film yet", "Add a game or a practice in Film Room: a YouTube or Hudl link, or a video file. Its tracking, box score and plays show up for the whole team.")
+        return
+    cards = []
+    for r in rows:
+        sm = r.get("summary") or {}
+        th = sm.get("thumb") or ""
+        if r.get("youtube_id"):
+            th = f"https://i.ytimg.com/vi/{urllib_quote(r['youtube_id'])}/mqdefault.jpg"
+        elif not re.match(r"^data:image/jpeg;base64,[A-Za-z0-9+/=]+$", th):
+            th = ""
+        sc = sm.get("score") or {}
+        score = f'<em>{int(sc.get("A") or 0)}–{int(sc.get("B") or 0)}</em>' if sc else ""
+        img = f'<div class="rf-im" style="background-image:url({th})">' if th else '<div class="rf-im"><span>&#9654;</span>'
+        meta = " · ".join(x for x in [str(r.get("played_on") or ""), ("vs " + r["opponent"]) if r.get("opponent") else ""] if x)
+        cards.append(f'<a class="rf-card" data-ba-nav="Film Room" data-ba-film="{html.escape(str(r["id"]))}">{img}<b>{html.escape(r.get("kind") or "film")}</b>{score}</div>'
+                     f'<div class="rf-t"><strong>{html.escape(r.get("title") or "Film")}</strong><small>{html.escape(meta)}</small></div></a>')
+    st.markdown('<div class="rf-grid">' + "".join(cards) + "</div>", unsafe_allow_html=True)
+
+
+def urllib_quote(v):
+    import urllib.parse
+    return urllib.parse.quote(str(v), safe="")
 
 
 def _film_trackers(st, team):
@@ -1055,12 +1034,13 @@ def calendar_page(st, team):
             ev.append(e)
     icon = ('<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" '
             'height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>')
-    components.html(CALENDAR.replace("__EVENTS__", json.dumps(ev)).replace("__NAME__", json.dumps(team["name"])).replace("__ICON__", icon),
-                    height=720)
+    weeks = 2 if _IN_WINDOW else 6           # My Team: this week and next (no scrolling); the Calendar page: the month
+    components.html(CALENDAR.replace("__EVENTS__", json.dumps(ev)).replace("__NAME__", json.dumps(team["name"])).replace("__ICON__", icon)
+                    .replace("__WEEKS__", str(weeks)), height=300 if weeks == 2 else 720)
 
 
 CALENDAR = """<style>
-html,body{margin:0;background:transparent;color:#ececea;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:300}
+html,body{margin:0;background:transparent;color:#ececea;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:300;overflow:hidden}
 .ex{display:flex;gap:6px;justify-content:flex-end;margin:2px 0 10px}
 .ex button{font:600 11px/1 inherit;padding:6px 10px;border-radius:999px;border:1px solid #3A362E;background:transparent;color:#C9C3B8;cursor:pointer;display:flex;gap:6px;align-items:center}
 .ex button:hover{border-color:#D4AF37;color:#F5D370}
@@ -1069,7 +1049,7 @@ html,body{margin:0;background:transparent;color:#ececea;font-family:"Helvetica N
 .hd button{background:transparent;border:1px solid #3A362E;color:#C9C3B8;border-radius:8px;width:32px;height:28px;cursor:pointer}
 .g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .dw{font:700 10px/1 inherit;letter-spacing:.12em;text-transform:uppercase;color:#8D877D;padding:4px 6px}
-.c{min-height:74px;border:1px solid #24221e;border-radius:8px;padding:5px 6px;font-size:12px;overflow:hidden}
+.c{min-height:74px;border:1px solid #24221e;border-radius:8px;padding:5px 6px;font-size:12px;overflow:hidden;box-sizing:border-box}
 .c.o{opacity:.35}.c.t{border-color:#D4AF37}.c .n{color:#8D877D;font-size:11px}
 .e{margin-top:3px;font-size:10.5px;line-height:1.25;padding:2px 5px;border-radius:5px;background:rgba(212,175,55,.14);color:#F5D370;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .e.practice{background:rgba(143,179,255,.14);color:#b9cdfa}.e.due{background:rgba(236,236,234,.08);color:#ECECEA}
@@ -1080,21 +1060,27 @@ html,body{margin:0;background:transparent;color:#ececea;font-family:"Helvetica N
 <div class="hd"><button id="pv">&lsaquo;</button><b id="mt"></b><button id="nx">&rsaquo;</button></div>
 <div class="g" id="g"></div><div class="empty" id="em"></div>
 <script>
-var EV = __EVENTS__, NAME = __NAME__, now = new Date(), y = now.getFullYear(), m = now.getMonth();
+var EV = __EVENTS__, NAME = __NAME__, WEEKS = __WEEKS__, now = new Date(), y = now.getFullYear(), m = now.getMonth(), off = 0;
 function key(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
 function draw(){
-  var first = new Date(y, m, 1), start = new Date(y, m, 1 - first.getDay()), h = '';
+  var first, start, h = '', title;
+  if (WEEKS === 2) {          // this week and next (the arrows step two weeks)
+    start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + 14 * off);
+    var end = new Date(start); end.setDate(start.getDate() + 13);
+    var f = function(d, yr){ return d.toLocaleString(undefined, yr ? {month:'short', day:'numeric', year:'numeric'} : {month:'short', day:'numeric'}); };
+    title = f(start, start.getFullYear() !== end.getFullYear()) + ' – ' + f(end, true);
+  } else { first = new Date(y, m, 1); start = new Date(y, m, 1 - first.getDay()); title = first.toLocaleString(undefined,{month:'long', year:'numeric'}); }
   ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(function(d){ h += '<div class="dw">'+d+'</div>'; });
-  for (var i = 0; i < 42; i++){ var d = new Date(start); d.setDate(start.getDate()+i); var k = key(d);
+  for (var i = 0; i < WEEKS * 7; i++){ var d = new Date(start); d.setDate(start.getDate()+i); var k = key(d);
     var ev = EV.filter(function(e){ return e.d === k; });
-    h += '<div class="c'+(d.getMonth()!==m?' o':'')+(k===key(now)?' t':'')+'"><div class="n">'+d.getDate()+'</div>'+
+    h += '<div class="c'+(WEEKS !== 2 && d.getMonth()!==m?' o':'')+(k===key(now)?' t':'')+'"><div class="n">'+d.getDate()+'</div>'+
       ev.map(function(e){ return '<div class="e '+e.k+'" title="'+e.t.replace(/"/g,'&quot;')+'">'+e.t.replace(/</g,'&lt;')+'</div>'; }).join('')+'</div>'; }
   document.getElementById('g').innerHTML = h;
-  document.getElementById('mt').textContent = first.toLocaleString(undefined,{month:'long', year:'numeric'});
+  document.getElementById('mt').textContent = title;
   document.getElementById('em').textContent = EV.length ? '' : 'Nothing on the calendar yet: assignment due dates, games and practices show up here.';
 }
-document.getElementById('pv').onclick = function(){ m--; if (m < 0){ m = 11; y--; } draw(); };
-document.getElementById('nx').onclick = function(){ m++; if (m > 11){ m = 0; y++; } draw(); };
+document.getElementById('pv').onclick = function(){ if (WEEKS === 2) off--; else { m--; if (m < 0){ m = 11; y--; } } draw(); };
+document.getElementById('nx').onclick = function(){ if (WEEKS === 2) off++; else { m++; if (m > 11){ m = 0; y++; } } draw(); };
 draw();
 function ics(){
   var L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Bradley Analytics//My Team//EN','X-WR-CALNAME:'+NAME];

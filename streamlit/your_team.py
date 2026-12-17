@@ -266,30 +266,9 @@ def _badge(t, size=46):
             f'letter-spacing:.03em">{short}</span>')
 
 
-# the liquid glass of the site's menu bar and its phone drop-down, for every drop-down, pop-over and fold-out on the
-# My Team / My Player Profile / My League pages
-GLASS_CSS = """<style>
-[data-testid="stPopoverBody"],.e1fp86qc4,[data-testid="stExpander"] details{
-  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.05) 22%,rgba(255,255,255,.02) 60%,rgba(255,255,255,.06) 100%),rgba(10,10,12,.42)!important;
-  -webkit-backdrop-filter:blur(8px) saturate(190%) brightness(.85)!important;backdrop-filter:blur(8px) saturate(190%) brightness(.85)!important;
-  border:0!important;border-radius:20px!important;
-  box-shadow:inset 0 0 0 .5px rgba(255,255,255,.36),inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.6),inset -1px -1.5px 1px -.5px rgba(255,255,255,.26),
-    inset 0 0 16px rgba(255,255,255,.06),0 16px 44px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.28)!important}
-[data-testid="stPopoverBody"]{animation:mtGlassIn .26s cubic-bezier(.22,1,.36,1) both;padding:10px!important}
-[data-testid="stPopoverBody"] .stButton button,[data-testid="stPopoverBody"] button[kind]{background:transparent!important;border:0!important;
-  box-shadow:none!important;border-radius:14px!important;transition:background .2s;justify-content:flex-start!important;min-height:40px!important}
-[data-testid="stPopoverBody"] .stButton button p,[data-testid="stPopoverBody"] button[kind] p{color:#ECECEA!important;-webkit-text-fill-color:#ECECEA!important;
-  background:none!important;font-weight:500!important;text-shadow:0 1px 2px rgba(0,0,0,.6)}
-[data-testid="stPopoverBody"] .stButton button:hover,[data-testid="stPopoverBody"] button[kind]:hover{background:rgba(255,255,255,.1)!important}
-[data-testid="stPopoverBody"] .stButton button::before,[data-testid="stPopoverBody"] .stButton button::after{display:none!important}
-[data-testid="stPopoverBody"] .stButton button:hover p{color:#F5D370!important;-webkit-text-fill-color:#F5D370!important}
-[data-testid="stPopoverBody"] .stButton button:disabled p{color:#F5D370!important;-webkit-text-fill-color:#F5D370!important}
-[data-testid="stExpander"] details summary{border-radius:20px!important}
-@keyframes mtGlassIn{from{opacity:0;transform:translateY(-6px) scale(.97)}}
-</style>"""
-
 CSS = """<style>
 .st-key-mt_head{margin-top:0}
+@media (min-width:641px){.st-key-mt_head{margin-top:24px}}
 .mt-head{display:flex;gap:26px;align-items:center;margin:4px 0 6px}
 .mt-name{font-family:"Playfair Display",serif;font-weight:500;font-size:2.1rem;line-height:1.1;color:#fff;margin:0}
 .mt-meta{color:#C9C3B8;font-size:.92rem;margin-top:0}
@@ -300,13 +279,13 @@ CSS = """<style>
 .mt-stats div{color:#C9C3B8;font-size:.9rem}.mt-stats b{color:#fff;font-weight:700;margin-right:4px}
 .mt-k{font:700 10.5px/1 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#D4AF37}
 .mt-code{display:inline-block;margin:8px 14px 0 0;font-size:.82rem;color:#8D877D}.mt-code b{color:#F5D370;letter-spacing:.1em}
-.st-key-mt_switch button[data-testid="stPopoverButton"]{border:0!important;background:transparent!important;
-  padding:0!important;min-height:0!important;box-shadow:none!important;width:auto!important}
-.st-key-mt_switch button[data-testid="stPopoverButton"] p{font-family:"Playfair Display",serif!important;font-weight:500!important;font-size:2.1rem!important;
-  line-height:1.15!important;color:#fff!important;-webkit-text-fill-color:#fff!important;background:none!important}
-.st-key-mt_switch button[data-testid="stPopoverButton"]:hover p{color:#F5D370!important;-webkit-text-fill-color:#F5D370!important}
-.st-key-mt_switch [data-testid="stPopoverBody"]{min-width:300px}
-.st-key-mt_switch [data-testid="stPopoverBody"] button{justify-content:flex-start!important}
+.st-key-mt_switch{max-width:100%}
+.st-key-mt_switch .stSelectbox [role="group"],.st-key-mt_switch .stSelectbox [role="group"] *,.st-key-mt_switch .stSelectbox input{border-color:transparent!important;background:transparent!important;box-shadow:none!important}
+.st-key-mt_switch .stSelectbox [role="group"]{padding:0!important;min-height:0!important}
+.st-key-mt_switch .stSelectbox input{font-family:"Playfair Display",serif!important;font-weight:500!important;font-size:2.1rem!important;line-height:1.15!important;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;padding:0!important;height:auto!important;cursor:pointer;caret-color:transparent}
+.st-key-mt_switch .stSelectbox:hover input{color:#F5D370!important;-webkit-text-fill-color:#F5D370!important}
+.st-key-mt_switch .stSelectbox button{color:#D4AF37!important}
 .mt-card{display:flex;gap:14px;align-items:center;padding:12px 14px;border:1px solid #3A362E;border-radius:12px;margin-bottom:4px}
 .mt-card small{color:#8D877D;display:block;margin-top:3px}
 @media (max-width:640px){
@@ -316,7 +295,7 @@ CSS = """<style>
     flex-basis:74px!important;font-size:22px!important}
   .st-key-mt_head [data-testid="stColumn"]:last-child{flex:1 1 auto!important;min-width:0!important}
   .mt-stats{gap:12px}.mt-stats div{font-size:.8rem}
-  .mt-head{gap:16px}.mt-name,.st-key-mt_switch button[data-testid="stPopoverButton"] p{font-size:1.55rem!important}}
+  .mt-head{gap:16px}.mt-name,.st-key-mt_switch .stSelectbox input{font-size:1.55rem!important}}
 </style>"""
 
 
@@ -380,23 +359,25 @@ def _header(st, t, mine):
     """The open profile's header: logo, its name with the switcher, what it is, its numbers."""
     import team_portal
     stats = team_portal.header_stats(t)
-    st.markdown(GLASS_CSS, unsafe_allow_html=True)
     c1, c2 = st.container(key="mt_head").columns([1, 5], vertical_alignment="top")
     c1.markdown(f'<div style="display:flex;justify-content:center">{_badge(t, 104)}</div>', unsafe_allow_html=True)
     with c2:
+        # the name is the dashboard's own drop-down (the same list as every other one): your other profiles, NBA data,
+        # or creating/joining another
         with st.container(key="mt_switch"):
-            with st.popover(t["name"]):
-                st.markdown('<div class="mt-k" style="margin-bottom:6px">Switch profile</div>', unsafe_allow_html=True)
-                for o in mine:
-                    on = o["id"] == t["id"]
-                    if st.button(("✓  " if on else "") + f"{o['name']}  ·  {KIND_NAME.get(o['kind'], 'Team')}", key=f"mt_sw_{o['id']}",
-                                 use_container_width=True, disabled=on):
-                        switch_to(st, o["id"])
-                if st.button("NBA data (no profile)", key="mt_sw_nba", use_container_width=True):
-                    switch_to(st, "NBA")
-                if st.button("+  Create or join another", key="mt_sw_new", use_container_width=True):
+            names = {o["id"]: f"{o['name']}  ·  {KIND_NAME.get(o['kind'], 'Team')}" for o in mine}
+            names[t["id"]] = t["name"]
+            opts = [t["id"]] + [o["id"] for o in mine if o["id"] != t["id"]] + ["__nba__", "__new__"]
+            more = {"__nba__": "NBA data (no profile)", "__new__": "+  Create or join another"}
+            wkey = f"mt_sw_sel_{t['id']}"
+            pick = st.selectbox("Switch profile", opts, index=0, key=wkey, label_visibility="collapsed",
+                                format_func=lambda v: more.get(v) or names.get(v, v))
+            if pick != t["id"]:
+                st.session_state.pop(wkey, None)
+                if pick == "__new__":
                     st.session_state["pending_nav_target"] = "Join/Create a Team"
                     st.rerun()
+                switch_to(st, "NBA" if pick == "__nba__" else pick)
         bits = [KIND_NAME.get(t["kind"], "Team")] + [x for x in (t.get("level") if t["kind"] != "player" else None, t.get("season")) if x]
         bits.append(role_name(t) + (f" - {t['player_name']}" if t.get("role") == "parent" and t.get("player_name") else ""))
         # the numbers take you there: members to Members (at the bottom of the page), saved files to Upload Data

@@ -212,7 +212,7 @@
   };
   Container.prototype.pyplot = function (svg, opts) { return this.image(svg, opts); };
   // an HTML block with its own scripts (st.components.v1.html): a sandboxed iframe, sized like Streamlit's
-  var IFRAME_ALLOW = "accelerometer; ambient-light-sensor; autoplay; battery; camera; clipboard-write; document-domain; encrypted-media; fullscreen; geolocation; gyroscope; layout-animations; legacy-image-formats; magnetometer; microphone; midi; oversized-images; payment; picture-in-picture; publickey-credentials-get; sync-xhr; usb; vr ; wake-lock; xr-spatial-tracking";
+  var IFRAME_ALLOW = "accelerometer; ambient-light-sensor; autoplay; battery; camera; clipboard-write; display-capture; document-domain; encrypted-media; fullscreen; geolocation; gyroscope; layout-animations; legacy-image-formats; magnetometer; microphone; midi; oversized-images; payment; picture-in-picture; publickey-credentials-get; sync-xhr; usb; vr ; wake-lock; xr-spatial-tracking";
   var IFRAME_SANDBOX = "allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-downloads";
   function iframeContainer(hgt, key) {
     var cls = hgt === 0 ? "st-emotion-cache-6zw7lf" : "st-emotion-cache-1vo6xi6";

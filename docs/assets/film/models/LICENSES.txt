@@ -1,0 +1,3 @@
+
+hls.js 1.7.5 (assets/film/hls/hls.light.min.js): plays Hudl game streams in the Film Room.
+  Copyright (c) 2017 Dailymotion. Apache License 2.0 -- see assets/film/hls/LICENSE.txt.

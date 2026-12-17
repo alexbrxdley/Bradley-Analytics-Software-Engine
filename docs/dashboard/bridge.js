@@ -332,6 +332,8 @@
       var a = e.target.closest && e.target.closest("[data-ba-nav], [data-ba-scroll]");
       if (!a) return;
       e.preventDefault();
+      var film = a.getAttribute("data-ba-film");                 // (a film card on My Team: Film Room opens that film)
+      if (film) { try { sessionStorage.setItem("ba-film-open", film); } catch (err) {} }
       var to = a.getAttribute("data-ba-scroll");
       if (to) { var el = document.getElementById(to); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       BA.dbNav("", a.getAttribute("data-ba-nav"));

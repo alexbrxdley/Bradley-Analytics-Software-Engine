@@ -494,7 +494,7 @@
 
   function vividHex(c) {
     var mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]);
-    if ((mx - mn) / Math.max(1, mx) < 0.18) return mx > 105 ? "#F4F4F4" : "#9AA3AD";
+    if ((mx - mn) / Math.max(1, mx) < 0.3) return mx > 105 ? "#F4F4F4" : "#9AA3AD";
   // a coloured jersey: its hue, made rich and bright (a TV picture or a gym's light washes it out)
     var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, M = mx / 255, d = (mx - mn) / 255, h;
     h = M === r ? ((g - b) / d) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4;

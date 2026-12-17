@@ -606,10 +606,6 @@
         var inId = (m && byName[normName(m[1])]) || parts[0], outId = (m && byName[normName(m[2])]) || parts[1];
         if (inId && outId) { e.sub = { inId: inId, outId: outId }; e.side = sideOf[inId] || sideOf[outId] || e.side; }
       }
-      // every play, for PLAY BY PLAY (and Bradley Radio): [id, period, clock, text, points, side (0 home / 1 away / -1), home, away]
-      if (txt) pbp.push([String(pl.id), (pl.period && pl.period.number) || 0, (pl.clock && pl.clock.displayValue) || "", txt,
-        pl.scoringPlay ? num(pl.scoreValue) : 0, pl.team && sides[String(pl.team.id)] ? (sides[String(pl.team.id)] === "home" ? 0 : 1) : -1,
-        num(pl.homeScore), num(pl.awayScore)]);
       if (pl.homeScore != null && pl.awayScore != null) {
         var h = num(pl.homeScore), a = num(pl.awayScore);
         if (h >= lastH && a >= lastA) { e.dh = h - lastH; e.da = a - lastA; lastH = h; lastA = a; }
@@ -2923,6 +2919,16 @@
   }
   function makeWatchCard() {
     var card = el("div", "ls-card wide ls-watch");
+    // a game clicked here: every window shows it (its day first, if the windows are on another day)
+    function pickRow(e) {
+      var row = e.target && e.target.closest ? e.target.closest(".ls-w-row[data-id]") : null;
+      if (!row || (e.type === "keydown" && e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      var id = row.getAttribute("data-id"), day = card._watchDay && card._watchDay();
+      Array.prototype.forEach.call(card.querySelectorAll(".ls-w-row"), function (r) { r.classList.toggle("on", r === row); });
+      Promise.resolve(day && index && index.day !== day ? setDay(day) : null).then(function () { selectGame(id); });
+    }
+    card.addEventListener("click", pickRow); card.addEventListener("keydown", pickRow);
     var top = el("div", "ls-card-top");
     top.appendChild(saveRow(el("div", "ls-title", "All games"), card, function () { return "All games"; }));
     var pickers = el("div", "ls-pickers");
@@ -2934,6 +2940,7 @@
     var firstDay = index.mode === "season" ? index.day
       : ((index.games.filter(function (g) { return g.id === index["default"]; })[0] || index.games[index.games.length - 1] || {}).day);
     var state = { day: firstDay || (index.days || [])[0] };
+    card._watchDay = function () { return state.day; };
     var dayPick = makePicker("All games: date", function (v) { state.day = v; draw(); setDay(v); if (root._hdrDays) root._hdrDays(); });
     pickers.appendChild(dayPick);
     // The date menu: every day this season that had games (the regular season and playoffs -- not the preseason),
@@ -3000,7 +3007,8 @@
               '<span class="sh" style="color:' + c.home + '"><span class="tri">' + esc(g.home.tri) + "</span></span>"
             : '<span class="sa" style="color:' + c.away + '"><span class="tri">' + esc(g.away.tri) + " </span>" + g.away.score + '</span><span class="d">-</span>' +
               '<span class="sh" style="color:' + c.home + '">' + g.home.score + '<span class="tri"> ' + esc(g.home.tri) + "</span></span>";
-          html += '<div class="ls-w-row' + (g.live ? " live" : "") + '"><span class="gm">' + logoImg(g.away, 15) + match + logoImg(g.home, 15) +
+          html += '<div class="ls-w-row' + (g.live ? " live" : "") + (index && index.selected === g.id ? " on" : "") + '" data-id="' + esc(g.id) +
+            '" role="button" tabindex="0" title="Show this game in every window"><span class="gm">' + logoImg(g.away, 15) + match + logoImg(g.home, 15) +
             '</span><span class="tm">' + time + '</span><span class="pr">' + prob + "</span></div>";
         });
         if (!games.length) html += '<div class="ls-foot">No games this day.</div>';

@@ -1,4 +1,5 @@
-/* Bradley Analytics Film Room (film.html). The site's black and gold. */
+/* Bradley Analytics Film Room (the Database dashboard's Film Room page: film-app.html). The dashboard's own look:
+   cards with a thin #3A362E border and 14px corners (no glass), gold section labels, Playfair headings. */
 .fr { max-width: 1240px; margin: 0 auto; padding: 18px 20px 60px; color: #E9E5DC; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
 .fr h1 { font-family: "Playfair Display", serif; font-weight: 500; font-size: clamp(2rem, 4vw, 2.8rem); margin: 6px 0 4px; color: #fff; }
 .fr h1 span { background: linear-gradient(90deg, #B8860B, #F5D370, #FFF0B8, #F5D370, #B8860B); background-size: 320px 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -18,7 +19,7 @@
 .fr .fr-row { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 14px; }
 .fr .fr-row > div { flex: 1 1 200px; min-width: 0; }
 .fr .fr-row > div > input, .fr .fr-row > div > select { width: 100%; box-sizing: border-box; }
-.fr-card { border: 1px solid #2a2823; border-radius: 16px; background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,0)); padding: 16px; }
+.fr-card { border: 1px solid #3A362E; border-radius: 14px; background: rgba(255,255,255,.02); padding: 16px 18px; }
 .fr-note { color: #8D877D; font-size: .8rem; line-height: 1.5; }
 .fr-warn { color: #ffb4a8; font-size: .85rem; }
 .fr-ok { color: #a8e6a0; font-size: .85rem; }
@@ -27,14 +28,15 @@
 .fr-pill.on { border-color: #D4AF37; color: #F5D370; background: rgba(212,175,55,.08); }
 /* the library */
 .fr-lib { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
-.fr-item { border: 1px solid #2a2823; border-radius: 14px; overflow: hidden; background: #0d0c0a; cursor: pointer; transition: border-color .2s, transform .2s; }
+.fr-item { display: block; text-decoration: none; color: inherit; border: 1px solid #3A362E; border-radius: 14px; overflow: hidden; background: #0d0c0a; cursor: pointer; transition: border-color .2s, transform .2s; }
 .fr-item:hover { border-color: #D4AF37; transform: translateY(-2px); }
 .fr-item .im { aspect-ratio: 16/9; background: #15130f center/cover no-repeat; position: relative; }
 .fr-item .im b { position: absolute; left: 10px; bottom: 8px; background: rgba(0,0,0,.7); border-radius: 6px; padding: 2px 7px; font-size: .75rem; color: #F5D370; letter-spacing: .08em; text-transform: uppercase; }
 .fr-item .tx { padding: 10px 12px 12px; }
 .fr-item .tx strong { display: block; color: #fff; font-size: .98rem; margin-bottom: 3px; }
 .fr-item .tx span { color: #8D877D; font-size: .8rem; }
-.fr-empty { text-align: center; padding: 50px 10px; color: #8D877D; border: 1px dashed #2a2823; border-radius: 16px; }
+.fr-empty { text-align: center; padding: 26px 22px; color: #C9C3B8; border: 1px dashed #3A362E; border-radius: 14px; }
+.fr-empty b { display: block; color: #fff; font: 500 1.25rem/1.3 "Playfair Display", serif; margin-bottom: 6px; }
 /* the stage: the film and everything drawn over it */
 .fr-stage { position: relative; background: #000; border-radius: 14px; overflow: hidden; border: 1px solid #2a2823; margin: 0 auto; max-width: min(100%, calc(78vh * var(--ar, 1.78))); }
 .fr-stage canvas, .fr-stage video, .fr-stage iframe { display: block; width: 100%; height: auto; }
@@ -96,19 +98,29 @@
 .fr-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .78rem; color: #9a9488; margin: 6px 0; }
 .fr-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 .fr-hidden { display: none !important; }
-.fr-steps { display: flex; gap: 6px; margin: 4px 0 16px; flex-wrap: wrap; }
-.fr-steps span { font-size: .76rem; letter-spacing: .12em; text-transform: uppercase; color: #6f6a62; padding: 6px 10px; border-radius: 999px; border: 1px solid #23211c; }
-.fr-steps span.on { color: #111; background: #D4AF37; border-color: #D4AF37; }
-.fr-steps span.done { color: #D4AF37; border-color: rgba(212,175,55,.4); }
+/* + Add Film's steps: numbered, joined by a line; the step you're on in gold, done steps in gold outline (a click
+   goes back to one) */
+.fr-steps { display: flex; align-items: center; gap: 0; margin: 2px 0 18px; flex-wrap: wrap; row-gap: 8px; }
+.fr-steps .ln { flex: 1 1 18px; min-width: 12px; max-width: 70px; height: 1px; background: #3A362E; margin: 0 6px; }
+.fr-steps button { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 4px 2px; color: #6f6a62; cursor: default;
+  font: 700 .74rem/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.fr-steps button i { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #3A362E; font-style: normal; letter-spacing: 0; }
+.fr-steps button.on { color: #F5D370; }
+.fr-steps button.on i { background: #D4AF37; border-color: #D4AF37; color: #111; }
+.fr-steps button.done { color: #C9C3B8; }
+.fr-steps button.done i { border-color: rgba(212,175,55,.6); color: #F5D370; }
+.fr-steps button.can { cursor: pointer; }
+.fr-steps button.can:hover { color: #F5D370; }
+.fr-steps button.can:hover i { border-color: #F5D370; }
+.fr-actions { margin-bottom: 0; }
 .fr-heats { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .fr-heats figure { margin: 0; border: 1px solid #2a2823; border-radius: 12px; padding: 8px; }
 .fr-heats figcaption { font-size: .82rem; color: #cfc9bd; margin: 0 0 6px; }
 .fr-edit { display: inline-flex; gap: 4px; margin-left: 6px; }
 .fr-edit button { background: #15130f; border: 1px solid #2a2823; color: #cfc9bd; border-radius: 6px; font-size: .72rem; padding: 2px 6px; cursor: pointer; }
 .fr-save-bar { position: sticky; bottom: 10px; z-index: 5; display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 12px; }
-.fr-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 470px); gap: 24px; align-items: center; margin-bottom: 6px; }
-.fr-demo { width: 100%; border-radius: 14px; border: 1px solid #2a2823; box-shadow: 0 14px 40px rgba(0,0,0,.5); background: #000; }
-@media (max-width: 900px) { .fr-hero { grid-template-columns: 1fr; } }
+.fr-demo { display: block; width: 100%; aspect-ratio: 16/9; border-radius: 14px; border: 1px solid #3A362E; background: #000; }
+.fr-demo-cap { margin: 8px 2px 0; }
 
 /* the saved film: who's shown, and a card for the player under the pointer */
 .fr-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
@@ -134,7 +146,79 @@
 .fr-ctl .fr-clock { font: 600 13px/1 Helvetica Neue, Helvetica, Arial, sans-serif; color: #ECECEA; font-variant-numeric: tabular-nums; }
 .fr-ctl .fr-note { margin-left: auto; }
 @media (max-width: 640px) { .fr-ctl .fr-note { display: none; } }
-/* a Hudl film's tracking replayed on a dark floor; the tab-capture steps */
+/* a film's tracking replayed on a dark floor (a link that isn't YouTube or Hudl) */
 .fr-replay { background: radial-gradient(ellipse at 50% 60%, #2a2219, #0c0b09 75%); aspect-ratio: var(--ar, 16/9); }
-.fr-tabnote { padding: 18px 20px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); color: #D9D4CA; font: 14px/1.5 Helvetica Neue, Helvetica, Arial, sans-serif; }
-.fr-tabnote ol { margin: 8px 0 14px 18px; padding: 0; }
+
+/* ------------------------------------------------------------------ the page inside the dashboard */
+html.fr-embed, html.fr-embed body { background: transparent !important; margin: 0; min-height: 0 !important; height: auto !important; overflow: hidden; }
+html.fr-embed .fr { max-width: none; padding: 0 0 8px; }
+/* (in the frame, vh is the frame's own height -- which follows the page -- so nothing may be sized by it) */
+html.fr-embed .fr-stage { max-width: 100%; }
+.fr-sec { margin: 0 0 26px; }
+.fr-k { font: 700 .78rem/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #D4AF37; margin: 22px 0 10px; }
+.fr-sec > .fr-k:first-child { margin-top: 0; }
+.fr-k span { color: #8D877D; letter-spacing: .08em; }
+.fr select, .fr input[type=text], .fr input[type=date], .fr input[type=url], .fr input[type=number], .fr textarea { background: #14130f; border-color: #3A362E; border-radius: 8px; }
+.fr select:focus, .fr input:focus, .fr textarea:focus { outline: none; border-color: #D4AF37; }
+.fr input[type=file] { color: #C9C3B8; font-size: .86rem; }
+.fr-pill { font-family: inherit; }
+.fr-check { display: flex !important; gap: 8px; align-items: center; font-size: .86rem !important; color: #C9C3B8 !important; }
+/* the saved film's cards */
+.fr-item .im .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #D4AF37; font-size: 30px; }
+.fr-item .im em { position: absolute; right: 10px; top: 8px; background: rgba(0,0,0,.7); border-radius: 6px; padding: 2px 7px; font: 700 .78rem/1.4 Helvetica Neue, Helvetica, Arial, sans-serif; color: #fff; font-style: normal; }
+.fr-item .im i { position: absolute; right: 10px; bottom: 8px; background: rgba(0,0,0,.7); border-radius: 6px; padding: 2px 7px; font: 600 .74rem/1.4 Helvetica Neue, Helvetica, Arial, sans-serif; color: #ECECEA; font-style: normal; }
+.fr-item .im .pv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fr-item:focus-visible { outline: 2px solid #D4AF37; outline-offset: 2px; }
+/* the colour pickers: the dashboard's own */
+.fr-swatch { display: block; width: 2.5rem; height: 2.5rem; border-radius: .5rem; border: 1px solid #3A362E; cursor: pointer; padding: 0; box-shadow: inset 0 0 0 2px rgba(0,0,0,.25); }
+.fr-swatch:hover { border-color: #D4AF37; }
+.bd-cp{position:fixed;z-index:1000100;width:220px;padding:10px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);font-family:Helvetica Neue, Helvetica, Arial, sans-serif}
+.bd-cp-sv{position:relative;height:140px;border-radius:4px;cursor:crosshair;touch-action:none}
+.bd-cp-w{position:absolute;inset:0;border-radius:4px;background:linear-gradient(to right,#fff,rgba(255,255,255,0))}
+.bd-cp-b{position:absolute;inset:0;border-radius:4px;background:linear-gradient(to top,#000,rgba(0,0,0,0))}
+.bd-cp-dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 2px rgba(0,0,0,.8);pointer-events:none}
+.bd-cp-hue{position:relative;height:12px;margin-top:10px;border-radius:6px;cursor:pointer;touch-action:none;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.bd-cp-knob{position:absolute;top:-2px;width:16px;height:16px;margin-left:-8px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 2px rgba(0,0,0,.8);pointer-events:none}
+.bd-cp-hex{display:block;box-sizing:border-box;width:100%;margin-top:10px;padding:6px 8px;background:#0e0e0e;border:1px solid #2a2a2a;border-radius:6px;color:#ECECEA;font:14px "Source Code Pro",monospace;text-align:center;text-transform:uppercase;outline:none}
+.bd-cp-hex:focus{border-color:#D4AF37}
+/* the film being watched */
+.fr-vhead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 12px; }
+.fr-vtitle { flex: 1 1 260px; min-width: 0; }
+.fr-vtitle b { display: block; color: #fff; font: 500 1.5rem/1.2 "Playfair Display", serif; }
+.fr-vact { display: flex; gap: 8px; flex-wrap: wrap; }
+.fr-viewer .fr-stage { max-width: 100%; }
+.vw-live { border: 1px solid #3A362E; border-radius: 14px; padding: 14px 16px; }
+.lv-score { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 0 12px; }
+.lv-score b { font: 500 2.2rem/1 "Playfair Display", serif; color: #fff; font-variant-numeric: tabular-nums; min-width: 1.6em; text-align: center; }
+.lv-score > span { color: #6f6a62; }
+.lv-tm { flex: 1 1 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; font: 700 .8rem/1.2 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #ECECEA; }
+.lv-tm.r { justify-content: flex-start; }
+.lv-tm i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.lv-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; }
+@media (max-width: 760px) { .lv-grid { grid-template-columns: 1fr; } }
+.lv-row { display: grid; grid-template-columns: 82px 1fr 64px 82px; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid #1d1c18; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.lv-row .a { text-align: right; color: #fff; font-weight: 700; order: 1; }
+.lv-row .bar { order: 2; display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: #1d1c18; }
+.lv-row .bar i { display: block; height: 100%; }
+.lv-row .lbl { order: 3; text-align: center; color: #8D877D; font: 700 .68rem/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .12em; }
+.lv-row .b { order: 4; color: #fff; font-weight: 700; }
+.lv-row small { color: #8D877D; font-weight: 400; }
+.lv-lead { font-size: .84rem; }
+.lv-lead > div:not(.lv-lh):not(.lv-last) { display: flex; gap: 6px; align-items: baseline; padding: 3px 0; }
+.lv-lead b { color: #fff; min-width: 1.6em; text-align: right; }
+.lv-lead span { color: #C9C3B8; }
+.lv-lh { font: 700 .68rem/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #8D877D; margin: 10px 0 4px; }
+.lv-lh:first-child { margin-top: 0; }
+.lv-last { color: #ECECEA; }
+.vw-courts { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 900px) { .vw-courts { grid-template-columns: 1fr; } }
+.vw-courts figure { margin: 0; border: 1px solid #3A362E; border-radius: 14px; padding: 10px; }
+.vw-courts figcaption { font-size: .8rem; color: #8D877D; margin: 8px 2px 0; }
+.vw-pli { list-style: none; margin: 8px 0 0; padding: 0; max-height: 210px; overflow: auto; }
+.vw-pli li { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; padding: 6px 4px; border-bottom: 1px solid #1d1c18; font-size: .8rem; cursor: pointer; }
+.vw-pli li.on, .vw-pli li:hover { background: rgba(212,175,55,.07); }
+.vw-pli li.none { display: block; cursor: default; background: none; }
+.vw-pli .tm { color: #8D877D; font-variant-numeric: tabular-nums; }
+.vw-pli .mk { color: #F5D370; font-weight: 700; }
+.vw-pli .ms { color: #8D877D; }
+.fr-offscreen { position: fixed; left: -10000px; top: 0; width: 320px; height: 180px; opacity: 0; pointer-events: none; }
