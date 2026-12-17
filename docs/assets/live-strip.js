@@ -2762,20 +2762,71 @@
     return [["all", "All plays"], ["scoring", "Scoring plays"], ["away", logoImg(g.away, 14) + esc(g.away.name)], ["home", logoImg(g.home, 14) + esc(g.home.name)]];
   }
   function perName(p) { return p <= 4 ? "Q" + p : p === 5 ? "OT" : (p - 4) + "OT"; }
-  // the radio: a little retro set, no box around it (the same drawing as the one in the corner: assets/radio.js)
-  var RADIO_SVG = '<svg viewBox="0 0 120 100" aria-hidden="true"><path class="ant" d="M60 30 L96 4" stroke="#BFBFBF" stroke-width="4" stroke-linecap="round"/><circle cx="97" cy="4" r="4" fill="#E6E6E6"/>' +
-    '<rect x="6" y="28" width="108" height="66" rx="16" fill="#C2600A"/><rect x="6" y="28" width="108" height="10" rx="5" fill="#E07A1A" opacity=".55"/>' +
-    '<rect x="14" y="38" width="58" height="46" rx="9" fill="#F7C98F"/><g fill="#C9A17A">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<rect x="14" y="' + (42 + i * 7) + '" width="58" height="3"/>'; }).join("") + "</g>" +
-    '<circle class="cone" cx="43" cy="61" r="13" fill="#8a6a4a" opacity=".6"/><rect x="78" y="38" width="28" height="18" rx="3" fill="#2a2420"/><rect class="ndl" x="90" y="40" width="2" height="14" fill="#E0211B"/>' +
-    '<circle cx="85" cy="72" r="8" fill="#2a2420"/><circle cx="85" cy="72" r="5.5" fill="#E7A86A"/><circle cx="102" cy="72" r="6" fill="#2a2420"/><circle cx="102" cy="72" r="4" fill="#E7A86A"/></svg>';
+  // the radio: a rectangular set -- brown leather and chrome, a brass speaker grille, an amber dial lit from behind with
+  // its red needle, two knurled chrome knobs, a carry handle and a telescoping antenna; drawn a little in 3D (its side
+  // and top show). Each copy has its own gradient names (a hidden copy's would break the others).
+  var BRI_N = 0;
+  function radioIcon(cls) {
+    var p = "bri" + (++BRI_N) + "_", u = function (n) { return "url(#" + p + n + ")"; };
+    var ticks = "", i;
+    for (i = 0; i <= 16; i++) ticks += '<rect x="' + (95.5 + i * 2.95).toFixed(2) + '" y="' + (i % 4 ? 45.5 : 44) + '" width=".5" height="' + (i % 4 ? 2.6 : 4.2) + '" fill="#5a3208"/>';
+    return '<svg class="' + (cls || "") + '" viewBox="0 0 168 112" aria-hidden="true">' +
+      "<defs>" +
+      '<linearGradient id="' + p + 'body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b3a1e"/><stop offset=".08" stop-color="#57301a"/><stop offset=".55" stop-color="#3d1f0f"/><stop offset="1" stop-color="#26120a"/></linearGradient>' +
+      '<linearGradient id="' + p + 'side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a140a"/><stop offset="1" stop-color="#140904"/></linearGradient>' +
+      '<linearGradient id="' + p + 'chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".42" stop-color="#a7a7a7"/><stop offset=".55" stop-color="#ececec"/><stop offset="1" stop-color="#5f5f5f"/></linearGradient>' +
+      '<linearGradient id="' + p + 'chromeH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9d9d9"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#8a8a8a"/></linearGradient>' +
+      '<linearGradient id="' + p + 'brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d68a"/><stop offset=".45" stop-color="#c79a3c"/><stop offset="1" stop-color="#7d5a1c"/></linearGradient>' +
+      '<radialGradient id="' + p + 'dial" cx=".5" cy=".55" r=".75"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#f6c45c"/><stop offset="1" stop-color="#b8741c"/></radialGradient>' +
+      '<radialGradient id="' + p + 'knob" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c4c4c4"/><stop offset="1" stop-color="#5c5c5c"/></radialGradient>' +
+      '<radialGradient id="' + p + 'cone" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".0"/><stop offset=".7" stop-color="#000" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient>' +
+      '<pattern id="' + p + 'holes" width="3.6" height="3.6" patternUnits="userSpaceOnUse"><circle cx="1.8" cy="1.8" r=".95" fill="#1d0f06"/></pattern>' +
+      "</defs>" +
+      '<ellipse cx="82" cy="106.5" rx="72" ry="4.2" fill="#000" opacity=".45"/>' +
+      // the antenna (telescoping: three chrome sections) and its swivel
+      '<g class="ant"><path d="M131 31 L146 15" stroke="' + u("chromeH") + '" stroke-width="3.4" stroke-linecap="round"/><path d="M146 15 L156 5" stroke="' + u("chromeH") + '" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<path d="M156 5 L161 0.6" stroke="#f2f2f2" stroke-width="1.6" stroke-linecap="round"/><circle cx="161.2" cy="1.4" r="2.3" fill="' + u("knob") + '"/></g>' +
+      '<rect x="126" y="27" width="9" height="6" rx="2" fill="' + u("chrome") + '"/>' +
+      // the carry handle
+      '<path d="M40 31 V20 Q40 12 48 12 H108 Q116 12 116 20 V31" fill="none" stroke="#1a0c05" stroke-width="7" stroke-linecap="round"/>' +
+      '<path d="M40 31 V20 Q40 12 48 12 H108 Q116 12 116 20 V31" fill="none" stroke="' + u("chrome") + '" stroke-width="4.4" stroke-linecap="round"/>' +
+      // its depth: the top and the right side
+      '<path d="M14 32 L21 25 H160 Q164 25 164 29 V91 L157 98 V36 Q157 32 153 32 Z" fill="' + u("side") + '"/>' +
+      '<path d="M21 25 H160 Q164 25 164 29 L157 36 Q157 32 153 32 H14 Z" fill="#7a4526" opacity=".55"/>' +
+      // the front: leather, a chrome rim, a soft light along the top
+      '<rect x="6" y="32" width="151" height="66" rx="9" fill="' + u("body") + '"/>' +
+      '<rect x="6" y="32" width="151" height="66" rx="9" fill="none" stroke="' + u("chrome") + '" stroke-width="2.2"/>' +
+      '<rect x="11" y="35" width="141" height="2.2" rx="1.1" fill="#fff" opacity=".16"/>' +
+      // the speaker: brass grille, its holes, the cone's shadow behind it, the maker's plate
+      '<rect x="14" y="41" width="74" height="50" rx="5" fill="#120904"/>' +
+      '<rect x="15.5" y="42.5" width="71" height="47" rx="4" fill="' + u("brass") + '"/>' +
+      '<rect x="15.5" y="42.5" width="71" height="47" rx="4" fill="' + u("holes") + '"/>' +
+      '<circle class="cone" cx="51" cy="64" r="19" fill="' + u("cone") + '"/>' +
+      '<rect x="15.5" y="42.5" width="71" height="47" rx="4" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1.2"/>' +
+      '<rect x="33" y="82.5" width="36" height="7" rx="2" fill="#1a0d06" stroke="' + u("brass") + '" stroke-width=".6"/>' +
+      '<text x="51" y="87.6" text-anchor="middle" font-family="Georgia, serif" font-size="4.6" font-weight="700" letter-spacing=".5" fill="#F5D370">BRADLEY</text>' +
+      // the dial: lit amber glass, its scale, the red needle
+      '<rect x="93" y="41" width="57" height="23" rx="4" fill="#120904"/>' +
+      '<rect x="94.5" y="42.5" width="54" height="20" rx="3" fill="' + u("dial") + '"/>' + ticks +
+      '<text x="121.5" y="58.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="3.6" font-weight="700" letter-spacing=".3" fill="#5a3208">54  70  90  120  160</text>' +
+      '<rect class="ndl" x="117" y="42.5" width="1.5" height="20" fill="#c3141b"/>' +
+      '<rect x="94.5" y="42.5" width="54" height="7" rx="3" fill="#fff" opacity=".22"/>' +
+      // the knobs (knurled chrome) and the on-air light
+      '<g transform="translate(106 79)"><circle r="9.2" fill="#120904"/><circle r="7.6" fill="' + u("knob") + '"/><circle r="7.6" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.2" stroke-dasharray=".8 1"/><circle r="4.2" fill="' + u("knob") + '"/><rect x="-.55" y="-7" width="1.1" height="3.6" fill="#2a2a2a"/></g>' +
+      '<g transform="translate(137 79)"><circle r="9.2" fill="#120904"/><circle r="7.6" fill="' + u("knob") + '"/><circle r="7.6" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.2" stroke-dasharray=".8 1"/><circle r="4.2" fill="' + u("knob") + '"/><rect x="-.55" y="-7" width="1.1" height="3.6" fill="#2a2a2a" transform="rotate(40)"/></g>' +
+      '<circle class="led" cx="121.5" cy="92" r="1.7" fill="#ff3b30"/>' +
+      '<rect x="18" y="98" width="16" height="4" rx="2" fill="#0c0603"/><rect x="128" y="98" width="16" height="4" rx="2" fill="#0c0603"/>' +
+      "</svg>";
+  }
   function renderPbp(body, g, sub, card) {
     var list = (g.pbp || []).slice();
     if (sub === "scoring") list = list.filter(function (p) { return p[4] > 0; });
     else if (sub === "home" || sub === "away") list = list.filter(function (p) { return p[5] === (sub === "home" ? 0 : 1); });
     list.reverse();
     var wrap = el("div", "ls-pbp");
+    // Bradley Radio: its name, big, across the left and the middle; the radio itself on the right
     var radio = el("button", "ls-radio-btn" + (g.live ? " live" : ""), '<span class="ls-rb-t"><b class="ls-rb-name">Bradley Radio</b>' +
-      '<small>' + (g.live ? '<i class="ls-rb-dot"></i>Listen live' : "Listen to an archive") + "</small></span>" + RADIO_SVG);
+      '<small>' + (g.live ? '<i class="ls-rb-dot"></i>Listen live' : "Listen to an archive") + "</small></span>" + radioIcon("ls-rb-ico"));
     radio.type = "button"; radio.setAttribute("aria-label", g.live ? "Listen to this game live on Bradley Radio" : "Listen to this game on Bradley Radio");
     radio.addEventListener("click", function (e) {
       e.stopPropagation();
@@ -2798,7 +2849,7 @@
         '<span class="lg">' + (team ? logoImg(team, 16) : "") + '</span><span class="tx"><span class="d">' + esc(p[3]) + '</span><span class="m">' +
         '<span class="pt' + (p[4] > 0 ? " on" : "") + '">+' + p[4] + '</span><span class="scr">' + logoImg(g.away, 14) + p[7] + " – " + p[6] + logoImg(g.home, 14) + "</span></span></span></div>";
     }).join("");
-    wrap.appendChild(el("div", "ls-pbp-head", "<span>Time</span><span></span><span>Play</span>"));
+    wrap.appendChild(el("div", "ls-pbp-head", "<span>Time</span><span></span><span>Play</span>"));   // (each play centred in its row)
     wrap.appendChild(el("div", "ls-pbp-list", rows));
     body.appendChild(wrap);
     if (card) card._pbpSeen = seen;

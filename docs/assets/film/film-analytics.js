@@ -44,7 +44,14 @@
       out.push({ k: "three-top-" + s, name: n + " three-point line at the baseline (far)", p: [s * X, -c.corner] });
       out.push({ k: "three-bot-" + s, name: n + " three-point line at the baseline (near)", p: [s * X, c.corner] });
       out.push({ k: "three-top-arc-" + s, name: n + " three-point line, top of the arc", p: [s * (X - c.rimIn - c.three), 0] });
+      out.push({ k: "lane-top-" + s, name: n + " lane, where it meets the baseline (far)", p: [s * X, -lw] });
+      out.push({ k: "lane-bot-" + s, name: n + " lane, where it meets the baseline (near)", p: [s * X, lw] });
     });
+    // the center circle (always in view at tip-off): where it crosses the half-court line, and its two sides
+    out.push({ k: "circle-top", name: "Center circle, where it crosses the half-court line (far)", p: [0, -6] });
+    out.push({ k: "circle-bot", name: "Center circle, where it crosses the half-court line (near)", p: [0, 6] });
+    out.push({ k: "circle-l", name: "Center circle, its left side", p: [-6, 0] });
+    out.push({ k: "circle-r", name: "Center circle, its right side", p: [6, 0] });
     out.push({ k: "mid-top", name: "Half-court line, far sideline", p: [0, -Y] });
     out.push({ k: "mid-bot", name: "Half-court line, near sideline", p: [0, Y] });
     return out;
@@ -91,11 +98,16 @@
     for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
     return o;
   }
+  // (each column scaled to about 1 first: a picture -> feet homography has entries a thousand times apart, and its
+  // determinant is tiny though it's perfectly good -- only a truly flat one, three spots in a line, has none)
   function inv3(m) {
-    var a = m[0], b = m[1], c = m[2], d = m[3], e = m[4], f = m[5], g = m[6], h = m[7], i = m[8];
+    var cs = [0, 1, 2].map(function (j) { return Math.max(Math.abs(m[j]), Math.abs(m[3 + j]), Math.abs(m[6 + j])) || 1; });
+    var a = m[0] / cs[0], b = m[1] / cs[1], c = m[2] / cs[2], d = m[3] / cs[0], e = m[4] / cs[1], f = m[5] / cs[2], g = m[6] / cs[0], h = m[7] / cs[1], i = m[8] / cs[2];
     var A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, D = a * A + b * B + c * C;
-    if (Math.abs(D) < 1e-12) return null;
-    return [A / D, -(b * i - c * h) / D, (b * f - c * e) / D, B / D, (a * i - c * g) / D, -(a * f - c * d) / D, C / D, -(a * h - b * g) / D, (a * e - b * d) / D];
+    if (!isFinite(D) || Math.abs(D) < 1e-9) return null;
+    var r = [A / D, -(b * i - c * h) / D, (b * f - c * e) / D, B / D, (a * i - c * g) / D, -(a * f - c * d) / D, C / D, -(a * h - b * g) / D, (a * e - b * d) / D];
+    for (var k = 0; k < 9; k++) r[k] /= cs[(k / 3) | 0];
+    return r;
   }
   function normalize(H) { var s = H[8] || 1; return H.map(function (v) { return v / s; }); }
   function apply(H, p) { var w = H[6] * p[0] + H[7] * p[1] + H[8]; return [(H[0] * p[0] + H[1] * p[1] + H[2]) / w, (H[3] * p[0] + H[4] * p[1] + H[5]) / w]; }
@@ -213,14 +225,29 @@
     });
 
     // ---- who's who: drop the crowd and the benches, find the teams and the referees
+    // (tracked with the ten places -- film-worker.js: each player one track already, his team known, nobody else)
+    var slotT = {}; tracks.forEach(function (t) { if (t.slot != null) slotT[t.id] = t; });
+    var slotMode = Object.keys(slotT).length > 0;
     var cand = Object.keys(T).map(function (id) { return T[id]; }).filter(function (t) {
       var on = t.pts.filter(function (p) { return p.on; }).length;
       t.onFrac = t.pts.length ? on / t.pts.length : 0;
+      if (slotMode) return slotT[t.id] ? t.pts.length >= 3 : false;
       return t.pts.length >= Math.max(3, fps * 0.6) && t.onFrac >= 0.6;
     });
     var forced = labels.teamOf || {};
-    var withEmb = cand.filter(function (t) { return t.emb && (t.nEmb || 0) >= 2 && !forced[t.id]; });
+    var withEmb = slotMode ? [] : cand.filter(function (t) { return t.emb && (t.nEmb || 0) >= 2 && !forced[t.id]; });
     var teamOf = {};
+    if (slotMode) {
+      // the worker's two teams: A is ours when our jersey colour was given (else the one it saw more of)
+      var swap = false;
+      if (meta.ourColor) {
+        var oc0 = colorHist(meta.ourColor), mean = { A: null, B: null };
+        cand.forEach(function (t) { var st = slotT[t.id], e = st.emb; if (!e) return; var m0 = mean[st.team] || (mean[st.team] = e.map(function () { return 0; })); e.forEach(function (v, i) { m0[i] += v * t.pts.length; }); });
+        if (mean.A && mean.B) swap = cos(oc0, mean.B) > cos(oc0, mean.A) + 0.02;
+      }
+      cand.forEach(function (t) { var tm = slotT[t.id].team; teamOf[t.id] = swap ? (tm === "A" ? "B" : "A") : tm; });
+      tracks.forEach(function (t) { if (t.slot == null && t.team0 === "ref" && T[t.id]) teamOf[t.id] = "ref"; });
+    }
     if (withEmb.length >= 3) {
       var X = withEmb.map(function (t) { return t.emb; }), w = withEmb.map(function (t) { return Math.sqrt(t.pts.length); });
       var km3 = kmeans(X, w, 3), grey = function (c) { return c[72] * c[72] + c[73] * c[73] + c[74] * c[74]; };
@@ -246,12 +273,25 @@
     }
     Object.keys(forced).forEach(function (id) { teamOf[id] = forced[id]; });
     cand.forEach(function (t) { if (!teamOf[t.id]) teamOf[t.id] = "A"; });
+    if (slotMode) {                               // a player back in a new place (his number read again): his old one
+      var slotMerges = {}; tracks.forEach(function (t) { if (t.mergeInto && slotT[t.mergeInto]) slotMerges[t.id] = t.mergeInto; });
+    }
 
     // ---- stitching: one identity per player (pieces of the same jersey, a run the player could make in the gap)
-    var merges = Object.assign({}, labels.merges || {}), noMerge = labels.noMerge || {};
+    var merges = Object.assign({}, slotMode ? slotMerges : {}, labels.merges || {}), noMerge = labels.noMerge || {};
     var pieces = cand.filter(function (t) { return teamOf[t.id] === "A" || teamOf[t.id] === "B"; }).sort(function (a, b) { return a.pts[0].f - b.pts[0].f; });
     function rootOf(id) { var s = 0; while (merges[id] && s++ < 50) id = merges[id]; return id; }
-    if (labels.autoMerge !== false) {
+    if (slotMode && labels.autoMerge !== false) {
+      // the same number on two places of a team, never on the floor at once: one player (off and back on)
+      var byNum = {};
+      pieces.forEach(function (t) {
+        var v = slotT[t.id] && slotT[t.id].num; if (!v || merges[t.id]) return;
+        var n0 = Object.keys(v).filter(function (k) { return v[k] >= 99; })[0]; if (!n0) return;
+        var key = teamOf[t.id] + ":" + n0, first = byNum[key];
+        if (first && !overlapsIdentity(rootOf(first.id), t)) merges[t.id] = rootOf(first.id); else if (!first) byNum[key] = t;
+      });
+    }
+    if (!slotMode && labels.autoMerge !== false) {
       var tail = {};                              // each identity's latest piece
       pieces.forEach(function (t) {
         if (merges[t.id]) return;
@@ -296,14 +336,14 @@
       var votes = {};
       pl.pieces.forEach(function (id) { var v = trackNum[id]; if (v) Object.keys(v).forEach(function (k) { votes[k] = (votes[k] || 0) + v[k]; }); });
       Object.keys(votes).forEach(function (k) { Object.keys(votes).forEach(function (k2) { if (k2 !== k && k2.length > k.length && k2.indexOf(k) >= 0) votes[k2] += 0.4 * votes[k]; }); });
-      var ok = roster.length ? roster.map(function (r) { return String(r.number || ""); }).filter(Boolean) : null;
+      var ok = roster.length && pl.team === "A" ? roster.map(function (r) { return String(r.number || ""); }).filter(Boolean) : null;   // (our roster: our team's numbers only)
       var tot = 0, best = null;
       Object.keys(votes).forEach(function (k) { if (ok && ok.indexOf(k) < 0) return; tot += votes[k]; if (!best || votes[k] > votes[best]) best = k; });
       pl.num = numsSet[rid] || (best && votes[best] >= 1.5 && votes[best] >= 0.55 * tot ? best : null);
       pl.numSure = !!numsSet[rid] || (best && votes[best] >= 3);
       if (!pl.name && pl.num && roster.length) {
         var r0 = roster.filter(function (r) { return String(r.number) === String(pl.num); })[0];
-        if (r0 && (!r0.team || r0.team === pl.team)) pl.name = r0.name;
+        if (r0 && pl.team === "A") { pl.name = r0.name; pl.rosterId = r0.id; }
       }
     });
     var players = Object.keys(P).map(function (k) { return P[k]; });

@@ -1,15 +1,18 @@
 /* Bradley Radio: a live game's play-by-play, read out loud, on every page of the website.
 
-   Started from the PLAY BY PLAY window (its radio button). Once on, a little radio sits in the bottom-right corner of
-   every page (sound coming out of it while it talks); it keeps reading the game's new plays as they happen while you
-   move around the site. Click it and it opens up: the plays scroll in a glass window across the top half of the
-   screen, and a big cartoon radio fills the bottom half -- volume knob, tuning knob (the other games), back (the
-   play before), pause, live (the newest play) and the off button; the antenna and the speaker do things too. Click
+   Started from the PLAY BY PLAY window (its radio). Once on, the radio sits in the bottom-right corner of every page
+   (sound coming out of it while it talks) and keeps reading the game's new plays as they happen while you move around
+   the site. Click it and it opens up: the plays scroll in a window across the top (the one being read always in view,
+   unless you're looking through them yourself: three seconds after you stop, it follows again), and the big radio sits
+   below -- its dial has today's games as stations (click one to tune in), a little screen says what's on and the
+   score, the keys go back a play, pause, back to live, to the next station and off, and the volume is a slider. Click
    anywhere else and it shrinks back into its corner. What it's tuned to, the volume and on/off are kept in this
    browser, so the next page picks up where the last one left off.
 
    The plays come straight from ESPN's public NBA feed (the same one the live windows use). The voice is the
-   browser's own (speechSynthesis). */
+   browser's own (speechSynthesis): English, a man's voice when there is one. The score is called the way a
+   broadcaster calls it -- "Celtics 98, Wizards 93" -- with what it means when it means something: a new lead, a tie,
+   a run, the biggest lead of the night, the last minutes of a close one. */
 (function () {
   if (window.BARadio) return;
   var KEY = "ba:radio", ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/";
@@ -38,13 +41,36 @@
 
   // ---------------------------------------------------------------- the call: a play said the way it's said on the radio
   function teamName(side) { var g = st.game || {}, t = side === 0 ? g.home : g.away; return t ? (t.name || t.tri) : ""; }
-  function scoreLine(p) {
-    var h = p[6], a = p[7];
-    if (h === a) return "We're tied at " + h + ".";
-    return teamName(h > a ? 0 : 1) + " lead it, " + Math.max(h, a) + " to " + Math.min(h, a) + ".";
+  // the score after a basket, leader first ("Celtics 98, Wizards 93"), and what it means when it means something
+  function scoreLine(p, i) {
+    var h = p[6], a = p[7], H = teamName(0), A = teamName(1), lead = h > a ? 0 : a > h ? 1 : -1, hi = Math.max(h, a), lo = Math.min(h, a);
+    var line = lead < 0 ? "All tied up at " + h + "." : (lead === 0 ? H : A) + " " + hi + ", " + (lead === 0 ? A : H) + " " + lo + ".";
+    // the game before this basket: who led, the run going on, the biggest lead so far
+    var prevH = 0, prevA = 0, k, runS = -1, run = 0, other = 0, best = [0, 0];
+    for (k = 0; k < i; k++) {
+      var q = plays[k]; if (!(q[4] > 0)) continue;
+      prevH = q[6]; prevA = q[7];
+      best[0] = Math.max(best[0], q[6] - q[7]); best[1] = Math.max(best[1], q[7] - q[6]);
+    }
+    for (k = i; k >= 0; k--) {                       // (the run: points by one team since the other last scored)
+      var r = plays[k]; if (!(r[4] > 0) || r[5] < 0) continue;
+      if (runS < 0) runS = r[5];
+      if (r[5] !== runS) { other = 1; break; }
+      run += r[4];
+    }
+    var was = prevH > prevA ? 0 : prevA > prevH ? 1 : -1, margin = hi - lo, ctx = "";
+    var late = p[1] >= 4 && /^([0-1]:\d\d|\d{1,2}\.\d)$/.test(String(p[2])) && margin <= 6;
+    if (lead >= 0 && was >= 0 && lead !== was) ctx = pick(["And that's a lead change!", "The " + (lead === 0 ? H : A) + " take the lead!", "And the " + (lead === 0 ? H : A) + " go in front!"], i);
+    else if (run >= 8 && other) ctx = "That's a " + run + "-0 run for the " + teamName(runS) + ".";
+    else if (lead >= 0 && margin >= 12 && margin > best[lead] && margin % 2 === 0) ctx = "Biggest lead of the night for the " + (lead === 0 ? H : A) + ", " + margin + ".";
+    else if (late) ctx = String(p[2]).replace(/^0:/, "") + " to go.";
+    if (lead < 0) return was >= 0 ? pick(["We're all square at " + h + ".", "Tie ballgame, " + h + " all.", "Back to even, " + h + " apiece."], i) : line;
+    if (/lead change|take the lead|in front/.test(ctx)) return ctx + " " + line;
+    return line + (ctx ? " " + ctx : "");
   }
   function pick(list, seed) { return list[Math.abs(seed) % list.length]; }
-  function spoken(p) {
+  function spoken(p, idx) {
+    if (idx == null) idx = plays.indexOf(p);
     var txt = String(p[3]), seed = parseInt(String(p[0]).slice(-4), 10) || 0, m, line = "";
     var feet = (txt.match(/(\d+)-foot/) || [])[1];
     var ast = (txt.match(/\(([^)]+?) assists\)/i) || [])[1];
@@ -67,10 +93,11 @@
     else if (/timeout/i.test(txt)) line = txt.replace(/full timeout/i, "timeout") + ". We'll be right back on Bradley Radio.";
     else if (/jump ?ball/i.test(txt)) line = "And we're under way. " + txt.replace(/vs\./, "against") + ".";
     else line = txt.replace(/\(([^)]+)\)/g, ", $1,") + ".";
-    line = line.replace(/\bft\b/g, "feet").replace(/-foot\b/g, " foot");
-    if (p[4] > 0) line += " " + scoreLine(p);
+    line = line.replace(/\bft\b/g, "feet").replace(/-foot\b/g, " foot").replace(/([A-Za-z])\.\.(?!\.)/g, "$1.");
+    var ft = txt.match(/free throw (\d) of (\d)/i);
+    if (p[4] > 0 && (!ft || ft[1] === ft[2])) line += " " + scoreLine(p, idx);
     // the clock, now and then (a new quarter, the last two minutes, every so often)
-    var prev = cur > 0 ? plays[cur - 1] : null, clock = String(p[2]).replace(/^0:/, "");
+    var prev = idx > 0 ? plays[idx - 1] : null, clock = String(p[2]).replace(/^0:/, "");
     var per = p[1] <= 4 ? ["first", "second", "third", "fourth"][p[1] - 1] + " quarter" : "overtime";
     if (!prev || prev[1] !== p[1]) line = "In the " + per + ", " + clock + " on the clock. " + line;
     else if (p[1] >= 4 && /^[0-1]:|^\d{1,2}\.\d/.test(String(p[2])) && seed % 3 === 0) line = clock + " to go. " + line;
@@ -84,7 +111,6 @@
     u.lang = voice ? voice.lang : "en-US";
     u.rate = /!/.test(text) ? 1.14 : 1.07; u.pitch = 0.9; u.volume = Math.max(0, Math.min(1, st.vol));
     u.onstart = function () { talking = true; needTap = false; paint(); };
-    u.onboundary = function () { if (stage) { stage.classList.remove("beat"); void stage.offsetWidth; stage.classList.add("beat"); } };
     u.onend = function () { talking = false; paint(); if (done) done(); };
     u.onerror = function (e) {
       talking = false;
@@ -100,8 +126,8 @@
     if (pos == null || pos >= plays.length) return;
     if (st.follow && plays.length - pos > 5) { pos = plays.length - 3; say("Catching up to the action.", pump); return; }
     var i = pos++;
-    cur = i; st.last = plays[i][0]; save(); paintList();
-    say(spoken(plays[i]), pump);
+    cur = i; st.last = plays[i][0]; save(); markNow();
+    say(spoken(plays[i], i), pump);
   }
 
   // ---------------------------------------------------------------- the jingle (station ident) and a little static
@@ -163,43 +189,119 @@
   }
 
   // ---------------------------------------------------------------- the radio in the corner, and opened up
-  var BIG = '<svg class="br-radio" viewBox="0 0 420 320" role="img" aria-label="Bradley Radio">' +
-    '<defs><linearGradient id="brBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D06A0A"/><stop offset="1" stop-color="#A44F05"/></linearGradient>' +
-    '<linearGradient id="brPanel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4a4a"/><stop offset=".45" stop-color="#2b2b2b"/><stop offset="1" stop-color="#1a1714"/></linearGradient>' +
-    '<linearGradient id="brChrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#666"/><stop offset=".35" stop-color="#eee"/><stop offset=".7" stop-color="#555"/><stop offset="1" stop-color="#333"/></linearGradient>' +
-    '<radialGradient id="brKnob" cx=".45" cy=".4" r=".6"><stop offset="0" stop-color="#E7A86A"/><stop offset="1" stop-color="#B9773C"/></radialGradient></defs>' +
-    '<g class="br-ant" data-act="antenna"><path d="M330 76 L70 22" stroke="#8a8a8a" stroke-width="9" stroke-linecap="round"/><circle cx="68" cy="22" r="7" fill="#9a9a9a"/><circle cx="332" cy="74" r="13" fill="#7a7a7a"/></g>' +
-    '<rect x="6" y="124" width="22" height="64" rx="6" fill="url(#brChrome)"/><rect x="392" y="124" width="22" height="64" rx="6" fill="url(#brChrome)"/>' +
-    '<rect x="22" y="72" width="376" height="240" rx="38" fill="url(#brBody)"/>' +
-    '<rect x="42" y="90" width="336" height="128" rx="14" fill="#F7C98F"/>' +
-    '<g class="br-grille">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (i) { return '<rect x="42" y="' + (96 + i * 12.4) + '" width="336" height="6" fill="#C9A17A"/>'; }).join("") + "</g>" +
-    '<g class="br-spk" data-act="speaker"><circle cx="138" cy="154" r="56" fill="#7a5a3a" opacity=".55"/><circle class="br-cone" cx="138" cy="154" r="30" fill="#5b432c" opacity=".55"/></g>' +
-    '<text class="br-call" x="300" y="138" text-anchor="middle">BRADLEY</text><text class="br-call2" x="300" y="162" text-anchor="middle">RADIO 98.4</text>' +
-    '<text class="br-onair" x="300" y="188" text-anchor="middle">● ON AIR</text>' +
-    '<rect x="42" y="228" width="336" height="70" rx="12" fill="url(#brPanel)"/>' +
-    '<g class="br-knob br-vol" data-act="vol" transform="translate(88 263)"><circle r="27" fill="#0b0b0b"/><circle r="20" fill="url(#brKnob)"/><rect class="br-tick" x="-2" y="-19" width="4" height="10" rx="2" fill="#4a2a10"/></g>' +
-    '<g class="br-knob br-tune" data-act="tune" transform="translate(332 263)"><circle r="27" fill="#0b0b0b"/><circle r="20" fill="url(#brKnob)"/><rect class="br-tick" x="-2" y="-19" width="4" height="10" rx="2" fill="#4a2a10"/></g>' +
-    '<rect x="132" y="238" width="156" height="50" rx="8" fill="#1d1d1d"/>' +
-    '<text class="br-dial" x="210" y="259" text-anchor="middle"></text>' +
-    '<rect x="140" y="246" width="140" height="1" fill="#555"/><rect class="br-needle" x="208" y="240" width="3" height="12" rx="1" fill="#D8141C"/>' +
-    '<g class="br-btns">' +
-    '<g data-act="back" class="br-b" transform="translate(150 267)"><rect width="26" height="16" rx="8" fill="#7d7d7d"/><path d="M17 4 L9 8 L17 12 Z M9 4 h-2 v8 h2 Z" fill="#1d1d1d"/></g>' +
-    '<g data-act="pause" class="br-b" transform="translate(182 267)"><rect width="26" height="16" rx="8" fill="#7d7d7d"/><path class="br-pp" d="M10 4 h2.6 v8 H10 Z M14.4 4 H17 v8 h-2.6 Z" fill="#1d1d1d"/></g>' +
-    '<g data-act="live" class="br-b" transform="translate(214 267)"><rect width="26" height="16" rx="8" fill="#7d7d7d"/><path d="M9 4 L17 8 L9 12 Z M17 4 h2 v8 h-2 Z" fill="#1d1d1d"/></g>' +
-    '<g data-act="off" class="br-b br-off" transform="translate(246 267)"><rect width="26" height="16" rx="8" fill="#8a2a22"/><path d="M13 3.6 v4.2 M10 5.6 a4.2 4.2 0 1 0 6 0" stroke="#f3d6d0" stroke-width="1.7" fill="none" stroke-linecap="round"/></g>' +
-    "</g></svg>";
-  // the radio in the corner: the same little set as the PLAY BY PLAY window's button, no box around it
-  var MINI = '<svg viewBox="0 0 120 100" aria-hidden="true"><path class="ant" d="M60 30 L96 4" stroke="#BFBFBF" stroke-width="4" stroke-linecap="round"/><circle cx="97" cy="4" r="4" fill="#E6E6E6"/>' +
-    '<rect x="6" y="28" width="108" height="66" rx="16" fill="#C2600A"/><rect x="6" y="28" width="108" height="10" rx="5" fill="#E07A1A" opacity=".55"/>' +
-    '<rect x="14" y="38" width="58" height="46" rx="9" fill="#F7C98F"/><g fill="#C9A17A">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<rect x="14" y="' + (42 + i * 7) + '" width="58" height="3"/>'; }).join("") + "</g>" +
-    '<circle class="cone" cx="43" cy="61" r="13" fill="#8a6a4a" opacity=".6"/><rect x="78" y="38" width="28" height="18" rx="3" fill="#2a2420"/><rect class="ndl" x="90" y="40" width="2" height="14" fill="#E0211B"/>' +
-    '<circle cx="85" cy="72" r="8" fill="#2a2420"/><circle cx="85" cy="72" r="5.5" fill="#E7A86A"/><circle cx="102" cy="72" r="6" fill="#2a2420"/><circle cx="102" cy="72" r="4" fill="#E7A86A"/></svg>';
+  // the radio: a rectangular set -- brown leather and chrome, a brass speaker grille, an amber dial lit from behind with
+  // its red needle, two knurled chrome knobs, a carry handle and a telescoping antenna; drawn a little in 3D (its side
+  // and top show). Each copy has its own gradient names (a hidden copy's would break the others).
+  var BRI_N = 0;
+  function radioIcon(cls) {
+    var p = "bri" + (++BRI_N) + "_", u = function (n) { return "url(#" + p + n + ")"; };
+    var ticks = "", i;
+    for (i = 0; i <= 16; i++) ticks += '<rect x="' + (95.5 + i * 2.95).toFixed(2) + '" y="' + (i % 4 ? 45.5 : 44) + '" width=".5" height="' + (i % 4 ? 2.6 : 4.2) + '" fill="#5a3208"/>';
+    return '<svg class="' + (cls || "") + '" viewBox="0 0 168 112" aria-hidden="true">' +
+      "<defs>" +
+      '<linearGradient id="' + p + 'body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b3a1e"/><stop offset=".08" stop-color="#57301a"/><stop offset=".55" stop-color="#3d1f0f"/><stop offset="1" stop-color="#26120a"/></linearGradient>' +
+      '<linearGradient id="' + p + 'side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a140a"/><stop offset="1" stop-color="#140904"/></linearGradient>' +
+      '<linearGradient id="' + p + 'chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".42" stop-color="#a7a7a7"/><stop offset=".55" stop-color="#ececec"/><stop offset="1" stop-color="#5f5f5f"/></linearGradient>' +
+      '<linearGradient id="' + p + 'chromeH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9d9d9"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#8a8a8a"/></linearGradient>' +
+      '<linearGradient id="' + p + 'brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d68a"/><stop offset=".45" stop-color="#c79a3c"/><stop offset="1" stop-color="#7d5a1c"/></linearGradient>' +
+      '<radialGradient id="' + p + 'dial" cx=".5" cy=".55" r=".75"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#f6c45c"/><stop offset="1" stop-color="#b8741c"/></radialGradient>' +
+      '<radialGradient id="' + p + 'knob" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c4c4c4"/><stop offset="1" stop-color="#5c5c5c"/></radialGradient>' +
+      '<radialGradient id="' + p + 'cone" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".0"/><stop offset=".7" stop-color="#000" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient>' +
+      '<pattern id="' + p + 'holes" width="3.6" height="3.6" patternUnits="userSpaceOnUse"><circle cx="1.8" cy="1.8" r=".95" fill="#1d0f06"/></pattern>' +
+      "</defs>" +
+      '<ellipse cx="82" cy="106.5" rx="72" ry="4.2" fill="#000" opacity=".45"/>' +
+      // the antenna (telescoping: three chrome sections) and its swivel
+      '<g class="ant"><path d="M131 31 L146 15" stroke="' + u("chromeH") + '" stroke-width="3.4" stroke-linecap="round"/><path d="M146 15 L156 5" stroke="' + u("chromeH") + '" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<path d="M156 5 L161 0.6" stroke="#f2f2f2" stroke-width="1.6" stroke-linecap="round"/><circle cx="161.2" cy="1.4" r="2.3" fill="' + u("knob") + '"/></g>' +
+      '<rect x="126" y="27" width="9" height="6" rx="2" fill="' + u("chrome") + '"/>' +
+      // the carry handle
+      '<path d="M40 31 V20 Q40 12 48 12 H108 Q116 12 116 20 V31" fill="none" stroke="#1a0c05" stroke-width="7" stroke-linecap="round"/>' +
+      '<path d="M40 31 V20 Q40 12 48 12 H108 Q116 12 116 20 V31" fill="none" stroke="' + u("chrome") + '" stroke-width="4.4" stroke-linecap="round"/>' +
+      // its depth: the top and the right side
+      '<path d="M14 32 L21 25 H160 Q164 25 164 29 V91 L157 98 V36 Q157 32 153 32 Z" fill="' + u("side") + '"/>' +
+      '<path d="M21 25 H160 Q164 25 164 29 L157 36 Q157 32 153 32 H14 Z" fill="#7a4526" opacity=".55"/>' +
+      // the front: leather, a chrome rim, a soft light along the top
+      '<rect x="6" y="32" width="151" height="66" rx="9" fill="' + u("body") + '"/>' +
+      '<rect x="6" y="32" width="151" height="66" rx="9" fill="none" stroke="' + u("chrome") + '" stroke-width="2.2"/>' +
+      '<rect x="11" y="35" width="141" height="2.2" rx="1.1" fill="#fff" opacity=".16"/>' +
+      // the speaker: brass grille, its holes, the cone's shadow behind it, the maker's plate
+      '<rect x="14" y="41" width="74" height="50" rx="5" fill="#120904"/>' +
+      '<rect x="15.5" y="42.5" width="71" height="47" rx="4" fill="' + u("brass") + '"/>' +
+      '<rect x="15.5" y="42.5" width="71" height="47" rx="4" fill="' + u("holes") + '"/>' +
+      '<circle class="cone" cx="51" cy="64" r="19" fill="' + u("cone") + '"/>' +
+      '<rect x="15.5" y="42.5" width="71" height="47" rx="4" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1.2"/>' +
+      '<rect x="33" y="82.5" width="36" height="7" rx="2" fill="#1a0d06" stroke="' + u("brass") + '" stroke-width=".6"/>' +
+      '<text x="51" y="87.6" text-anchor="middle" font-family="Georgia, serif" font-size="4.6" font-weight="700" letter-spacing=".5" fill="#F5D370">BRADLEY</text>' +
+      // the dial: lit amber glass, its scale, the red needle
+      '<rect x="93" y="41" width="57" height="23" rx="4" fill="#120904"/>' +
+      '<rect x="94.5" y="42.5" width="54" height="20" rx="3" fill="' + u("dial") + '"/>' + ticks +
+      '<text x="121.5" y="58.6" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="3.6" font-weight="700" letter-spacing=".3" fill="#5a3208">54  70  90  120  160</text>' +
+      '<rect class="ndl" x="117" y="42.5" width="1.5" height="20" fill="#c3141b"/>' +
+      '<rect x="94.5" y="42.5" width="54" height="7" rx="3" fill="#fff" opacity=".22"/>' +
+      // the knobs (knurled chrome) and the on-air light
+      '<g transform="translate(106 79)"><circle r="9.2" fill="#120904"/><circle r="7.6" fill="' + u("knob") + '"/><circle r="7.6" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.2" stroke-dasharray=".8 1"/><circle r="4.2" fill="' + u("knob") + '"/><rect x="-.55" y="-7" width="1.1" height="3.6" fill="#2a2a2a"/></g>' +
+      '<g transform="translate(137 79)"><circle r="9.2" fill="#120904"/><circle r="7.6" fill="' + u("knob") + '"/><circle r="7.6" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.2" stroke-dasharray=".8 1"/><circle r="4.2" fill="' + u("knob") + '"/><rect x="-.55" y="-7" width="1.1" height="3.6" fill="#2a2a2a" transform="rotate(40)"/></g>' +
+      '<circle class="led" cx="121.5" cy="92" r="1.7" fill="#ff3b30"/>' +
+      '<rect x="18" y="98" width="16" height="4" rx="2" fill="#0c0603"/><rect x="128" y="98" width="16" height="4" rx="2" fill="#0c0603"/>' +
+      "</svg>";
+  }
+
+  // ---------------------------------------------------------------- the radio opened up: the big set
+  // Drawn as a picture (the set itself) with its working parts on it: the dial's stations (today's games: click one to
+  // tune in), the little screen (what's on), the keys (back a play, pause, live, the next station, off), the volume
+  // slider and the signal meter. Every part is a plain button or slider underneath (keyboard, screen readers).
+  function bigSet() {
+    var p = "brb_", u = function (n) { return "url(#" + p + n + ")"; }, holes = "", ticks = "", i;
+    for (i = 0; i <= 40; i++) ticks += '<rect x="' + (452 + i * 9.4).toFixed(1) + '" y="' + (i % 5 ? 128 : 124) + '" width="1.4" height="' + (i % 5 ? 9 : 15) + '" fill="#6a3c0c"/>';
+    var nums = [54, 60, 70, 80, 100, 120, 140, 160].map(function (n, k) { return '<text x="' + (458 + k * 49.6).toFixed(1) + '" y="156" text-anchor="middle">' + n + "</text>"; }).join("");
+    return '<svg class="brx-art" viewBox="0 0 900 420" aria-hidden="true">' +
+      "<defs>" +
+      '<linearGradient id="' + p + 'body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#70401f"/><stop offset=".06" stop-color="#5a321b"/><stop offset=".6" stop-color="#3d1f0f"/><stop offset="1" stop-color="#22100a"/></linearGradient>' +
+      '<linearGradient id="' + p + 'side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a140a"/><stop offset="1" stop-color="#110703"/></linearGradient>' +
+      '<linearGradient id="' + p + 'chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".42" stop-color="#a5a5a5"/><stop offset=".56" stop-color="#efefef"/><stop offset="1" stop-color="#5a5a5a"/></linearGradient>' +
+      '<linearGradient id="' + p + 'chromeH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#cfcfcf"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#8a8a8a"/></linearGradient>' +
+      '<linearGradient id="' + p + 'brass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc95"/><stop offset=".45" stop-color="#c99c3e"/><stop offset="1" stop-color="#7a571b"/></linearGradient>' +
+      '<radialGradient id="' + p + 'dial" cx=".5" cy=".6" r=".8"><stop offset="0" stop-color="#fff5cf"/><stop offset=".55" stop-color="#f5c35a"/><stop offset="1" stop-color="#ad6a18"/></radialGradient>' +
+      '<radialGradient id="' + p + 'cone" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".55" stop-color="#000" stop-opacity=".12"/><stop offset=".8" stop-color="#000" stop-opacity=".3"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient>' +
+      '<radialGradient id="' + p + 'knob" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c4c4c4"/><stop offset="1" stop-color="#555"/></radialGradient>' +
+      '<pattern id="' + p + 'holes" width="11" height="11" patternUnits="userSpaceOnUse"><circle cx="5.5" cy="5.5" r="2.9" fill="#1b0e06"/><circle cx="4.8" cy="4.8" r="2.9" fill="none" stroke="#fff3c4" stroke-opacity=".18" stroke-width=".8"/></pattern>' +
+      '<linearGradient id="' + p + 'panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c0f07"/><stop offset="1" stop-color="#2c170b"/></linearGradient>' +
+      "</defs>" +
+      '<ellipse cx="440" cy="408" rx="400" ry="12" fill="#000" opacity=".5"/>' +
+      '<g class="brx-ant" data-act="antenna"><path d="M720 74 L800 14" stroke="' + u("chromeH") + '" stroke-width="12" stroke-linecap="round"/><path d="M800 14 L850 -24" stroke="' + u("chromeH") + '" stroke-width="8" stroke-linecap="round"/>' +
+      '<path d="M850 -24 L880 -46" stroke="#f4f4f4" stroke-width="5" stroke-linecap="round"/><circle cx="881" cy="-46" r="8" fill="' + u("knob") + '"/></g>' +
+      '<rect x="700" y="64" width="40" height="24" rx="7" fill="' + u("chrome") + '"/>' +
+      '<path d="M230 84 V48 Q230 22 256 22 H560 Q586 22 586 48 V84" fill="none" stroke="#150a04" stroke-width="26" stroke-linecap="round"/>' +
+      '<path d="M230 84 V48 Q230 22 256 22 H560 Q586 22 586 48 V84" fill="none" stroke="' + u("chrome") + '" stroke-width="16" stroke-linecap="round"/>' +
+      '<path d="M30 86 L56 60 H872 Q884 60 884 72 V362 L858 388 V98 Q858 86 846 86 Z" fill="' + u("side") + '"/>' +
+      '<path d="M56 60 H872 Q884 60 884 72 L858 98 Q858 86 846 86 H30 Z" fill="#83502c" opacity=".55"/>' +
+      '<rect x="16" y="86" width="842" height="302" rx="34" fill="' + u("body") + '"/>' +
+      '<rect x="16" y="86" width="842" height="302" rx="34" fill="none" stroke="' + u("chrome") + '" stroke-width="7"/>' +
+      '<rect x="40" y="94" width="794" height="6" rx="3" fill="#fff" opacity=".13"/>' +
+      // the speaker
+      '<g class="brx-spk" data-act="speaker"><rect x="44" y="112" width="356" height="250" rx="20" fill="#120904"/>' +
+      '<rect x="52" y="120" width="340" height="234" rx="15" fill="' + u("brass") + '"/>' +
+      '<circle class="brx-cone" cx="222" cy="226" r="98" fill="' + u("cone") + '"/>' +
+      '<rect x="52" y="120" width="340" height="234" rx="15" fill="' + u("holes") + '"/>' +
+      '<rect x="52" y="120" width="340" height="234" rx="15" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="4"/>' +
+      '<rect x="102" y="312" width="240" height="32" rx="8" fill="#170b05" stroke="' + u("brass") + '" stroke-width="2.2"/>' +
+      '<text x="222" y="335.5" text-anchor="middle" font-family="Playfair Display, Georgia, serif" font-size="18" font-weight="700" letter-spacing="2.5" fill="#F5D370">BRADLEY RADIO</text></g>' +
+      // the right side: the dial, then the panel the controls sit on
+      '<rect x="428" y="112" width="406" height="100" rx="14" fill="#120904"/>' +
+      '<rect x="436" y="120" width="390" height="84" rx="10" fill="' + u("dial") + '" class="brx-glass"/>' + ticks +
+      '<g font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#6a3c0c">' + nums + "</g>" +
+      '<rect x="436" y="120" width="390" height="26" rx="10" fill="#fff" opacity=".2"/>' +
+      '<rect x="428" y="222" width="406" height="140" rx="14" fill="' + u("panel") + '"/>' +
+      '<rect x="428" y="222" width="406" height="140" rx="14" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="2"/>' +
+      '<rect x="36" y="384" width="90" height="16" rx="7" fill="#0b0503"/><rect x="748" y="384" width="90" height="16" rx="7" fill="#0b0503"/>' +
+      "</svg>";
+  }
 
   function ensureFab() {
     if (fab) return fab;
     fab = document.createElement("button");
     fab.type = "button"; fab.className = "br-fab"; fab.setAttribute("aria-label", "Bradley Radio");
-    fab.innerHTML = '<i class="br-w w1"></i><i class="br-w w2"></i><i class="br-w w3"></i>' + MINI + '<b class="br-tap">Tap to listen</b>';
+    fab.innerHTML = '<i class="br-w w1"></i><i class="br-w w2"></i><i class="br-w w3"></i>' + radioIcon("br-ico") + '<b class="br-tap">Tap to listen</b>';
     fab.addEventListener("click", function () {
       if (needTap) { needTap = false; audio(); pump(); paint(); }
       open();
@@ -211,25 +313,41 @@
     if (!stage) {
       stage = document.createElement("div");
       stage.className = "br-stage";
-      stage.innerHTML = '<div class="br-top"><div class="br-list-h"><span class="br-live-dot"></span><b class="br-title"></b><small class="br-sub"></small></div><div class="br-list"></div></div>' +
-        '<div class="br-bottom">' + BIG + '<div class="br-hint">Knobs: volume (left) and station (right) · buttons: back, pause, live, off · click outside to close</div></div>';
+      stage.innerHTML = '<div class="br-top"><div class="br-list-h"><span class="br-live-dot"></span><b class="br-title"></b><small class="br-sub"></small></div>' +
+        '<div class="br-list" tabindex="-1"></div><button type="button" class="br-follow" data-act="follow">Follow the call</button></div>' +
+        '<div class="br-bottom"><div class="brx">' + bigSet() +
+        '<div class="brx-dial"><div class="brx-needle"></div><div class="brx-stations"></div></div>' +
+        '<div class="brx-lcd"><b class="brx-onair">● ON AIR</b><span class="brx-now"></span><span class="brx-sc"></span></div>' +
+        '<div class="brx-keys">' +
+        '<button type="button" data-act="back" title="The play before"><i>&#9664;&#9664;</i><small>Back</small></button>' +
+        '<button type="button" data-act="pause" title="Pause / play"><i class="brx-pp">&#10074;&#10074;</i><small class="brx-ppl">Pause</small></button>' +
+        '<button type="button" data-act="live" title="The newest play"><i class="brx-lv">&#9679;</i><small>Live</small></button>' +
+        '<button type="button" data-act="tune" title="The next game on the dial"><i>&#9654;&#9654;</i><small>Station</small></button>' +
+        '<button type="button" data-act="off" class="brx-off" title="Turn the radio off"><i>&#9211;</i><small>Off</small></button></div>' +
+        '<label class="brx-vol"><small>Volume</small><input type="range" min="0" max="100" step="1" aria-label="Volume"><b class="brx-volv"></b></label>' +
+        '<div class="brx-vu" aria-hidden="true"><span>Signal</span><i></i></div>' +
+        '</div><div class="br-hint">Click a game on the dial to tune in · click any play to hear it from there · click outside to close</div></div>';
       stage.addEventListener("click", function (e) {
         var row = e.target.closest ? e.target.closest(".br-row[data-i]") : null;
         if (row) { audio(); playFrom(+row.getAttribute("data-i")); return; }
+        var stn = e.target.closest ? e.target.closest(".brx-stn[data-g]") : null;
+        if (stn) { var gg = stations.filter(function (x) { return x.id === stn.getAttribute("data-g"); })[0]; if (gg) { staticBurst(350); tune(gg); } return; }
         var t = e.target.closest ? e.target.closest("[data-act]") : null;
         if (t) { act(t.getAttribute("data-act"), t, e); return; }
-        if (!e.target.closest(".br-radio") && !e.target.closest(".br-list") && !e.target.closest(".br-list-h")) close();
+        if (!e.target.closest(".brx") && !e.target.closest(".br-top")) close();
       });
-      // the volume knob turns by dragging around it too
-      var vol = stage.querySelector(".br-vol"), dragging = false;
-      vol.addEventListener("pointerdown", function (e) { dragging = true; vol.setPointerCapture(e.pointerId); e.preventDefault(); });
-      vol.addEventListener("pointermove", function (e) {
-        if (!dragging) return;
-        var r = vol.getBoundingClientRect(), a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI + 90;
-        if (a > 180) a -= 360;
-        st.vol = Math.max(0, Math.min(1, (a + 135) / 270)); save(); paint();
-      });
-      vol.addEventListener("pointerup", function () { if (dragging) { dragging = false; vol._dragged = true; } });
+      // the volume slider
+      var vr = stage.querySelector(".brx-vol input");
+      vr.value = Math.round(st.vol * 100);
+      vr.addEventListener("input", function () { st.vol = +vr.value / 100; paintVol(); });
+      vr.addEventListener("change", function () { save(); staticBurst(80); });
+      // the list follows the play being read -- unless you're looking through it (pointing at it, scrolling it):
+      // three seconds after you stop, it follows again
+      var list = stage.querySelector(".br-list");
+      list.addEventListener("pointerenter", function () { hold.over = true; holdNow(); });
+      list.addEventListener("pointerleave", function () { hold.over = false; holdNow(); });
+      ["wheel", "touchmove", "keydown"].forEach(function (ev) { list.addEventListener(ev, holdNow, { passive: true }); });
+      list.addEventListener("scroll", function () { if (performance.now() - hold.auto > 700) holdNow(); }, { passive: true });
       document.body.appendChild(stage);
       document.addEventListener("keydown", function (e) { if (e.key === "Escape" && stage.classList.contains("open")) close(); });
     }
@@ -239,7 +357,57 @@
     stage.classList.remove("closing");
     stage.classList.add("open");
     document.documentElement.classList.add("br-open");
-    paint(); paintList();
+    listSig = ""; paint(); paintList(); loadStations();
+    setTimeout(function () { follow(true); }, 60);
+  }
+  // following the call in the list
+  var hold = { over: false, at: 0, auto: 0, t: null };
+  function holdNow() {
+    hold.at = performance.now();
+    clearTimeout(hold.t);
+    hold.t = setTimeout(function () { follow(false); }, 3050);
+    if (stage) stage.classList.add("br-held");
+  }
+  function follow(jump) {
+    if (!stage || !stage.classList.contains("open")) return;
+    if (hold.over || performance.now() - hold.at < 3000) { if (!hold.over) { clearTimeout(hold.t); hold.t = setTimeout(function () { follow(false); }, 3050 - (performance.now() - hold.at)); } return; }
+    stage.classList.remove("br-held");
+    var list = stage.querySelector(".br-list"), row = list.querySelector(".br-row.now");
+    if (!row) return;
+    var top = row.offsetTop - list.clientHeight / 2 + row.offsetHeight / 2;
+    hold.auto = performance.now();
+    list.scrollTo({ top: Math.max(0, top), behavior: jump ? "auto" : "smooth" });
+  }
+  // today's games, as the dial's stations
+  var stations = [], stAt = 0;
+  function loadStations() {
+    if (performance.now() - stAt < 60000 && stations.length) { paintStations(); return; }
+    stAt = performance.now();
+    gamesToday().then(function (gs) { stations = gs; paintStations(); }).catch(function () { paintStations(); });
+  }
+  function gamesToday() {
+    return fetch(ESPN + "scoreboard").then(function (r) { return r.json(); }).then(function (sb) {
+      return (sb.events || []).map(function (ev) {
+        var c = (ev.competitions || [])[0] || {}, h = {}, a = {};
+        (c.competitors || []).forEach(function (t) {
+          var x = { tri: (t.team || {}).abbreviation, name: (t.team || {}).shortDisplayName || (t.team || {}).name, logo: (t.team || {}).logo, color: "#" + ((t.team || {}).color || "999") };
+          if (t.homeAway === "home") h = x; else a = x;
+        });
+        return { id: String(ev.id), home: h, away: a, live: ((c.status || {}).type || {}).state === "in" };
+      });
+    });
+  }
+  function paintStations() {
+    if (!stage) return;
+    var g = st.game || {}, list = stations.slice(0, 8);
+    if (g.id && !list.some(function (x) { return x.id === g.id; })) list = [g].concat(list.slice(0, 7));
+    var box = stage.querySelector(".brx-stations"), n = list.length, at = 0;
+    box.innerHTML = list.map(function (x, k) {
+      if (x.id === g.id) at = k;
+      return '<button type="button" class="brx-stn' + (x.id === g.id ? " on" : "") + (x.live ? " live" : "") + '" data-g="' + esc(x.id) + '" style="left:' + ((k + 0.5) / n * 100).toFixed(2) + '%" title="' +
+        esc((x.away.name || x.away.tri) + " at " + (x.home.name || x.home.tri)) + '">' + esc((x.away.tri || "") + "·" + (x.home.tri || "")) + "</button>";
+    }).join("");
+    stage.querySelector(".brx-needle").style.left = (n ? (at + 0.5) / n * 100 : 50).toFixed(2) + "%";
   }
   function close() {
     if (!stage || !stage.classList.contains("open")) return;
@@ -248,12 +416,8 @@
   }
   function act(what, node, e) {
     audio();
-    if (what === "vol") {
-      if (node._dragged) { node._dragged = false; return; }
-      var r = node.getBoundingClientRect();
-      st.vol = Math.max(0, Math.min(1, st.vol + (e.clientX < r.left + r.width / 2 ? -0.15 : 0.15)));
-      save(); paint(); staticBurst(120);
-    } else if (what === "tune") { nextStation(); }
+    if (node && node.classList && node.closest(".brx-keys")) { node.classList.remove("hit"); void node.offsetWidth; node.classList.add("hit"); }
+    if (what === "tune") { nextStation(); }
     else if (what === "back") {
       var b = Math.max(0, (cur < 0 ? plays.length - 1 : cur) - 1);
       if (plays[b]) playFrom(b);
@@ -263,33 +427,30 @@
       paint();
     } else if (what === "live") {
       goLive();
-    } else if (what === "off") { off(); }
+    } else if (what === "follow") { hold.over = false; hold.at = 0; follow(false); }
+    else if (what === "off") { off(); }
     else if (what === "antenna") { node.classList.remove("wig"); void node.getBBox(); node.classList.add("wig"); staticBurst(350); }
-    else if (what === "speaker") { stage.classList.remove("beat"); void stage.offsetWidth; stage.classList.add("beat"); staticBurst(90); }
+    else if (what === "speaker") { staticBurst(90); }
+    void e;
   }
   // read on from a play (clicked in the list, or back): everything after it, in order
   function playFrom(i) {
     if (synth) synth.cancel();
     talking = false; queue = []; st.paused = false; st.follow = false; pos = i; save();
+    hold.at = 0; hold.over = false;
     staticBurst(90); pump(); paint(); paintList();
   }
   function goLive() {
     if (synth) synth.cancel();
     talking = false; queue = []; st.paused = false; st.follow = true; pos = Math.max(0, plays.length - 1); save();
+    hold.at = 0; hold.over = false;
     pump(); paint(); paintList();
   }
   function nextStation() {
     staticBurst(400);
-    fetch(ESPN + "scoreboard").then(function (r) { return r.json(); }).then(function (sb) {
-      var games = (sb.events || []).map(function (ev) {
-        var c = (ev.competitions || [])[0] || {}, h = {}, a = {};
-        (c.competitors || []).forEach(function (t) {
-          var x = { tri: (t.team || {}).abbreviation, name: (t.team || {}).shortDisplayName || (t.team || {}).name, logo: (t.team || {}).logo, color: "#" + ((t.team || {}).color || "999") };
-          if (t.homeAway === "home") h = x; else a = x;
-        });
-        return { id: String(ev.id), home: h, away: a, live: ((c.status || {}).type || {}).state === "in" };
-      });
+    (stations.length ? Promise.resolve(stations) : gamesToday()).then(function (games) {
       if (!games.length) return;
+      stations = games;
       var i = games.map(function (g) { return g.id; }).indexOf(st.game && st.game.id);
       tune(games[(i + 1) % games.length]);
     }).catch(function () {});
@@ -310,32 +471,64 @@
     }
     if (!stage) return;
     stage.classList.toggle("talk", talking && !st.paused);
-    var g = st.game || {}, tick = stage.querySelector(".br-vol .br-tick");
-    stage.querySelector(".br-vol").setAttribute("transform", "translate(88 263) rotate(" + (-135 + 270 * st.vol) + ")");
-    var dial = stage.querySelector(".br-dial");
-    dial.textContent = (g.away && g.home) ? (g.away.tri + " @ " + g.home.tri) : "BRADLEY 98.4";
-    stage.querySelector(".br-needle").setAttribute("x", String(140 + ((parseInt(String(g.id || "0").slice(-3), 10) || 0) % 140)));
-    stage.querySelector(".br-pp").setAttribute("d", st.paused ? "M10 4 L18 8 L10 12 Z" : "M10 4 h2.6 v8 H10 Z M14.4 4 H17 v8 h-2.6 Z");
-    stage.querySelector(".br-onair").textContent = st.paused ? "❚❚ PAUSED" : needTap ? "TAP TO LISTEN" : "● ON AIR";
+    stage.classList.toggle("paused", !!st.paused);
+    var g = st.game || {}, last = plays[plays.length - 1];
+    stage.querySelector(".brx-pp").innerHTML = st.paused ? "&#9654;" : "&#10074;&#10074;";
+    stage.querySelector(".brx-ppl").textContent = st.paused ? "Play" : "Pause";
+    stage.querySelector(".brx-onair").textContent = st.paused ? "❚❚ PAUSED" : needTap ? "TAP TO LISTEN" : live && st.follow ? "● LIVE" : "● ON AIR";
+    stage.querySelector(".brx-now").textContent = (g.away && g.home) ? (g.away.tri + " @ " + g.home.tri) + (cur >= 0 && plays[cur] ? " · " + perOf(plays[cur][1]) + " " + plays[cur][2] : "") : "BRADLEY 98.4";
+    var pc = cur >= 0 && plays[cur] ? plays[cur] : last;
+    stage.querySelector(".brx-sc").textContent = pc && g.home ? g.away.tri + " " + pc[7] + " · " + g.home.tri + " " + pc[6] : "";
     stage.querySelector(".br-title").textContent = (g.away && g.home) ? (g.away.name + " at " + g.home.name) : "Bradley Radio";
-    stage.querySelector(".br-sub").textContent = "Bradley Radio · " + (live ? (st.follow ? "live" : "replaying (LIVE is at the top)") : "archive") + " · click any play to listen from there · volume " + Math.round(st.vol * 100) + "%";
-    if (tick) tick.setAttribute("fill", "#4a2a10");
+    stage.querySelector(".br-sub").textContent = live ? (st.follow ? "Live" : "Replaying · LIVE is at the top") : "From the archive";
+    stage.querySelector(".brx-keys [data-act=live]").classList.toggle("on", !!(live && st.follow));
+    paintVol();
   }
-  function logo(t) { return t && t.logo ? '<img src="' + esc(t.logo) + '" alt="" width="16" height="16" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<i class="br-nologo"></i>'; }
+  function paintVol() {
+    if (!stage) return;
+    var v = Math.round(st.vol * 100), vr = stage.querySelector(".brx-vol input");
+    if (+vr.value !== v) vr.value = v;
+    vr.style.setProperty("--v", v + "%");
+    stage.querySelector(".brx-volv").textContent = v;
+  }
+  function perOf(n) { return n <= 4 ? "Q" + n : n === 5 ? "OT" : (n - 4) + "OT"; }
+  // the plays: built once for each new play (newest at the top, back to the opening tip; a live game's top row is the
+  // LIVE button); reading the next one only moves the highlight -- and the list, unless you're looking through it
+  var listSig = "";
+  function logoCss() {
+    var g = st.game || {}, css = "";
+    [["h", g.home], ["a", g.away]].forEach(function (x) { if (x[1] && x[1].logo) css += ".br-stage .br-lg." + x[0] + "{background-image:url(" + JSON.stringify(String(x[1].logo)) + ")}"; });
+    return css;
+  }
   function paintList() {
     if (!stage) return;
-    var g = st.game || {}, box = stage.querySelector(".br-list"), keep = box.scrollTop;
-    // newest at the top, back to the opening tip; a live game's top row is the LIVE button
+    var g = st.game || {}, box = stage.querySelector(".br-list"), sig = (g.id || "") + "|" + plays.length + "|" + (live || g.live ? 1 : 0) + "|" + (st.follow ? 1 : 0);
+    if (sig === listSig) { markNow(); return; }
+    listSig = sig;
+    var keep = box.scrollTop;
     var top = live || g.live ? '<button type="button" class="br-livepill' + (st.follow ? " on" : "") + '" data-act="live"><i></i>LIVE</button>' : "";
-    var rows = plays.slice().reverse().map(function (p, k) {
-      var i = plays.length - 1 - k, team = p[5] === 0 ? g.home : p[5] === 1 ? g.away : null;
-      var per = p[1] <= 4 ? "Q" + p[1] : "OT";
-      return '<div class="br-row' + (i === cur ? " now" : "") + (p[4] > 0 ? " sc" : "") + '" data-i="' + i + '" role="button" tabindex="0" title="Listen from here">' +
-        '<span class="lg">' + (team ? logo(team) : '<i class="br-nologo"></i>') + '</span><span class="t">' + per + " " + esc(p[2]) + '</span><span class="x">' + esc(p[3]) + "</span>" +
-        '<span class="p">' + (p[4] > 0 ? "+" + p[4] : "") + '</span><span class="s">' + logo(g.away) + p[7] + "–" + p[6] + logo(g.home) + "</span></div>";
-    }).join("");
-    box.innerHTML = top + (rows || '<div class="br-row"><span class="x">Waiting for the first play…</span></div>');
+    var html = [];
+    for (var k = plays.length - 1; k >= 0; k--) {
+      var p = plays[k], side = p[5] === 0 ? "h" : p[5] === 1 ? "a" : "";
+      html.push('<div class="br-row' + (k === cur ? " now" : "") + (p[4] > 0 ? " sc" : "") + '" data-i="' + k + '" role="button" tabindex="0" title="Listen from here">' +
+        '<i class="br-lg ' + side + '"></i><span class="t">' + perOf(p[1]) + " " + esc(p[2]) + '</span><span class="x">' + esc(p[3]) + "</span>" +
+        '<span class="p">' + (p[4] > 0 ? "+" + p[4] : "") + '</span><span class="s"><i class="br-lg a"></i>' + p[7] + "–" + p[6] + '<i class="br-lg h"></i></span></div>');
+    }
+    box.innerHTML = "<style>" + logoCss() + "</style>" + top + (html.join("") || '<div class="br-row"><span class="x">Waiting for the first play…</span></div>');
     box.scrollTop = keep;
+    nowRow = box.querySelector(".br-row.now");
+    follow(false);
+  }
+  var nowRow = null;
+  function markNow() {
+    if (!stage) return;
+    var box = stage.querySelector(".br-list"), row = box.querySelector('.br-row[data-i="' + cur + '"]');
+    if (row === nowRow) return;
+    if (nowRow) nowRow.classList.remove("now");
+    if (row) row.classList.add("now");
+    nowRow = row;
+    paint();
+    follow(false);
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
@@ -359,7 +552,7 @@
     queue.push(game.live ? "Good evening, and welcome to Bradley Radio. Live play by play: " + (game.away.name || game.away.tri) + " at " + (game.home.name || game.home.tri) + "."
       : "From the Bradley Radio archive: " + (game.away.name || game.away.tri) + " at " + (game.home.name || game.home.tri) + ". Here's how it went, from the opening tip.");
     setTimeout(pump, 700);
-    poll(); paint(); paintList();
+    poll(); paint(); paintList(); if (stage && stage.classList.contains("open")) paintStations();
   }
 
   window.BARadio = { tune: tune, open: function () { if (st.on) { ensureFab(); open(); } }, off: off };

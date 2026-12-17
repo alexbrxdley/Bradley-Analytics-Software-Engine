@@ -797,40 +797,41 @@ a.ls-tk::after { display: none !important; }
 
 /* ------------------------------------------------------------ PLAY BY PLAY */
 .ls-pbp { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-/* Bradley Radio's button: the words on the left (the name in animated gold, Fraunces at its heaviest -- a free face
-   in the spirit of the Stranger Things lettering -- with a soft gold glow; under it LISTEN LIVE with a breathing red dot,
-   or LISTEN TO AN ARCHIVE), the radio itself on the right. No box around it. */
-.ls-radio-btn { position: absolute; top: -6px; right: 0; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 2px 0 2px 6px; border: 0;
-  background: none; cursor: pointer; color: #ECECEA; transition: transform .25s cubic-bezier(.22,1,.36,1); }
-.ls-radio-btn:hover { transform: translateY(-2px); }
-.ls-radio-btn:hover svg { filter: drop-shadow(0 0 10px rgba(245,211,112,.45)); }
-.ls-radio-btn svg { width: 60px; height: 50px; flex: none; animation: lsRadioBob 2.4s ease-in-out infinite; transform-origin: 50% 90%; overflow: visible;
-  filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); transition: filter .25s; }
-.ls-radio-btn svg .ant { transform-origin: 60px 30px; animation: lsAnt 3.2s ease-in-out infinite; }
-.ls-radio-btn.live svg .ndl { animation: lsNdl 2.6s ease-in-out infinite; }
-.ls-rb-t { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
-.ls-rb-name { font: 900 21px/1 Fraunces, "Playfair Display", Georgia, serif; letter-spacing: .01em; white-space: nowrap;
+/* Bradley Radio's button, the window's banner: the name in big Playfair Display (its heaviest, in animated gold with a
+   soft glow) across the left and the middle, LISTEN LIVE (a breathing red dot) or LISTEN TO AN ARCHIVE under it, and the
+   radio itself -- a detailed rectangular set, a little 3D -- on the right. No box around it. */
+.ls-pbp { container-type: inline-size; }
+.ls-radio-btn { position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; margin: 2px 0 4px;
+  padding: 6px 4px 6px 2px; border: 0; background: none; cursor: pointer; color: #ECECEA; text-align: left; }
+.ls-radio-btn .ls-rb-ico { width: clamp(110px, 32%, 150px); height: auto; aspect-ratio: 168 / 112; flex: none; overflow: visible; transform-origin: 50% 90%;
+  filter: drop-shadow(0 8px 12px rgba(0,0,0,.55)); transition: transform .35s cubic-bezier(.22,1,.36,1), filter .25s; }
+.ls-radio-btn:hover .ls-rb-ico { transform: translateY(-3px) rotate(-2deg) scale(1.04); filter: drop-shadow(0 0 14px rgba(245,211,112,.45)) drop-shadow(0 10px 14px rgba(0,0,0,.55)); }
+.ls-rb-ico .ant { transform-origin: 130px 30px; transform-box: view-box; animation: lsAnt 3.4s ease-in-out infinite; }
+.ls-radio-btn.live .ls-rb-ico .ndl { animation: lsNdl 2.6s ease-in-out infinite; transform-box: view-box; }
+.ls-radio-btn.live .ls-rb-ico .led { animation: lsBlink 1.6s ease-in-out infinite; }
+.ls-rb-t { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; flex: 1; }
+.ls-rb-name { font: 900 clamp(30px, 9.6cqw, 56px)/.95 "Playfair Display", Georgia, serif; letter-spacing: -.01em; white-space: nowrap;
   background: linear-gradient(100deg, #8a6a1d 0%, #D4AF37 22%, #FFF1B8 40%, #F5D370 52%, #B8901F 70%, #F5D370 88%, #8a6a1d 100%); background-size: 220% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 6px rgba(245,211,112,.45)); animation: lsGold 4.5s linear infinite; }
-.ls-rb-t small { display: inline-flex; align-items: center; gap: 6px; font: 700 9.5px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .14em;
+  filter: drop-shadow(0 0 8px rgba(245,211,112,.35)); animation: lsGold 5s linear infinite; }
+.ls-rb-t small { display: inline-flex; align-items: center; gap: 7px; padding-left: 2px; font: 800 10.5px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .18em;
   text-transform: uppercase; color: #C9C3B8; white-space: nowrap; }
 .ls-radio-btn.live .ls-rb-t small { color: #ff6b62; }
-.ls-rb-dot { width: 7px; height: 7px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 0 rgba(255,59,48,.6); animation: lsBreathe 1.6s ease-in-out infinite; }
+.ls-rb-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 0 rgba(255,59,48,.6); animation: lsBreathe 1.6s ease-in-out infinite; }
+@keyframes lsBlink { 50% { opacity: .3; } }
 @keyframes lsGold { to { background-position: -220% 0; } }
 @keyframes lsBreathe { 0%, 100% { transform: scale(.85); box-shadow: 0 0 0 0 rgba(255,59,48,.55); } 50% { transform: scale(1.1); box-shadow: 0 0 0 5px rgba(255,59,48,0); } }
 @keyframes lsAnt { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-6deg); } }
-@keyframes lsNdl { 0%, 100% { transform: translateX(-6px); } 50% { transform: translateX(8px); } }
-@keyframes lsRadioBob { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-3deg) translateY(-1px); } }
+@keyframes lsNdl { 0%, 100% { transform: translateX(-10px); } 50% { transform: translateX(12px); } }
 /* each play: its time, its team's logo, and the play -- with, under it and the same size, the points and the score */
-.ls-pbp-head, .ls-pbp-row { display: grid; grid-template-columns: 70px 20px 1fr; gap: 8px; align-items: start; }
-.ls-pbp-head { margin-top: 64px; padding: 0 8px 6px; border-bottom: 1px solid rgba(255,255,255,.1);
+.ls-pbp-head, .ls-pbp-row { display: grid; grid-template-columns: 70px 20px 1fr; gap: 8px; align-items: center; }
+.ls-pbp-head { margin-top: 4px; padding: 0 8px 6px; border-bottom: 1px solid rgba(255,255,255,.1);
   font: 700 9.5px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #8D877D; }
 .ls-pbp-list { max-height: 420px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
   -webkit-mask-image: linear-gradient(180deg, #000 85%, transparent); mask-image: linear-gradient(180deg, #000 85%, transparent); }
 .ls-pbp-row { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,.05); font: 13px/1.35 Inter, Helvetica Neue, Arial, sans-serif; color: #D9D4CA; }
 .ls-pbp-row .t { font-variant-numeric: tabular-nums; color: #8D877D; font-size: 13px; white-space: nowrap; }
-.ls-pbp-row .lg { display: flex; padding-top: 1px; }
+.ls-pbp-row .lg { display: flex; align-items: center; }
 .ls-pbp-row .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ls-pbp-row .m { display: flex; align-items: center; gap: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .ls-pbp-row .pt { color: #6f6a62; font-weight: 700; }
@@ -842,8 +843,8 @@ a.ls-tk::after { display: none !important; }
 @media (max-width: 640px) {
   .ls-pbp-head, .ls-pbp-row { grid-template-columns: 62px 18px 1fr; gap: 6px; }
   .ls-pbp-row, .ls-pbp-row .t, .ls-pbp-row .m { font-size: 12px; }
-  .ls-rb-name { font-size: 18px; }
-  .ls-radio-btn svg { width: 48px; height: 40px; }
+  .ls-rb-name { font-size: clamp(26px, 9.6cqw, 40px); }
+  .ls-radio-btn .ls-rb-ico { width: clamp(92px, 30%, 120px); }
 }
 /* ALL GAMES: a game is clicked to show it in every window */
 .ls-watch .ls-w-row[data-id] { cursor: pointer; border-radius: 10px; transition: background .2s, box-shadow .2s; }

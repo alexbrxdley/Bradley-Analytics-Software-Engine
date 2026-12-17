@@ -352,7 +352,7 @@ def load_frames(team, kinds=None):
 
 def forget(team_id):
     import streamlit as st
-    for k in (f"_tp_frames_{team_id}", f"_tp_ppl_{team_id}", f"_tp_links_{team_id}", f"_tp_film_{team_id}", f"_tp_as_{team_id}"):
+    for k in (f"_tp_frames_{team_id}", f"_tp_ppl_{team_id}", f"_tp_links_{team_id}", f"_tp_film_{team_id}", f"_tp_as_{team_id}", f"_tp_roster_{team_id}"):
         st.session_state.pop(k, None)
 
 
@@ -499,6 +499,9 @@ def render(st, h, team):
             _members(st, team)
         else:
             _member_list(st, team)
+        if team.get("kind", "team") == "team":
+            st.markdown('<div class="tp-sub">Player Roster</div>', unsafe_allow_html=True)
+            roster_section(st, team, "members")
         _my_team_profile(st, team)
         if role == "coach":
             st.markdown('<div class="tp-sub">Joined Profiles</div>', unsafe_allow_html=True)
@@ -1398,6 +1401,210 @@ document.getElementById('save').onclick=function(){ endStint(); var by={};
 </script>"""
 
 
+# ===================================================================================================== the Player Roster
+# The coach's list of the team's players: each one's photo, name and number (and position). It's the team's everywhere:
+# My Team > Members, Front Office, the player lists of the dashboard (Search by Player...), and the Film Room -- when the
+# film reads #32 on a jersey, pointing at him shows this photo and name. A player who joins links his account to his
+# line ("This is me"), or the coach links it for him. Table: team_players (supabase/schema-2.sql, photos: schema-12.sql).
+POSITIONS = ["", "PG", "SG", "SF", "PF", "C", "G", "F", "G/F", "F/C"]
+
+
+def roster(team_id):
+    q = {"team_id": f"eq.{team_id}", "order": "name.asc"}
+    try:
+        rows = _call("GET", "/rest/v1/team_players", params=dict(q, select="id,name,number,position,photo,user_id,active")) or []
+    except yt.SiteError:                                   # (before schema-12.sql: no photos)
+        rows = _call("GET", "/rest/v1/team_players", params=dict(q, select="id,name,number,position,user_id,active")) or []
+    return sorted(rows, key=lambda r: (int(r["number"]) if str(r.get("number") or "").isdigit() else 999, (r.get("name") or "").lower()))
+
+
+def roster_cached(st, team_id):
+    return _cached(st, f"_tp_roster_{team_id}", lambda: roster(team_id), [])
+
+
+def _roster_save(team_id, pid, fields):
+    body = {k: v for k, v in fields.items() if v is not None or k in ("position", "photo")}
+    if pid:
+        _call("PATCH", "/rest/v1/team_players", params={"id": f"eq.{pid}"}, body=body, headers={"Prefer": "return=minimal"})
+    else:
+        _call("POST", "/rest/v1/team_players", body=dict(body, team_id=team_id), headers={"Prefer": "return=minimal"})
+
+
+def _roster_photo(upload):
+    """A photo, made a small square JPEG (the face kept: cropped from the top of a tall picture), as a data URL."""
+    import base64
+    from PIL import Image, ImageOps
+    im = Image.open(io.BytesIO(upload.getvalue()))
+    im = ImageOps.exif_transpose(im).convert("RGB")
+    w, h = im.size
+    side = min(w, h)
+    left, top = (w - side) // 2, 0 if h > w * 1.15 else (h - side) // 2
+    im = im.crop((left, top, left + side, top + side)).resize((320, 320), Image.LANCZOS)
+    for q in (84, 74, 62):
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=q, optimize=True)
+        url = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+        if len(url) <= 120000:
+            return url
+    return url
+
+
+def _roster_card(r, ppl_by_id, me_id):
+    num = str(r.get("number") or "")
+    photo = r.get("photo")
+    pic = (f'<img alt="" src="{html.escape(photo)}">' if photo else
+           f'<span>{html.escape(num and "#" + num or (r.get("name") or "?")[:1])}</span>')
+    who = ppl_by_id.get(r.get("user_id")) if r.get("user_id") else None
+    acct = ("You" if r.get("user_id") == me_id else "@" + (who.get("username") or who.get("display_name") or "member")) if who else (
+        "Account linked" if r.get("user_id") else "No account linked yet")
+    return (f'<div class="rs-card{" me" if r.get("user_id") == me_id else ""}"><div class="rs-pic">{pic}</div>'
+            f'<div class="rs-num">{html.escape("#" + num if num else "#–")}</div><div class="rs-name">{html.escape(r.get("name") or "")}</div>'
+            f'<div class="rs-meta">{html.escape(r.get("position") or "")}{" · " if r.get("position") else ""}'
+            f'<span class="{"rs-on" if r.get("user_id") else ""}">{html.escape(acct)}</span></div></div>')
+
+
+ROSTER_CSS = """<style>
+.rs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:4px 0 12px}
+.rs-card{position:relative;border:1px solid #3A362E;border-radius:14px;padding:14px 12px 12px;text-align:center;
+  background:linear-gradient(170deg,rgba(212,175,55,.07),rgba(0,0,0,0) 55%);transition:border-color .15s,transform .15s}
+.rs-card:hover{border-color:#D4AF37;transform:translateY(-2px)}
+.rs-card.me{border-color:rgba(212,175,55,.7)}
+.rs-pic{width:84px;height:84px;margin:0 auto 8px;border-radius:18px;overflow:hidden;border:2px solid #D4AF37;background:#15130f;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.45)}
+.rs-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.rs-pic span{font:800 1.5rem/1 Helvetica Neue,Helvetica,Arial,sans-serif;color:#F5D370}
+.rs-num{font:900 1.6rem/1 Helvetica Neue,Helvetica,Arial,sans-serif;color:#F5D370;letter-spacing:-.01em}
+.rs-name{font:600 .98rem/1.25 Helvetica Neue,Helvetica,Arial,sans-serif;color:#ECECEA;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-meta{font:400 .74rem/1.3 Helvetica Neue,Helvetica,Arial,sans-serif;color:#8D877D;margin-top:4px}
+.rs-meta .rs-on{color:#3fae5a}
+</style>"""
+
+
+def roster_section(st, team, where="members"):
+    """The Player Roster: everyone's card; the coach adds, edits, removes and links them; a player says which one is him."""
+    tid, role = team["id"], team.get("role") or "player"
+    k = f"rs_{where}_{tid}"
+    try:
+        rows = roster_cached(st, tid)
+        ppl = _cached(st, f"_tp_ppl_{tid}", lambda: people(tid), [])
+    except yt.SiteError as e:
+        st.error(str(e))
+        return
+    me = next((p for p in ppl if p.get("me")), None)
+    me_id = me.get("user_id") if me else None
+    by_id = {p.get("user_id"): p for p in ppl}
+    st.markdown(ROSTER_CSS, unsafe_allow_html=True)
+    if rows:
+        st.markdown('<div class="rs-grid">' + "".join(_roster_card(r, by_id, me_id) for r in rows) + "</div>", unsafe_allow_html=True)
+    else:
+        _empty(st, "No players on the roster yet",
+               "Add each player's photo, name and number: they show everywhere - the dashboard's player lists, and the Film Room, "
+               "where pointing at a player on the film shows his card." if role == "coach" else "Your coach adds the team's players here.")
+
+    def done(msg):
+        st.session_state.pop(f"_tp_roster_{tid}", None)
+        st.session_state.pop(f"_tp_ppl_{tid}", None)
+        st.success(msg)
+        st.rerun()
+
+    if role == "coach":
+        with st.expander("+ Add a player", expanded=not rows):
+            ka = f"{k}_{st.session_state.get(k + '_ver', 0)}"           # (a fresh, empty form after each player added)
+            c1, c2, c3 = st.columns([3, 1, 1])
+            name = c1.text_input("Name", key=f"{ka}_n", placeholder="Jake Miller")
+            num = c2.text_input("Number", key=f"{ka}_no", max_chars=3, placeholder="32")
+            pos = c3.selectbox("Position", POSITIONS, key=f"{ka}_p", format_func=lambda x: x or "-")
+            ph = st.file_uploader("Photo (PNG, JPG or WebP)", type=["png", "jpg", "jpeg", "webp"], key=f"{ka}_ph")
+            if st.button("Add to the roster", key=f"{k}_add", type="primary"):
+                if not name.strip():
+                    st.warning("Give the player a name.")
+                elif num and not num.strip().isdigit():
+                    st.warning("A number is digits only (00 to 99).")
+                else:
+                    try:
+                        _roster_save(tid, None, {"name": name.strip()[:40], "number": num.strip() or None, "position": pos or None,
+                                                 "photo": _roster_photo(ph) if ph else None})
+                        st.session_state[k + "_ver"] = st.session_state.get(k + "_ver", 0) + 1
+                        done(f"{name.strip()} is on the roster.")
+                    except yt.SiteError as e:
+                        st.error(str(e))
+        if rows:
+            with st.expander("Edit a player, his photo or his account"):
+                lab = {r["id"]: f'#{r.get("number") or "–"} {r.get("name") or ""}' for r in rows}
+                pid = st.selectbox("Player", [r["id"] for r in rows], format_func=lambda i: lab.get(i, i), key=f"{k}_e")
+                r = next(x for x in rows if x["id"] == pid)
+                c1, c2, c3 = st.columns([3, 1, 1])
+                name = c1.text_input("Name", value=r.get("name") or "", key=f"{k}_en_{pid}")
+                num = c2.text_input("Number", value=str(r.get("number") or ""), max_chars=3, key=f"{k}_eno_{pid}")
+                pos0 = r.get("position") or ""
+                popts = POSITIONS if pos0 in POSITIONS else POSITIONS + [pos0]
+                pos = c3.selectbox("Position", popts, index=popts.index(pos0), key=f"{k}_ep_{pid}", format_func=lambda x: x or "-")
+                ph = st.file_uploader("New photo", type=["png", "jpg", "jpeg", "webp"], key=f"{k}_eph_{pid}")
+                players = [p for p in ppl if p.get("role") in ("player", "coach")]
+                opts = [""] + [p["user_id"] for p in players]
+                nm = {p["user_id"]: (p.get("member_name") or p.get("display_name") or p.get("username") or "Member") +
+                      (f' (@{p["username"]})' if p.get("username") else "") for p in players}
+                cur = r.get("user_id") or ""
+                link = st.selectbox("His account (once he's joined the team)", opts if cur in opts else opts + [cur],
+                                    index=(opts if cur in opts else opts + [cur]).index(cur),
+                                    format_func=lambda u: nm.get(u, "Not linked") if u else "Not linked", key=f"{k}_el_{pid}")
+                b1, b2, b3 = st.columns([1.3, 1, 3])
+                if b1.button("Save changes", key=f"{k}_es_{pid}", type="primary"):
+                    if num and not num.strip().isdigit():
+                        st.warning("A number is digits only (00 to 99).")
+                    else:
+                        try:
+                            f = {"name": name.strip()[:40] or r.get("name"), "number": num.strip() or None, "position": pos or None}
+                            if ph:
+                                f["photo"] = _roster_photo(ph)
+                            else:
+                                f.pop("photo", None)
+                            _call("PATCH", "/rest/v1/team_players", params={"id": f"eq.{pid}"}, body=f, headers={"Prefer": "return=minimal"})
+                            if (link or None) != (r.get("user_id") or None):
+                                _call("POST", "/rest/v1/rpc/link_roster", body={"p": pid, "u": link or None})
+                            done("Saved.")
+                        except yt.SiteError as e:
+                            st.error(str(e))
+                if b2.button("Remove", key=f"{k}_ed_{pid}"):
+                    try:
+                        _call("DELETE", "/rest/v1/team_players", params={"id": f"eq.{pid}"})
+                        done(f'{r.get("name")} is off the roster.')
+                    except yt.SiteError as e:
+                        st.error(str(e))
+    elif role == "player" and rows:
+        mine = next((r for r in rows if r.get("user_id") and r.get("user_id") == me_id), None)
+        if mine:
+            c1, c2 = st.columns([4, 1])
+            c1.caption(f'You\'re #{mine.get("number") or "–"} {mine.get("name")} on the roster.')
+            if c2.button("Not me", key=f"{k}_un"):
+                try:
+                    _call("POST", "/rest/v1/rpc/unclaim_player", body={"p": mine["id"]})
+                    done("Unlinked.")
+                except yt.SiteError as e:
+                    st.error(str(e))
+        else:
+            free = [r for r in rows if not r.get("user_id")]
+            if free:
+                c1, c2 = st.columns([4, 1.2])
+                pick = c1.selectbox("Which one is you?", [r["id"] for r in free], key=f"{k}_cl",
+                                    format_func=lambda i: next(f'#{r.get("number") or "–"} {r.get("name")}' for r in free if r["id"] == i))
+                c2.markdown('<div style="height:28px"></div>', unsafe_allow_html=True)
+                if c2.button("This is me", key=f"{k}_clb", type="primary"):
+                    try:
+                        _call("POST", "/rest/v1/rpc/claim_player", body={"p": pick})
+                        done("Linked: that's you.")
+                    except yt.SiteError as e:
+                        st.error(str(e))
+
+
+def front_office(st, team):
+    """Front Office, for a team: its Player Roster."""
+    st.markdown(CSS + WIN_CSS, unsafe_allow_html=True)
+    _section_title(st, "Front Office", team)
+    st.markdown('<div class="tp-sub" style="margin-top:6px">Player Roster</div>', unsafe_allow_html=True)
+    roster_section(st, team, "fo")
+
+
 # ===================================================================================================== the dashboard with a profile open
 NEEDS = {
     "Search by Player": ("shots", "Needs shot locations (x, y, made or missed). Upload them in My Team > Upload Data, or record "
@@ -1408,7 +1615,7 @@ NEEDS = {
     "On/Off Lineup Network": ("lineups", "Needs lineups. Upload them, or record substitutions with the Lineup Tracker."),
 }
 # sections that don't read a profile's data yet: they open empty, ready for it (never with NBA data in its place)
-EMPTY_SECTIONS = {"AI Search", "Search by Criteria", "Stat Formula Creator", "Front Office", "Coaching"}
+EMPTY_SECTIONS = {"AI Search", "Search by Criteria", "Stat Formula Creator", "Coaching"}      # (Front Office: the Player Roster)
 
 
 def unavailable(frames):
@@ -1486,6 +1693,10 @@ def render_section(st, h, category, team, frames):
     """A sidebar section drawn from the team's data (app.py calls this when Settings say a team)."""
     st.markdown(CSS, unsafe_allow_html=True)
     set_presets(frames)
+    try:                                                   # (the Player Roster: names, numbers and photos in the player lists)
+        st.session_state["_up_roster"] = roster_cached(st, team["id"])
+    except Exception:  # noqa: BLE001
+        st.session_state["_up_roster"] = []
     st.title(f"{category}")
     st.caption(f"{team['name']} - its own saved data")
     dim_notice(st)
@@ -1499,6 +1710,7 @@ def render_section(st, h, category, team, frames):
         st.session_state["up_tm_viz"] = "Lineup Network"
         up._lineup_section(st, h, __import__("visuals"), _lineup_show(st, h))
     clear_presets()
+    st.session_state.pop("_up_roster", None)
 
 
 def _lineup_show(st, h):

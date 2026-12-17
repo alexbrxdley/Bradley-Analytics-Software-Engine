@@ -254,3 +254,15 @@ html.fr-embed .fr-stage { max-width: 100%; }
 .cal-tip { color: #F5D370 !important; font-weight: 700; }
 .fr-court .lm circle.hit, .fr-court .lm.on circle.hit, .fr-court .lm.done circle.hit { fill: transparent; stroke: none; }
 .fr-court .lm:hover circle:not(.hit) { fill: #F5D370; }
+/* the player card, everywhere the film has its tracking on it: photo, number, name, his game so far */
+.fr-tip { width: 252px; padding: 12px 13px 10px; background: linear-gradient(160deg, rgba(24,22,17,.96), rgba(9,9,8,.94)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.fr-pc { gap: 12px; }
+.fr-pc-img { width: 62px; height: 62px; border-width: 2.5px; box-shadow: 0 0 0 3px rgba(0,0,0,.5), 0 6px 18px rgba(0,0,0,.5); }
+.fr-pc-img.real { border-radius: 14px; }
+.fr-pc-who { min-width: 0; }
+.fr-pc-num { display: block; font: 900 1.45rem/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: -.01em; }
+.fr-pc-who b { font-size: .98rem; line-height: 1.2; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-who { margin: 6px 0 0; min-height: 1.2em; }
+.vw-need { padding: 40px 20px; text-align: center; }
+.vw-need p { margin: 0 0 8px; }
+.vw-need .fr-btn { cursor: pointer; display: inline-block; margin-top: 6px; }

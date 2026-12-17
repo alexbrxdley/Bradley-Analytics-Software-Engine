@@ -286,9 +286,10 @@ function cameraMotion(gray, people, fullW) {
 }
 
 // ------------------------------------------------------------------ a player's picture (for naming him later)
-async function keepThumb(bm, t) {
+async function keepThumb(bm, t, key) {
   var b = t.box, w = b[2] - b[0], h = b[3] - b[1];
-  var old = thumbs[t.id];
+  if (key == null) key = t.id;
+  var old = thumbs[key];
   if (old && old.area >= w * h) return;
   if (h < 40) return;
   try {
@@ -297,7 +298,7 @@ async function keepThumb(bm, t) {
     x.fillStyle = "#111"; x.fillRect(0, 0, 64, 128);
     var k = Math.min(64 / sw, 128 / sh);
     x.drawImage(bm, sx, sy, sw, sh, (64 - sw * k) / 2, (128 - sh * k) / 2, sw * k, sh * k);
-    thumbs[t.id] = { area: w * h, canvas: c };
+    thumbs[key] = { area: w * h, canvas: c };
   } catch (e) {}
 }
 
@@ -345,6 +346,8 @@ async function frame(m) {
   if (cut) {                                       // a different camera: start the boxes' motion over (identities stay)
     tracker.tracks.forEach(function (t) { t.kf.v = [0, 0, 0, 0]; });
   }
+  // the court calibrated later in the film than tip-off: known from that moment on
+  if (courtAt && m.t != null && m.t >= courtAt.t - 0.6 / fps) { court = courtAt; courtAt = null; }
   // the court moves with the camera (a cut to another camera: unknown from then on)
   if (court) { if (cut) court.lost = true; else if (motion && !court.fixed) { var Mi = inv3(aff3(motion)); if (Mi) court.H = mul3(court.H, Mi); } }
   var dtF = lastT != null && m.t != null ? m.t - lastT : 0; lastT = m.t;
@@ -354,19 +357,33 @@ async function frame(m) {
   live.forEach(function (t) {                                     // off the court this frame? (and how often he is)
     t.off = offCourt(t); t.offR = (t.offR == null ? (t.off ? 1 : 0) : 0.85 * t.offR + 0.15 * (t.off ? 1 : 0));
   });
-  inheritNumbers(live);
+  var rgbNow = {};
   live.forEach(function (t) {
     var rgb = torsoColor(lb.img, lb, t.box);                    // (his torso in this frame)
-    if (rgb) { var c0 = colorOf[t.id]; colorOf[t.id] = c0 ? [0.85 * c0[0] + 0.15 * rgb[0], 0.85 * c0[1] + 0.15 * rgb[1], 0.85 * c0[2] + 0.15 * rgb[2]] : rgb; }
+    if (rgb) { rgbNow[t.id] = rgb; var c0 = colorOf[t.id]; colorOf[t.id] = c0 ? [0.85 * c0[0] + 0.15 * rgb[0], 0.85 * c0[1] + 0.15 * rgb[1], 0.85 * c0[2] + 0.15 * rgb[2]] : rgb; }
   });
   if (frameNo - lastTeams >= fps) { lastTeams = frameNo; updateTeams(); } else joinNearest(live);
+  updateSlots(live, rgbNow);                                    // the ten: each box in its player's place
+  if (seed && m.t != null && m.t >= seed.t - 0.6 / fps) {        // the numbers read on the calibration frame: theirs
+    // (each one once his place exists; the camera moves a little meanwhile, so his box is followed by the tracker's)
+    seed.people = seed.people.filter(function (sp) {
+      if (!sp.tid) { var bo = 0.4; live.forEach(function (t) { var o = BAFilmTrack.iou(t.box, sp.box); if (o > bo) { bo = o; sp.tid = t.id; } }); if (!sp.tid) return false; }
+      if (boundTo[sp.tid] == null) return true;
+      slotRead(slots[boundTo[sp.tid]], [[sp.num, sp.conf], [sp.num, sp.conf]], live);
+      return false;
+    });
+    if (!seed.people.length || m.t > seed.t + 3) seed = null;
+  }
   await maybeRead(bm, live, H);
-  var show = shownNow(live), N = {};
-  Object.keys(show).forEach(function (id) { var nm = numberNow(id); if (nm) N[id] = nm; });
-  for (var i = 0; i < live.length; i++) if (frameNo % 3 === 0 || !thumbs[live[i].id]) await keepThumb(bm, live[i]);
+  var show = {}, N = {};
+  live.forEach(function (t) {
+    var k = boundTo[t.id]; if (k == null) return;
+    var s2 = slots[k], nn = s2.num || slotGuess(s2); show[SLOT0 + k] = s2.team; if (nn) N[SLOT0 + k] = nn;
+  });
+  for (var i = 0; i < live.length; i++) { var oid = slotOut(live[i]); if (frameNo % 3 === 0 || !thumbs[oid]) await keepThumb(bm, live[i], oid); }
   bm.close();
   var P = live.map(function (t) {
-    var r = [t.id, Math.round(t.box[0]), Math.round(t.box[1]), Math.round(t.box[2]), Math.round(t.box[3]), Math.round(t.score * 100)];
+    var r = [slotOut(t), Math.round(t.box[0]), Math.round(t.box[1]), Math.round(t.box[2]), Math.round(t.box[3]), Math.round(t.score * 100)];
     if (t.kps) r.push(t.kps.map(function (v, k) { return k % 3 === 2 ? Math.round(v * 100) : Math.round(v); }));
     return r;
   });
@@ -387,6 +404,35 @@ function inPoly(p, poly) {
 // The torso of one player whose box is big enough to read, every other frame (taking turns): the text finder looks
 // for writing on it, the reader reads each piece it finds, and only a read that's one or two digits counts. Every
 // player gets many reads over the film; his number is the one most of them agree on (film-analytics.js).
+// the text reader on one piece of the chest (in the 320 x 320 picture): "32" and how sure, or null (not one or two digits)
+async function recognize(X0, Y0, cw, ch) {
+  if (cw < 4 || ch < 4) return null;
+  var RW = Math.min(320, Math.max(16, Math.ceil(cw * 48 / ch)));
+  var rc = recCv || (recCv = new OffscreenCanvas(320, 48)), rx = recCx || (recCx = rc.getContext("2d", { willReadFrequently: true }));
+  rx.fillStyle = "#808080"; rx.fillRect(0, 0, 320, 48);
+  rx.drawImage(ocrCv, X0, Y0, cw, ch, 0, 0, RW, 48);
+  var rd = rx.getImageData(0, 0, 320, 48).data, rn = 320 * 48, rf = new Float32Array(3 * rn), i, j;
+  for (i = 0, j = 0; i < rn; i++, j += 4) {
+    var inside = (i % 320) < RW;
+    rf[i] = inside ? (rd[j + 2] / 255 - 0.5) / 0.5 : 0; rf[rn + i] = inside ? (rd[j + 1] / 255 - 0.5) / 0.5 : 0; rf[2 * rn + i] = inside ? (rd[j] / 255 - 0.5) / 0.5 : 0;
+  }
+  var ro = await ocrRec.run({ x: new ort.Tensor("float32", rf, [1, 3, 48, 320]) });
+  var out = ro[ocrRec.outputNames[0]], T = out.dims[1], C = out.dims[2], od = out.data;
+  var txt = "", prev = 0, conf = 0, nc = 0;
+  for (var tt = 0; tt < T; tt++) {
+    var best = 0, bv = -1, base = tt * C;
+    for (var c = 0; c < C; c++) if (od[base + c] > bv) { bv = od[base + c]; best = c; }
+    if (best !== 0 && best !== prev) {
+      var dg = DIGIT_CLASS.indexOf(best);
+      if (dg < 0) return null;
+      txt += dg; conf += bv; nc++;
+    }
+    prev = best;
+  }
+  if (txt.length >= 1 && txt.length <= 2 && nc && conf / nc >= 0.5) return [txt.replace(/^0(\d)$/, "$1"), conf / nc];
+  return null;
+}
+var recCv = null, recCx = null;
 async function readNumber(bm, t) {
   var b = t.box, w = b[2] - b[0], h = b[3] - b[1];
   var sx = b[0], sy = b[1] + h * 0.12, sw = w, sh = h * 0.4;
@@ -421,53 +467,35 @@ async function readNumber(bm, t) {
     if (y1 - y0 >= 6 && area >= 20 && sum / area >= 0.5) boxes.push([x0, y0, x1 + 1, y1 + 1, area]);
   }
   var reads = [];
+  boxes.sort(function (p1, p2) { return p2[4] - p1[4]; });
   for (var bi = 0; bi < boxes.length && bi < 3; bi++) {
     var bx = boxes[bi], bw0 = bx[2] - bx[0], bh0 = bx[3] - bx[1], grow = bx[4] * 1.6 / (2 * (bw0 + bh0));
     var X0 = Math.max(0, bx[0] - grow), Y0 = Math.max(0, bx[1] - grow), X1 = Math.min(OD, bx[2] + grow), Y1 = Math.min(OD, bx[3] + grow);
-    var cw = X1 - X0, ch = Y1 - Y0; if (cw < 4 || ch < 4) continue;
-    var RW = Math.min(320, Math.max(16, Math.ceil(cw * 48 / ch)));
-    var rc = new OffscreenCanvas(320, 48), rx = rc.getContext("2d", { willReadFrequently: true });
-    rx.fillStyle = "#808080"; rx.fillRect(0, 0, 320, 48);
-    rx.drawImage(ocrCv, X0, Y0, cw, ch, 0, 0, RW, 48);
-    var rd = rx.getImageData(0, 0, 320, 48).data, rn = 320 * 48, rf = new Float32Array(3 * rn);
-    for (i = 0, j = 0; i < rn; i++, j += 4) {
-      var inside = (i % 320) < RW;
-      rf[i] = inside ? (rd[j + 2] / 255 - 0.5) / 0.5 : 0; rf[rn + i] = inside ? (rd[j + 1] / 255 - 0.5) / 0.5 : 0; rf[2 * rn + i] = inside ? (rd[j] / 255 - 0.5) / 0.5 : 0;
-    }
-    var ro = await ocrRec.run({ x: new ort.Tensor("float32", rf, [1, 3, 48, 320]) });
-    var out = ro[ocrRec.outputNames[0]], T = out.dims[1], C = out.dims[2], od = out.data;
-    var txt = "", ok = true, prev = 0, conf = 0, nc = 0;
-    for (var tt = 0; tt < T; tt++) {
-      var best = 0, bv = -1, base = tt * C;
-      for (var c = 0; c < C; c++) if (od[base + c] > bv) { bv = od[base + c]; best = c; }
-      if (best !== 0 && best !== prev) {
-        var dg = DIGIT_CLASS.indexOf(best);
-        if (dg < 0) { ok = false; break; }
-        txt += dg; conf += bv; nc++;
-      }
-      prev = best;
-    }
-    if (ok && txt.length >= 1 && txt.length <= 2 && nc && conf / nc >= 0.5) reads.push([txt, conf / nc]);
+    var r1 = await recognize(X0, Y0, X1 - X0, Y1 - Y0);
+    if (r1) reads.push(r1);
   }
   return reads;
 }
 async function maybeRead(bm, live, H) {
-  if (!ocrDet || frameNo % 2) return;
-  var ok = live.filter(function (t) { var h = t.box[3] - t.box[1]; return h >= Math.max(60, H * 0.1) && teamNow[t.id] !== "ref" && !t.off; });
-  // mostly players without a number yet; every third read, a check on one that has one (a swap after a crossing)
-  var open = ok.filter(function (t) { return !lockId[t.id]; }), done = ok.filter(function (t) { return lockId[t.id]; });
-  var turn = ocrTurn++, pool = (turn % 3 === 2 && done.length) || !open.length ? done : open;
-  if (!pool.length) return;
-  var t = pool[Math.floor(turn / 3) % pool.length];
+  if (!ocrDet) return;
+  var big = function (t) { return (t.box[3] - t.box[1]) >= Math.max(44, H * 0.07) && !t.off; };
+  var placed = live.filter(function (t) { return boundTo[t.id] != null && big(t); });
+  var open = placed.filter(function (t) { return !slots[boundTo[t.id]].num; }), done = placed.filter(function (t) { return slots[boundTo[t.id]].num; });
+  // every frame while someone's number isn't known; then a check every third frame (a swap after a crossing)
+  if (!open.length && frameNo % 3) return;
+  var turn = ocrTurn++, pool = (turn % 4 === 3 && done.length) || !open.length ? done : open;
+  if (!pool.length) {                                  // nobody placed yet: any player-sized box (his own reads)
+    pool = live.filter(function (t) { return big(t) && teamNow[t.id] !== "ref"; });
+    if (!pool.length || frameNo % 2) return;
+  }
+  // the one read longest ago
+  var t = pool.slice().sort(function (a2, b2) { return (a2.readAt || 0) - (b2.readAt || 0); })[0];
+  t.readAt = frameNo;
   try {
-    var reads = await readNumber(bm, t), tm = teamNow[t.id] || "?";
-    if (lockId[t.id]) { checkLock(t, tm, reads, live); return; }
+    var reads = await readNumber(bm, t);
     var v = nums[t.id] || (nums[t.id] = { votes: {}, n: 0 });
     reads.forEach(function (r) { v.votes[r[0]] = (v.votes[r[0]] || 0) + r[1]; v.n++; });
-    var top = Object.keys(v.votes).sort(function (a, b) { return v.votes[b] - v.votes[a]; });
-    if (top.length && v.votes[top[0]] >= 3.2 && v.votes[top[0]] >= 0.7 * Object.keys(v.votes).reduce(function (s2, k2) { return s2 + v.votes[k2]; }, 0)) {
-      v.done = top[0]; lock(t.id, tm, top[0], live);
-    }
+    if (boundTo[t.id] != null) slotRead(slots[boundTo[t.id]], reads, live);
   } catch (e) {}
 }
 // a sure number: his from now on. Another box that had it (his old one, lost) gives it up.
@@ -569,6 +597,7 @@ function updateTeams() {
   if (ts.length < 4) return;
   // each player: his jersey's colour histogram plus his shirt's average colour (its tint and brightness)
   ts = ts.filter(function (t) { return !(t.offR > 0.5); });          // (the benches and the coaches don't make the teams)
+  ts = ts.filter(function (t) { if (isRef(t)) { teamNow[t.id] = "ref"; return false; } return true; });   // (the referees: their shirts)
   if (ts.length < 4) return;
   var X = ts.map(featOf), w = ts.map(function (t) { return Math.sqrt(t.hits || 1); });
   var km = kmeans(X, w, 3), sz = [0, 0, 0];
@@ -593,13 +622,31 @@ function updateTeams() {
     var tm = names[km.labels[i]] || "x"; teamNow[t.id] = tm;
     if (rgb[tm]) { var cc = colorOf[t.id]; rgb[tm][0] += cc[0] * w[i]; rgb[tm][1] += cc[1] * w[i]; rgb[tm][2] += cc[2] * w[i]; rgb[tm][3] += w[i]; }
   });
-  ["A", "B"].forEach(function (k) { var r = rgb[k]; if (r[3]) teamColor[k] = vivid([r[0] / r[3], r[1] / r[3], r[2] / r[3]]); });
+  ["A", "B"].forEach(function (k) { var r = rgb[k]; if (r[3]) { teamRGB[k] = [r[0] / r[3], r[1] / r[3], r[2] / r[3]]; teamColor[k] = vivid(teamRGB[k]); } });
+  // (a team in dark grey or black jerseys: its players could pass for referees -- then nobody's a referee by his shirt alone)
+  teamRef = {}; ["A", "B"].forEach(function (nm) { var c = teamRGB[nm]; if (!c) return; var mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]); teamRef[nm] = (mx ? (mx - mn) / mx : 0) < 0.15 && (c[0] + c[1] + c[2]) / 3 < 110; });
   teamCenters = {}; Object.keys(names).forEach(function (j) { teamCenters[names[j]] = km.centers[j]; });
 }
 function featOf(t) {                                  // a player's jersey: its colour histogram, tint and brightness
-  var c = colorOf[t.id], f = t.emb.slice();
-  f.push(1.6 * (c[0] - c[1]) / 255, 1.6 * (c[1] - c[2]) / 255, 1.2 * (c[0] + c[1] + c[2]) / 765);
+  return featRGB(t.emb, colorOf[t.id]);
+}
+function featRGB(emb, c) {                            // (the shirt's own colour counts for most: the histogram has the floor and arms in it too)
+  var f = emb.slice();
+  f.push(3 * (c[0] - c[1]) / 255, 3 * (c[1] - c[2]) / 255, 3 * (c[0] - c[2]) / 255, 2.4 * (c[0] + c[1] + c[2]) / 765);
   return f;
+}
+// a referee's shirt: grey (no colour) and either striped (black and white) or a dark grey with black -- unlike both teams
+function refLike(emb, c) {
+  if (!emb || !c) return false;
+  var mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]), sat = mx ? (mx - mn) / mx : 0, v = (c[0] + c[1] + c[2]) / 3;
+  if (sat >= 0.35) return false;
+  var stripes = emb[72] >= 0.28 && emb[74] >= 0.28, grey = emb[72] + emb[73] >= 0.8 && emb[74] <= 0.2 && v <= 115;
+  return stripes || grey;
+}
+var teamRef = {};                                     // (a team that wears dark grey or black itself)
+function isRef(t) {
+  if (!refLike(t.emb, colorOf[t.id])) return false;
+  return !(teamRef.A || teamRef.B);
 }
 // a player who's just appeared joins the team whose jerseys his is nearest straight away (not at the next regroup)
 var teamCenters = {};
@@ -648,12 +695,223 @@ function shownNow(live) {                              // what's drawn while tra
   return keep;
 }
 
+// ------------------------------------------------------------------ the ten
+// Ten places on the floor, five a team, each one player's for the whole film. A box from the tracker (one person,
+// as long as the tracker can follow him) is put in a place; when the tracker loses him and he comes back as a new box
+// (behind a teammate, a crossing, a camera move), the new box goes back into his place: the nearest free place of his
+// team, near where he was last seen for the time that's passed, with his jersey -- and, once his number has been read,
+// a box reading his number goes to his place wherever it is, and a box reading another number never does. So a player
+// whose number is known is never lost: #32 is #32 from tip-off to the final horn.
+//  - only players: the referees (their stripes) and anyone off the court (the benches, the coaches, the table, the crowd)
+//    never get a place; a player stepping out of bounds to inbound the ball keeps his
+//  - two boxes that swapped players in a crossing are put back: by their jerseys (a box in a place of the other team
+//    whose jersey reads as the other team's, three frames running) and by their numbers (a place whose number is read
+//    as a teammate's, twice, surely)
+//  - substitutions: a new player coming on gets a place of his own (a place free for a while, or a sixth one), so his
+//    numbers and his stats are never the player's he replaced
+var SLOT0 = 900000, slots = [], boundTo = {}, teamRGB = {}, allowNums = null, ourRGB = null, courtAt = null;
+function slotOut(t) { var k = boundTo[t.id]; return k != null ? SLOT0 + k : t.id; }
+function onCourtStrict(t) {                           // standing on the court (a little give at the lines)
+  var p = feetOf(t); if (!p) return !t.off;
+  return Math.abs(p[0]) <= court.L / 2 + 0.75 && Math.abs(p[1]) <= court.W / 2 + 0.75;
+}
+function nearOut(t) {                                 // out of bounds, but close (an inbounder): a placed player keeps his place
+  var p = feetOf(t); if (!p) return true;
+  return Math.abs(p[0]) <= court.L / 2 + 5 && Math.abs(p[1]) <= court.W / 2 + 5;
+}
+function slotNum(s) { return s.num || null; }
+function slotGuess(s) {                               // not sure yet, but most of his reads agree: shown meanwhile
+  var keys = Object.keys(s.votes); if (!keys.length) return null;
+  var tot = 0; keys.forEach(function (k) { tot += s.votes[k]; });
+  keys.sort(function (a, b) { return s.votes[b] - s.votes[a]; });
+  var n = keys[0], v = s.votes[n];
+  if (v < 1.5 || v < 0.75 * tot) return null;
+  // (a teammate's number, or a teammate read as it more: not his)
+  return slots.some(function (o) { return o !== s && o.team === s.team && (o.num === n || (!o.num && (o.votes[n] || 0) > v)); }) ? null : n;
+}
+var seed = null;
+function trackRead(id) {                              // what this box's own reads say (only when they agree)
+  var v = nums[id]; if (!v) return null;
+  var top = Object.keys(v.votes).sort(function (a, b) { return v.votes[b] - v.votes[a]; })[0];
+  return top && v.votes[top] >= 1.4 ? top : null;
+}
+function cosD(a, b) { if (!a || !b) return 0.3; var s = 0, na = 0, nb = 0; for (var i = 0; i < a.length; i++) { s += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; } return 1 - s / (Math.sqrt(na * nb) || 1); }
+function instantTeam(rgb) {                           // the team this jersey looks like right now (its colour)
+  if (!rgb || !teamRGB.A || !teamRGB.B) return null;
+  var d = function (c) { return Math.abs(rgb[0] - c[0]) + Math.abs(rgb[1] - c[1]) + Math.abs(rgb[2] - c[2]); };
+  var a = d(teamRGB.A), b = d(teamRGB.B);
+  if (Math.abs(a - b) < 45) return null;              // (not clearly either)
+  return a < b ? "A" : "B";
+}
+function bind(s, t) {
+  if (s.tid != null && s.tid !== t.id) delete boundTo[s.tid];
+  if (boundTo[t.id] != null && boundTo[t.id] !== s.k) { var o = slots[boundTo[t.id]]; if (o) o.tid = null; }
+  s.tid = t.id; boundTo[t.id] = s.k; s.bad = 0;
+}
+function unbind(s) { if (s.tid != null) delete boundTo[s.tid]; s.tid = null; }
+function newSlot(team, t) {
+  var s = { k: slots.length, team: team, tid: null, box: t.box.slice(), c: feetOf(t), last: frameNo, first: frameNo, frames: 0, votes: {}, num: null, chk: {},
+            emb: t.emb ? t.emb.slice() : null, nEmb: 0, rgb: colorOf[t.id] ? colorOf[t.id].slice() : null, bad: 0 };
+  slots.push(s); bind(s, t);
+  return s;
+}
+function updateSlots(live, rgbNow) {
+  var here = {}, gap, s;
+  live.forEach(function (t) { here[t.id] = t; });
+  var exists = {}; tracker.tracks.forEach(function (t) { exists[t.id] = t; });
+  // 1. each place keeps its box while the tracker still has it (a frame or two unseen behind someone is fine)
+  slots.forEach(function (s2) {
+    if (s2.tid == null) return;
+    var t = exists[s2.tid];
+    if (!t || frameNo - s2.last > fps * 1.5) { unbind(s2); return; }
+    if (!here[s2.tid]) return;
+    if (teamNow[t.id] === "ref" || isRef(t)) { teamNow[t.id] = "ref"; unbind(s2); return; }
+    if (t.off && !nearOut(t)) { unbind(s2); return; }
+    // his jersey this frame, when it's clearly the other team's (and he's standing clear of everyone), three times running:
+    // the tracker swapped him with someone in a crossing
+    var it = t.det && t.det.clean ? instantTeam(rgbNow[t.id]) : null;
+    if (it && it !== s2.team) s2.bad++; else if (it === s2.team) s2.bad = 0;
+    var tmN = teamNow[t.id]; if ((tmN === "A" || tmN === "B") && tmN !== s2.team) s2.bad += 1.5 / fps;   // (and the team groups, over a couple of seconds)
+    if (s2.bad >= 3) { unbind(s2); teamNow[t.id] = it; colorOf[t.id] = rgbNow[t.id].slice(); }
+  });
+  // 2. the boxes without a place, each to his team's best free place
+  var cands = live.filter(function (t) {
+    if (boundTo[t.id] != null) return false;
+    var tm = teamNow[t.id]; if (tm !== "A" && tm !== "B") return false;
+    if (isRef(t)) { teamNow[t.id] = "ref"; return false; }
+    return (t.hits || 0) >= 2 && onCourtStrict(t);
+  });
+  var pairs = [];
+  cands.forEach(function (t) {
+    var tn = trackRead(t.id), fc = feetOf(t), h = Math.max(20, t.box[3] - t.box[1]);
+    slots.forEach(function (s2) {
+      if (s2.tid != null || s2.team !== teamNow[t.id]) return;
+      var sn = slotNum(s2);
+      if (sn && tn && sn !== tn) return;                         // another number: never
+      gap = (frameNo - s2.last) / fps;
+      var d, reach;
+      if (fc && s2.c) { d = Math.hypot(fc[0] - s2.c[0], fc[1] - s2.c[1]); reach = 5 + 15 * gap; }
+      else { d = Math.hypot((t.box[0] + t.box[2]) / 2 - (s2.box[0] + s2.box[2]) / 2, t.box[3] - s2.box[3]) / h * 6; reach = 9 + 15 * gap; }
+      var same = sn && tn && sn === tn;
+      if (!same && d > reach) return;
+      var cost = d / Math.max(1, reach) + 0.9 * cosD(s2.emb, t.emb) + Math.min(1, gap / 20) * 0.3 - (same ? 5 : 0);
+      pairs.push([cost, t, s2]);
+    });
+  });
+  pairs.sort(function (a, b) { return a[0] - b[0]; });
+  var usedT = {};
+  pairs.forEach(function (p) { if (usedT[p[1].id] || p[2].tid != null) return; usedT[p[1].id] = 1; bind(p[2], p[1]); });
+  // 3. someone new: a place of his own, when his team has room (five on the floor at most) and he's been seen a moment
+  cands.forEach(function (t) {
+    if (usedT[t.id] || boundTo[t.id] != null || (t.hits || 0) < Math.max(3, fps * 0.4)) return;
+    var tm = teamNow[t.id];
+    var act = slots.filter(function (s2) { return s2.team === tm && (s2.tid != null || frameNo - s2.last < fps * 4); }).length;
+    if (act < 5) newSlot(tm, t);
+  });
+  // 4. each placed player: where he is, how he looks
+  slots.forEach(function (s2) {
+    if (s2.tid == null || !here[s2.tid]) return;
+    var t = here[s2.tid];
+    s2.box = t.box.slice(); s2.c = feetOf(t) || s2.c; s2.last = frameNo; s2.frames++;
+    if (t.emb && t.det && t.det.clean) {
+      if (!s2.emb) s2.emb = t.emb.slice(); else for (var i = 0; i < s2.emb.length; i++) s2.emb[i] = 0.92 * s2.emb[i] + 0.08 * t.emb[i];
+      s2.nEmb++;
+    }
+    var c = rgbNow[t.id]; if (c) s2.rgb = s2.rgb ? [0.9 * s2.rgb[0] + 0.1 * c[0], 0.9 * s2.rgb[1] + 0.1 * c[1], 0.9 * s2.rgb[2] + 0.1 * c[2]] : c.slice();
+  });
+}
+// a jersey read for the box in a place: the place's number, voted
+function slotRead(s, reads, live) {
+  if (!reads.length) return;
+  var ok = isOurs(s.team) && allowNums ? allowNums : null;
+  reads = reads.filter(function (r) { return !ok || ok.indexOf(r[0]) >= 0; });
+  if (!reads.length) return;
+  if (s.num) {                                         // his number again: all good. Another one, twice and surely: see whose
+    var sure = reads.filter(function (r) { return r[1] >= 0.75; });
+    if (reads.some(function (r) { return r[0] === s.num; })) { s.chk = {}; return; }
+    sure.forEach(function (r) { s.chk[r[0]] = (s.chk[r[0]] || 0) + 1; });
+    var n1 = Object.keys(s.chk).filter(function (k) { return s.chk[k] >= 2; })[0];
+    if (!n1) return;
+    s.chk = {};
+    var other = slots.filter(function (o) { return o !== s && o.team === s.team && o.num === n1; })[0];
+    var t = live.filter(function (x) { return x.id === s.tid; })[0];
+    if (other && other.tid != null && t) {             // two teammates' boxes swapped in a crossing: swap them back
+      var ot = other.tid; unbind(other); unbind(s); boundTo[t.id] = other.k; other.tid = t.id;
+      var tt = live.filter(function (x) { return x.id === ot; })[0]; if (tt) { s.tid = ot; boundTo[ot] = s.k; }
+    } else if (other && t) {                           // he's that player, back (in this place by mistake): to his own place
+      unbind(s); bind(other, t);
+    } else if (t && s.frames < fps * 20) { s.num = n1; s.votes = {}; s.votes[n1] = 3; }    // (the first read was wrong)
+    else if (t) { unbind(s); var ns = newSlot(s.team, t); ns.num = n1; ns.votes[n1] = 3; }  // a substitute who came on in his place
+    return;
+  }
+  reads.forEach(function (r) { s.votes[r[0]] = (s.votes[r[0]] || 0) + r[1]; });
+  var keys = Object.keys(s.votes), tot = keys.reduce(function (a, k) { return a + s.votes[k]; }, 0);
+  keys.sort(function (a, b) { return s.votes[b] - s.votes[a]; });
+  var top = keys[0];
+  if (!top || s.votes[top] < 2.4 || s.votes[top] < 0.65 * tot) return;
+  // a number another place of his team has already: one player. Back in that place (the longer one) if it's free.
+  var dup = slots.filter(function (o) { return o !== s && o.team === s.team && o.num === top; })[0];
+  if (dup) {
+    if (dup.tid == null && s.tid != null) {
+      var tl = live.filter(function (x) { return x.id === s.tid; })[0];
+      if (tl) { unbind(s); bind(dup, tl); s.mergeInto = SLOT0 + dup.k; s.votes = {}; return; }
+    }
+    if ((dup.votes[top] || 0) >= s.votes[top]) { delete s.votes[top]; return; }
+    dup.num = null; dup.votes = {};
+  }
+  s.num = top;
+}
+function isOurs(tm) {                                  // the team whose roster we were given (by its jersey colour)
+  if (!ourRGB || !teamRGB.A || !teamRGB.B) return false;
+  var d = function (c) { return Math.abs(ourRGB[0] - c[0]) + Math.abs(ourRGB[1] - c[1]) + Math.abs(ourRGB[2] - c[2]); };
+  return (d(teamRGB.A) <= d(teamRGB.B) ? "A" : "B") === tm;
+}
+
+// ------------------------------------------------------------------ one picture, looked at closely (the calibration frame)
+// Everyone in it: his box, his team (the jerseys in two groups, and the referees' stripes) and his number -- every
+// player's torso read, not just one a frame. Nothing is kept for the tracking.
+async function probe(m) {
+  var bm = m.bitmap, W = bm.width, H = bm.height, keepFloor = floor;
+  var lb = letterbox(bm);
+  var out = await det.run({ images: toTensor(lb.img) });
+  var people = decode(out[det.outputNames[0]], lb, W, H, "det").people.filter(function (p) { return p.score >= 0.3; }).slice(0, 24);
+  people.forEach(function (p) { p.emb = appearance(lb.img, lb, p.box); });
+  floorColor(lb.img, lb, people);
+  people.forEach(function (p) { p.rgb = torsoColor(lb.img, lb, p.box); });
+  var withC = people.filter(function (p) { return p.emb && p.rgb; });
+  withC = withC.filter(function (p) { if (refLike(p.emb, p.rgb)) { p.team = "ref"; return false; } return true; });
+  var colors = {};
+  if (withC.length >= 4) {
+    var X = withC.map(function (p) { return featRGB(p.emb, p.rgb); }), w = withC.map(function (p) { return p.score; });
+    var km = kmeans(X, w, 2), sz = [0, 0];
+    km.labels.forEach(function (l) { sz[l]++; });
+    var nm = sz[0] >= sz[1] ? ["A", "B"] : ["B", "A"];
+    var sum = { A: [0, 0, 0, 0], B: [0, 0, 0, 0] };
+    withC.forEach(function (p, i) { p.team = nm[km.labels[i]]; var r = sum[p.team]; r[0] += p.rgb[0]; r[1] += p.rgb[1]; r[2] += p.rgb[2]; r[3]++; });
+    ["A", "B"].forEach(function (k) { var r = sum[k]; if (r[3]) colors[k] = vivid([r[0] / r[3], r[1] / r[3], r[2] / r[3]]); colors[k + "rgb"] = r[3] ? [r[0] / r[3], r[1] / r[3], r[2] / r[3]] : null; });
+  }
+  if (ocrDet) for (var i = 0; i < people.length; i++) {
+    var p = people[i]; if (p.team === "ref" || (p.box[3] - p.box[1]) < 34) continue;
+    try { var r = await readNumber(bm, { box: p.box }); r.sort(function (a, b) { return b[1] - a[1]; }); if (r[0]) { p.num = r[0][0]; p.conf = r[0][1]; } } catch (e) {}
+  }
+  bm.close(); floor = keepFloor;
+  post({ type: "probe", people: people.map(function (p) { return { box: p.box.map(Math.round), team: p.team || "x", num: p.num || null, conf: p.conf || 0, rgb: p.rgb ? p.rgb.map(Math.round) : null }; }), colors: colors });
+}
+
 async function finish() {
   var tracks = tracker.all().map(function (t) {
     var v = nums[t.id];
     return { id: t.id, start: t.start, last: t.last, hits: t.hits, nEmb: t.nEmb, emb: t.emb ? t.emb.map(function (v2) { return Math.round(v2 * 1000) / 1000; }) : null,
       num: lockId[t.id] ? (function (o) { o[lockId[t.id]] = 99; return o; })({}) : v ? v.votes : null, off: t.offR != null ? Math.round(t.offR * 100) / 100 : null, rgb: colorOf[t.id] ? colorOf[t.id].map(Math.round) : null };
   });
+  // the ten (and any substitutes): one track each, its team and its number known
+  slots.forEach(function (s2) {
+    if (s2.frames < 2) return;
+    var nm = {}; if (s2.num) nm[s2.num] = 99;
+    tracks.push({ id: SLOT0 + s2.k, slot: s2.k, team: s2.team, hits: s2.frames, nEmb: s2.nEmb, emb: s2.emb ? s2.emb.map(function (v2) { return Math.round(v2 * 1000) / 1000; }) : null,
+                  num: s2.num ? nm : (Object.keys(s2.votes).length ? s2.votes : null), off: 0, rgb: s2.rgb ? s2.rgb.map(Math.round) : null, mergeInto: s2.mergeInto || null });
+  });
+  tracks.forEach(function (t) { if (t.slot == null && teamNow[t.id]) t.team0 = teamNow[t.id]; });
   var pics = {};
   for (var id in thumbs) {
     try { pics[id] = await thumbs[id].canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 }); } catch (e) {}
@@ -667,11 +925,18 @@ self.onmessage = function (e) {
   chain = chain.then(function () {
     if (m.type === "init") return init(m).catch(function (err) { post({ type: "error", where: "init", text: String(err && err.message || err) }); });
     if (m.type === "roi") { roi = m.poly || null; return; }
-    if (m.type === "court") { court = m.H ? { H: m.H.slice(), L: m.L, W: m.W, fixed: !!m.fixed, lost: false } : null; return; }
+    if (m.type === "court") {
+      var cc = m.H ? { H: m.H.slice(), L: m.L, W: m.W, fixed: !!m.fixed, lost: false, t: m.t || 0 } : null;
+      if (cc && m.later) { courtAt = cc; court = null; } else court = cc;
+      return;
+    }
+    if (m.type === "seed") { seed = m.people && m.people.length ? { t: m.t || 0, people: m.people } : null; return; }
+    if (m.type === "roster") { allowNums = m.nums && m.nums.length ? m.nums.map(String) : null; ourRGB = m.rgb || null; return; }
+    if (m.type === "probe") return probe(m).catch(function (err) { post({ type: "probe", error: String(err && err.message || err), people: [] }); try { m.bitmap.close(); } catch (e2) {} });
     if (m.type === "dbg") { self.BA_DBG = true; return; }
     if (m.type === "frame") return frame(m).catch(function (err) { post({ type: "error", where: "frame", i: m.i, text: String(err && err.message || err) }); try { m.bitmap.close(); } catch (e2) {} });
     if (m.type === "finish") return finish();
     if (m.type === "reset") { tracker = new BAFilmTrack.Tracker({ fps: m.fps || fps }); balls = new BAFilmTrack.BallTracker(m.fps || fps); prevGray = null; thumbs = {}; frameNo = 0;
-      nums = {}; colorOf = {}; teamNow = {}; teamColor = {}; lastTeams = 0; lastT = null; floor = null; teamCenters = {}; lockId = {}; lockNum = {}; lockSeen = {}; return; }
+      nums = {}; colorOf = {}; teamNow = {}; teamColor = {}; lastTeams = 0; lastT = null; floor = null; teamCenters = {}; lockId = {}; lockNum = {}; lockSeen = {}; slots = []; boundTo = {}; teamRGB = {}; courtAt = null; return; }
   });
 };

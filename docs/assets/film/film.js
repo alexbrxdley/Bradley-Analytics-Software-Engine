@@ -37,6 +37,58 @@
   var view = null;                                   // the session being watched
   function curMeta() { return (job && job.meta) || (view && view.data && view.data.meta) || {}; }
 
+  // ------------------------------------------------------------------ the player card
+  // Pointing at a player -- his body, the ring at his feet or the number over his head -- on any picture with the
+  // tracking on it (2. Calibrate, 3. Track, a saved film): his photo, his name and number (from the Player Roster,
+  // My Team > Members), his team and his game so far.
+  function rosterOf(num, ours) { if (!num || !ours) return null; return roster.filter(function (r) { return String(r.number) === String(num); })[0] || null; }
+  function hexRGB(h) { var n = parseInt(String(h || "#888888").slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  // which of the tracker's two teams (by its jersey colours) is ours: the one nearer "our colours" from step 1
+  function ourKeyBy(cc) {
+    var m = curMeta(); if (!m.ourColor || !cc || !cc.A || !cc.B) return "A";
+    var d = function (a, b) { a = hexRGB(a); b = hexRGB(b); return (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]); };
+    var opp = m.oppColor || "#808080";
+    return d(cc.A, m.ourColor) + d(cc.B, opp) <= d(cc.A, opp) + d(cc.B, m.ourColor) ? "A" : "B";
+  }
+  function card(o) {
+    // o: num, ours (our team?), col, thumb, name, sub (a line under the name), groups: [[title, [[value, label], ...]], ...], note
+    var r = rosterOf(o.num, o.ours), pic = (r && r.photo) || o.thumb || "", nm = (r && r.name) || o.name || "";
+    var tn = o.ours ? teamName("A") : teamName("B");
+    return '<div class="fr-pc"><div class="fr-pc-img' + (r && r.photo ? " real" : "") + '" style="border-color:' + esc(o.col || "#D4AF37") + (pic ? ";background-image:url(" + pic + ")" : "") + '">' + (pic ? "" : "<span>" + esc(o.num ? "#" + o.num : "?") + "</span>") + "</div>" +
+      '<div class="fr-pc-who"><span class="fr-pc-num" style="color:' + esc(o.col || "#F5D370") + '">' + esc(o.num ? "#" + o.num : "#?") + "</span><b>" + esc(nm || (o.num ? "Number " + o.num : "Number not read yet")) + "</b>" +
+      "<span class='fr-note'>" + esc(tn) + (r && r.position ? " · " + esc(r.position) : "") + (o.sub ? " · " + esc(o.sub) : "") + "</span></div></div>" +
+      (o.groups || []).map(function (g) {
+        return '<div class="fr-pc-k">' + esc(g[0]) + '</div><div class="fr-tip-g">' + g[1].map(function (x) { return "<div><i>" + esc(x[0]) + "</i>" + esc(x[1]) + "</div>"; }).join("") + "</div>";
+      }).join("") + (o.note ? "<span class='fr-note'>" + esc(o.note) + "</span>" : "");
+  }
+  function placeTip(tip, host, e) {
+    var r = host.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, tw = tip.offsetWidth || 236, th = tip.offsetHeight || 170;
+    tip.style.left = (x + 18 + tw > r.width ? Math.max(4, x - tw - 14) : x + 18) + "px";
+    tip.style.top = Math.max(4, Math.min(r.height - th - 4, y - 24)) + "px";
+  }
+  // the box (or its ring, or the number over it) under a point of the picture
+  function boxAt(list, x, y) {
+    var best = null, bd = 1e9;
+    list.forEach(function (o) {
+      var b = o.b, w = b[2] - b[0], pad = Math.max(8, w * 0.25);
+      if (x < b[0] - pad || x > b[2] + pad || y < b[1] - Math.max(30, w * 0.9) || y > b[3] + Math.max(10, w * 0.3)) return;
+      var dd = Math.abs(x - (b[0] + b[2]) / 2) + Math.abs(y - (b[1] + b[3]) / 2) * 0.6;
+      if (dd < bd) { bd = dd; best = o; }
+    });
+    return best;
+  }
+  // a number pill over a player's head (the same on every picture): "#32", or "?" until it's been read
+  function numPill(cx, x, y, label, col, fs, known) {
+    cx.font = "800 " + fs + "px Helvetica, Arial, sans-serif";
+    var tw = cx.measureText(label).width, ph = fs + 8, bx = x - tw / 2 - 7, by = y - ph - 6;
+    cx.save(); cx.shadowColor = "rgba(0,0,0,.6)"; cx.shadowBlur = 6;
+    cx.fillStyle = "rgba(10,9,7,.82)"; cx.beginPath(); if (cx.roundRect) cx.roundRect(bx, by, tw + 14, ph, ph / 2); else cx.rect(bx, by, tw + 14, ph); cx.fill(); cx.restore();
+    cx.strokeStyle = col; cx.lineWidth = Math.max(1.4, fs / 9); cx.stroke();
+    cx.fillStyle = known ? col : "rgba(255,255,255,.7)"; cx.fillText(label, bx + 7, by + fs + 1.5);
+    // (a small pointer down to him)
+    cx.beginPath(); cx.moveTo(x - 4, by + ph); cx.lineTo(x + 4, by + ph); cx.lineTo(x, by + ph + 5); cx.closePath(); cx.fillStyle = col; cx.fill();
+  }
+
   // ------------------------------------------------------------------ start: who you are, your teams
   // The Film Room lives in the Database dashboard's Film Room page (film-app.html?embed=1&team=..., in a frame that
   // grows with it). Its parts, top to bottom: the Celtics demo (or the film being watched), the team's saved film,
@@ -95,7 +147,11 @@
     team = teams.filter(function (t) { return t.id === id; })[0];
     if (!EMBED) history.replaceState(null, "", "film-app.html?standalone=1&team=" + encodeURIComponent(id));
     roster = [];
-    sb.from("team_players").select("id, name, number, position").eq("team_id", id).order("name").then(function (r) { roster = r.data || []; });
+    // the Player Roster (My Team > Members): photo, name, number. (Before supabase/schema-12.sql: no photos.)
+    sb.from("team_players").select("id, name, number, position, photo, user_id").eq("team_id", id).order("name").then(function (r) {
+      if (r.error) return sb.from("team_players").select("id, name, number, position").eq("team_id", id).order("name");
+      return r;
+    }).then(function (r) { roster = (r && r.data) || []; });
     library();
   }
   // a film to open straight away: from My Team's recent film (it leaves the film's id here), or ?open= in the address
@@ -154,7 +210,7 @@
         v.addEventListener("loadedmetadata", function () { v.currentTime = Math.min(v.duration * 0.3, 60); v.play().catch(function () {}); });
         im.appendChild(v);
       };
-      if (url) go(); else sb.storage.from("film").createSignedUrl(s.video_path, 3600).then(function (r) { if (r.data) { url = r.data.signedUrl; go(); } });
+      if (url) go(); else sb.storage.from("film").createSignedUrl(videoPaths(s.video_path)[0], 3600).then(function (r) { if (r.data) { url = r.data.signedUrl; go(); } });
     });
     card.addEventListener("mouseleave", function () { if (v) { v.pause(); v.remove(); v = null; } });
   }
@@ -466,11 +522,14 @@
     job.calib = job.calib || { court: job.meta.court, fixed: job.meta.fixed, keyframes: [] };
     var tracked = !!(job.frames && job.frames.length);
     w.innerHTML = '<div class="fr-card">' + steps(1) +
-      '<ol class="cal-how"><li><b>Find tip-off.</b> Drag the time bar under the video to the opening tip (warm-ups before it are skipped: tracking starts there), ' +
-      'with the whole court in view.</li><li><b>Click a gold dot on the court diagram</b> (on the right), <b>then click that exact spot on the video.</b> It turns green.</li>' +
-      '<li><b>Do at least 4</b>: the court\'s corners, the half-court line, the free-throw lines and the three-point lines. Spread them out. Gold lines then appear over the video: ' +
-      'when they sit on the court\'s lines, it\'s right.</li><li>Clicked the video first? Fine: then click which dot that was. A wrong one: click its ✕ in the list.</li></ol>' +
-      '<div class="fr-split"><div><div class="fr-stage click"><div class="cal-src"></div><canvas class="cal-cv"></canvas></div>' +
+      '<ol class="cal-how"><li><b>Find tip-off.</b> Drag the time bar under the video to the opening tip and press <b>Tip-off is here</b> (warm-ups before it are skipped: tracking starts there).</li>' +
+      '<li><b>Click a gold dot on the court diagram</b> (on the right), <b>then click that exact spot on the video.</b> It turns green.</li>' +
+      '<li><b>Do at least 4</b>, spread out. Gold lines then appear over the video: when they sit on the court\'s lines, it\'s right, and every player on the floor gets his ring and number (point at one for his card).</li>' +
+      '<li><b>Can\'t see a corner?</b> You don\'t need corners. Any 4 dots you can see work: the free-throw line ends, where the lane meets the baseline, the top of the three-point arc, the center circle, the half-court line. ' +
+      'Just not all on one line. Or move the time bar to a moment with more of the court in view and click the spots there: tip-off stays where you set it.</li>' +
+      '<li>Clicked the video first? Fine: then click which dot that was. A wrong one: click its ✕ in the list.</li></ol>' +
+      '<div class="fr-split"><div><div class="fr-stage click"><div class="cal-src"></div><canvas class="cal-cv"></canvas><div class="fr-tip fr-hidden cal-tip"></div></div>' +
+      '<p class="fr-note cal-who"></p>' +
       '<div class="fr-top cal-time"></div></div>' +
       '<div><div class="cal-court"></div><div class="fr-top"><button class="fr-btn small ghost cal-rimL" type="button">Click the left rim</button><button class="fr-btn small ghost cal-rimR" type="button">Click the right rim</button></div>' +
       '<ul class="fr-pairs"></ul><p class="fr-note cal-err"></p></div></div>' +
@@ -518,6 +577,7 @@
         var err = FA.reproj(Hc, pairs.map(function (p) { return p.img; }), pairs.map(function (p) { return p.court; }));
         $(".cal-err", w).innerHTML = "Average error: <b>" + err.toFixed(1) + " ft</b> " + (err < 1.5 ? '<span class="fr-ok">good</span>' : err < 3 ? "fine" : '<span class="fr-warn">check the spots (a wrong one, or too close together)</span>');
       } else if (pairs.length < 4) $(".cal-err", w).textContent = pairs.length + " of 4 spots.";
+      drawPeople(Hc);
       pairs.forEach(function (p) { mark(p.img, "#3fae5a"); });
       rims.forEach(function (r) { if (r) mark([r[0], r[1]], "#ff6b5b"); });
       $(".fr-pairs", w).innerHTML = pairs.map(function (p, i) { return "<li><span>" + esc(p.name) + "</span><button data-i='" + i + "' title='Remove'>✕</button></li>"; }).join("") +
@@ -526,6 +586,60 @@
         if (b.hasAttribute("data-i")) pairs.splice(+b.getAttribute("data-i"), 1); else rims[+b.getAttribute("data-r")] = null;
         draw(); marks();
       }); });
+    }
+    // the players on this frame (2. Calibrate looks at it closely): once the court is set, everyone standing on it --
+    // only the ten: the benches, the coaches and the referees aren't circled -- with his ring and his number
+    var calHits = [];
+    function drawPeople(Hc) {
+      calHits = [];
+      var pr = job.probe, who = $(".cal-who", w);
+      if (!pr || Math.abs(pr.t - curT()) > 0.3) { if (who) who.textContent = job.pw ? "Finding the players on this frame…" : ""; return; }
+      if (!Hc) { who.textContent = pr.people.filter(function (p) { return p.team === "A" || p.team === "B"; }).length + " people found: the players get their rings once the court is set (4 spots)."; return; }
+      var ok = ourKeyBy(pr.colors), m = job.meta || {}, X = C.L / 2 + 1, Y = C.W / 2 + 1, lw = Math.max(2.5, cv.width / 420), fs = Math.max(13, cv.width / 72), byTeam = { A: [], B: [] };
+      pr.people.forEach(function (p) {
+        if (p.team !== "A" && p.team !== "B") return;
+        var c = FA.apply(Hc, [(p.box[0] + p.box[2]) / 2, p.box[3]]);
+        if (Math.abs(c[0]) > X || Math.abs(c[1]) > Y) return;
+        byTeam[p.team].push(p);
+      });
+      ["A", "B"].forEach(function (tm) {
+        var ours = tm === ok, col = ours ? (m.ourColor ? visible(m.ourColor) : pr.colors[tm]) : (m.oppColor ? visible(m.oppColor) : pr.colors[tm]);
+        col = col || (ours ? "#F5D370" : "#8fb3ff");
+        byTeam[tm].sort(function (a, b) { return (b.box[3] - b.box[1]) - (a.box[3] - a.box[1]); }).slice(0, 5).forEach(function (p) {
+          var b = p.box, bw = b[2] - b[0], num = p.num && p.conf >= 0.55 ? p.num : null;
+          cx.save(); cx.shadowColor = "rgba(0,0,0,.85)"; cx.shadowBlur = 6; cx.strokeStyle = col; cx.lineWidth = lw * 1.6;
+          cx.beginPath(); cx.ellipse((b[0] + b[2]) / 2, b[3], bw * 0.62, bw * 0.2, 0, 0, 7); cx.stroke(); cx.globalAlpha = 0.18; cx.fillStyle = col; cx.fill(); cx.restore();
+          numPill(cx, (b[0] + b[2]) / 2, b[1], num ? "#" + num : "?", col, fs, !!num);
+          calHits.push({ b: b, p: p, ours: ours, col: col, num: num });
+        });
+      });
+      var n = calHits.length, nr = calHits.filter(function (h2) { return h2.num; }).length;
+      who.textContent = n + " players on the floor" + (n ? " · " + nr + " numbers read here (the rest are read as the film is tracked)" : "") + ". Point at one for his card.";
+    }
+    var ctip = $(".cal-tip", w);
+    cv.addEventListener("pointermove", function (e) {
+      var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height;
+      var o = boxAt(calHits, x, y);
+      if (!o) { ctip.classList.add("fr-hidden"); return; }
+      if (!o.thumb && frameBm) try {
+        var b = o.b, tc = document.createElement("canvas"), side = Math.max(b[2] - b[0], (b[3] - b[1]) * 0.55); tc.width = 72; tc.height = 72;
+        tc.getContext("2d").drawImage(frameBm, (b[0] + b[2]) / 2 - side / 2, b[1], side, side, 0, 0, 72, 72); o.thumb = tc.toDataURL("image/jpeg", 0.75);
+      } catch (e2) {}
+      ctip.innerHTML = card({ num: o.num, ours: o.ours, col: o.col, thumb: o.thumb, sub: "at " + fmtT(curT()),
+        groups: [["This game, so far", [["0", "PTS"], ["0/0", "FG"], ["0", "REB"], ["0", "AST"]]]],
+        note: "The game hasn't started on this frame: his numbers count up from tip-off as the film is tracked." });
+      ctip.classList.remove("fr-hidden"); placeTip(ctip, ctip.parentNode, e);
+    });
+    cv.addEventListener("pointerleave", function () { ctip.classList.add("fr-hidden"); });
+    function curT() { return job.source === "upload" || job.source === "hls" ? (job.video ? job.video.currentTime : 0) : (job.calT || 0); }
+    function probeNow() {
+      if (!frameBm || !probeWorker()) return;
+      var t = curT(), my = job.probeN = (job.probeN || 0) + 1;
+      job.pwInit.then(function () { return createImageBitmap(frameBm); }).then(function (bm) {
+        if (my !== job.probeN || !job.pw) { bm.close(); return; }
+        job.pwProbe = function (m) { if (my !== job.probeN) return; job.probe = { t: t, people: m.people || [], colors: m.colors || {} }; draw(); };
+        job.pw.postMessage({ type: "probe", bitmap: bm }, [bm]);
+      }).catch(function () { var who = $(".cal-who", w); if (who) who.textContent = ""; });
     }
     function mark(p, col) { cx.fillStyle = col; cx.strokeStyle = "#000"; cx.lineWidth = 2; cx.beginPath(); cx.arc(p[0], p[1], Math.max(5, cv.width / 220), 0, 7); cx.fill(); cx.stroke(); }
     function marks() { $$(".lm", svg).forEach(function (g) { g.classList.toggle("done", pairs.some(function (p) { return p.k === g.getAttribute("data-k"); })); }); }
@@ -539,7 +653,7 @@
     $(".cal-rimR", w).addEventListener("click", function () { clickRim = 1; msg.textContent = "Click the middle of the right rim on the film."; });
     $(".cal-back", w).addEventListener("click", function () { $(".fr-host").classList.add("fr-hidden"); filmStep(); });
     function snap() {
-      return grab().then(function (bm) { frameBm = bm; draw(); }).catch(function (e) { msg.textContent = String(e.message || e); });
+      return grab().then(function (bm) { frameBm = bm; draw(); probeNow(); }).catch(function (e) { msg.textContent = String(e.message || e); });
     }
     function calTime() {                               // the frame to calibrate on
       if (job.source === "upload" || job.source === "hls") {
@@ -547,12 +661,16 @@
         tb.innerHTML = '<label style="margin:0" class="cal-tip">Tip-off</label><button type="button" class="fr-btn small ghost cal-st" data-s="-10">−10s</button><button type="button" class="fr-btn small ghost cal-st" data-s="-1">−1s</button>' +
           '<input type="range" min="0" max="' + Math.floor(job.duration) + '" step="0.5" value="' + (Math.round(job.video.currentTime * 2) / 2) + '" style="flex:1;min-width:120px">' +
           '<button type="button" class="fr-btn small ghost cal-st" data-s="1">+1s</button><button type="button" class="fr-btn small ghost cal-st" data-s="10">+10s</button><span class="fr-note cal-at">' + fmtT(job.video.currentTime) + "</span>" +
-          '<p class="fr-note" style="flex-basis:100%;margin:0">Drag to the opening tip: the warm-ups before it are skipped, and tracking starts there.</p>';
+          '<button type="button" class="fr-btn small cal-tipset">Tip-off is here</button><span class="fr-note cal-tipat"></span>' +
+          '<p class="fr-note" style="flex-basis:100%;margin:0">Drag to the opening tip and press <b>Tip-off is here</b>: the warm-ups before it are skipped, and tracking starts there. Then click the spots on this frame, or on any frame with more of the court in view.</p>';
         var rg = $("input", tb);
         var seekTo = function (v2) { v2 = Math.max(0, Math.min(job.duration, v2)); rg.value = v2; $(".cal-at", tb).textContent = fmtT(v2); job.video.currentTime = v2; job.video.onseeked = function () { job.video.onseeked = null; snap(); }; };
         rg.addEventListener("input", function () { $(".cal-at", tb).textContent = fmtT(+rg.value); });
         rg.addEventListener("change", function () { seekTo(+rg.value); });
         $$(".cal-st", tb).forEach(function (b) { b.addEventListener("click", function () { seekTo(+rg.value + +b.getAttribute("data-s")); }); });
+        var tipLbl = function () { $(".cal-tipat", tb).innerHTML = job.tipT != null ? "Tip-off: <b>" + fmtT(job.tipT) + "</b>" : "Tip-off: not set (this frame)"; };
+        $(".cal-tipset", tb).addEventListener("click", function () { job.tipT = job.video.currentTime; tipLbl(); });
+        tipLbl();
         stage.innerHTML = ""; job.video.style.display = "none"; stage.appendChild(job.video);
         return snap();
       }
@@ -569,7 +687,15 @@
       if (!skip && pairs.length < 4 && !rims[0] && !rims[1]) { msg.textContent = "Four court spots at least (or skip)."; return; }
       var Hc = pairs.length >= 4 ? FA.homography(pairs.map(function (p) { return p.img; }), pairs.map(function (p) { return p.court; })) : null;
       var t = job.source === "upload" || job.source === "hls" ? job.video.currentTime : (job.calT || 0);
-      if (!tracked) job.startT = Math.max(0, t - 0.5);          // (tracking starts at tip-off: the frame picked here)
+      // tracking starts at tip-off (set with its button; else the frame the spots were clicked on). The spots clicked on a
+      // later frame: the court is known from that frame on. On an earlier one: a moving camera is tracked from there (the
+      // court has to be carried along from the frame it was set on); a fixed one from tip-off.
+      var tip = job.tipT != null ? job.tipT : t;
+      if (!tracked) {
+        if (t < tip - 0.5 && !job.meta.fixed) tip = t;
+        job.startT = Math.max(0, tip - 0.5);
+        job.calLater = t > job.startT + 0.6;
+      }
       job.calib.keyframes = skip ? [] : [{ t: t, H: Hc, rims: rims, pairs: pairs.map(function (p) { return { k: p.k, name: p.name, img: p.img, court: p.court }; }) }];
       // a fixed camera: only the court's area is tracked (the crowd and the benches are left out)
       if (Hc && job.meta.fixed) {
@@ -665,31 +791,83 @@
     }
     var mini = FC.court(C, { cls: "fr-mini" }), miniG = FC.el("g", {}, mini);
     $(".trk-court", w).appendChild(mini);
+    // the player card while it's tracked: point at a player (his ring, his number) on the film
+    var ttip = document.createElement("div"); ttip.className = "fr-tip fr-hidden";
+    cv.parentNode.style.position = "relative"; cv.parentNode.appendChild(ttip);
+    if (playing) { cv.style.pointerEvents = "auto"; stage.appendChild(ttip); }
+    cv.addEventListener("pointermove", function (e) {
+      var res = job && job.shownRes; if (!res) return;
+      var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height;
+      var list = (res.P || []).filter(function (q) { return res.show && res.show[q[0]]; }).map(function (q) { return { b: [q[1], q[2], q[3], q[4]], id: q[0] }; });
+      var o = boxAt(list, x, y);
+      job.hotId = o ? o.id : null; cv.style.cursor = o ? "pointer" : "";
+      if (!o) { ttip.classList.add("fr-hidden"); return; }
+      ttip.innerHTML = liveCard(o.id, o.b, res); ttip.classList.remove("fr-hidden"); placeTip(ttip, ttip.parentNode, e);
+    });
+    cv.addEventListener("pointerleave", function () { if (job) job.hotId = null; ttip.classList.add("fr-hidden"); });
+    function liveCard(id, b, res) {
+      var tm = res.show[id], ok = ourKeyBy(job.colors), ours = tm === ok, num = (res.N && res.N[id]) || (job.slotInfo[id] || {}).num || null;
+      // his picture, cut from the film the first time he's pointed at
+      if (!job.thumbs2[id]) try {
+        var src = playing ? dv : cv, k = (playing ? dv.videoWidth / job.W : 1) || 1, tc = document.createElement("canvas"), bw = b[2] - b[0], bh = b[3] - b[1];
+        tc.width = 72; tc.height = 72; var tx = tc.getContext("2d"), side = Math.max(bw, bh * 0.55);
+        tx.drawImage(src, ((b[0] + b[2]) / 2 - side / 2) * k, (b[1] - bh * 0.02) * k, side * k, side * k, 0, 0, 72, 72);
+        job.thumbs2[id] = tc.toDataURL("image/jpeg", 0.75);
+      } catch (e) {}
+      // his game so far: the tracking so far, worked out again every few seconds
+      if (!job.liveR || performance.now() - job.liveAt > 6000) liveAnalysis();
+      var R0 = job.liveR, pl = R0 && R0.players.filter(function (p) { return (p.pieces || [p.id]).indexOf(+id) >= 0; })[0], bx = (pl && pl.box) || {};
+      return card({ num: num, ours: ours, col: dispColors()[tm] || "#F5D370", thumb: job.thumbs2[id],
+        groups: [["This game, so far", [[bx.pts || 0, "PTS"], [(bx.fgm || 0) + "/" + (bx.fga || 0), "FG"], [bx.reb || 0, "REB"], [bx.ast || 0, "AST"]]],
+                 ["On the move", [[bx.dist_ft != null ? Math.round(bx.dist_ft) : "–", "FEET"], [bx.top_mph != null ? bx.top_mph : "–", "TOP MPH"], [bx.min != null ? (+bx.min).toFixed(1) : "–", "MIN"], [bx.touches || 0, "TOUCHES"]]]],
+        note: num ? "" : "His number shows as soon as it's read off his jersey." });
+    }
+    function liveAnalysis() {
+      job.liveAt = performance.now();
+      try {
+        var fr = job.frames.filter(Boolean); if (fr.length < 5) return;
+        var ok = ourKeyBy(job.colors), tr = Object.keys(job.slotInfo).map(function (id) {
+          var o = job.slotInfo[id], nm = null; if (o.num) { nm = {}; nm[o.num] = 99; }
+          return { id: +id, slot: 1, team: ok === "A" ? o.team : (o.team === "A" ? "B" : "A"), num: nm };
+        });
+        var kf = (job.calib.keyframes || []).map(function (k) { var bi = 0; fr.forEach(function (f, i) { if (Math.abs(f.t - k.t) < Math.abs(fr[bi].t - k.t)) bi = i; }); return Object.assign({}, k, { i: bi }); });
+        job.liveR = FA.analyze({ frames: fr, tracks: tr, calib: { court: job.calib.court, fixed: job.calib.fixed, keyframes: kf }, labels: {}, roster: roster || [], meta: { fps: job.meta.fps } });
+      } catch (e) { job.liveR = null; }
+    }
     var Hk = job.calib.keyframes[0] && job.calib.keyframes[0].H;
     job.frames = []; job.running = true; job.paused = false;
     if (job.meta.live && sb.channel) { job.liveId = Math.random().toString(36).slice(2, 10); job.chan = sb.channel("film-live"); job.chan.subscribe(); }
-    var worker = new Worker(BASE + "film-worker.js?v=4");
-    job.worker = worker;
-    var waiting = null, ids = {}, t0 = performance.now(), done = 0, curH = Hk, lastMs = 60;
-    worker.onmessage = function (e) {
+    var worker = null;
+    var waiting = null, ids = {}, t0 = performance.now(), done = 0, curH = job.calLater ? null : Hk, lastMs = 60;
+    job.slotInfo = {}; job.liveR = null; job.liveAt = 0; job.thumbs2 = {};
+    function onMsg(e) {
       var m = e.data;
       if (m.type === "status") $(".trk-txt", w).textContent = m.text;
       else if (m.type === "ready") { job.backend = m.backend; $(".trk-txt", w).textContent = "Tracking with the " + (m.backend === "webgpu" ? "graphics card (WebGPU)" : "processor (WebAssembly: slower)") + "…"; if (waiting) waiting.r(m); }
       else if (m.type === "result" || m.type === "error") { if (m.type === "error" && m.where === "init") { $(".trk-txt", w).innerHTML = '<span class="fr-warn">The tracker couldn\'t start: ' + esc(m.text) + "</span>"; job.running = false; } if (waiting) waiting.r(m); }
       else if (m.type === "done") { if (job.onDone) job.onDone(m); }
-    };
+    }
     function ask(msg, tr) { return new Promise(function (r) { waiting = { r: r }; worker.postMessage(msg, tr || []); }); }
-    ask({ type: "init", ortBase: new URL(BASE + "ort/", location.href).href, models: { det: new URL(BASE + "models/yolo11n.onnx", location.href).href, pose: new URL(BASE + "models/yolo11n-pose.onnx", location.href).href,
-      ocrDet: new URL(BASE + "models/ocr-det.onnx", location.href).href, ocrRec: new URL(BASE + "models/ocr-rec.onnx", location.href).href,
-      detWide: new URL(BASE + "models/yolo11n-wide.onnx", location.href).href, poseWide: new URL(BASE + "models/yolo11n-pose-wide.onnx", location.href).href },
-      wide: !(job.W && job.H && job.W / job.H < 1.3),
-      usePose: !!job.meta.pose, fps: job.meta.fps }).then(function (r) {
+    // the models were loaded while calibrating (the same worker): straight to tracking
+    (job.pwInit ? job.pwInit.then(function () { return true; }, function () { return false; }) : Promise.resolve(false)).then(function (warm) {
+      if (!job.running) return { type: "error" };
+      if (warm && job.pw) worker = job.pw; else { if (job.pw) try { job.pw.terminate(); } catch (e) {} worker = new Worker(BASE + "film-worker.js?v=5"); warm = false; }
+      job.pw = null; job.pwInit = null; job.pwProbe = null; job.worker = worker; worker.onmessage = onMsg;
+      if (!warm) return ask(initMsg());
+      job.backend = job.pwBackend; $(".trk-txt", w).textContent = "Tracking with the " + (job.backend === "webgpu" ? "graphics card (WebGPU)" : "processor (WebAssembly: slower)") + "…";
+      return { type: "ready", backend: job.pwBackend };
+    }).then(function (r) {
       if (r.type === "error" || !job.running) return;
       if (job.roi) worker.postMessage({ type: "roi", poly: job.roi });
-      // the court (calibrated at tip-off, where tracking starts): anyone standing off it -- the benches, the coaches, the
-      // table, the crowd -- is never one of the ten
+      // our roster's numbers (only they're read on our jerseys) and our jersey colour (which team is ours)
+      var nums0 = roster.map(function (x) { return String(x.number || ""); }).filter(Boolean);
+      worker.postMessage({ type: "roster", nums: nums0, rgb: job.meta.ourColor ? hexRGB(job.meta.ourColor) : null });
+      // the court: anyone standing off it -- the benches, the coaches, the table, the crowd -- is never one of the ten.
+      // (Calibrated on a later frame than tip-off: known from that frame on.)
       var k0 = job.calib && job.calib.keyframes && job.calib.keyframes[0];
-      if (k0 && k0.H) worker.postMessage({ type: "court", H: k0.H, L: C.L, W: C.W, fixed: !!job.meta.fixed });
+      if (k0 && k0.H) worker.postMessage({ type: "court", H: k0.H, L: C.L, W: C.W, fixed: !!job.meta.fixed, t: k0.t, later: !!job.calLater });
+      // the numbers read on the calibration frame (2. Calibrate): the tracker starts with them
+      if (job.probe && job.probe.people) worker.postMessage({ type: "seed", t: job.probe.t, people: job.probe.people.filter(function (p) { return p.num && p.conf >= 0.7 && (p.team === "A" || p.team === "B"); }) });
       return job.source === "upload" || (job.source === "hls" && !playing) ? runFile() : runYouTube();
     }).then(finishTracking);
 
@@ -707,6 +885,8 @@
     }
     function show(res, t) {
       if (res.colors) job.colors = res.colors;
+      Object.keys(res.show || {}).forEach(function (id) { var o = job.slotInfo[id] || (job.slotInfo[id] = {}); o.team = res.show[id]; if (res.N && res.N[id]) o.num = res.N[id]; });
+      if (!curH && job.calLater && Hk && t >= job.calib.keyframes[0].t - 0.05) curH = Hk;     // (the court, from the frame it was calibrated on)
       if (playing) buf.push({ t: t, P: res.P, B: res.B, show: res.show, N: res.N, cut: res.cut });   // (drawn by follow(), in step with the video)
       else drawLive(cx, res, dispColors(), true);          // (over the frame just painted)
       // the mini court: everyone on the floor right now
@@ -811,6 +991,7 @@
         ids2.forEach(function (id) { var fr = new FileReader(); fr.onload = function () { job.thumbs[id] = fr.result; if (!--left) review(); }; fr.readAsDataURL(m.thumbs[id]); });
         worker.terminate();
       };
+      if (!worker) return review();
       worker.postMessage({ type: "finish" });
     }
     $(".trk-pause", w).addEventListener("click", function (e) { job.paused = !job.paused; e.target.textContent = job.paused ? "Resume" : "Pause"; if (dv && job.paused) dv.pause(); });
@@ -884,37 +1065,26 @@
       cx.beginPath(); cx.ellipse((x1 + x2) / 2, y2, (x2 - x1) * 0.55, (x2 - x1) * 0.18, 0, 0, 7); cx.stroke();
       cx.globalAlpha = 0.45; cx.strokeRect(x1, y1, x2 - x1, y2 - y1); cx.globalAlpha = 1;
       // his number, in a pill above his head ("?" until it's been read)
-      if (an && tm !== "ref") {
-        var label = who && who.num ? "#" + who.num : "?", fs = Math.max(12, cx.canvas.width / 80);
-        cx.font = "800 " + fs + "px Helvetica, Arial, sans-serif";
-        var tw = cx.measureText(label).width, bx = (x1 + x2) / 2 - tw / 2 - 6, by = y1 - fs - 10;
-        cx.fillStyle = "rgba(0,0,0,.72)"; cx.beginPath(); if (cx.roundRect) cx.roundRect(bx, by, tw + 12, fs + 7, (fs + 7) / 2); else cx.rect(bx, by, tw + 12, fs + 7); cx.fill();
-        cx.strokeStyle = col; cx.lineWidth = Math.max(1.2, lw * 0.6); cx.stroke(); cx.lineWidth = lw;
-        cx.fillStyle = who && who.num ? col : "rgba(255,255,255,.6)"; cx.fillText(label, bx + 6, by + fs + 1);
-      }
+      if (an && tm !== "ref") { numPill(cx, (x1 + x2) / 2, y1, who && who.num ? "#" + who.num : "?", col, Math.max(12, cx.canvas.width / 80), !!(who && who.num)); cx.lineWidth = lw; }
     });
     if (res.B) { cx.strokeStyle = "#ff8a2a"; cx.lineWidth = lw * 1.2; cx.beginPath(); cx.arc(res.B[0] * scale, res.B[1] * scale, Math.max(6, res.B[2] * scale + 4), 0, 7); cx.stroke(); }
   }
   // While tracking: only the ten players (the worker works out the teams, the referees and the bench as it goes),
   // each in his team's jersey colour, a thick ring at his feet and his number once it's been read
   function drawLive(cx, res, colors, keep) {
-    var c = cx.canvas, lw = Math.max(2.5, c.width / 420);
+    var c = cx.canvas, lw = Math.max(2.5, c.width / 420), fs = Math.max(13, c.width / 72);
     if (!keep) cx.clearRect(0, 0, c.width, c.height);
-    cx.font = "700 " + Math.max(13, c.width / 70) + "px Helvetica, Arial, sans-serif";
+    if (job) job.shownRes = res;                       // (for the player card under the pointer)
+    var hot = job && job.hotId;
     (res.P || []).forEach(function (q) {
       var tm = res.show ? res.show[q[0]] : "A"; if (!tm) return;
       var col = colors[tm] || (tm === "B" ? "#8fb3ff" : "#F5D370"), x1 = q[1], y1 = q[2], x2 = q[3], y2 = q[4], w = x2 - x1;
-      cx.save(); cx.shadowColor = "rgba(0,0,0,.85)"; cx.shadowBlur = 6;
-      cx.strokeStyle = col; cx.lineWidth = lw * 1.6;
+      cx.save(); cx.shadowColor = hot === q[0] ? "rgba(245,211,112,.95)" : "rgba(0,0,0,.85)"; cx.shadowBlur = hot === q[0] ? 16 : 6;
+      cx.strokeStyle = hot === q[0] ? "#F5D370" : col; cx.lineWidth = lw * (hot === q[0] ? 2.2 : 1.6);
       cx.beginPath(); cx.ellipse((x1 + x2) / 2, y2, w * 0.62, w * 0.2, 0, 0, 7); cx.stroke();
       cx.globalAlpha = 0.18; cx.fillStyle = col; cx.fill(); cx.restore();
       var nm = res.N && res.N[q[0]];
-      if (nm) {
-        var t = "#" + nm, tw = cx.measureText(t).width, bx = (x1 + x2) / 2 - tw / 2 - 7, by = y1 - 24;
-        cx.fillStyle = "rgba(0,0,0,.78)"; cx.beginPath(); cx.roundRect ? cx.roundRect(bx, by, tw + 14, 20, 10) : cx.rect(bx, by, tw + 14, 20); cx.fill();
-        cx.strokeStyle = col; cx.lineWidth = 1.5; cx.stroke();
-        cx.fillStyle = col; cx.fillText(t, bx + 7, by + 15);
-      }
+      numPill(cx, (x1 + x2) / 2, y1, nm ? "#" + nm : "?", col, fs, !!nm);
     });
     if (res.B) { cx.fillStyle = "#ff8a2a"; cx.strokeStyle = "#fff"; cx.lineWidth = 2; cx.beginPath(); cx.arc(res.B[0], res.B[1], Math.max(5, res.B[2] * 0.6), 0, 7); cx.fill(); cx.stroke(); }
   }
@@ -923,6 +1093,30 @@
     if (job && job.player && job.player.pauseVideo) try { job.player.pauseVideo(); } catch (e) {}
     if (job && job.stream) job.stream.getTracks().forEach(function (t) { t.stop(); });
     if (job && job.worker) try { job.worker.terminate(); } catch (e) {}
+    if (job && job.pw) { try { job.pw.terminate(); } catch (e) {} job.pw = null; job.pwInit = null; }
+  }
+  // the tracker's start-up message (its models)
+  function initMsg() {
+    var u = function (f) { return new URL(BASE + f, location.href).href; };
+    return { type: "init", ortBase: u("ort/"), models: { det: u("models/yolo11n.onnx"), pose: u("models/yolo11n-pose.onnx"), ocrDet: u("models/ocr-det.onnx"), ocrRec: u("models/ocr-rec.onnx"),
+      detWide: u("models/yolo11n-wide.onnx"), poseWide: u("models/yolo11n-pose-wide.onnx") }, wide: !(job.W && job.H && job.W / job.H < 1.3), usePose: !!job.meta.pose, fps: job.meta.fps };
+  }
+  // 2. Calibrate starts the tracker (its models load while the spots are clicked) and has it look at the frame shown:
+  // the players on it, their teams and their numbers
+  function probeWorker() {
+    if (job.pw || job.imported || !window.Worker) return job.pwInit;
+    var pw = new Worker(BASE + "film-worker.js?v=5"); job.pw = pw;
+    job.pwInit = new Promise(function (res, rej) {
+      pw.onmessage = function (e) {
+        var m = e.data || {};
+        if (m.type === "ready") { job.pwBackend = m.backend; res(true); }
+        else if (m.type === "error" && m.where === "init") rej(new Error(m.text));
+        else if (m.type === "probe" && job.pwProbe) job.pwProbe(m);
+      };
+    });
+    job.pwInit.catch(function () {});
+    pw.postMessage(initMsg());
+    return job.pwInit;
   }
 
   // ------------------------------------------------------------------ 4. review
@@ -1037,21 +1231,21 @@
       return sb.storage.from("film-data").upload(path, g.blob, { upsert: true, contentType: g.gz ? "application/gzip" : "application/json" }).then(function (r) { if (r.error) throw r.error; return path; });
     }).then(function (path) {
       var upd = { data_path: path, status: "ready", updated_at: new Date().toISOString() };
-      // the video itself, for the team to watch (files up to 50 MB; bigger ones: add them to YouTube, unlisted)
-      if (job.source === "upload" && job.file.size <= 50 * 1024 * 1024) {
-        msg.textContent = "Saving the video for the team…";
-        var vp = team.id + "/" + id + "/video." + ((job.file.name.match(/\.(\w+)$/) || [0, "mp4"])[1].toLowerCase());
-        return sb.storage.from("film").upload(vp, job.file, { upsert: true, contentType: job.file.type || "video/mp4" }).then(function (r) { if (!r.error) upd.video_path = vp; return upd; });
+      // the video itself, for the team to watch with the tracking on it -- any size (in 45 MB parts)
+      if (job.source === "upload") {
+        cacheVideo(team.id + "/" + id, job.file);
+        return saveVideo(team.id + "/" + id, job.file, function (f) { msg.textContent = "Saving the video for the team… " + Math.round(f * 100) + "%"; })
+          .then(function (vp) { upd.video_path = vp; return upd; }, function (e) { job.videoErr = String(e && e.message || e); return upd; });
       }
       return upd;
     }).then(function (upd) {
       return sb.from("film_sessions").update(upd).eq("id", id);
     }).then(function () {
       msg.textContent = "";
-      var big = job.source === "upload" && job.file.size > 50 * 1024 * 1024;
+      var big = job.source === "upload" && !!job.videoErr;
       job.saved = true;
       w.innerHTML = '<div class="fr-card">' + steps(4) + '<p class="fr-ok">Saved for everyone on ' + esc(team.name) + ".</p>" +
-        (big ? '<p class="fr-note">The video file is bigger than 50 MB, so it isn\'t saved here: the tracking is. To let the team watch it with the tracking, add the video to YouTube (unlisted is fine) and paste its link on the film\'s page.</p>' : "") +
+        (big ? '<p class="fr-warn">The tracking is saved, but the video couldn\'t be (' + esc(job.videoErr) + '). Open the film and use <b>Add the video</b> to try again.</p>' : "") +
         '<div class="fr-top fr-actions"><button class="fr-btn sv-open" type="button">Watch it</button>' + (team.role === "coach" ? '<button class="fr-btn ghost sv-stats" type="button">Add the box score and shots to Upload Your Stats</button>' : "") +
         '<button class="fr-btn ghost sv-new" type="button">+ Add another</button><span class="fr-note sv-msg"></span></div></div>';
       $(".sv-new", w).addEventListener("click", function () { if (job && job.hls) try { job.hls.destroy(); } catch (e) {} job = null; newFilm(); });
@@ -1088,6 +1282,64 @@
   }
 
   // ------------------------------------------------------------------ watching a session
+  // ------------------------------------------------------------------ the film's video, saved with it
+  // Storage takes files of up to 50 MB, so a game's video goes up in 45 MB parts (video.mp4.p0, .p1, ...) and its path
+  // is kept as "<folder>/video.mp4#3" (three parts). Watching it, the parts come back down and play as one file. This
+  // device keeps a copy (the browser's own storage), so the films you've watched or added here start at once.
+  var PART = window.BA_FILM_PART || 45 * 1024 * 1024;
+  function saveVideo(folder, file, onProg) {
+    var ext = ((file.name || "").match(/\.(\w+)$/) || [0, "mp4"])[1].toLowerCase(), base = folder + "/video." + ext, n = Math.max(1, Math.ceil(file.size / PART)), type = file.type || "video/mp4";
+    var i = 0;
+    function next() {
+      if (i >= n) return Promise.resolve(n === 1 ? base : base + "#" + n);
+      var blob = n === 1 ? file : file.slice(i * PART, Math.min(file.size, (i + 1) * PART), type), path = n === 1 ? base : base + ".p" + i;
+      return sb.storage.from("film").upload(path, blob, { upsert: true, contentType: type }).then(function (r) {
+        if (r.error) throw r.error;
+        i++; if (onProg) onProg(i / n);
+        return next();
+      });
+    }
+    if (onProg) onProg(0);
+    return next();
+  }
+  function videoParts(vp) { var m = /^(.*)#(\d+)$/.exec(vp || ""); if (!m) return [vp]; var out = []; for (var i = 0; i < +m[2]; i++) out.push(m[1] + ".p" + i); return out; }
+  function videoPaths(vp) { return videoParts(vp).filter(Boolean); }
+  var idb = null;
+  function store() {
+    if (idb) return idb;
+    idb = new Promise(function (res, rej) {
+      if (!window.indexedDB) return rej(new Error("no storage"));
+      var r = indexedDB.open("ba-film", 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore("video"); };
+      r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
+    });
+    idb.catch(function () {});
+    return idb;
+  }
+  function cacheVideo(key, blob) {
+    return store().then(function (db) { return new Promise(function (res) { var tx = db.transaction("video", "readwrite"); tx.objectStore("video").put(blob, key); tx.oncomplete = res; tx.onerror = function () { res(); }; tx.onabort = function () { res(); }; }); }).catch(function () {});
+  }
+  function cachedVideo(key) {
+    return store().then(function (db) { return new Promise(function (res) { var r = db.transaction("video").objectStore("video").get(key); r.onsuccess = function () { res(r.result || null); }; r.onerror = function () { res(null); }; }); }).catch(function () { return null; });
+  }
+  // the saved video, as something a <video> can play: one part (a signed link, streamed) or several (downloaded, joined)
+  function loadVideo(s, onProg) {
+    var key = (s.team_id || team.id) + "/" + s.id, parts = videoPaths(s.video_path);
+    return (window.BA_FILM_NOCACHE ? Promise.resolve(null) : cachedVideo(key)).then(function (b) {
+      if (b) return URL.createObjectURL(b);
+      if (parts.length === 1) return sb.storage.from("film").createSignedUrl(parts[0], 6 * 3600).then(function (r) { if (r.error) throw r.error; return r.data.signedUrl; });
+      var got = [], done = 0;
+      return parts.reduce(function (p, path, i) {
+        return p.then(function () {
+          return sb.storage.from("film").download(path).then(function (r) { if (r.error) throw r.error; got[i] = r.data; done++; if (onProg) onProg(done / parts.length); });
+        });
+      }, Promise.resolve()).then(function () {
+        var blob = new Blob(got, { type: got[0] && got[0].type || "video/mp4" });
+        cacheVideo(key, blob);
+        return URL.createObjectURL(blob);
+      });
+    });
+  }
   function stopView() {
     if (window.BAFilmLive) BAFilmLive.unmount();
     if (view) { view.alive = false; if (view.raf) cancelAnimationFrame(view.raf); if (view.player && view.player.destroy) try { view.player.destroy(); } catch (e) {} if (view.hls) try { view.hls.destroy(); } catch (e) {} if (view.keys) document.removeEventListener("keydown", view.keys); }
@@ -1150,7 +1402,14 @@
       stage.style.setProperty("--ar", (d.meta.W / d.meta.H).toFixed(3));
     }
     if (localFile) attachVideo(URL.createObjectURL(localFile));
-    else if (s.video_path) sb.storage.from("film").createSignedUrl(s.video_path, 6 * 3600).then(function (r) { if (r.data) attachVideo(r.data.signedUrl); });
+    else if (s.video_path) {
+      stage.innerHTML = '<div class="fr-yt fr-replay"><p class="fr-note vw-load" style="position:absolute;inset:auto 0 46%;text-align:center">Bringing in the video…</p></div>';
+      stage.style.setProperty("--ar", (d.meta.W / d.meta.H).toFixed(3));
+      view.time = function () { return 0; }; view.seek = function () {};
+      loadVideo(s, function (f) { var l = $(".vw-load", stage); if (l) l.textContent = "Bringing in the video… " + Math.round(f * 100) + "%"; })
+        .then(function (url) { if (view && view.alive && view.s === s) attachVideo(url); })
+        .catch(function (e) { stage.innerHTML = '<div class="fr-yt fr-replay"><p class="fr-warn" style="position:absolute;inset:auto 0 46%;text-align:center">The video couldn\'t be loaded: ' + esc(e.message || e) + "</p></div>"; });
+    }
     else if (!s.youtube_id && isHudl(s.video_url || (s.summary && s.summary.link) || "")) {
       // a Hudl game: the video itself, brought in through the site again (with the tracking over it)
       stage.innerHTML = '<div class="fr-yt fr-replay"><p class="fr-note" style="position:absolute;inset:auto 0 46%;text-align:center">Bringing in the game from Hudl…</p></div>';
@@ -1202,8 +1461,21 @@
         setTimeout(tick, 250);
       })();
     } else {
-      stage.innerHTML = '<div style="padding:30px;text-align:center"><p class="fr-note">The video isn\'t saved with this film. Pick the file to watch it with the tracking, or watch the mini court.</p><input type="file" accept="video/*" class="vw-file"></div>';
-      $(".vw-file", stage).addEventListener("change", function (e) { if (e.target.files[0]) attachVideo(URL.createObjectURL(e.target.files[0])); });
+      // (a film saved before videos of every size were kept: its video file, picked once -- a coach saves it with the
+      // film for everyone, and this device keeps it either way)
+      stage.innerHTML = '<div class="vw-need"><p><b>Add this film\'s video</b> to watch it with the tracking.</p><p class="fr-note">Pick the same video file it was tracked from' + (canEdit ? ": it\'s saved with the film for the whole team." : ". This device keeps it.") + '</p>' +
+        '<label class="fr-btn">Pick the video<input type="file" accept="video/*" class="vw-file" hidden></label><p class="fr-note vw-need-msg"></p></div>';
+      (window.BA_FILM_NOCACHE ? Promise.resolve(null) : cachedVideo((s.team_id || team.id) + "/" + s.id)).then(function (b) { if (b && view && view.alive && view.s === s) attachVideo(URL.createObjectURL(b)); });
+      $(".vw-file", stage).addEventListener("change", function (e) {
+        var f = e.target.files[0]; if (!f) return;
+        var nm = $(".vw-need-msg", stage), key = (s.team_id || team.id) + "/" + s.id;
+        cacheVideo(key, f);
+        if (!canEdit) { attachVideo(URL.createObjectURL(f)); return; }
+        saveVideo(key, f, function (x) { if (nm) nm.textContent = "Saving it for the team… " + Math.round(x * 100) + "%"; }).then(function (vp) {
+          s.video_path = vp; return sb.from("film_sessions").update({ video_path: vp }).eq("id", s.id);
+        }).then(function () { if (view && view.alive && view.s === s) attachVideo(URL.createObjectURL(f)); })
+          .catch(function (er) { if (nm) nm.textContent = "Couldn't save it for the team (" + (er.message || er) + "): it plays here."; attachVideo(URL.createObjectURL(f)); });
+      });
       // the mini court plays on its own
       var t0 = performance.now(); view.time = function () { return ((performance.now() - t0) / 1000) % Math.max(1, R.duration); }; view.seek = function (t) { t0 = performance.now() - t * 1000; };
     }
@@ -1243,7 +1515,7 @@
       poss.forEach(function (p) {
         if (p.i === sel) return;
         (p.paths || []).forEach(function (path) {
-          var pts = path.filter(Boolean).map(function (q) { return q[0] + "," + q[1]; }).join(" ");
+          var pts = path.filter(function (q) { return q && isFinite(q[0]) && isFinite(q[1]); }).map(function (q) { return q[0] + "," + q[1]; }).join(" ");
           if (pts) FC.el("polyline", { points: pts, fill: "none", stroke: col, "stroke-width": 0.25, opacity: sel != null ? 0.08 : 0.2, "stroke-linecap": "round" }, svg);
         });
       });
@@ -1251,7 +1523,7 @@
       var sp = sel != null ? poss.filter(function (p) { return p.i === sel; })[0] : null;
       if (sp) {
         (sp.paths || []).forEach(function (path) {
-          var pts = path.filter(Boolean).map(function (q) { return q[0] + "," + q[1]; }).join(" ");
+          var pts = path.filter(function (q) { return q && isFinite(q[0]) && isFinite(q[1]); }).map(function (q) { return q[0] + "," + q[1]; }).join(" ");
           if (pts) FC.el("polyline", { points: pts, fill: "none", stroke: col, "stroke-width": 0.42, opacity: 0.55, "stroke-dasharray": "1 .8", "stroke-linecap": "round" }, svg);
         });
         var gl = FC.el("g", {}, svg), t0 = performance.now();
@@ -1260,7 +1532,7 @@
           var u = ((performance.now() - t0) / 4000) % 1.15; u = Math.min(1, u);
           while (gl.firstChild) gl.removeChild(gl.firstChild);
           (sp.paths || []).forEach(function (path, k) {
-            var pp = path.filter(Boolean); if (!pp.length) return;
+            var pp = path.filter(function (q) { return q && isFinite(q[0]) && isFinite(q[1]); }); if (!pp.length) return;
             var q = pp[Math.min(pp.length - 1, Math.floor(u * (pp.length - 1)))];
             FC.player(gl, q[0], q[1], nums[k] || String(k + 1), col);
           });
@@ -1314,7 +1586,8 @@
       var r = ov.getBoundingClientRect(), x = (e.clientX - r.left) * ov.width / r.width, y = (e.clientY - r.top) * ov.height / r.height, best = null, bd = 1e9;
       (f.P || []).forEach(function (q) {
         var p = owners[q[0]]; if (!p || p.minor || !shown(p.team, p.id)) return;
-        if (x < q[1] - 8 || x > q[3] + 8 || y < q[2] - 8 || y > q[4] + 8) return;
+        var bw = q[3] - q[1];
+        if (x < q[1] - Math.max(8, bw * 0.25) || x > q[3] + Math.max(8, bw * 0.25) || y < q[2] - Math.max(30, bw * 0.9) || y > q[4] + Math.max(10, bw * 0.3)) return;   // (his number over his head, his ring)
         var dd = Math.abs(x - (q[1] + q[3]) / 2) + Math.abs(y - (q[2] + q[4]) / 2);
         if (dd < bd) { bd = dd; best = p; }
       });
@@ -1335,23 +1608,18 @@
     function tipHtml(p) {
       var b = p.box || {}, g = sofar(p), col = (view.result.colors || {})[p.team] || teamCol[p.team] || "#fff";
       var pic = d.thumbs && (d.thumbs[p.id] || (p.pieces || []).map(function (id) { return d.thumbs[id]; }).filter(Boolean)[0]);
-      var rost = p.num && roster.filter(function (r) { return String(r.number) === String(p.num) && p.team === "A"; })[0];
-      return '<div class="fr-pc"><div class="fr-pc-img" style="border-color:' + col + (pic ? ";background-image:url(" + pic + ")" : "") + '">' + (pic ? "" : "<span>" + esc(p.num ? "#" + p.num : "?") + "</span>") + "</div>" +
-        '<div><b style="color:' + col + '">' + (p.num ? "#" + esc(p.num) + " " : "") + esc(nameOf(p)) + "</b><span class='fr-note'>" + esc(teamName(p.team)) + (rost && rost.position ? " · " + esc(rost.position) : "") + "</span></div></div>" +
-        '<div class="fr-pc-k">This game, so far</div><div class="fr-tip-g"><div><i>' + g.pts + "</i>PTS</div><div><i>" + g.fgm + "/" + g.fga + "</i>FG</div><div><i>" + g.reb + "</i>REB</div><div><i>" + g.ast + "</i>AST</div></div>" +
-        '<div class="fr-pc-k">Whole film</div>' +
-        '<div class="fr-tip-g"><div><i>' + (b.pts || 0) + "</i>PTS</div><div><i>" + (b.fgm || 0) + "/" + (b.fga || 0) + "</i>FG</div><div><i>" + (b.reb || 0) + "</i>REB</div><div><i>" + (b.ast || 0) + "</i>AST</div>" +
-        "<div><i>" + (b.dist_ft != null ? Math.round(b.dist_ft) : "–") + "</i>FEET</div><div><i>" + (b.top_mph != null ? b.top_mph : "–") + "</i>TOP MPH</div><div><i>" + (b.touches || 0) + "</i>TOUCHES</div><div><i>" + (b.pm != null ? (b.pm > 0 ? "+" : "") + b.pm : "–") + "</i>+/-</div></div>" +
-        "<span class='fr-note'>" + (vis.focus === p.id ? "Click again to stop following" : "Click to follow him") + "</span>";
+      return card({ num: p.num, ours: p.team === "A", col: col, thumb: pic, name: p.name,
+        groups: [["This game, so far", [[g.pts, "PTS"], [g.fgm + "/" + g.fga, "FG"], [g.reb, "REB"], [g.ast, "AST"]]],
+                 ["Whole film", [[b.pts || 0, "PTS"], [(b.fgm || 0) + "/" + (b.fga || 0), "FG"], [b.reb || 0, "REB"], [b.ast || 0, "AST"],
+                   [b.dist_ft != null ? Math.round(b.dist_ft) : "–", "FEET"], [b.top_mph != null ? b.top_mph : "–", "TOP MPH"], [b.touches || 0, "TOUCHES"], [b.pm != null ? (b.pm > 0 ? "+" : "") + b.pm : "–", "+/-"]]]],
+        note: vis.focus === p.id ? "Click again to stop following" : "Click to follow him" });
     }
     stage.addEventListener("pointermove", function (e) {
       var p = under(e);
       vis.hot = p ? p.id : null;
       stage.style.cursor = p ? "pointer" : "";
       if (!p) { tip.classList.add("fr-hidden"); return; }
-      tip.innerHTML = tipHtml(p); tip.classList.remove("fr-hidden");
-      var r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-      tip.style.left = Math.min(r.width - 230, x + 16) + "px"; tip.style.top = Math.max(6, Math.min(r.height - 150, y - 20)) + "px";
+      tip.innerHTML = tipHtml(p); tip.classList.remove("fr-hidden"); placeTip(tip, stage, e);
     });
     stage.addEventListener("pointerleave", function () { vis.hot = null; tip.classList.add("fr-hidden"); });
     stage.addEventListener("click", function (e) {
@@ -1451,7 +1719,7 @@
     if (del) del.addEventListener("click", function () {
       if (!confirm("Delete this film and its tracking for everyone on the team? This can't be undone.")) return;
       var paths = [s.data_path].filter(Boolean);
-      Promise.all([paths.length ? sb.storage.from("film-data").remove(paths) : null, s.video_path ? sb.storage.from("film").remove([s.video_path]) : null]).then(function () {
+      Promise.all([paths.length ? sb.storage.from("film-data").remove(paths) : null, s.video_path ? sb.storage.from("film").remove(videoPaths(s.video_path)) : null]).then(function () {
         return sb.from("film_sessions").delete().eq("id", s.id);
       }).then(function () { stopView(); w.innerHTML = ""; library(); });
     });

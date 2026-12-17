@@ -1203,6 +1203,47 @@ def _show(st, h, fig, title, key, sig):
         h.tableau(fig, title, f"up_tab_{key}")
 
 
+# ---- a team's Player Roster (My Team > Members), when a team's data is open: its names, numbers and photos
+def roster_lookup(st):
+    out = {}
+    for r in st.session_state.get("_up_roster") or []:
+        if r.get("name"):
+            out[str(r["name"]).strip().lower()] = r
+        if r.get("number") not in (None, ""):
+            out["#" + str(r["number"]).strip()] = r
+    return out
+
+
+def roster_find(ros, name):
+    n = str(name or "").strip()
+    return ros.get(n.lower()) or (ros.get("#" + n.lstrip("#")) if n.lstrip("#").isdigit() else None)
+
+
+def roster_label(ros, name):
+    r = roster_find(ros, name)
+    if not r:
+        return str(name)
+    num = str(r.get("number") or "")
+    return (f"#{num}  " if num else "") + (r.get("name") or str(name))
+
+
+def roster_card(st, ros, name):
+    r = roster_find(ros, name)
+    if not r:
+        return
+    import html as _h
+    num, pic = str(r.get("number") or ""), r.get("photo")
+    st.markdown(
+        '<div style="display:flex;gap:14px;align-items:center;margin:6px 0 12px">'
+        + (f'<img alt="" src="{_h.escape(pic)}" style="width:64px;height:64px;border-radius:14px;object-fit:cover;border:2px solid #D4AF37">' if pic else
+           f'<div style="width:64px;height:64px;border-radius:14px;border:2px solid #D4AF37;display:flex;align-items:center;justify-content:center;'
+           f'font:800 1.3rem Helvetica Neue,Arial,sans-serif;color:#F5D370">{_h.escape("#" + num if num else "?")}</div>')
+        + f'<div><div style="font:900 1.5rem/1 Helvetica Neue,Arial,sans-serif;color:#F5D370">{_h.escape("#" + num if num else "")}</div>'
+        f'<div style="font:600 1.05rem/1.3 Helvetica Neue,Arial,sans-serif;color:#ECECEA">{_h.escape(r.get("name") or "")}</div>'
+        f'<div style="font:400 .78rem/1.3 Helvetica Neue,Arial,sans-serif;color:#8D877D">{_h.escape(r.get("position") or "")}</div></div></div>',
+        unsafe_allow_html=True)
+
+
 def _get_input(st, k, label, sample_fn, sample_name, template_name, template_text, help_text=None):
     """File uploader. Returns (bytes, filename) or (None, None).
     A team's saved data (team_portal.set_presets) takes the place of the file."""
@@ -1282,11 +1323,14 @@ def _player_tab(st, h):
         work = df
         if mapping["player"]:
             names = sorted(df[mapping["player"]].dropna().astype(str).str.strip().unique())
+            ros = roster_lookup(st)
             if len(names) > 1:
-                subject = st.selectbox("Player in this file:", names, key=f"up_pl_who_{_sig(*df.columns)}")
+                subject = st.selectbox("Player in this file:" if not ros else "Player:", names, key=f"up_pl_who_{_sig(*df.columns)}",
+                                       format_func=lambda n: roster_label(ros, n))
                 work = df[df[mapping["player"]].astype(str).str.strip() == subject]
             elif names:
                 subject = names[0]
+            roster_card(st, ros, subject)
         with st.expander("Court coordinates"):
             system = st.selectbox("Coordinate system:", list(COORD_SYSTEMS), format_func=lambda k: COORD_SYSTEMS[k], key="up_pl_sys")
             fx = st.checkbox("Flip left / right", key="up_pl_fx")

@@ -5387,7 +5387,9 @@ if _team_src is not None and category not in MY_TEAM_NAMES + ("Tableau Dashboard
         team_portal.upload_page(st, _upload_helpers(), _team_src)
     elif category == "Calendar":
         team_portal.calendar_page(st, _team_src)
-    elif category in team_portal.EMPTY_SECTIONS:
+    elif category == "Front Office" and (_team_src.get("kind") or "team") == "team":
+        team_portal.front_office(st, _team_src)
+    elif category in team_portal.EMPTY_SECTIONS or category == "Front Office":
         def _go_upload():
             nav_to(UPLOAD_DATA if UPLOAD_DATA in NAV else _my_team_name("My Team"))
         team_portal.empty_section(st, category, _team_src, _go_upload)
