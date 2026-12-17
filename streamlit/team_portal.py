@@ -173,8 +173,7 @@ def header_stats(team):
     except yt.SiteError:
         meta = []
     joined = [x for x in lk if x.get("status") == "approved"]
-    noun = {"team": "players & coaches", "league": "admins", "player": "followers"}.get(team.get("kind"), "members")
-    out = [(noun if team.get("kind") != "player" else "people", len(ppl)), ("saved files", len(meta))]
+    out = [("members" if team.get("kind") != "player" else "people", len(ppl)), ("saved files", len(meta))]
     if team.get("kind") == "league":
         out.append(("teams & leagues", sum(1 for x in joined if x.get("side") == "member")))
     elif team.get("kind") == "team":
@@ -418,6 +417,28 @@ SECTIONS = {
     "parent": ["Overview", "My Player", "Team Stats"],
 }
 
+# The My Team page's windows: a page drawn inside one (Calendar, Film Room, Assignments) gets a small heading with a
+# link to its full page, instead of its own title
+_IN_WINDOW = False
+WIN_CSS = """<style>
+.st-key-tp_win_cal,.st-key-tp_win_film,.st-key-tp_win_as,.st-key-tp_win_me,.st-key-tp_win_members{
+  border:1px solid rgba(255,255,255,.13)!important;border-radius:20px!important;padding:14px 18px 16px!important;margin:0 0 18px!important;
+  background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015) 55%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 14px 40px rgba(0,0,0,.35)!important}
+.st-key-tp_win_cal{max-height:560px;overflow:auto}
+.st-key-tp_win_as{max-height:680px;overflow:auto}
+.tp-win-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px}
+.tp-win-h span{font:500 1.5rem/1.2 "Playfair Display",serif;color:#fff}
+.tp-win-h a{font:700 .72rem/1 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#F5D370!important;
+  text-decoration:none!important;cursor:pointer;white-space:nowrap}
+.tp-win-h a:hover{text-shadow:0 0 8px rgba(245,211,112,.5)}
+.tp-sub{font:700 .78rem/1 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#D4AF37;margin:22px 0 10px}
+</style>"""
+
+
+def _window(st, key):
+    return st.container(key=key)
+
 
 def sections_for(team):
     role = team.get("role") or "player"
@@ -432,38 +453,102 @@ def sections_for(team):
 
 
 def render(st, h, team):
-    st.markdown(CSS, unsafe_allow_html=True)
+    """The My Team (My Player Profile / My League) page: Calendar, Film Room and Assignments in windows, your own stats
+    (players and family), then Members (with Joined Profiles at its bottom). Uploading has its own page in the sidebar
+    (Upload Data, with Saved Data), and the Shot and Lineup Trackers are in Film Room."""
+    global _IN_WINDOW
+    st.markdown(CSS + WIN_CSS + yt.GLASS_CSS, unsafe_allow_html=True)
     role = team.get("role") or "player"
-    tid = team["id"]
-    secs = sections_for(team)
-    jump = st.session_state.pop("_tp_jump", None)
-    if jump in secs:
-        st.session_state[f"tp_sec_{tid}"] = jump
-    sec = st.radio("Section:", secs, horizontal=True, key=f"tp_sec_{tid}", label_visibility="collapsed")
     try:
         frames, meta = load_frames(team)
     except yt.SiteError as e:
         st.error(str(e))
         return
     clear_presets()
-    if sec == "Overview":
-        _overview(st, h, team, frames, meta)
-    elif sec == "Upload Data":
-        _upload(st, h, team, meta)
-    elif sec == "Saved Data":
-        _team_data(st, team, meta)
-    elif sec in ("Charts", "Team Stats"):
-        _charts(st, h, frames, None)
-    elif sec in ("My Stats", "My Player"):
-        _mine(st, h, team, frames, role)
-    elif sec == "Shot Tracker":
-        _shot_tracker(st, team, frames)
-    elif sec == "Lineup Tracker":
-        _lineup_tracker(st, team, frames)
-    elif sec in ("Members", "People"):
-        _members(st, team)
-    elif sec == "Joined Profiles":
-        _joined(st, team)
+    _IN_WINDOW = True
+    try:
+        with _window(st, "tp_win_cal"):
+            calendar_page(st, team)
+        with _window(st, "tp_win_film"):
+            film_page(st, team)
+        if role != "parent":
+            with _window(st, "tp_win_as"):
+                assignments_page(st, team)
+        if role in ("player", "parent"):
+            with _window(st, "tp_win_me"):
+                st.markdown(f'<div class="tp-win-h"><span>{"My Stats" if role == "player" else "My Player"}</span></div>', unsafe_allow_html=True)
+                _mine(st, h, team, frames, role)
+    finally:
+        _IN_WINDOW = False
+    st.markdown('<div id="mt-members" style="position:relative;top:-90px"></div>', unsafe_allow_html=True)
+    with _window(st, "tp_win_members"):
+        noun = "People" if (team.get("kind") == "player") else "Members"
+        st.markdown(f'<div class="tp-win-h"><span>{noun}</span></div>', unsafe_allow_html=True)
+        if role == "coach":
+            _members(st, team)
+        else:
+            _member_list(st, team)
+        _my_team_profile(st, team)
+        if role == "coach":
+            st.markdown('<div class="tp-sub">Joined Profiles</div>', unsafe_allow_html=True)
+            _joined(st, team)
+    st.markdown('<div style="height:10px"></div>', unsafe_allow_html=True)
+    yt.label_editor(st, team)
+
+
+def upload_page(st, h, team):
+    """Upload Data (in the sidebar right under My Team): reading anything in, then Saved Data -- everything saved."""
+    st.markdown(CSS + WIN_CSS, unsafe_allow_html=True)
+    _section_title(st, "Upload Data", team)
+    if (team.get("role") or "player") != "coach":
+        _empty(st, "Only coaches and admins upload", "Your coach adds the team's stats here; they show up on your My Team page.")
+        return
+    try:
+        _frames, meta = load_frames(team)
+    except yt.SiteError as e:
+        st.error(str(e))
+        return
+    _upload(st, h, team, meta)
+    st.markdown('<div id="mt-saved"></div><div class="tp-sub" style="margin-top:30px">Saved Data</div>', unsafe_allow_html=True)
+    _team_data(st, team, meta)
+
+
+def _member_list(st, team):
+    try:
+        ppl = people(team["id"])
+    except yt.SiteError as e:
+        st.error(str(e))
+        return
+    _people_rows(st, ppl)
+
+
+def _people_rows(st, ppl):
+    for p in ppl:
+        role = yt.ROLE_NAME.get(p.get("role"), p.get("role"))
+        name = p.get("member_name") or p.get("display_name") or p.get("username") or "Member"
+        bits = []
+        if p.get("jersey"):
+            bits.append("#" + str(p["jersey"]))
+        if p.get("position"):
+            bits.append(p["position"])
+        if p.get("title"):
+            bits.append(p["title"])
+        if p.get("player_name"):
+            bits.append(p["player_name"])
+        extra = f' <small>{html.escape(" · ".join(bits))}</small>' if bits else ""
+        st.markdown(f'<div class="tp-row"><div>{html.escape(name)}{extra}</div><small>{html.escape(str(role))}</small></div>', unsafe_allow_html=True)
+
+
+def _my_team_profile(st, team):
+    """Your own profile on this team (name, number and position, or title), editable here."""
+    role = team.get("role") or "player"
+    kind = team.get("kind") or "team"
+    with st.expander("Your profile on this " + {"team": "team", "league": "league", "player": "profile"}.get(kind, "team")):
+        me = yt._me_form(st, f"tp_me_{team['id']}", role if kind != "player" else "none", kind)
+        if st.button("Save my profile", key=f"tp_me_go_{team['id']}"):
+            yt.set_member_profile(team["id"], me)
+            forget(team["id"])
+            st.success("Saved.")
 
 
 def _empty(st, title, body):
@@ -730,12 +815,8 @@ def _members(st, team):
             if c3.button("Deny", key=f"tp_no_{r['id']}"):
                 answer(r["id"], False)
                 st.rerun()
-    st.subheader(f"Members ({len(ppl)})")
-    for p in ppl:
-        role = yt.ROLE_NAME.get(p.get("role"), p.get("role"))
-        extra = f' - {html.escape(p["player_name"])}' if p.get("player_name") else ""
-        st.markdown(f'<div class="tp-row"><div>{html.escape(p.get("display_name") or p.get("username") or "Member")}{extra}</div>'
-                    f'<small>{role}</small></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="tp-sub">Members ({len(ppl)})</div>', unsafe_allow_html=True)
+    _people_rows(st, ppl)
 
 
 def _joined(st, team):
@@ -808,6 +889,10 @@ def _joined(st, team):
 
 # ----------------------------------------------------------------------------------------------------- the sidebar sections
 def _section_title(st, title, team):
+    if _IN_WINDOW:
+        st.markdown(f'<div class="tp-win-h"><span>{html.escape(title)}</span><a data-ba-nav="{html.escape(title)}">Open {html.escape(title)} &rsaquo;</a></div>',
+                    unsafe_allow_html=True)
+        return
     st.title(title)
     st.caption(f"{team['name']}")
 
@@ -893,6 +978,7 @@ def film_page(st, team):
                         st.error(f"Couldn't add it: {e}")
     if not items:
         _empty(st, "No film yet", "Recorded games and practices are linked here." + (" Add the first one above." if team.get("role") == "coach" else ""))
+        _film_trackers(st, team)
         return
     view = st.radio("Show:", ["All", "Games", "Practices"], horizontal=True, key=f"tp_fm_view_{tid}")
     want = {"Games": "game", "Practices": "practice"}.get(view)
@@ -914,11 +1000,25 @@ def film_page(st, team):
                 '.fm-t{padding:10px 12px}.fm-t b{display:block;margin-top:5px;color:#fff}.fm-t small{color:#8D877D}</style>'
                 '<div class="fm-grid">' + "".join(cards) + "</div>", unsafe_allow_html=True)
     st.markdown('<div style="height:12px"></div>', unsafe_allow_html=True)
-    c1, c2 = st.columns(2)
-    if c1.button("Track stats from film", key="tp_fm_track", use_container_width=True):
-        st.toast("Film tracking is coming soon: tag every shot, rebound and assist while the video plays.")
-    if c2.button("Clip & tag plays", key="tp_fm_clip", use_container_width=True):
-        st.toast("Clipping and tagging plays is coming soon.")
+    _film_trackers(st, team)
+
+
+def _film_trackers(st, team):
+    """The full Film Room page (not its window on My Team): the Shot Tracker and the Lineup Tracker, for coaches."""
+    if _IN_WINDOW or (team.get("role") or "player") != "coach":
+        return
+    kind = team.get("kind") or "team"
+    if kind == "league":
+        return
+    try:
+        frames, _meta = load_frames(team)
+    except yt.SiteError:
+        frames = {}
+    st.markdown('<div class="tp-sub" style="margin-top:30px">Shot Tracker</div>', unsafe_allow_html=True)
+    _shot_tracker(st, team, frames)
+    if kind == "team":
+        st.markdown('<div class="tp-sub" style="margin-top:30px">Lineup Tracker</div>', unsafe_allow_html=True)
+        _lineup_tracker(st, team, frames)
 
 
 def calendar_page(st, team):

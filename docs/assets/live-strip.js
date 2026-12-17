@@ -431,7 +431,7 @@
       });
       (side === "home" ? home : away).stats.benchPts = bench;
     });
-    var shots = [], flow = [[0, 0, 0]], assists = [], scoring = [], lastH = 0, lastA = 0, playT = {};
+    var shots = [], flow = [[0, 0, 0]], assists = [], scoring = [], lastH = 0, lastA = 0, playT = {}, pbp = [];
     // every countable thing each player did, in game order ([seconds, player id, +n]) -- for the LEADERBOARD
     var ev = { reb: [], oreb: [], dreb: [], ast: [], stl: [], blk: [], fgm: [], fga: [], tpm: [], tpa: [], ftm: [], fta: [], tov: [], pf: [] };
     (s.plays || []).forEach(function (pl) {
@@ -466,6 +466,10 @@
           assists.push([String(parts[1].athlete.id), pid, side, X, Y, value]);
         }
       }
+      // every play, for PLAY BY PLAY (and Bradley Radio): [id, period, clock, text, points, side (0 home / 1 away / -1), home, away]
+      if (txt) pbp.push([String(pl.id), (pl.period && pl.period.number) || 0, (pl.clock && pl.clock.displayValue) || "", txt,
+        pl.scoringPlay ? num(pl.scoreValue) : 0, pl.team && sides[String(pl.team.id)] ? (sides[String(pl.team.id)] === "home" ? 0 : 1) : -1,
+        num(pl.homeScore), num(pl.awayScore)]);
       if (pl.homeScore != null && pl.awayScore != null) {
         var h = num(pl.homeScore), a = num(pl.awayScore);
         if (h !== lastH || a !== lastA) {
@@ -519,7 +523,7 @@
       pre: status.state === "pre", period: parseInt(cst.period, 10) || 0, displayClock: cst.displayClock || "",
       statusName: String(status.name || ""), espnHome: brief0.espnHome != null ? brief0.espnHome : null,
       clock: live ? (status.shortDetail || "") : "", home: home, away: away, players: players, shots: shots, flow: flow,
-      assists: assists, scoring: scoring, events: ev, wp: wp, leadChanges: leadChanges, timesTied: timesTied,
+      assists: assists, scoring: scoring, events: ev, wp: wp, leadChanges: leadChanges, timesTied: timesTied, pbp: pbp,
       stints: lu.stints, onNow: lu.onNow, starters: lu.starters, now: lu.now, situation: sit, injuries: injuries };
     g.events.pm = lu.pm || [];
     setNow(g);
@@ -602,6 +606,10 @@
         var inId = (m && byName[normName(m[1])]) || parts[0], outId = (m && byName[normName(m[2])]) || parts[1];
         if (inId && outId) { e.sub = { inId: inId, outId: outId }; e.side = sideOf[inId] || sideOf[outId] || e.side; }
       }
+      // every play, for PLAY BY PLAY (and Bradley Radio): [id, period, clock, text, points, side (0 home / 1 away / -1), home, away]
+      if (txt) pbp.push([String(pl.id), (pl.period && pl.period.number) || 0, (pl.clock && pl.clock.displayValue) || "", txt,
+        pl.scoringPlay ? num(pl.scoreValue) : 0, pl.team && sides[String(pl.team.id)] ? (sides[String(pl.team.id)] === "home" ? 0 : 1) : -1,
+        num(pl.homeScore), num(pl.awayScore)]);
       if (pl.homeScore != null && pl.awayScore != null) {
         var h = num(pl.homeScore), a = num(pl.awayScore);
         if (h >= lastH && a >= lastA) { e.dh = h - lastH; e.da = a - lastA; lastH = h; lastA = a; }
@@ -2743,6 +2751,55 @@
     return function () { alive = false; };
   }
 
+  // ------------------------------------------------------------ PLAY BY PLAY (the window after BOX SCORE)
+  // Every play of the game, newest at the top: the time (quarter and clock), the team, what happened, the points it
+  // was worth (0 for a rebound, a steal, a foul...) and the score after it. During a live game new plays slide in at the
+  // top. The radio in its corner starts Bradley Radio: the plays read out loud, on any page of the website.
+  function pbpItems(g) {
+    return [["all", "All plays"], ["scoring", "Scoring plays"], ["away", logoImg(g.away, 14) + esc(g.away.name)], ["home", logoImg(g.home, 14) + esc(g.home.name)]];
+  }
+  function perName(p) { return p <= 4 ? "Q" + p : p === 5 ? "OT" : (p - 4) + "OT"; }
+  var RADIO_SVG = '<svg viewBox="0 0 120 96" aria-hidden="true"><path d="M14 22 L92 6" stroke="#9a9a9a" stroke-width="4" stroke-linecap="round"/>' +
+    '<circle cx="93" cy="7" r="5" fill="#8a8a8a"/><rect x="4" y="30" width="112" height="62" rx="12" fill="#B95A06"/><rect x="0" y="48" width="6" height="20" rx="2" fill="#777"/>' +
+    '<rect x="114" y="48" width="6" height="20" rx="2" fill="#777"/><rect x="10" y="35" width="100" height="34" rx="4" fill="#F7C98F"/>' +
+    '<g fill="#C9A17A">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<rect x="10" y="' + (37 + i * 5.5) + '" width="100" height="2.6"/>'; }).join("") + "</g>" +
+    '<circle cx="40" cy="52" r="13" fill="#8a6a4a" opacity=".55"/><rect x="10" y="72" width="100" height="16" rx="3" fill="#2a2a2a"/>' +
+    '<circle cx="22" cy="80" r="6" fill="#111"/><circle cx="22" cy="80" r="4" fill="#C88A4A"/><circle cx="98" cy="80" r="6" fill="#111"/><circle cx="98" cy="80" r="4" fill="#C88A4A"/>' +
+    '<rect x="40" y="75" width="40" height="10" rx="2" fill="#1a1a1a"/><rect x="62" y="74" width="2.5" height="12" fill="#d11"/></svg>';
+  function renderPbp(body, g, sub, card) {
+    var list = (g.pbp || []).slice();
+    if (sub === "scoring") list = list.filter(function (p) { return p[4] > 0; });
+    else if (sub === "home" || sub === "away") list = list.filter(function (p) { return p[5] === (sub === "home" ? 0 : 1); });
+    list.reverse();
+    var wrap = el("div", "ls-pbp");
+    var radio = el("button", "ls-radio-btn", RADIO_SVG + '<span>Bradley Radio</span><small>Listen live</small>');
+    radio.type = "button"; radio.setAttribute("aria-label", "Listen to this game on Bradley Radio");
+    radio.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (window.BARadio) window.BARadio.tune({ id: g.id, home: { tri: g.home.tri, name: g.home.name, logo: g.home.logo, color: sideColor(g, "home") },
+        away: { tri: g.away.tri, name: g.away.name, logo: g.away.logo, color: sideColor(g, "away") } }, radio);
+    });
+    wrap.appendChild(radio);
+    if (!list.length) {
+      wrap.appendChild(el("div", "ls-foot", g.pre ? "The plays show up here from the opening tip." : "No plays for this yet."));
+      body.appendChild(wrap);
+      return;
+    }
+    var known = card && card._pbpSeen ? card._pbpSeen : null, seen = {};
+    var rows = list.slice(0, 400).map(function (p) {
+      seen[p[0]] = 1;
+      var team = p[5] === 0 ? g.home : p[5] === 1 ? g.away : null, col = p[5] === 0 ? sideColor(g, "home") : p[5] === 1 ? sideColor(g, "away") : "#8D877D";
+      var fresh = known && !known[p[0]] ? " new" : "";
+      return '<div class="ls-pbp-row' + (p[4] > 0 ? " sc" : "") + fresh + '" style="--tc:' + col + '"><span class="t">' + perName(p[1]) + " " + esc(p[2]) + "</span>" +
+        '<span class="lg">' + (team ? logoImg(team, 16) : "") + '</span><span class="tx">' + esc(p[3]) + "</span>" +
+        '<span class="pt' + (p[4] > 0 ? " on" : "") + '">+' + p[4] + '</span><span class="sc">' + p[7] + "–" + p[6] + "</span></div>";
+    }).join("");
+    wrap.appendChild(el("div", "ls-pbp-head", '<span>Time</span><span></span><span>Play</span><span>Pts</span><span>' + esc(g.away.tri) + "–" + esc(g.home.tri) + "</span>"));
+    wrap.appendChild(el("div", "ls-pbp-list", rows));
+    body.appendChild(wrap);
+    if (card) card._pbpSeen = seen;
+  }
+
   // ------------------------------------------------------------ BOX SCORE (the window after INJURY REPORT)
   // One team's box score at a time (its menu has both teams, the away team first), then the team's totals and its
   // shooting percentages. Every column fits the window (only an up-and-down scroll; on a phone, players go by last name
@@ -3525,6 +3582,8 @@
       makeCard({ title: "Leaderboard", sub: "stat", subItems: lbItems, render: renderLeaderboard, clock: true }),
       makeCard({ title: "Injury report", wide: true, pre: true, cls: "ls-inj-card", render: renderInjuries, live: false }),
       makeCard({ title: "Box score", wide: true, cls: "ls-box-card", sub: "team", subItems: boxItems, render: renderBox }),
+      makeCard({ title: "Play by play", wide: true, cls: "ls-pbp-card", sub: "plays", subItems: pbpItems, render: renderPbp,
+                 liveKey: function (g, sub) { return String(sub) + "|" + (g.pbp || []).length; }, redraw: true }),
       makeWatchCard(),
     ];
     cards.forEach(function (c) { track.appendChild(c); });

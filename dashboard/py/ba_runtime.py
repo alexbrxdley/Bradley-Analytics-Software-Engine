@@ -130,6 +130,11 @@ class Session:
             completed, rerun = False, True
         except Exception as e:  # noqa: BLE001 -- shown on the page, the way Streamlit shows an app's error
             self._show_error(e)
+        except BaseException as e:
+            if type(e).__name__ == "BA_NeedPackage":     # (a package still loading: the Worker waits for it, then redraws)
+                rt.end(False)
+                sink({"op": "rerun"})
+            raise
         rt.end(completed)
         return rerun
 

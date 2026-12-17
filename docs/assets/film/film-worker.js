@@ -13,12 +13,17 @@
    for each player's joints (feet on the floor, a shooting motion). */
 /* global ort, BAFilmTrack */
 "use strict";
-self.importScripts("film-track.js");
+self.importScripts("film-track.js?v=2");
 
-var S = 640;                                     // the models' input size
+var SW = 640, SH = 640;                          // the models' input size (640 x 384 for widescreen film: no bars to look at)
 var det = null, pose = null, backend = "", tracker = null, balls = null, usePose = false;
 var cv = null, cx = null, prevGray = null, roi = null, thumbs = {}, frameNo = 0, fps = 10;
 var GW = 256;                                    // the camera-motion picture's width
+// jersey numbers
+var ocrDet = null, ocrRec = null, ocrCv = null, ocrCx = null, OD = 320, nums = {}, ocrTurn = 0;
+var DIGIT_CLASS = [26, 93, 25, 94, 632, 631, 933, 29, 27, 1109];   // where "0".."9" are in the reader's 6625 characters
+// the teams, worked out as the film goes (jersey colours): who's a referee, each team's colour
+var colorOf = {}, teamNow = {}, teamColor = {}, lastTeams = 0;
 
 function post(m, tr) { self.postMessage(m, tr || []); }
 
@@ -29,6 +34,7 @@ async function init(m) {
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
   ort.env.logLevel = "error";
   var tries = m.backend === "wasm" ? ["wasm"] : ["webgpu", "wasm"];
+  if (m.wide && m.models.detWide) { SW = 640; SH = 384; m.models.det = m.models.detWide; if (m.models.poseWide) m.models.pose = m.models.poseWide; }
   for (var i = 0; i < tries.length; i++) {
     try {
       if (tries[i] === "webgpu" && !(self.navigator && navigator.gpu)) continue;
@@ -41,28 +47,38 @@ async function init(m) {
   }
   usePose = !!pose;
   fps = m.fps || 10;
+  // jersey numbers: PaddleOCR's text finder and reader (PP-OCRv3, through RapidOCR's ONNX copies), loaded quietly --
+  // tracking works without them
+  if (m.models.ocrDet && m.models.ocrRec) {
+    try {
+      post({ type: "status", text: "Loading the jersey-number reader…" });
+      ocrDet = await ort.InferenceSession.create(m.models.ocrDet, { executionProviders: [backend], graphOptimizationLevel: "all" });
+      ocrRec = await ort.InferenceSession.create(m.models.ocrRec, { executionProviders: [backend], graphOptimizationLevel: "all" });
+      ocrCv = new OffscreenCanvas(OD, OD); ocrCx = ocrCv.getContext("2d", { willReadFrequently: true });
+    } catch (e) { ocrDet = ocrRec = null; }
+  }
   tracker = new BAFilmTrack.Tracker({ fps: fps, appearanceWeight: 0.35 });
   balls = new BAFilmTrack.BallTracker(fps);
-  cv = new OffscreenCanvas(S, S); cx = cv.getContext("2d", { willReadFrequently: true });
+  cv = new OffscreenCanvas(SW, SH); cx = cv.getContext("2d", { willReadFrequently: true });
   // warm the model up once (the first run compiles the graphics card's programs)
   var t0 = performance.now();
-  await det.run({ images: new ort.Tensor("float32", new Float32Array(3 * S * S), [1, 3, S, S]) });
+  await det.run({ images: new ort.Tensor("float32", new Float32Array(3 * SW * SH), [1, 3, SH, SW]) });
   post({ type: "ready", backend: backend, warm: Math.round(performance.now() - t0), pose: usePose });
 }
 
 // ------------------------------------------------------------------ one frame
 function letterbox(bm) {
-  var k = Math.min(S / bm.width, S / bm.height), w = Math.round(bm.width * k), h = Math.round(bm.height * k);
-  var ox = Math.floor((S - w) / 2), oy = Math.floor((S - h) / 2);
-  cx.fillStyle = "rgb(114,114,114)"; cx.fillRect(0, 0, S, S);
+  var k = Math.min(SW / bm.width, SH / bm.height), w = Math.round(bm.width * k), h = Math.round(bm.height * k);
+  var ox = Math.floor((SW - w) / 2), oy = Math.floor((SH - h) / 2);
+  cx.fillStyle = "rgb(114,114,114)"; cx.fillRect(0, 0, SW, SH);
   cx.drawImage(bm, 0, 0, bm.width, bm.height, ox, oy, w, h);
-  var img = cx.getImageData(0, 0, S, S);
+  var img = cx.getImageData(0, 0, SW, SH);
   return { k: k, ox: ox, oy: oy, img: img };
 }
 function toTensor(img) {
-  var d = img.data, n = S * S, f = new Float32Array(3 * n);
+  var d = img.data, n = SW * SH, f = new Float32Array(3 * n);
   for (var i = 0, j = 0; i < n; i++, j += 4) { f[i] = d[j] / 255; f[n + i] = d[j + 1] / 255; f[2 * n + i] = d[j + 2] / 255; }
-  return new ort.Tensor("float32", f, [1, 3, S, S]);
+  return new ort.Tensor("float32", f, [1, 3, SH, SW]);
 }
 // YOLO's raw output ([1, 4 + classes (+ joints), 8400]): people (class 0) and the ball (COCO "sports ball", 32)
 function decode(out, lb, W, H, kind) {
@@ -109,8 +125,8 @@ function appearance(img, lb, b) {
   var y1 = Math.round((b[1] + bh * 0.18) * lb.k + lb.oy), y2 = Math.round((b[1] + bh * 0.52) * lb.k + lb.oy);
   if (x2 - x1 < 2 || y2 - y1 < 2) return null;
   var hst = new Float32Array(75), d = img.data, n = 0;
-  for (var y = Math.max(0, y1); y < Math.min(S, y2); y++) for (var x = Math.max(0, x1); x < Math.min(S, x2); x++) {
-    var o = (y * S + x) * 4, r = d[o] / 255, g = d[o + 1] / 255, bl = d[o + 2] / 255;
+  for (var y = Math.max(0, y1); y < Math.min(SH, y2); y++) for (var x = Math.max(0, x1); x < Math.min(SW, x2); x++) {
+    var o = (y * SW + x) * 4, r = d[o] / 255, g = d[o + 1] / 255, bl = d[o + 2] / 255;
     var mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), v = mx, s = mx ? (mx - mn) / mx : 0, bin;
     if (s < 0.22 || v < 0.16) bin = 72 + (v < 0.3 ? 0 : v < 0.7 ? 1 : 2);
     else {
@@ -293,6 +309,14 @@ async function frame(m) {
   var live = tracker.update(found.people, motion);
   var b = balls.update(found.ball, motion);
   frameNo++;
+  live.forEach(function (t) {
+    var rgb = torsoColor(lb.img, lb, t.box);                    // (his torso in this frame)
+    if (rgb) { var c0 = colorOf[t.id]; colorOf[t.id] = c0 ? [0.85 * c0[0] + 0.15 * rgb[0], 0.85 * c0[1] + 0.15 * rgb[1], 0.85 * c0[2] + 0.15 * rgb[2]] : rgb; }
+  });
+  if (frameNo - lastTeams >= fps) { lastTeams = frameNo; updateTeams(); }
+  await maybeRead(bm, live, H);
+  var show = shownNow(live), N = {};
+  Object.keys(show).forEach(function (id) { var nm = numberNow(id); if (nm) N[id] = nm; });
   for (var i = 0; i < live.length; i++) if (frameNo % 3 === 0 || !thumbs[live[i].id]) await keepThumb(bm, live[i]);
   bm.close();
   var P = live.map(function (t) {
@@ -300,7 +324,7 @@ async function frame(m) {
     if (t.kps) r.push(t.kps.map(function (v, k) { return k % 3 === 2 ? Math.round(v * 100) : Math.round(v); }));
     return r;
   });
-  post({ type: "result", i: m.i, t: m.t, P: P, B: b ? [Math.round(b.x), Math.round(b.y), Math.round(b.r), b.seen ? 1 : 0, Math.round(b.score * 100)] : null,
+  post({ type: "result", i: m.i, t: m.t, P: P, show: show, N: N, colors: teamColor, dbg: self.BA_DBG ? live.map(function (t) { return [t.id, teamNow[t.id] || "-", (colorOf[t.id] || []).map(Math.round), t.nEmb || 0, t.hits || 0, Math.round(t.box[3] - t.box[1])]; }) : null, B: b ? [Math.round(b.x), Math.round(b.y), Math.round(b.r), b.seen ? 1 : 0, Math.round(b.score * 100)] : null,
     M: motion ? motion.map(function (v, k) { return k === 2 || k === 5 ? Math.round(v * 100) / 100 : Math.round(v * 1e5) / 1e5; }) : null, cut: cut,
     ms: Math.round(performance.now() - t0), det: Math.round(tDet), n: found.people.length });
 }
@@ -313,15 +337,203 @@ function inPoly(p, poly) {
   return c;
 }
 
+// ------------------------------------------------------------------ jersey numbers (read while tracking, voted on)
+// The torso of one player whose box is big enough to read, every other frame (taking turns): the text finder looks
+// for writing on it, the reader reads each piece it finds, and only a read that's one or two digits counts. Every
+// player gets many reads over the film; his number is the one most of them agree on (film-analytics.js).
+async function readNumber(bm, t) {
+  var b = t.box, w = b[2] - b[0], h = b[3] - b[1];
+  var sx = b[0], sy = b[1] + h * 0.12, sw = w, sh = h * 0.4;
+  var k = OD / Math.max(sw, sh), dw = Math.round(sw * k), dh = Math.round(sh * k), ox = (OD - dw) >> 1, oy = (OD - dh) >> 1;
+  ocrCx.fillStyle = "#000"; ocrCx.fillRect(0, 0, OD, OD);
+  ocrCx.drawImage(bm, sx, sy, sw, sh, ox, oy, dw, dh);
+  var img = ocrCx.getImageData(0, 0, OD, OD), d = img.data, n = OD * OD, f = new Float32Array(3 * n);
+  var M = [0.485, 0.456, 0.406], SD = [0.229, 0.224, 0.225];
+  for (var i = 0, j = 0; i < n; i++, j += 4) {            // (blue, green, red: the order the model was trained in)
+    f[i] = (d[j + 2] / 255 - M[0]) / SD[0]; f[n + i] = (d[j + 1] / 255 - M[1]) / SD[1]; f[2 * n + i] = (d[j] / 255 - M[2]) / SD[2];
+  }
+  var o = await ocrDet.run({ x: new ort.Tensor("float32", f, [1, 3, OD, OD]) });
+  var prob = o[ocrDet.outputNames[0]].data;
+  // the pieces of writing: connected spots of the "text here" map
+  var lab = new Int32Array(n), boxes = [], stack = [];
+  for (var p = 0; p < n; p++) {
+    if (lab[p] || prob[p] <= 0.3) continue;
+    var id = boxes.length + 1, x0 = OD, y0 = OD, x1 = 0, y1 = 0, area = 0, sum = 0;
+    lab[p] = id; stack.push(p);
+    while (stack.length) {
+      var q = stack.pop(), qx = q % OD, qy = (q / OD) | 0;
+      area++; sum += prob[q];
+      if (qx < x0) x0 = qx; if (qx > x1) x1 = qx; if (qy < y0) y0 = qy; if (qy > y1) y1 = qy;
+      var nb = [q - 1, q + 1, q - OD, q + OD];
+      for (var z = 0; z < 4; z++) {
+        var r = nb[z];
+        if (r < 0 || r >= n || lab[r] || prob[r] <= 0.3) continue;
+        if ((z === 0 && qx === 0) || (z === 1 && qx === OD - 1)) continue;
+        lab[r] = id; stack.push(r);
+      }
+    }
+    if (y1 - y0 >= 6 && area >= 20 && sum / area >= 0.5) boxes.push([x0, y0, x1 + 1, y1 + 1, area]);
+  }
+  var reads = [];
+  for (var bi = 0; bi < boxes.length && bi < 3; bi++) {
+    var bx = boxes[bi], bw0 = bx[2] - bx[0], bh0 = bx[3] - bx[1], grow = bx[4] * 1.6 / (2 * (bw0 + bh0));
+    var X0 = Math.max(0, bx[0] - grow), Y0 = Math.max(0, bx[1] - grow), X1 = Math.min(OD, bx[2] + grow), Y1 = Math.min(OD, bx[3] + grow);
+    var cw = X1 - X0, ch = Y1 - Y0; if (cw < 4 || ch < 4) continue;
+    var RW = Math.min(320, Math.max(16, Math.ceil(cw * 48 / ch)));
+    var rc = new OffscreenCanvas(320, 48), rx = rc.getContext("2d", { willReadFrequently: true });
+    rx.fillStyle = "#808080"; rx.fillRect(0, 0, 320, 48);
+    rx.drawImage(ocrCv, X0, Y0, cw, ch, 0, 0, RW, 48);
+    var rd = rx.getImageData(0, 0, 320, 48).data, rn = 320 * 48, rf = new Float32Array(3 * rn);
+    for (i = 0, j = 0; i < rn; i++, j += 4) {
+      var inside = (i % 320) < RW;
+      rf[i] = inside ? (rd[j + 2] / 255 - 0.5) / 0.5 : 0; rf[rn + i] = inside ? (rd[j + 1] / 255 - 0.5) / 0.5 : 0; rf[2 * rn + i] = inside ? (rd[j] / 255 - 0.5) / 0.5 : 0;
+    }
+    var ro = await ocrRec.run({ x: new ort.Tensor("float32", rf, [1, 3, 48, 320]) });
+    var out = ro[ocrRec.outputNames[0]], T = out.dims[1], C = out.dims[2], od = out.data;
+    var txt = "", ok = true, prev = 0, conf = 0, nc = 0;
+    for (var tt = 0; tt < T; tt++) {
+      var best = 0, bv = -1, base = tt * C;
+      for (var c = 0; c < C; c++) if (od[base + c] > bv) { bv = od[base + c]; best = c; }
+      if (best !== 0 && best !== prev) {
+        var dg = DIGIT_CLASS.indexOf(best);
+        if (dg < 0) { ok = false; break; }
+        txt += dg; conf += bv; nc++;
+      }
+      prev = best;
+    }
+    if (ok && txt.length >= 1 && txt.length <= 2 && nc && conf / nc >= 0.5) reads.push([txt, conf / nc]);
+  }
+  return reads;
+}
+async function maybeRead(bm, live, H) {
+  if (!ocrDet || frameNo % 2) return;
+  var pool = live.filter(function (t) {
+    var h = t.box[3] - t.box[1], v = nums[t.id];
+    return h >= Math.max(60, H * 0.1) && teamNow[t.id] !== "ref" && !(v && v.done);
+  });
+  if (!pool.length) return;
+  var t = pool[ocrTurn++ % pool.length];
+  try {
+    var reads = await readNumber(bm, t);
+    var v = nums[t.id] || (nums[t.id] = { votes: {}, n: 0 });
+    reads.forEach(function (r) { v.votes[r[0]] = (v.votes[r[0]] || 0) + r[1]; v.n++; });
+    var top = Object.keys(v.votes).sort(function (a, b) { return v.votes[b] - v.votes[a]; });
+    if (top.length && v.votes[top[0]] >= 3.2 && v.votes[top[0]] >= 0.7 * Object.keys(v.votes).reduce(function (s2, k2) { return s2 + v.votes[k2]; }, 0)) v.done = top[0];
+  } catch (e) {}
+}
+function numberNow(id) {                              // a number shown while tracking: only once the reads agree
+  var v = nums[id]; if (!v) return null;
+  if (v.done) return v.done;
+  var top = Object.keys(v.votes).sort(function (a, b) { return v.votes[b] - v.votes[a]; })[0];
+  return top && v.votes[top] >= 1.6 ? top : null;
+}
+
+// ------------------------------------------------------------------ the teams, as the film goes
+// Every second: the jerseys of everyone tracked so far (weighted by how long they've been seen) in three groups; the
+// smallest, mostly black / white / grey group is the referees; the other two are the teams, each shown in its own
+// jersey colour. Then at most five players a team are shown at once (the ones seen longest and surest): the benches
+// and the crowd are left out.
+function kmeans(X, w, k) {
+  // k-means++ starts (the heaviest jersey first, then the farthest ones), a few tries, the tightest grouping kept
+  var n = X.length, best = null;
+  function d2(a, b) { var s = 0; for (var q = 0; q < a.length; q++) { var e = a[q] - b[q]; s += e * e; } return s; }
+  for (var tryN = 0; tryN < 4; tryN++) {
+    var c = [], lab = new Array(n).fill(0), first = 0;
+    for (var i = 1; i < n; i++) if (w[i] > w[first]) first = i;
+    c.push(X[(first + tryN * 7) % n].slice());
+    while (c.length < k) {
+      var far = 0, fd = -1;
+      for (i = 0; i < n; i++) { var m = 1e9; for (var j = 0; j < c.length; j++) m = Math.min(m, d2(X[i], c[j])); m *= w[i]; if (m > fd) { fd = m; far = i; } }
+      c.push(X[far].slice());
+    }
+    var inertia = 0;
+    for (var it = 0; it < 15; it++) {
+      inertia = 0;
+      for (i = 0; i < n; i++) { var bd = 1e9; for (j = 0; j < k; j++) { var dd = d2(X[i], c[j]); if (dd < bd) { bd = dd; lab[i] = j; } } inertia += bd * w[i]; }
+      for (j = 0; j < k; j++) { var sm = new Array(X[0].length).fill(0), ws = 0; for (i = 0; i < n; i++) if (lab[i] === j) { ws += w[i]; for (var q = 0; q < sm.length; q++) sm[q] += w[i] * X[i][q]; } if (ws) c[j] = sm.map(function (v) { return v / ws; }); }
+    }
+    if (!best || inertia < best.inertia) best = { labels: lab.slice(), centers: c, inertia: inertia };
+  }
+  return best;
+}
+function updateTeams() {
+  var ts = tracker.all().filter(function (t) { return t.emb && (t.hits || 0) >= Math.max(3, fps / 2) && colorOf[t.id]; });
+  if (ts.length < 4) return;
+  // each player: his jersey's colour histogram plus his shirt's average colour (its tint and brightness)
+  var X = ts.map(function (t) {
+    var c = colorOf[t.id], f = t.emb.slice();
+    f.push(1.6 * (c[0] - c[1]) / 255, 1.6 * (c[1] - c[2]) / 255, 1.2 * (c[0] + c[1] + c[2]) / 765);
+    return f;
+  }), w = ts.map(function (t) { return Math.sqrt(t.hits || 1); });
+  var km = kmeans(X, w, 3), sz = [0, 0, 0];
+  km.labels.forEach(function (l, i) { sz[l] += w[i]; });
+  // referees: stripes, so both a lot of black and a lot of white at once (a white or a black jersey has only one)
+  var stripes = function (cc) { return Math.min(cc[72], cc[74]) + 0.5 * cc[73]; };
+  var order = [0, 1, 2].sort(function (a, b) { return sz[a] - sz[b]; }), refJ = -1;
+  var st0 = stripes(km.centers[order[0]]);
+  if (sz[order[0]] <= 0.6 * sz[order[1]] && st0 > 0.3 && st0 >= Math.max(stripes(km.centers[order[1]]), stripes(km.centers[order[2]])) + 0.08) refJ = order[0];
+  if (refJ < 0) {                                   // (no group that looks like referees: just the two teams)
+    km = kmeans(X, w, 2); sz = [0, 0]; km.labels.forEach(function (l, i) { sz[l] += w[i]; });
+  }
+  var teamJs = (refJ < 0 ? [0, 1] : [0, 1, 2].filter(function (j) { return j !== refJ; })).sort(function (a, b) { return sz[b] - sz[a]; }).slice(0, 2);
+  var names = {}; names[teamJs[0]] = "A"; if (teamJs[1] != null) names[teamJs[1]] = "B"; if (refJ >= 0) names[refJ] = "ref";
+  // each team keeps its name from one second to the next (the group with more of last second's A is A)
+  if (teamJs[1] != null) {
+    var vote = function (j, nm) { var v = 0; ts.forEach(function (t, i) { if (km.labels[i] === j && teamNow[t.id] === nm) v += w[i]; }); return v; };
+    if (vote(teamJs[0], "A") + vote(teamJs[1], "B") < vote(teamJs[0], "B") + vote(teamJs[1], "A")) { names[teamJs[0]] = "B"; names[teamJs[1]] = "A"; }
+  }
+  var rgb = { A: [0, 0, 0, 0], B: [0, 0, 0, 0] };
+  ts.forEach(function (t, i) {
+    var tm = names[km.labels[i]] || "x"; teamNow[t.id] = tm;
+    if (rgb[tm]) { var cc = colorOf[t.id]; rgb[tm][0] += cc[0] * w[i]; rgb[tm][1] += cc[1] * w[i]; rgb[tm][2] += cc[2] * w[i]; rgb[tm][3] += w[i]; }
+  });
+  ["A", "B"].forEach(function (k) { var r = rgb[k]; if (r[3]) teamColor[k] = vivid([r[0] / r[3], r[1] / r[3], r[2] / r[3]]); });
+}
+function vivid(c) {                                   // a jersey's colour, made bright enough to see on the film
+  var mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]);
+  if ((mx - mn) / Math.max(1, mx) < 0.18) return mx > 105 ? "#F4F4F4" : "#9AA3AD";     // white / dark grey jerseys
+  // a coloured jersey: its hue, made rich and bright (a TV picture or a gym's light washes it out)
+  var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, M = mx / 255, d = (mx - mn) / 255, h;
+  h = M === r ? ((g - b) / d) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  var S = 0.78, V = 0.95, C = V * S, X = C * (1 - Math.abs((h / 60) % 2 - 1)), m0 = V - C, rgb;
+  rgb = h < 60 ? [C, X, 0] : h < 120 ? [X, C, 0] : h < 180 ? [0, C, X] : h < 240 ? [0, X, C] : h < 300 ? [X, 0, C] : [C, 0, X];
+  return "#" + rgb.map(function (v) { return ("0" + Math.round((v + m0) * 255).toString(16)).slice(-2); }).join("");
+}
+function torsoColor(img, lb, b) {                     // the torso's main colour (its coloured pixels, else all of them)
+  var bw = b[2] - b[0], bh = b[3] - b[1];
+  var x1 = Math.round((b[0] + bw * 0.3) * lb.k + lb.ox), x2 = Math.round((b[2] - bw * 0.3) * lb.k + lb.ox);
+  var y1 = Math.round((b[1] + bh * 0.2) * lb.k + lb.oy), y2 = Math.round((b[1] + bh * 0.48) * lb.k + lb.oy);
+  var d = img.data, s = [0, 0, 0], n = 0, all = [0, 0, 0], na = 0;
+  for (var y = Math.max(0, y1); y < Math.min(SH, y2); y++) for (var x = Math.max(0, x1); x < Math.min(SW, x2); x++) {
+    var o = (y * SW + x) * 4, r = d[o], g = d[o + 1], bl = d[o + 2], mx = Math.max(r, g, bl), mn = Math.min(r, g, bl);
+    all[0] += r; all[1] += g; all[2] += bl; na++;
+    if (mx > 40 && (mx - mn) / mx > 0.25) { s[0] += r; s[1] += g; s[2] += bl; n++; }
+  }
+  if (n > na * 0.3) return [s[0] / n, s[1] / n, s[2] / n];
+  return na ? [all[0] / na, all[1] / na, all[2] / na] : null;
+}
+function shownNow(live) {                              // what's drawn while tracking: no referees, at most 5 a team
+  var by = { A: [], B: [] };
+  live.forEach(function (t) { var tm = teamNow[t.id]; if (by[tm]) by[tm].push(t); });
+  var keep = {};
+  ["A", "B"].forEach(function (k) {
+    by[k].sort(function (a, b) { return (b.hits || 0) * b.score - (a.hits || 0) * a.score; }).slice(0, 5).forEach(function (t) { keep[t.id] = k; });
+  });
+  return keep;
+}
+
 async function finish() {
   var tracks = tracker.all().map(function (t) {
-    return { id: t.id, start: t.start, last: t.last, hits: t.hits, nEmb: t.nEmb, emb: t.emb ? t.emb.map(function (v) { return Math.round(v * 1000) / 1000; }) : null };
+    var v = nums[t.id];
+    return { id: t.id, start: t.start, last: t.last, hits: t.hits, nEmb: t.nEmb, emb: t.emb ? t.emb.map(function (v2) { return Math.round(v2 * 1000) / 1000; }) : null,
+      num: v ? v.votes : null, rgb: colorOf[t.id] ? colorOf[t.id].map(Math.round) : null };
   });
   var pics = {};
   for (var id in thumbs) {
     try { pics[id] = await thumbs[id].canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 }); } catch (e) {}
   }
-  post({ type: "done", tracks: tracks, thumbs: pics });
+  post({ type: "done", tracks: tracks, thumbs: pics, colors: teamColor });
 }
 
 var chain = Promise.resolve();
@@ -330,8 +542,10 @@ self.onmessage = function (e) {
   chain = chain.then(function () {
     if (m.type === "init") return init(m).catch(function (err) { post({ type: "error", where: "init", text: String(err && err.message || err) }); });
     if (m.type === "roi") { roi = m.poly || null; return; }
+    if (m.type === "dbg") { self.BA_DBG = true; return; }
     if (m.type === "frame") return frame(m).catch(function (err) { post({ type: "error", where: "frame", i: m.i, text: String(err && err.message || err) }); try { m.bitmap.close(); } catch (e2) {} });
     if (m.type === "finish") return finish();
-    if (m.type === "reset") { tracker = new BAFilmTrack.Tracker({ fps: m.fps || fps }); balls = new BAFilmTrack.BallTracker(m.fps || fps); prevGray = null; thumbs = {}; frameNo = 0; return; }
+    if (m.type === "reset") { tracker = new BAFilmTrack.Tracker({ fps: m.fps || fps }); balls = new BAFilmTrack.BallTracker(m.fps || fps); prevGray = null; thumbs = {}; frameNo = 0;
+      nums = {}; colorOf = {}; teamNow = {}; teamColor = {}; lastTeams = 0; return; }
   });
 };

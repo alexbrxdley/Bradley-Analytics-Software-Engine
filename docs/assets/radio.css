@@ -1,0 +1,88 @@
+/* Bradley Radio (assets/radio.js): the little radio in the corner, and the radio opened up */
+.br-fab { position: fixed; right: 18px; bottom: 18px; z-index: 9000; width: 74px; height: 64px; padding: 0; border: 0; border-radius: 18px; cursor: pointer;
+  background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03)), rgba(14,14,14,.55);
+  -webkit-backdrop-filter: blur(8px) saturate(180%); backdrop-filter: blur(8px) saturate(180%);
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.38), inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.6), 0 12px 30px rgba(0,0,0,.5);
+  animation: brIn .5s cubic-bezier(.22,1,.36,1) both; transition: transform .25s cubic-bezier(.22,1,.36,1); }
+.br-fab:hover { transform: translateY(-3px) rotate(-3deg); }
+.br-fab svg { position: absolute; left: 9px; top: 8px; width: 56px; height: 46px; transform-origin: 50% 85%; }
+.br-fab.talk svg { animation: brTalk .42s ease-in-out infinite alternate; }
+.br-fab.bye { animation: brOut .4s cubic-bezier(.6,0,.8,.4) both; }
+.br-fab .br-w { position: absolute; left: -6px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border: 2.5px solid #F5D370; border-right: 0; border-top-color: transparent;
+  border-bottom-color: transparent; border-radius: 50%; opacity: 0; pointer-events: none; }
+.br-fab.talk .br-w { animation: brWave 1.2s ease-out infinite; }
+.br-fab.talk .w2 { animation-delay: .4s; } .br-fab.talk .w3 { animation-delay: .8s; }
+.br-fab .br-tap { position: absolute; right: 0; bottom: calc(100% + 8px); white-space: nowrap; padding: 6px 10px; border-radius: 999px; display: none;
+  font: 700 10px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #111; background: linear-gradient(135deg, #F5D370, #D4AF37);
+  box-shadow: 0 6px 16px rgba(0,0,0,.4); animation: brPulse 1.4s ease-in-out infinite; }
+.br-fab.need .br-tap { display: block; }
+.br-fab.paused svg { filter: grayscale(.6) brightness(.8); }
+@keyframes brIn { from { opacity: 0; transform: scale(.4) translateY(30px); } }
+@keyframes brOut { to { opacity: 0; transform: scale(.3) translateY(40px) rotate(20deg); } }
+@keyframes brTalk { from { transform: rotate(-2deg) scale(1); } to { transform: rotate(2deg) scale(1.05); } }
+@keyframes brWave { 0% { opacity: .95; transform: translateX(0) scale(.6); } 100% { opacity: 0; transform: translateX(-26px) scale(1.9); } }
+@keyframes brPulse { 50% { transform: translateY(-3px); } }
+
+/* opened up: the plays across the top half, the big radio across the bottom half */
+.br-stage { position: fixed; inset: 0; z-index: 9001; display: none; }
+.br-stage.open { display: block; }
+.br-stage::before { content: ""; position: absolute; inset: 0; background: rgba(6,6,6,.55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  animation: brFade .3s ease both; }
+.br-stage.closing::before { animation: brFadeOut .26s ease both; }
+.br-top, .br-bottom { position: absolute; left: 50%; transform: translateX(-50%); width: min(760px, 94vw); }
+.br-top { top: 4vh; height: 42vh; display: flex; flex-direction: column; border-radius: 26px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.05) 22%, rgba(255,255,255,.02) 60%, rgba(255,255,255,.06) 100%), rgba(10,10,12,.4);
+  -webkit-backdrop-filter: blur(8px) saturate(190%) brightness(.85); backdrop-filter: blur(8px) saturate(190%) brightness(.85);
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.36), inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.6), 0 20px 50px rgba(0,0,0,.5);
+  animation: brTopIn .45s cubic-bezier(.22,1,.36,1) both; transform-origin: var(--fx) var(--fy); }
+.br-bottom { bottom: 0; height: 50vh; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 2vh;
+  animation: brBotIn .55s cubic-bezier(.22,1,.36,1) both; }
+.br-stage.closing .br-top { animation: brTopOut .26s cubic-bezier(.6,0,.8,.4) both; }
+.br-stage.closing .br-bottom { animation: brBotOut .26s cubic-bezier(.6,0,.8,.4) both; }
+@keyframes brFade { from { opacity: 0; } } @keyframes brFadeOut { to { opacity: 0; } }
+@keyframes brTopIn { from { opacity: 0; transform: translateX(-50%) translateY(-24px) scale(.94); } }
+@keyframes brTopOut { to { opacity: 0; transform: translateX(-50%) translateY(-16px) scale(.96); } }
+@keyframes brBotIn { from { opacity: 0; transform: translateX(-50%) translateY(60%) scale(.6) rotate(6deg); } }
+@keyframes brBotOut { to { opacity: 0; transform: translateX(-50%) translateY(50%) scale(.5) rotate(8deg); } }
+.br-list-h { display: flex; align-items: baseline; gap: 10px; padding: 16px 20px 10px; border-bottom: 1px solid rgba(255,255,255,.1); }
+.br-list-h b { font: 500 20px/1.2 "Playfair Display", Georgia, serif; color: #fff; }
+.br-list-h small { margin-left: auto; font: 700 9.5px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #F5D370; }
+.br-live-dot { width: 8px; height: 8px; border-radius: 50%; background: #e33; box-shadow: 0 0 0 0 rgba(238,51,51,.6); animation: brDot 1.6s infinite; align-self: center; }
+@keyframes brDot { 70% { box-shadow: 0 0 0 9px rgba(238,51,51,0); } }
+.br-list { flex: 1; overflow-y: auto; padding: 6px 10px 30px; scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
+.br-row { display: grid; grid-template-columns: 70px 1fr 34px 60px; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 12px;
+  border-left: 2px solid var(--tc, #555); margin: 3px 0; font: 13.5px/1.35 Inter, Helvetica Neue, Arial, sans-serif; color: #D9D4CA; transition: background .3s; }
+.br-row .t { color: #8D877D; font-size: 12px; font-variant-numeric: tabular-nums; }
+.br-row .p { color: #F5D370; font-weight: 700; text-align: center; }
+.br-row .s { text-align: right; color: #ECECEA; font-variant-numeric: tabular-nums; font-weight: 600; }
+.br-row.sc .x { color: #fff; }
+.br-row.now { background: rgba(245,211,112,.14); box-shadow: inset 0 0 0 1px rgba(245,211,112,.35); }
+.br-row.now .x::after { content: " 🔊"; }
+.br-radio { width: min(520px, 92vw); height: auto; max-height: 44vh; filter: drop-shadow(0 24px 40px rgba(0,0,0,.6)); overflow: visible; }
+.br-hint { margin-top: 6px; font: 11px/1.3 Inter, Helvetica Neue, Arial, sans-serif; color: #b9b2a6; text-align: center; padding: 0 12px; }
+.br-radio [data-act] { cursor: pointer; }
+.br-radio .br-b rect { transition: filter .15s; } .br-radio .br-b:hover rect { filter: brightness(1.35); } .br-radio .br-b:active { transform-box: fill-box; }
+.br-radio .br-knob { transition: transform .35s cubic-bezier(.22,1,.36,1); }
+.br-radio .br-knob:hover circle:nth-child(2) { filter: brightness(1.12); }
+.br-radio .br-call { font: 700 26px/1 "Playfair Display", Georgia, serif; fill: #7a3a08; letter-spacing: .08em; }
+.br-radio .br-call2 { font: 700 15px/1 Inter, Helvetica Neue, Arial, sans-serif; fill: #8a5a2a; letter-spacing: .2em; }
+.br-radio .br-onair { font: 700 11px/1 Inter, Helvetica Neue, Arial, sans-serif; fill: #c22; letter-spacing: .14em; }
+.br-radio .br-dial { font: 700 11px/1 Inter, Helvetica Neue, Arial, sans-serif; fill: #F5D370; letter-spacing: .12em; }
+.br-radio .br-needle { transition: x .6s cubic-bezier(.22,1,.36,1); }
+.br-stage.talk .br-cone { animation: brCone .18s ease-in-out infinite alternate; transform-origin: 138px 154px; }
+.br-stage.beat .br-spk { animation: brBeat .25s ease-out; transform-origin: 138px 154px; }
+.br-stage.talk .br-onair { animation: brBlink 1s steps(2) infinite; }
+.br-ant.wig { animation: brWig .6s cubic-bezier(.3,1.6,.5,1); transform-origin: 332px 74px; }
+@keyframes brCone { from { transform: scale(.92); } to { transform: scale(1.08); } }
+@keyframes brBeat { 40% { transform: scale(1.06); } }
+@keyframes brBlink { 50% { opacity: .35; } }
+@keyframes brWig { 25% { transform: rotate(-6deg); } 50% { transform: rotate(4deg); } 75% { transform: rotate(-2deg); } }
+html.br-open { overflow: hidden; }
+@media (max-width: 640px) {
+  .br-fab { right: 12px; bottom: 12px; width: 64px; height: 56px; }
+  .br-fab svg { left: 8px; top: 7px; width: 48px; height: 40px; }
+  .br-row { grid-template-columns: 52px 1fr 28px 48px; gap: 6px; font-size: 12.5px; }
+  .br-top { top: 2vh; height: 44vh; }
+}
+@media (prefers-reduced-motion: reduce) { .br-fab, .br-fab svg, .br-top, .br-bottom, .br-cone { animation: none !important; } }

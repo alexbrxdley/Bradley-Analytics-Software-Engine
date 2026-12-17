@@ -134,3 +134,7 @@
 .fr-ctl .fr-clock { font: 600 13px/1 Helvetica Neue, Helvetica, Arial, sans-serif; color: #ECECEA; font-variant-numeric: tabular-nums; }
 .fr-ctl .fr-note { margin-left: auto; }
 @media (max-width: 640px) { .fr-ctl .fr-note { display: none; } }
+/* a Hudl film's tracking replayed on a dark floor; the tab-capture steps */
+.fr-replay { background: radial-gradient(ellipse at 50% 60%, #2a2219, #0c0b09 75%); aspect-ratio: var(--ar, 16/9); }
+.fr-tabnote { padding: 18px 20px; border-radius: 16px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); color: #D9D4CA; font: 14px/1.5 Helvetica Neue, Helvetica, Arial, sans-serif; }
+.fr-tabnote ol { margin: 8px 0 14px 18px; padding: 0; }

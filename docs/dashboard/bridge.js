@@ -278,11 +278,13 @@
           // signed in: the Sourced Data bar (with your profiles, clickable) shows while Python starts, on every page
           if (request.context.auth && request.context.supabase) srcPlaceholder(mount, request.context.source);
         }
+        if (!request.first || Object.keys(request.changes || {}).length || request.clicked || request.nav) bootCard();
         pending = {};
         var ctx = runContext(app), gen = app._gen, err = null;
         return backend.run(request, function (batch) {
           gotBatch = true; if (preview) { preview.remove(); preview = null; }
           var ph = mount.querySelector(".ba-src-ph"); if (ph) ph.remove();
+          var bc = mount.querySelector(".ba-boot"); if (bc) bc.remove();
           if (gen !== app._gen || err) return;               // a newer interaction already started another run
           for (var i = 0; i < batch.length; i++) {
             try { apply(app, ctx, batch[i]); }
@@ -291,6 +293,32 @@
         }).then(function () { if (err) throw err; if (gen !== app._gen) throw { name: "RerunNow" }; });
     }
     BA._app = app;
+    // Clicks made while Python is still starting: what was clicked opens at once as a "getting it ready" card (with
+    // how far the start has got), and the real page replaces it the moment Python draws it -- a click never looks
+    // like it did nothing
+    var booted = false, stagePct = { python: 18, packages: 45, app: 62, start: 78, warm: 90 }, bootPct = 8, lastText = "";
+    backend.ready.then(function () { booted = true; bootPct = 100; paintBoot(); }, function () {});
+    BA.onBootProgress = function (m) { bootPct = Math.max(bootPct, stagePct[m.stage] || bootPct); paintBoot(); };
+    mount.addEventListener("pointerdown", function (e) {
+      var l = e.target.closest && e.target.closest("label, button, [role=tab], a, [data-src]");
+      if (l) lastText = (l.innerText || l.textContent || "").replace(/\s+/g, " ").trim().slice(0, 48);
+    }, true);
+    function bootCard() {
+      if (booted) return;
+      var main = mount.querySelector('[data-testid="stMain"]') || mount.querySelector("section.main") || mount;
+      var c = main.querySelector(".ba-boot");
+      if (!c) {
+        c = document.createElement("div"); c.className = "ba-boot";
+        c.innerHTML = '<div class="ba-boot-in"><div class="ba-boot-t"></div><div class="ba-boot-s">Starting the dashboard\u2019s engine on this device \u2014 it opens by itself in a moment.</div><div class="ba-boot-bar"><i></i></div></div>';
+        main.appendChild(c);
+      }
+      c.querySelector(".ba-boot-t").textContent = lastText ? "Opening " + lastText + "\u2026" : "Opening\u2026";
+      paintBoot();
+    }
+    function paintBoot() {
+      var bar = mount.querySelector(".ba-boot-bar i"); if (bar) bar.style.width = bootPct + "%";
+    }
+    BA._bootCard = bootCard;
     // A Database page opened straight from its address (/players/jayson-tatum): its stats are on screen at once, read
     // from the website's page, while Python starts; the full page replaces them as soon as it's drawn
     var dbq = app.query_params && app.query_params.db;
@@ -298,6 +326,16 @@
     // the Database: a Stats page's links (data-db="players/jayson-tatum") open in place, and the website's Database
     // page's Back / Forward come here too
     BA.dbNav = function (db, page) { app._nav = { db: String(db || ""), page: page || "" }; app.rerun(); };
+    // links inside a page: data-ba-nav="Upload Data" opens that sidebar page; data-ba-scroll="mt-members" scrolls to
+    // that spot (the page around the dashboard scrolls with it)
+    mount.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("[data-ba-nav], [data-ba-scroll]");
+      if (!a) return;
+      e.preventDefault();
+      var to = a.getAttribute("data-ba-scroll");
+      if (to) { var el = document.getElementById(to); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      BA.dbNav("", a.getAttribute("data-ba-nav"));
+    });
     mount.addEventListener("click", function (e) {
       var a = e.target.closest && e.target.closest("a[data-db]");
       if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;

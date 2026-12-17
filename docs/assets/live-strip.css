@@ -794,3 +794,35 @@ a.ls-tk::after { display: none !important; }
 
 /* the top tape keeps its height from the first paint (before its games arrive), so the page never jumps down */
 #ba-top-tape .ls-ticker-track { min-height: 37.3px; }
+
+/* ------------------------------------------------------------ PLAY BY PLAY */
+.ls-pbp { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.ls-radio-btn { position: absolute; top: -4px; right: 0; z-index: 3; display: grid; grid-template-columns: 58px auto; grid-template-rows: auto auto;
+  column-gap: 10px; align-items: center; padding: 8px 14px 8px 10px; border-radius: 18px; cursor: pointer; color: #ECECEA;
+  background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.03)), rgba(12,12,12,.55); border: 0;
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.35), inset 1px 1px 1px -.5px rgba(255,255,255,.6), 0 8px 24px rgba(0,0,0,.45);
+  transition: transform .25s cubic-bezier(.22,1,.36,1), box-shadow .25s; }
+.ls-radio-btn:hover { transform: translateY(-2px) rotate(-1.5deg); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.4), 0 12px 30px rgba(0,0,0,.5), 0 0 18px rgba(245,211,112,.25); }
+.ls-radio-btn svg { grid-row: span 2; width: 58px; height: 46px; animation: lsRadioBob 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+.ls-radio-btn span { font: 600 14px/1.1 "Playfair Display", Georgia, serif; color: #F5D370; text-align: left; }
+.ls-radio-btn small { font: 700 9.5px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #8D877D; text-align: left; }
+@keyframes lsRadioBob { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-3deg) translateY(-1px); } }
+.ls-pbp-head, .ls-pbp-row { display: grid; grid-template-columns: 74px 22px 1fr 40px 64px; gap: 8px; align-items: center; }
+.ls-pbp-head { margin-top: 66px; padding: 0 8px 6px; border-bottom: 1px solid rgba(255,255,255,.1);
+  font: 700 9.5px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #8D877D; }
+.ls-pbp-list { max-height: 420px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(180deg, #000 85%, transparent); mask-image: linear-gradient(180deg, #000 85%, transparent); }
+.ls-pbp-row { padding: 8px; border-bottom: 1px solid rgba(255,255,255,.05); border-left: 2px solid var(--tc, #555); font: 13px/1.35 Inter, Helvetica Neue, Arial, sans-serif; color: #D9D4CA; }
+.ls-pbp-row .t { font-variant-numeric: tabular-nums; color: #8D877D; font-size: 12px; }
+.ls-pbp-row .pt { justify-self: center; min-width: 30px; text-align: center; padding: 3px 6px; border-radius: 999px; font: 700 11px/1 Inter, Helvetica Neue, Arial, sans-serif; color: #6f6a62; background: rgba(255,255,255,.04); }
+.ls-pbp-row .pt.on { color: #111; background: linear-gradient(135deg, #F5D370, #D4AF37); }
+.ls-pbp-row .sc { text-align: right; font-variant-numeric: tabular-nums; color: #ECECEA; font-weight: 600; }
+.ls-pbp-row.sc .tx { color: #fff; }
+.ls-pbp-row.new { animation: lsPbpIn .6s cubic-bezier(.22,1,.36,1) both; }
+@keyframes lsPbpIn { from { opacity: 0; transform: translateY(-10px); background: rgba(245,211,112,.12); } }
+@media (max-width: 640px) {
+  .ls-pbp-head, .ls-pbp-row { grid-template-columns: 52px 18px 1fr 34px 52px; gap: 6px; }
+  .ls-pbp-row { font-size: 12px; }
+  .ls-radio-btn { grid-template-columns: 46px auto; padding: 6px 10px 6px 8px; }
+  .ls-radio-btn svg { width: 46px; height: 37px; }
+}

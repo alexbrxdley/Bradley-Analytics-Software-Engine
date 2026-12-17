@@ -67,13 +67,27 @@ ba_session = ba_runtime.Session("/app", BA_ORIGIN)
   session = py.globals.get("ba_session");
   // draw Home once, unseen: every module gets imported now, while the person looks at the page, not on their first click
   // (not when the page opens straight on a Database page: its own first run does the importing)
-  if (!new URL(self.location.href).searchParams.get("nowarm")) {
+  // (skipped when a click is already waiting: that click's own page does the importing, and opens sooner)
+  if (!new URL(self.location.href).searchParams.get("nowarm") && !queue.length) {
     progress("warm");
     try { py.runPython("ba_session.warm()"); } catch (e) { console.warn("warm-up:", e); }
   }
-  // the less common packages load while the first page is on screen
-  extras = py.loadPackage(["scipy"]).catch(() => {});
+  // the less common packages (SciPy: a few charts only) load in the background; a page that needs one before it's
+  // there stops, waits for it, and is drawn again (BA_NeedPackage below)
+  extras = py.loadPackage(["scipy"], { messageCallback: () => {} }).catch(() => {}).then(() => { extrasDone = true; try { py.runPython("import sys; sys._ba_extras = True"); } catch (e) {} });
+  py.runPython(`
+import sys, importlib.abc
+class BA_NeedPackage(BaseException):
+    pass
+class _BAWait(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path=None, target=None):
+        if name.split(".")[0] == "scipy" and not getattr(sys, "_ba_extras", False):
+            raise BA_NeedPackage(name)
+        return None
+sys.meta_path.insert(0, _BAWait())
+`);
 }
+let extrasDone = false;
 
 const booting = boot().then(
   () => self.postMessage({ type: "ready" }),
@@ -98,13 +112,20 @@ async function pump() {
         self.postMessage({ type: "done", run: m.run, superseded: true });
         m = { run: next.run, json: JSON.stringify(b) };
       }
-      if (runs++ > 0 && extras) await extras;
+      runs++;
       const run = m.run;
-      try {
-        runJson(session, m.json, (json) => self.postMessage({ type: "batch", run, json }));
-        self.postMessage({ type: "done", run });
-      } catch (err) {
-        self.postMessage({ type: "done", run, error: String(err && err.message || err).slice(0, 2000) });
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          runJson(session, m.json, (json) => self.postMessage({ type: "batch", run, json }));
+          self.postMessage({ type: "done", run });
+        } catch (err) {
+          const msg = String(err && err.message || err);
+          if (attempt === 0 && /BA_NeedPackage/.test(msg) && extras) {
+            await extras; py.runPython("import sys; sys._ba_extras = True"); continue;
+          }
+          self.postMessage({ type: "done", run, error: msg.slice(0, 2000) });
+        }
+        break;
       }
       await new Promise((r) => setTimeout(r, 0));     // let interactions made meanwhile arrive
     }

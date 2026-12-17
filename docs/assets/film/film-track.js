@@ -121,7 +121,7 @@
     this.box = det.box.slice(); this.kps = det.kps || null;
   }
   Track.prototype.feed = function (det, frame) {
-    this.kf.update(xyah(det.box)); this.last = frame; this.hits++; this.score = det.score;
+    this.kf.update(xyah(det.box)); this.last = frame; this.hits++; this.score = det.score; this.det = det;
     this.box = box(this.kf.x); this.kps = det.kps || null;
     // the jersey: a running average of the torso colours (seen clearly: confident, not overlapping anyone)
     if (det.emb && det.clean) {

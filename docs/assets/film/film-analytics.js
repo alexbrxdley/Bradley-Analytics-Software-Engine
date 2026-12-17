@@ -288,16 +288,50 @@
       pl.pieces.push(t.id);
       pl.pts = pl.pts.concat(t.pts);
     });
-    var names = labels.playerOf || {};
+    var names = labels.playerOf || {}, numsSet = labels.numberOf || {}, roster = input.roster || [];
+    var trackNum = {}; tracks.forEach(function (t) { if (t.num) trackNum[t.id] = t.num; });
     Object.keys(P).forEach(function (rid) {
       var pl = P[rid];
       pl.pts.sort(function (a, b) { return a.f - b.f; });
       pl.name = names[rid] || null;
       pl.at = {}; pl.pts.forEach(function (p) { pl.at[p.f] = p; });
+      // his jersey number: the reads of all his pieces, voted (a read of "1" also counts a little for "11"); one the
+      // coach typed wins; with a roster, only its numbers count
+      var votes = {};
+      pl.pieces.forEach(function (id) { var v = trackNum[id]; if (v) Object.keys(v).forEach(function (k) { votes[k] = (votes[k] || 0) + v[k]; }); });
+      Object.keys(votes).forEach(function (k) { Object.keys(votes).forEach(function (k2) { if (k2 !== k && k2.length > k.length && k2.indexOf(k) >= 0) votes[k2] += 0.4 * votes[k]; }); });
+      var ok = roster.length ? roster.map(function (r) { return String(r.number || ""); }).filter(Boolean) : null;
+      var tot = 0, best = null;
+      Object.keys(votes).forEach(function (k) { if (ok && ok.indexOf(k) < 0) return; tot += votes[k]; if (!best || votes[k] > votes[best]) best = k; });
+      pl.num = numsSet[rid] || (best && votes[best] >= 1.5 && votes[best] >= 0.55 * tot ? best : null);
+      pl.numSure = !!numsSet[rid] || (best && votes[best] >= 3);
+      if (!pl.name && pl.num && roster.length) {
+        var r0 = roster.filter(function (r) { return String(r.number) === String(pl.num); })[0];
+        if (r0 && (!r0.team || r0.team === pl.team)) pl.name = r0.name;
+      }
     });
     var players = Object.keys(P).map(function (k) { return P[k]; });
     // players with very little time (a few seconds) are kept but marked: usually a partial box or a fan by the line
     players.forEach(function (pl) { pl.minor = pl.pts.length < Math.min(fps * 4, n * 0.25); });
+    // five a team on the floor: in any frame with more, the ones seen least over the whole film (the bench, a coach
+    // standing up, someone by the line) are left out of that frame
+    for (var fi2 = 0; fi2 < n; fi2++) {
+      ["A", "B"].forEach(function (tm) {
+        var here = players.filter(function (pl) { return pl.team === tm && !pl.minor && pl.at[fi2] && pl.at[fi2].on !== false; });
+        if (here.length <= 5) return;
+        here.sort(function (a, b) { return b.pts.length - a.pts.length; }).slice(5).forEach(function (pl) { pl.at[fi2].bench = true; delete pl.at[fi2]; });
+      });
+    }
+    players.forEach(function (pl) { pl.pts = pl.pts.filter(function (p) { return !p.bench; }); });
+    // each team's colour: its jerseys' colour, bright enough to see
+    var colors = {};
+    ["A", "B"].forEach(function (tm) {
+      var s = [0, 0, 0], k = 0;
+      players.forEach(function (pl) { if (pl.team !== tm || pl.minor) return; pl.pieces.forEach(function (id) { var t = tracks.filter(function (x) { return x.id === id; })[0]; if (t && t.rgb) { s[0] += t.rgb[0]; s[1] += t.rgb[1]; s[2] += t.rgb[2]; k++; } }); });
+      if (k) colors[tm] = vividHex([s[0] / k, s[1] / k, s[2] / k]);
+    });
+    if (input.colors) Object.keys(input.colors).forEach(function (k2) { if (!colors[k2]) colors[k2] = input.colors[k2]; });
+    if (meta.ourHex) colors.A = meta.ourHex;
 
     // ---- the rims: where each basket is in the picture, every frame (clicked, or worked out from the court and the
     // players' heights: a rim is 10 ft up)
@@ -450,13 +484,25 @@
     return {
       version: 1, court: calib.court || "hs", hasCourt: hasCourt, fps: fps, duration: n ? frames[n - 1].t - frames[0].t : 0,
       players: players.map(function (pl) {
-        return { id: pl.id, team: pl.team, name: pl.name, pieces: pl.pieces, frames: pl.pts.length, minor: pl.minor, box: box[pl.id] };
+        return { id: pl.id, team: pl.team, name: pl.name, num: pl.num || null, numSure: !!pl.numSure, pieces: pl.pieces, frames: pl.pts.length, minor: pl.minor, box: box[pl.id],
+          on: pl.pts.map(function (q) { return q.f; }) };
       }),
-      teamOf: teamOf, merges: merges, events: events, possessions: poss, score: score, team: teamTot, lineups: lineups, plays: plays,
+      teamOf: teamOf, merges: merges, events: events, possessions: poss, score: score, team: teamTot, lineups: lineups, plays: plays, colors: colors,
       hold: hold, rims: rimsAt.length ? true : false, Hs: Hs.map(function (h) { return h ? h.map(function (v) { return round(v, 7); }) : null; })
     };
   }
 
+  function vividHex(c) {
+    var mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]);
+    if ((mx - mn) / Math.max(1, mx) < 0.18) return mx > 105 ? "#F4F4F4" : "#9AA3AD";
+  // a coloured jersey: its hue, made rich and bright (a TV picture or a gym's light washes it out)
+    var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, M = mx / 255, d = (mx - mn) / 255, h;
+    h = M === r ? ((g - b) / d) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+    var S = 0.78, V = 0.95, C = V * S, X = C * (1 - Math.abs((h / 60) % 2 - 1)), m0 = V - C, rgb;
+    rgb = h < 60 ? [C, X, 0] : h < 120 ? [X, C, 0] : h < 180 ? [0, C, X] : h < 240 ? [0, X, C] : h < 300 ? [X, 0, C] : [C, 0, X];
+    return "#" + rgb.map(function (v) { return ("0" + Math.round((v + m0) * 255).toString(16)).slice(-2); }).join("");
+  }
   function emptyTeam() { return { pts: 0, fgm: 0, fga: 0, fg3m: 0, fg3a: 0, ftm: 0, fta: 0, reb: 0, oreb: 0, dreb: 0, ast: 0, tov: 0, stl: 0, passes: 0, poss: 0, poss_sec: 0, dist_ft: 0 }; }
 
   // a jersey colour picked on the page -> the same 75-bin histogram the worker makes (for "our team wears ...")

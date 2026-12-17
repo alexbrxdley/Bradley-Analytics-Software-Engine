@@ -226,6 +226,7 @@ CATEGORIES = [
 # else in a league sees "My Team")
 MY_TEAM_NAMES = ("My Team", "My Player Profile", "My League")
 JOIN_CREATE = "Join/Create a Team"
+UPLOAD_DATA = "Upload Data"
 # what an open profile adds to the sidebar, above AI Search (Family & Friends: no Assignments)
 PROFILE_SECTIONS = ["Messages", "Assignments", "Film Room", "Calendar"]
 # a gold line above each of these pages, when it's in the list
@@ -248,6 +249,8 @@ def _nav_for(profile):
     nav.remove("Home")
     mt = next(n for n in nav if n in MY_TEAM_NAMES)
     nav.insert(nav.index(mt) + 1, JOIN_CREATE)
+    if profile.get("role") == "coach":         # coaches and admins: Upload Data (with Saved Data) right under My Team
+        nav.insert(nav.index(mt) + 1, UPLOAD_DATA)
     extra = [x for x in PROFILE_SECTIONS if not (x == "Assignments" and profile.get("role") == "parent")]
     i = nav.index("AI Search")
     nav[i:i] = extra
@@ -2586,6 +2589,10 @@ def _source_bar():
                             format_func=lambda i: "NBA" if i == "NBA" else names.get(i, "?"))
     st.sidebar.markdown(_SRC_CSS, unsafe_allow_html=True)
     if pick != st.session_state.get("_src_told") and hasattr(st, "_emit"):
+        # switching sources opens that source's main page at once: a team or profile its My Team page, NBA its Home
+        before = st.session_state.get("_src_told")
+        if before is not None and not st.session_state.get("pending_nav_target"):
+            st.session_state["pending_nav_target"] = "Home" if pick == "NBA" else "My Team"
         st.session_state["_src_told"] = st.session_state["_src_shared_seen"] = pick
         st._emit("post", "main", data={"type": "ba-src", "id": pick})
     return next((p_ for p_ in profs if p_["id"] == pick), None), profs
@@ -2625,7 +2632,7 @@ if isinstance(_db_nav, dict):
         database.go(_db_nav["db"])
     else:
         st.session_state["db_path"] = ""
-        if _db_nav.get("page") in CATEGORIES + PROFILE_SECTIONS + list(MY_TEAM_NAMES):
+        if _db_nav.get("page") in CATEGORIES + PROFILE_SECTIONS + list(MY_TEAM_NAMES) + [UPLOAD_DATA, JOIN_CREATE]:
             st.session_state["pending_nav_target"] = _db_nav["page"]
 
 
@@ -5375,12 +5382,13 @@ if _team_src is not None and category not in MY_TEAM_NAMES + ("Tableau Dashboard
     elif category == JOIN_CREATE:
         import your_team
         your_team.join_create_page(st, _upload_helpers())
+    elif category == UPLOAD_DATA:
+        team_portal.upload_page(st, _upload_helpers(), _team_src)
     elif category == "Calendar":
         team_portal.calendar_page(st, _team_src)
     elif category in team_portal.EMPTY_SECTIONS:
         def _go_upload():
-            st.session_state["_tp_jump"] = "Upload Data"
-            nav_to(_my_team_name("My Team"))
+            nav_to(UPLOAD_DATA if UPLOAD_DATA in NAV else _my_team_name("My Team"))
         team_portal.empty_section(st, category, _team_src, _go_upload)
     else:
         team_portal.render_section(st, _upload_helpers(), category, _team_src, _team_frames)

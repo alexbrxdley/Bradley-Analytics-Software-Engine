@@ -9,3 +9,10 @@ ort/ (ort.webgpu.min.js, ort-wasm-simd-threaded.jsep.mjs, ort-wasm-simd-threaded
 
 Tracking methods follow published work: ByteTrack (Zhang et al., 2022), BoT-SORT camera-motion compensation (Aharon et
 al., 2022), and SportsLabKit's design (https://github.com/AtomScott/SportsLabKit); written from scratch for the browser.
+
+models/ocr-det.onnx, models/ocr-rec.onnx
+  PaddleOCR PP-OCRv3 text detection and recognition (https://github.com/PaddlePaddle/PaddleOCR), in the ONNX form
+  published by RapidOCR (https://github.com/RapidAI/RapidOCR). License: Apache-2.0. Used to read jersey numbers.
+
+models/yolo11n-wide.onnx, models/yolo11n-pose-wide.onnx
+  The same Ultralytics YOLO11 models exported at 640 x 384 for widescreen film. License: AGPL-3.0 (Ultralytics).

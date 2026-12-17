@@ -35,6 +35,21 @@
     return svg;
   }
   function dot(svg, x, y, r, fill, extra) { return el("circle", Object.assign({ cx: x, cy: y, r: r, fill: fill }, extra || {}), svg); }
+  // a player on the digital court: a ring in his team's colour (no fill) with his number inside; the one with the
+  // ball gets a second ring
+  function player(svg, x, y, num, color, opt) {
+    var g = el("g", { transform: "translate(" + x + " " + y + ")" }, svg);
+    if (opt && opt.hold && opt.hold !== "none") el("circle", { r: 2.15, fill: "none", stroke: opt.hold, "stroke-width": 0.35 }, g);
+    el("circle", { r: 1.45, fill: "rgba(0,0,0,.35)", stroke: color, "stroke-width": 0.42 }, g);
+    if (num !== "" && num != null) {
+      var t = el("text", { x: 0, y: 0.62, "text-anchor": "middle", fill: color, "font-size": String(num).length > 1 ? 1.45 : 1.7, "font-weight": 700,
+                           "font-family": "Helvetica Neue, Helvetica, Arial, sans-serif" }, g);
+      t.textContent = num;
+    }
+    return g;
+  }
+  // the ball: a smaller filled circle
+  function ball(svg, x, y) { return el("circle", { cx: x, cy: y, r: 0.75, fill: "#ff8a2a", stroke: "#fff", "stroke-width": 0.2 }, svg); }
 
   // shots: made (filled gold), missed (an x); both ends folded onto one (right-hand) basket for a half court
   function shotChart(C, shots, opt) {
@@ -111,5 +126,5 @@
     return svg;
   }
 
-  root.BAFilmCourt = { court: court, dot: dot, el: el, shotChart: shotChart, heatMap: heatMap, playDiagram: playDiagram, heatColor: heatColor };
+  root.BAFilmCourt = { court: court, dot: dot, player: player, ball: ball, el: el, shotChart: shotChart, heatMap: heatMap, playDiagram: playDiagram, heatColor: heatColor };
 })(typeof self !== "undefined" ? self : this);

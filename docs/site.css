@@ -1063,6 +1063,7 @@ html.bq-no-transition *::after {
   .site-nav .nav-links a:not(.active):hover, .site-nav .nav-links a:not(.active):active { text-shadow: none; }
   .site-nav .nav-links a.ba-tapped { text-shadow: none; }
   .site-nav .nav-links a::after { left: var(--ul-l, 14px); right: auto; width: var(--ul-w, calc(100% - 28px)); bottom: var(--ul-b, 2px); }
+  .site-nav .nav-links a { text-align: center; }                 /* (every page, not just Home) */
   .site-nav .nav-links a.ba-tapped::after, .site-nav .nav-links a:active::after { transform: scaleX(1); }
   .site-nav .nav-links a.active { text-shadow: none; box-shadow: inset 0 0 0 1px rgba(245, 211, 112, 0.5), inset 0 0 18px rgba(212, 175, 55, 0.16); }
   .site-nav .nav-links.nav-open a { animation: navMenuItem .3s cubic-bezier(.2, .9, .3, 1) both; }

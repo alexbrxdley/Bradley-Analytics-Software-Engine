@@ -206,6 +206,36 @@ def join_profile(code):
     return _call("POST", "/rest/v1/rpc/join_team", body={"code": code}) or {}
 
 
+def set_member_profile(team_id, me):
+    """Your own profile on a team or league (supabase/schema-11.sql); quietly skipped before that's set up."""
+    try:
+        _call("POST", "/rest/v1/rpc/set_member_profile", body={"t": team_id, "name": me.get("name") or "", "jersey": me.get("jersey") or "",
+                                                              "pos": me.get("position") or "", "title": me.get("title") or ""})
+    except SiteError:
+        pass
+
+
+POSITIONS = ["", "PG", "SG", "SF", "PF", "C", "G", "F", "G/F", "F/C"]
+TITLES = {"team": ["Head Coach", "Assistant Coach", "Manager", "Athletic Director", "Trainer"],
+          "league": ["League Admin", "Commissioner", "Scorekeeper", "Organizer"],
+          "player": ["Player (me)", "Parent / Guardian", "Trainer", "Coach"]}
+
+
+def _me_form(st, p, role, kind):
+    """Your profile on this team / league: your name there, and as a player your number and position, as a coach or
+    admin your title."""
+    st.markdown('<div class="mt-k" style="margin:14px 0 6px">Your profile on this ' + {"team": "team", "league": "league", "player": "profile"}[kind] + "</div>",
+                unsafe_allow_html=True)
+    me = {"name": st.text_input("Your name here:", key=f"{p}_me_name", max_chars=60, placeholder="ex. Coach Smith / Jordan Smith")}
+    if role == "player":
+        c1, c2 = st.columns(2)
+        me["jersey"] = c1.text_input("Jersey number:", key=f"{p}_me_num", max_chars=3, placeholder="ex. 23")
+        me["position"] = c2.selectbox("Position:", POSITIONS, key=f"{p}_me_pos")
+    elif role == "coach":
+        me["title"] = st.selectbox("Your title:", TITLES.get(kind, TITLES["team"]), key=f"{p}_me_title")
+    return me
+
+
 def _season_now():
     d = _dt.date.today()
     y = d.year if d.month >= 8 else d.year - 1
@@ -236,11 +266,36 @@ def _badge(t, size=46):
             f'letter-spacing:.03em">{short}</span>')
 
 
+# the liquid glass of the site's menu bar and its phone drop-down, for every drop-down, pop-over and fold-out on the
+# My Team / My Player Profile / My League pages
+GLASS_CSS = """<style>
+[data-testid="stPopoverBody"],.e1fp86qc4,[data-testid="stExpander"] details{
+  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.05) 22%,rgba(255,255,255,.02) 60%,rgba(255,255,255,.06) 100%),rgba(10,10,12,.42)!important;
+  -webkit-backdrop-filter:blur(8px) saturate(190%) brightness(.85)!important;backdrop-filter:blur(8px) saturate(190%) brightness(.85)!important;
+  border:0!important;border-radius:20px!important;
+  box-shadow:inset 0 0 0 .5px rgba(255,255,255,.36),inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.6),inset -1px -1.5px 1px -.5px rgba(255,255,255,.26),
+    inset 0 0 16px rgba(255,255,255,.06),0 16px 44px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.28)!important}
+[data-testid="stPopoverBody"]{animation:mtGlassIn .26s cubic-bezier(.22,1,.36,1) both;padding:10px!important}
+[data-testid="stPopoverBody"] .stButton button,[data-testid="stPopoverBody"] button[kind]{background:transparent!important;border:0!important;
+  box-shadow:none!important;border-radius:14px!important;transition:background .2s;justify-content:flex-start!important;min-height:40px!important}
+[data-testid="stPopoverBody"] .stButton button p,[data-testid="stPopoverBody"] button[kind] p{color:#ECECEA!important;-webkit-text-fill-color:#ECECEA!important;
+  background:none!important;font-weight:500!important;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+[data-testid="stPopoverBody"] .stButton button:hover,[data-testid="stPopoverBody"] button[kind]:hover{background:rgba(255,255,255,.1)!important}
+[data-testid="stPopoverBody"] .stButton button::before,[data-testid="stPopoverBody"] .stButton button::after{display:none!important}
+[data-testid="stPopoverBody"] .stButton button:hover p{color:#F5D370!important;-webkit-text-fill-color:#F5D370!important}
+[data-testid="stPopoverBody"] .stButton button:disabled p{color:#F5D370!important;-webkit-text-fill-color:#F5D370!important}
+[data-testid="stExpander"] details summary{border-radius:20px!important}
+@keyframes mtGlassIn{from{opacity:0;transform:translateY(-6px) scale(.97)}}
+</style>"""
+
 CSS = """<style>
-.st-key-mt_head{margin-top:26px}
+.st-key-mt_head{margin-top:0}
 .mt-head{display:flex;gap:26px;align-items:center;margin:4px 0 6px}
 .mt-name{font-family:"Playfair Display",serif;font-weight:500;font-size:2.1rem;line-height:1.1;color:#fff;margin:0}
-.mt-meta{color:#C9C3B8;font-size:.92rem;margin-top:6px}
+.mt-meta{color:#C9C3B8;font-size:.92rem;margin-top:0}
+.st-key-mt_switch{margin-top:-4px}
+.mt-stats a{color:inherit!important;text-decoration:none!important;cursor:pointer;border-bottom:1px dotted rgba(245,211,112,.45)}
+.mt-stats a:hover{color:#F5D370!important}
 .mt-stats{display:flex;gap:22px;margin-top:10px;flex-wrap:wrap}
 .mt-stats div{color:#C9C3B8;font-size:.9rem}.mt-stats b{color:#fff;font-weight:700;margin-right:4px}
 .mt-k{font:700 10.5px/1 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#D4AF37}
@@ -325,7 +380,8 @@ def _header(st, t, mine):
     """The open profile's header: logo, its name with the switcher, what it is, its numbers."""
     import team_portal
     stats = team_portal.header_stats(t)
-    c1, c2 = st.container(key="mt_head").columns([1, 5], vertical_alignment="center")
+    st.markdown(GLASS_CSS, unsafe_allow_html=True)
+    c1, c2 = st.container(key="mt_head").columns([1, 5], vertical_alignment="top")
     c1.markdown(f'<div style="display:flex;justify-content:center">{_badge(t, 104)}</div>', unsafe_allow_html=True)
     with c2:
         with st.container(key="mt_switch"):
@@ -343,7 +399,14 @@ def _header(st, t, mine):
                     st.rerun()
         bits = [KIND_NAME.get(t["kind"], "Team")] + [x for x in (t.get("level") if t["kind"] != "player" else None, t.get("season")) if x]
         bits.append(role_name(t) + (f" - {t['player_name']}" if t.get("role") == "parent" and t.get("player_name") else ""))
-        nums = "".join(f"<div><b>{v}</b>{html.escape(k)}</div>" for k, v in stats)
+        # the numbers take you there: members to Members (at the bottom of the page), saved files to Upload Data
+        def _num(k, v):
+            if k == "saved files" and t.get("role") == "coach":
+                return f'<div><a data-ba-nav="Upload Data"><b>{v}</b>{html.escape(k)}</a></div>'
+            if k in ("members", "people", "teams & leagues", "leagues", "teams"):
+                return f'<div><a data-ba-scroll="mt-members"><b>{v}</b>{html.escape(k)}</a></div>'
+            return f"<div><b>{v}</b>{html.escape(k)}</div>"
+        nums = "".join(_num(k, v) for k, v in stats)
         codes = ""
         if t.get("role") == "coach":
             codes = (f'<span class="mt-code">Join code <b>{html.escape(t.get("player_code") or "")}</b></span>'
@@ -389,9 +452,20 @@ def _create_form(st, h, kind, noun):
     col1 = c3.color_picker("Main color:", "#FFFFFF", key=f"{p}_c1")
     col2 = c4.color_picker("Second color:", "#FFFFFF", key=f"{p}_c2")
     logo = st.file_uploader("Logo or picture (optional):", type=["png", "jpg", "jpeg", "webp", "svg"], key=f"{p}_logo")
+    # whoever creates it runs it: the coach / admin (already picked), confirmed below
+    role_lbl = {"team": "Coach / Admin", "league": "League Admin", "player": "The player, or the player's parent / coach"}[kind]
+    st.radio("You are:", [role_lbl], key=f"{p}_role", horizontal=True)
+    me = _me_form(st, p, "coach", kind)
+    ok = st.checkbox({"team": "I understand that by creating this team I'm confirming I'm its coach or manager.",
+                      "league": "I understand that by creating this league I'm confirming I'm one of its admins.",
+                      "player": "I understand that by creating this profile I'm confirming it's me, or a player I'm the parent, guardian or coach of."}[kind],
+                     key=f"{p}_ok")
     if st.button(f"Create {noun}", key=f"{p}_go", type="primary"):
         if len((name or "").strip()) < 2:
             st.error("Give it a name (at least 2 letters).")
+            return
+        if not ok:
+            st.error("Check the box above to confirm first.")
             return
         try:
             t = create_profile(kind, {"name": name.strip(), "short_name": (short or "").strip().upper() or None,
@@ -400,23 +474,35 @@ def _create_form(st, h, kind, noun):
         except SiteError as e:
             st.error(f"Couldn't create it: {e}")
             return
-        for k in ("name", "short", "season", "level", "c1", "c2", "logo"):
+        if t.get("id"):
+            set_member_profile(t["id"], me)
+        for k in ("name", "short", "season", "level", "c1", "c2", "logo", "ok", "me_name", "me_title"):
             st.session_state.pop(f"{p}_{k}", None)
         forget_profiles(st)
         switch_to(st, t.get("id") or "NBA")
 
 
 def _join_form(st, kind, noun):
+    role = "player"
     if kind == "team":
-        as_ = st.radio("I'm joining as:", ["Coach / Admin", "Player", "Family & Friends"], horizontal=True, key="yt_join_as")
+        as_ = st.radio("I'm joining as:", ["Player", "Coach / Admin", "Family & Friends"], horizontal=True, key="yt_join_as")
         if as_ == "Family & Friends":
             _family_form(st)
             return
+        role = "coach" if as_ == "Coach / Admin" else "player"
         st.caption({"Coach / Admin": "Use the team's coach code (any coach on the team sees it on the team's page).",
                     "Player": "Use the team's join code - your coach has it."}[as_])
+    elif kind == "league":
+        as_ = st.radio("I'm joining as:", ["League Admin", "Member"], horizontal=True, key="yt_join_as_lg")
+        role = "coach" if as_ == "League Admin" else "player"
+        st.caption("Admins use the league's admin (coach) code; members its join code. A whole team joins a league from its "
+                   "own page: My Team > Members > Joined Profiles.")
+    else:
+        role = "player"
     code = st.text_input(f"{noun} code:", key=f"yt_join_{kind}", max_chars=12,
                          help=f"The {noun.lower()}'s coach or owner sees its codes on its page here. The join code makes you a member; "
                               "the coach code a coach.")
+    me = _me_form(st, f"yt_join_{kind}", role if kind != "player" else "none", kind)
     if st.button(f"Join {noun}", key=f"yt_join_{kind}_go", type="primary"):
         if not (code or "").strip():
             st.error("Type the code first.")
@@ -426,6 +512,11 @@ def _join_form(st, kind, noun):
         except SiteError as e:
             st.error(str(e))
             return
+        if r.get("team_id"):
+            got = r.get("role") or role
+            if got != role:
+                st.toast("That code made you a " + ("coach / admin" if got == "coach" else "player / member") + " here.")
+            set_member_profile(r["team_id"], me)
         st.session_state.pop(f"yt_join_{kind}", None)
         forget_profiles(st)
         switch_to(st, r.get("team_id") or "NBA")
