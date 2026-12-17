@@ -80,7 +80,8 @@
   "20261212",
   "20261213",
   "20261214",
-  "20261215"
+  "20261215",
+  "20261216"
  ],
  "games": {
   "401909088": {
@@ -109,6 +110,32 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [
+      "CN",
+      "TW"
+     ],
+     "channel": "Ximo Pierto",
+     "id": "mlawGzu5jA8",
+     "title": "Boston Celtics vs Detroit Pistons - FULL GAME HIGHLIGHTS | October 20, 2026 NBA Season"
+    },
+    {
+     "blocked": [
+      "CN",
+      "TW"
+     ],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "rnaXBrPMYgM",
+     "title": "Boston Celtics vs Detroit Pistons Full Game Highlights - October 20, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "NotYourAverageFlight",
+     "id": "urpu9QrEsEo",
+     "title": "PG DEBUT! FlightReacts To CELTICS at PISTONS | FULL GAME HIGHLIGHTS | October 20, 2026!"
+    }
    ],
    "blocked": [],
    "day": "20261020",
@@ -20509,6 +20536,26 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "3XkpDlJQ1XM",
+     "title": "Dallas Mavericks vs Brooklyn Nets Full Game Highlights - December 16, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Sports Strom ",
+     "id": "8Jh6YxOCCeU",
+     "title": "Brooklyn Nets vs Dallas Mavericks \ud83d\udd25 | NBA Game Highlights &amp; Recap (118-124)"
+    },
+    {
+     "blocked": [],
+     "channel": "The Vantics",
+     "id": "2gboVBL6fzk",
+     "title": "Mavericks vs Nets - Highlights (12.17.2026) #Shorts #NBAHighlights #Basketball"
+    }
+   ],
    "blocked": [],
    "day": "20261216",
    "id": "LFfFkrwKpYg",
@@ -20545,6 +20592,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "JTYdvfEue0s",
+     "title": "San Antonio Spurs vs Toronto Raptors Full Game Highlights - December 16, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Toronto Raptors",
+     "id": "VxbtecdAOqI",
+     "title": "Raptors vs Spurs Game Highlights | December 16, 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "TSN",
+     "id": "uM97qtqpy1U",
+     "title": "Toronto Raptors vs. San Antonio Spurs | NBA Highlights"
+    }
    ],
    "blocked": [],
    "day": "20261216",
@@ -22326,5 +22393,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-17T09:59:36+00:00"
+ "updated": "2026-12-17T16:26:15+00:00"
 }
