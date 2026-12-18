@@ -21081,6 +21081,63 @@
    ],
    "title": "MAVERICKS at 76ERS | FULL GAME HIGHLIGHTS | December 17, 2026"
   },
+  "401910132": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "JzvfqvC2iMs",
+     "title": "Denver Nuggets vs Atlanta Hawks Full Game Highlights - December 17, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "HoopZone Highlights",
+     "id": "r0S5uTi6NVY",
+     "title": "Atlanta Hawks vs Denver Nuggets Game 2nd  Highlights | Dec 17, 2026 | NBA Highlights - Highlight"
+    },
+    {
+     "blocked": [],
+     "channel": "HoopZone Highlights",
+     "id": "auyq1iXqIrs",
+     "title": "Atlanta Hawks vs Denver Nuggets Game 3rd  Highlights | Dec 17, 2026 | NBA Highlights - Highlight"
+    }
+   ],
+   "blocked": [],
+   "day": "20261217",
+   "id": "Afk2edhAvBk",
+   "published": "2026-12-18T04:39:47+00:00",
+   "teams": [
+    "ATL",
+    "DEN"
+   ],
+   "title": "HAWKS at NUGGETS | FULL GAME HIGHLIGHTS | December 17, 2026"
+  },
   "401937079": {
    "allowed": [
     "AR",
@@ -22507,5 +22564,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-18T03:57:19+00:00"
+ "updated": "2026-12-18T10:23:46+00:00"
 }
