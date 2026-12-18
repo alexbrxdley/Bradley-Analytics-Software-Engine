@@ -61,6 +61,8 @@
   }
   // which of the tracker's two teams is ours: the one wearing our roster's numbers; else the one in our jersey colour
   function decideOurs(tracks, colors) {
+    var named = (tracks || []).filter(function (t) { return t.slot != null && t.ours != null; })[0];
+    if (named) return named.ours ? named.team : (named.team === "A" ? "B" : "A");     // (the coach named our starters)
     var rn = roster.map(function (r) { return String(r.number || ""); }).filter(Boolean), hit = { A: 0, B: 0 };
     (tracks || []).forEach(function (t) {
       if (t.slot == null || !t.num) return;
@@ -586,6 +588,13 @@
       '<p class="fr-note cal-who"></p>' +
       '<div class="fr-top cal-time"></div></div>' +
       '<div><div class="cal-court"></div><div class="fr-top"><button class="fr-btn small ghost cal-rimL" type="button">Click the left rim</button><button class="fr-btn small ghost cal-rimR" type="button">Click the right rim</button></div>' +
+      // the starting five, named by the coach on this frame: the tracker starts knowing who each of them is (stronger
+      // than any jersey read), and keeps them all game
+      '<div class="cal-lineup"><b>Starting five</b> <span class="fr-note">(optional: who\'s who on this frame)</span>' +
+      '<div class="fr-top"><select class="cal-player"><option value="">Pick a player from your roster…</option>' +
+      roster.map(function (r) { return '<option value="' + esc(r.id) + '">' + esc((r.number ? "#" + r.number + " " : "") + (r.name || "")) + "</option>"; }).join("") +
+      '</select><button class="fr-btn small cal-arm" type="button">Click a player on the video</button><button class="fr-btn small ghost cal-unassign" type="button">Clear</button></div>' +
+      '<p class="fr-note cal-assign-status">' + (roster.length ? "Once the court is set and the players have rings, pick a player, press the button, then click him." : "Add your players in My Team → Player Roster to name them here.") + "</p></div>" +
       '<ul class="fr-pairs"></ul><p class="fr-note cal-err"></p></div></div>' +
       '<div class="fr-top fr-actions"><button class="fr-btn ghost cal-back" type="button">&lsaquo; Back</button><button class="fr-btn cal-go" type="button">' + (tracked ? "Next: review" : "Next: track the film") + '</button><button class="fr-btn ghost cal-skip" type="button">Skip (no court spots: fewer stats)</button><span class="fr-warn cal-msg"></span></div></div>';
     bindSteps(w);
@@ -644,6 +653,8 @@
     // the players on this frame (2. Calibrate looks at it closely): once the court is set, everyone standing on it --
     // only the ten: the benches, the coaches and the referees aren't circled -- with his ring and his number
     var calHits = [];
+    job.calib.assignments = job.calib.assignments || [];
+    var assignArmed = false;
     function drawPeople(Hc) {
       calHits = [];
       var pr = job.probe, who = $(".cal-who", w);
@@ -662,8 +673,12 @@
         var ours = tm === ok, col = ours ? (m.ourColor ? visible(m.ourColor) : pr.colors[tm]) : (m.oppColor ? visible(m.oppColor) : pr.colors[tm]);
         col = col || (ours ? "#F5D370" : "#8fb3ff");
         byTeam[tm].sort(function (a, b) { return (b.box[3] - b.box[1]) - (a.box[3] - a.box[1]); }).slice(0, 5).forEach(function (p) {
-          var b = p.box, num = p.num && p.conf >= 0.55 ? p.num : null;
-          drawPlayerMark(cx, b[0], b[1], b[2], b[3], col, false, num);
+          var b = p.box, bw = b[2] - b[0], num = p.num && p.conf >= 0.55 ? p.num : null;
+          cx.save(); cx.shadowColor = "rgba(0,0,0,.85)"; cx.shadowBlur = 6; cx.strokeStyle = col; cx.lineWidth = lw * 1.6;
+          cx.beginPath(); cx.ellipse((b[0] + b[2]) / 2, b[3], bw * 0.62, bw * 0.2, 0, 0, 7); cx.stroke(); cx.globalAlpha = 0.18; cx.fillStyle = col; cx.fill(); cx.restore();
+          if (num) numPill(cx, (b[0] + b[2]) / 2, b[1], "#" + num, col, fs, true);
+          var asg = (job.calib.assignments || []).filter(function (a) { return Math.abs((a.t || 0) - curT()) < 0.6 && BAFilmTrack.iou(a.box, b) > 0.5; })[0];
+          if (asg) { num = asg.number || num; cx.save(); cx.font = "700 " + Math.max(12, cv.width / 90) + "px Helvetica, Arial, sans-serif"; cx.fillStyle = "#F5D370"; cx.textAlign = "center"; cx.shadowColor = "#000"; cx.shadowBlur = 6; cx.fillText(asg.name || "", (b[0] + b[2]) / 2, b[3] + Math.max(18, cv.width / 60)); cx.restore(); }
           calHits.push({ b: b, p: p, ours: ours, col: col, num: num });
         });
       });
@@ -699,12 +714,34 @@
     function marks() { $$(".lm", svg).forEach(function (g) { g.classList.toggle("done", pairs.some(function (p) { return p.k === g.getAttribute("data-k"); })); }); }
     cv.addEventListener("click", function (e) {
       var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height;
+      if (assignArmed) {
+        var pid = $(".cal-player", w).value, tm = ourKeyBy(job.probe && job.probe.colors);
+        var hit = calHits.filter(function (h2) { var b = h2.b; return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]; }).sort(function (a,b) { return (a.b[2]-a.b[0])*(a.b[3]-a.b[1]) - (b.b[2]-b.b[0])*(b.b[3]-b.b[1]); })[0];
+        if (!pid) { $(".cal-assign-status", w).textContent = "Choose a roster player first."; return; }
+        if (!hit) { $(".cal-assign-status", w).textContent = "Click inside a detected player's box. If no box appears, wait for the frame scan to finish."; return; }
+        var rp = roster.filter(function (z) { return String(z.id) === String(pid); })[0];
+        if (!rp) return;
+        var atTime = curT();
+        if (job.calib.assignments.length && Math.abs(job.calib.assignments[0].t - atTime) > 0.6) {
+          $(".cal-assign-status", w).textContent = "Starting players must be assigned on the same frame. Return to the frame used for the first assignment (" + fmtT(job.calib.assignments[0].t) + ") or clear/restart the assignments.";
+          return;
+        }
+        var existing = job.calib.assignments.filter(function (a) { return String(a.rosterId) === String(rp.id); })[0];
+        var duplicate = job.calib.assignments.filter(function (a) { return a.team === tm && String(a.number) === String(rp.number); })[0];
+        if (existing) job.calib.assignments.splice(job.calib.assignments.indexOf(existing), 1);
+        if (duplicate) job.calib.assignments.splice(job.calib.assignments.indexOf(duplicate), 1);
+        job.calib.assignments.push({ box: hit.b.slice(), team: tm, number: String(rp.number || ""), rosterId: String(rp.id), name: rp.name || "" , t: atTime });
+        $(".cal-assign-status", w).textContent = "Assigned " + (rp.name || "Player") + " (#" + (rp.number || "?") + ") to the selected player. " + job.calib.assignments.length + " starter assignment(s) saved.";
+        assignArmed = false; $(".cal-arm", w).textContent = "Click a player on the video"; draw(); return;
+      }
       if (clickRim >= 0) { rims[clickRim] = [x, y, 0]; clickRim = -1; msg.textContent = ""; draw(); return; }
       if (!sel) { pend = [x, y]; draw(); mark(pend, "#F5D370"); msg.innerHTML = "Now click <b>which gold dot</b> that spot is, on the court diagram."; return; }
       pair(sel, [x, y]);
     });
     $(".cal-rimL", w).addEventListener("click", function () { clickRim = 0; msg.textContent = "Click the middle of the left rim on the film."; });
     $(".cal-rimR", w).addEventListener("click", function () { clickRim = 1; msg.textContent = "Click the middle of the right rim on the film."; });
+    $(".cal-unassign", w).addEventListener("click", function () { job.calib.assignments = []; assignArmed = false; $(".cal-arm", w).textContent = "Click a player on the video"; $(".cal-assign-status", w).textContent = "Starting five cleared."; draw(); });
+    $(".cal-arm", w).addEventListener("click", function () { assignArmed = true; clickRim = -1; $(".cal-arm", w).textContent = "Now click the player's box"; $(".cal-assign-status", w).textContent = "Click inside the detected player's box on the video."; });
     $(".cal-back", w).addEventListener("click", function () { $(".fr-host").classList.add("fr-hidden"); filmStep(); });
     function snap() {
       return grab().then(function (bm) { frameBm = bm; draw(); probeNow(); }).catch(function (e) { msg.textContent = String(e.message || e); });
@@ -905,7 +942,7 @@
     // the models were loaded while calibrating (the same worker): straight to tracking
     (job.pwInit ? job.pwInit.then(function () { return true; }, function () { return false; }) : Promise.resolve(false)).then(function (warm) {
       if (!job.running) return { type: "error" };
-      if (warm && job.pw) worker = job.pw; else { if (job.pw) try { job.pw.terminate(); } catch (e) {} worker = new Worker(BASE + "film-worker.js?v=7"); warm = false; }
+      if (warm && job.pw) worker = job.pw; else { if (job.pw) try { job.pw.terminate(); } catch (e) {} worker = new Worker(BASE + "film-worker.js?v=8"); warm = false; }
       job.pw = null; job.pwInit = null; job.pwProbe = null; job.worker = worker; worker.onmessage = onMsg;
       if (!warm) return ask(initMsg());
       job.backend = job.pwBackend; $(".trk-txt", w).textContent = "Tracking with the " + (job.backend === "webgpu" ? "graphics card (WebGPU)" : "processor (WebAssembly: slower)") + "…";
@@ -916,6 +953,7 @@
       // our roster's numbers (only they're read on our jerseys) and our jersey colour (which team is ours)
       var nums0 = roster.map(function (x) { return String(x.number || ""); }).filter(Boolean);
       worker.postMessage({ type: "roster", nums: nums0, rgb: job.meta.ourColor ? hexRGB(job.meta.ourColor) : null });
+      if (job.calib && job.calib.assignments && job.calib.assignments.length) worker.postMessage({ type: "manualAssignments", t: job.calib.assignments[0].t || job.startT || 0, people: job.calib.assignments });
       // the court: anyone standing off it -- the benches, the coaches, the table, the crowd -- is never one of the ten.
       // (Calibrated on a later frame than tip-off: known from that frame on.)
       var k0 = job.calib && job.calib.keyframes && job.calib.keyframes[0];
@@ -1076,18 +1114,22 @@
     for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
     return o;
   }
-  // One look for every player marker -- while tracking, on 2. Calibrate and on a saved film: a ring at his feet, a slim
-  // box, and his number over his head once it's known (no "?": an unread number isn't shown as if it were one)
+  // One visual treatment is shared by the live tracker and saved-film replay. Unknown numbers are
+  // deliberately left blank: a question mark is not an identity and is misleading when OCR is uncertain.
   function drawPlayerMark(cx, x1, y1, x2, y2, col, hot, number) {
     var lw = Math.max(2.5, cx.canvas.width / 420), w = x2 - x1;
     cx.save();
-    cx.shadowColor = hot ? "rgba(245,211,112,.95)" : "rgba(0,0,0,.85)"; cx.shadowBlur = hot ? 14 : 6;
-    cx.strokeStyle = hot ? "#F5D370" : col; cx.lineWidth = lw * (hot ? 2.1 : 1.6);
+    cx.shadowColor = hot ? "rgba(245,211,112,.95)" : "rgba(0,0,0,.85)";
+    cx.shadowBlur = hot ? 14 : 6;
+    cx.strokeStyle = hot ? "#F5D370" : col;
+    cx.lineWidth = lw * (hot ? 2.1 : 1.6);
     cx.beginPath(); cx.ellipse((x1 + x2) / 2, y2, w * 0.62, w * 0.2, 0, 0, 7); cx.stroke();
     cx.globalAlpha = 0.16; cx.fillStyle = col; cx.fill(); cx.globalAlpha = 1;
-    cx.shadowBlur = 0; cx.strokeStyle = col; cx.lineWidth = Math.max(1, lw * 0.5); cx.globalAlpha = 0.55;
-    cx.strokeRect(x1, y1, x2 - x1, y2 - y1); cx.globalAlpha = 1;
-    if (number != null && String(number).trim()) numPill(cx, (x1 + x2) / 2, y1, "#" + String(number), col, Math.max(13, cx.canvas.width / 72), true);
+    cx.strokeStyle = col; cx.lineWidth = Math.max(1, lw * 0.55);
+    cx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    if (number != null && String(number).trim()) {
+      numPill(cx, (x1 + x2) / 2, y1, "#" + String(number), col, Math.max(13, cx.canvas.width / 72), true);
+    }
     cx.restore();
   }
   // the boxes over the film: each player in his team's colour with his name or number, the ball in red
@@ -1132,7 +1174,8 @@
       var hot = opt.hot != null && owner[q[0]] === opt.hot, foc = opt.focus != null && owner[q[0]] === opt.focus;
       var tc = (an && an.colors) || {};
       var col = tm === "A" ? (tc.A || "#F5D370") : tm === "B" ? (tc.B || "#8fb3ff") : "rgba(245,211,112,.9)";
-      drawPlayerMark(cx, q[1] * scale, q[2] * scale, q[3] * scale, q[4] * scale, col, hot || foc, who && who.num ? who.num : null);
+      var x1 = q[1] * scale, y1 = q[2] * scale, x2 = q[3] * scale, y2 = q[4] * scale;
+      drawPlayerMark(cx, x1, y1, x2, y2, col, hot || foc, who && who.num ? who.num : null);
     });
     if (res.B) { cx.strokeStyle = "#ff8a2a"; cx.lineWidth = lw * 1.2; cx.beginPath(); cx.arc(res.B[0] * scale, res.B[1] * scale, Math.max(6, res.B[2] * scale + 4), 0, 7); cx.stroke(); }
   }
@@ -1145,8 +1188,9 @@
     var hot = job && job.hotId;
     (res.P || []).forEach(function (q) {
       var tm = res.show ? res.show[q[0]] : "A"; if (!tm) return;
-      var col = colors[tm] || (tm === "B" ? "#8fb3ff" : "#F5D370");
-      drawPlayerMark(cx, q[1], q[2], q[3], q[4], col, hot === q[0], (res.N && res.N[q[0]]) || null);
+      var col = colors[tm] || (tm === "B" ? "#8fb3ff" : "#F5D370"), x1 = q[1], y1 = q[2], x2 = q[3], y2 = q[4];
+      var nm = res.N && res.N[q[0]];
+      drawPlayerMark(cx, x1, y1, x2, y2, col, hot === q[0], nm || null);
     });
     if (res.B) { cx.fillStyle = "#ff8a2a"; cx.strokeStyle = "#fff"; cx.lineWidth = 2; cx.beginPath(); cx.arc(res.B[0], res.B[1], Math.max(5, res.B[2] * 0.6), 0, 7); cx.fill(); cx.stroke(); }
   }
@@ -1167,7 +1211,7 @@
   // the players on it, their teams and their numbers
   function probeWorker() {
     if (job.pw || job.imported || !window.Worker) return job.pwInit;
-    var pw = new Worker(BASE + "film-worker.js?v=7"); job.pw = pw;
+    var pw = new Worker(BASE + "film-worker.js?v=8"); job.pw = pw;
     job.pwInit = new Promise(function (res, rej) {
       pw.onmessage = function (e) {
         var m = e.data || {};
@@ -1725,7 +1769,32 @@
       e.preventDefault(); e.stopPropagation();
       vis.focus = vis.focus === p.id ? null : p.id;
       tip.innerHTML = tipHtml(p);
+      whoBox(vis.focus != null ? p : null);
     }, true);
+    // "Who is he?": a coach clicks a player on the film and picks him from the Player Roster (or types his number).
+    // It's his for the whole film -- every frame of that identity, his card, his stats -- and it's saved with the film.
+    // (The tracker can't always read a jersey; a coach knows his players at a glance.)
+    function whoBox(p) {
+      var old = $(".vw-who", stage); if (old) old.remove();
+      if (!p || !canEdit) return;
+      var L = d.labels || (d.labels = {}); L.playerOf = L.playerOf || {}; L.numberOf = L.numberOf || {};
+      var box = document.createElement("div"); box.className = "vw-who";
+      box.innerHTML = '<b>Who is he?</b><select class="vw-who-r"><option value="">Pick from your roster…</option>' +
+        roster.map(function (r) { return '<option value="' + esc(r.id) + '"' + (String(p.rosterId || "") === String(r.id) ? " selected" : "") + ">" + esc((r.number ? "#" + r.number + " " : "") + r.name) + "</option>"; }).join("") +
+        '</select><span>or #</span><input class="vw-who-n" inputmode="numeric" maxlength="2" value="' + esc(p.num || "") + '"><button type="button" class="fr-btn small vw-who-ok">Set for the whole film</button><button type="button" class="vw-who-x" aria-label="Close">✕</button>';
+      stage.appendChild(box);
+      ["pointerdown", "click", "pointermove"].forEach(function (ev) { box.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+      $(".vw-who-r", box).addEventListener("change", function (e) { var r = roster.filter(function (x) { return String(x.id) === e.target.value; })[0]; if (r && r.number) $(".vw-who-n", box).value = r.number; });
+      $(".vw-who-x", box).addEventListener("click", function () { box.remove(); });
+      $(".vw-who-ok", box).addEventListener("click", function () {
+        var r = roster.filter(function (x) { return String(x.id) === $(".vw-who-r", box).value; })[0], n = $(".vw-who-n", box).value.replace(/\D/g, "").slice(0, 2);
+        // (one number a player: whoever had it before loses it)
+        if (n) Object.keys(L.numberOf).forEach(function (k) { if (String(L.numberOf[k]) === n && +k !== p.id) delete L.numberOf[k]; });
+        if (r) { L.playerOf[p.id] = r.name; if (p.team !== "A") { L.teamOf = L.teamOf || {}; (p.pieces || [p.id]).forEach(function (pid) { L.teamOf[pid] = "A"; }); } }
+        if (n) L.numberOf[p.id] = n;
+        box.remove(); edited();
+      });
+    }
     function trailOf(pid, fi) {                          // the last ~2 seconds of a player's feet on the film
       if (pid == null) return null;
       var out = [], n = Math.round(2 * (d.meta.fps || 10));
@@ -1775,6 +1844,7 @@
     view.canEdit = canEdit;
     view.renderEvents = function () {
     R = view.result;
+    owners = {}; R.players.forEach(function (p) { (p.pieces || [p.id]).forEach(function (id) { owners[id] = p; }); });   // (a player named: his card too)
     var nm = {}; R.players.forEach(function (p) { nm[p.id] = nameOf(p); });
     $(".vw-ev", w).innerHTML = R.events.filter(function (e) { return /shot|turnover|rebound|steal/.test(e.type) || ((e.type === "pass" || e.type === "handoff") && e.assist); }).map(function (e) {
       var txt = e.type === "shot" ? nm[e.player] + (e.ft ? " free throw" : e.three ? " 3-pointer" : " " + (e.dist != null && e.dist < 6 ? "layup" : "2-pointer")) + (e.assistedBy ? " (assist " + nm[e.assistedBy] + ")" : "")
@@ -1860,6 +1930,7 @@
         '<datalist id="fr-roster2">' + roster.map(function (r) { return '<option value="' + esc(r.name) + '">'; }).join("") + "</datalist>" +
         '<div class="fr-people">' + ppl.map(function (p) {
           var rp = p.rosterId ? roster.filter(function (r) { return String(r.id) === String(p.rosterId); })[0] : null;
+          if (!rp && p.num) rp = roster.filter(function (r) { return String(r.number) === String(p.num); })[0];
           var pic = (rp && rp.photo) || (d.thumbs && (d.thumbs[p.id] || p.pieces.map(function (id) { return d.thumbs[id]; }).filter(Boolean)[0]));
           var same = ppl.filter(function (q) { return q !== p && q.team === p.team; });
           return '<div class="fr-person ' + esc(p.team) + '" data-id="' + p.id + '">' + (pic ? '<img alt="" src="' + pic + '">' : "<span></span>") + "<div>" +

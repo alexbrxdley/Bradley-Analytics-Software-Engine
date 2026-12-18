@@ -342,21 +342,41 @@
       Object.keys(votes).forEach(function (k) { if (ok && ok.indexOf(k) < 0) return; tot += votes[k]; if (!best || votes[k] > votes[best]) best = k; });
       pl.num = numsSet[rid] || (best && votes[best] >= 1.5 && votes[best] >= 0.55 * tot ? best : null);
       pl.numSure = !!numsSet[rid] || (best && votes[best] >= 3);
-      // our players and the Player Roster: by number (read, or set in Review), or by the name picked in Review
+      // (named by the coach on the calibration frame -- the starting five: that roster player, whatever was read)
+      var manual = (pl.pieces || [pl.id]).map(function (pid) { return slotT[pid]; }).filter(function (t) { return t && t.rosterId; })[0];
+      if (manual && roster.length && !names[rid] && !numsSet[rid]) {           // (a later "Who is he?" wins)
+        var rm = roster.filter(function (r) { return String(r.id) === String(manual.rosterId); })[0];
+        if (rm) { if (!names[rid]) pl.name = rm.name; if (!numsSet[rid] && rm.number) pl.num = String(rm.number); pl.numSure = true; pl.rosterId = rm.id; }
+      }
       if (roster.length && pl.team === "A") {
         var r0 = pl.num ? roster.filter(function (r) { return String(r.number) === String(pl.num); })[0] : null;
-        if (!r0 && pl.name) { var wanted = String(pl.name).trim().toLowerCase(); r0 = roster.filter(function (r) { return String(r.name || "").trim().toLowerCase() === wanted; })[0]; }
-        if (r0) { if (!pl.name) pl.name = r0.name; if (!pl.num && r0.number != null && String(r0.number).trim()) pl.num = String(r0.number); pl.rosterId = r0.id; }
+        // A coach-selected roster name is also a stable profile link, even when jersey OCR has not
+        // confidently read the number yet. Conversely, a confident roster-number match fills the name.
+        if (!r0 && pl.name) {
+          var wanted = String(pl.name).trim().toLowerCase();
+          r0 = roster.filter(function (r) { return String(r.name || "").trim().toLowerCase() === wanted; })[0];
+        }
+        if (r0) {
+          if (!pl.name) pl.name = r0.name;
+          if (!pl.num && r0.number != null && String(r0.number).trim()) pl.num = String(r0.number);
+          pl.rosterId = r0.id;
+        }
       }
     });
     var players = Object.keys(P).map(function (k) { return P[k]; });
-    // one number, one player a team: a number read on two of them stays with the surer, longer one
+    // A jersey number may belong to only one identity on a team. When OCR or track
+    // stitching duplicates it, retain it on the best-supported identity only.
     ["A", "B"].forEach(function (tm) {
       var groups = {};
-      players.forEach(function (pl) { if (pl.team === tm && pl.num) (groups[String(pl.num)] || (groups[String(pl.num)] = [])).push(pl); });
+      players.forEach(function (pl) {
+        if (pl.team !== tm || !pl.num) return;
+        (groups[String(pl.num)] || (groups[String(pl.num)] = [])).push(pl);
+      });
       Object.keys(groups).forEach(function (num) {
         var g = groups[num]; if (g.length < 2) return;
-        g.sort(function (a, b) { return ((b.numSure ? 1e6 : 0) + b.pts.length) - ((a.numSure ? 1e6 : 0) + a.pts.length); });
+        g.sort(function (a, b) {
+          return ((b.numSure ? 1000000 : 0) + b.pts.length) - ((a.numSure ? 1000000 : 0) + a.pts.length);
+        });
         g.slice(1).forEach(function (pl) { pl.num = null; pl.numSure = false; });
       });
     });

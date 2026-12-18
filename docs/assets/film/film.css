@@ -266,3 +266,10 @@ html.fr-embed .fr-stage { max-width: 100%; }
 .vw-need { padding: 40px 20px; text-align: center; }
 .vw-need p { margin: 0 0 8px; }
 .vw-need .fr-btn { cursor: pointer; display: inline-block; margin-top: 6px; }
+/* "Who is he?" on a saved film (a coach clicks a player): picked from the roster, his for the whole film */
+.vw-who { position: absolute; left: 12px; top: 12px; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; max-width: calc(100% - 24px);
+  border-radius: 12px; border: 1px solid rgba(212,175,55,.5); background: rgba(14,13,11,.94); box-shadow: 0 10px 30px rgba(0,0,0,.5); font-size: .85rem; color: #ECECEA; }
+.vw-who b { color: #F5D370; }
+.vw-who select, .vw-who input { background: #1b1916; color: #ECECEA; border: 1px solid #3A362E; border-radius: 8px; padding: 5px 8px; font: inherit; }
+.vw-who input { width: 3.2em; text-align: center; }
+.vw-who-x { background: none; border: 0; color: #8D877D; cursor: pointer; font-size: 1rem; }

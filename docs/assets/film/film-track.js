@@ -29,14 +29,21 @@
     // covariance per dimension: [pp, pv, vv]
     this.P = [0, 1, 2, 3].map(function (i) { return [sp[i] * sp[i], 0, sv[i] * sv[i]]; });
   }
-  KF.prototype.predict = function () {
+  KF.prototype.predict = function (steps) {
+    // `steps` is elapsed tracker-frame time, not always one: the browser may
+    // sample at a lower rate to keep inference responsive, or skip frames while
+    // decoding. Advancing the state by one regardless of elapsed time causes
+    // systematic lag and ID switches after gaps.
+    steps = isFinite(steps) && steps > 0 ? Math.min(steps, 30) : 1;
     var h = this.x[3];
     var qp = [WP * h, WP * h, 1e-2, WP * h], qv = [WV * h, WV * h, 1e-5, WV * h];
     for (var i = 0; i < 4; i++) {
-      this.x[i] += this.v[i];
+      this.x[i] += this.v[i] * steps;
       var P = this.P[i];
-      // F P F^T + Q, F = [[1,1],[0,1]]
-      var pp = P[0] + 2 * P[1] + P[2] + qp[i] * qp[i], pv = P[1] + P[2], vv = P[2] + qv[i] * qv[i];
+      // F P F^T + Q, F = [[1,steps],[0,1]]. Scale process noise
+      // with elapsed time so uncertainty grows during dropped/slow frames.
+      var pp = P[0] + 2 * steps * P[1] + steps * steps * P[2] + qp[i] * qp[i] * steps,
+          pv = P[1] + steps * P[2], vv = P[2] + qv[i] * qv[i] * steps;
       this.P[i] = [pp, pv, vv];
     }
     if (this.x[3] < 2) this.x[3] = 2;
@@ -166,7 +173,8 @@
     });
     var high = dets.filter(function (d) { return d.score >= self.high; }), low = dets.filter(function (d) { return d.score < self.high && d.score >= self.low; });
     var live = this.tracks.filter(function (t) { return t.state !== REMOVED; });
-    live.forEach(function (t) { if (motion) t.kf.warp(motion); t.kf.predict(); t.box = box(t.kf.x); });
+    var elapsedFrames = dt > 0 ? Math.max(1, dt * this.fps) : 1;
+    live.forEach(function (t) { if (motion) t.kf.warp(motion); t.kf.predict(elapsedFrames); t.box = box(t.kf.x); });
     var confirmed = live.filter(function (t) { return t.state === TRACKED || t.state === LOST; }), unconf = live.filter(function (t) { return t.state === NEW; });
 
     // 1) confirmed and lost tracks <-> confident detections: overlap and jersey together
@@ -241,34 +249,55 @@
   };
   Tracker.prototype.all = function () { return this.tracks.concat(this.archive); };
 
-  // ------------------------------------------------------------------ the ball: one object, its own simple filter
-  // The ball is small, fast and often hidden; COCO's "sports ball" class finds it in good frames. The track keeps the
-  // detection nearest the prediction (a constant-velocity filter), widening its search the longer the ball is unseen.
-  function BallTracker(fps) { this.fps = fps || 10; this.p = null; this.v = [0, 0]; this.miss = 99; this.size = 12; }
-  BallTracker.prototype.update = function (balls, motion) {
+  // ------------------------------------------------------------------ the ball: time-aware, gated single-object tracker
+  // Unlike players, the ball can travel several body lengths between sampled frames. Velocity is
+  // stored in pixels/second; prediction and the search gate use real elapsed time, not one step.
+  // A low-confidence detection cannot teleport the track across the court.
+  function BallTracker(fps) {
+    this.fps = fps || 10; this.p = null; this.v = [0, 0]; this.miss = 99;
+    this.size = 12; this.lastScore = 0; this.lastT = null; this.accel = [0, 0];
+  }
+  BallTracker.prototype.update = function (balls, motion, dt) {
+    dt = isFinite(dt) && dt > 0 ? Math.min(dt, 1.5) : 1 / this.fps;
     if (this.p && motion) {
       var x = this.p[0], y = this.p[1];
       this.p = [motion[0] * x + motion[1] * y + motion[2], motion[3] * x + motion[4] * y + motion[5]];
+      var vx = this.v[0], vy = this.v[1];
+      this.v = [motion[0] * vx + motion[1] * vy, motion[3] * vx + motion[4] * vy];
     }
-    var pred = this.p ? [this.p[0] + this.v[0], this.p[1] + this.v[1]] : null, best = null, bd = 1e9;
-    var gate = this.size * (6 + 4 * Math.min(this.miss, 8));
+    var pred = this.p ? [this.p[0] + this.v[0] * dt + 0.5 * this.accel[0] * dt * dt,
+                         this.p[1] + this.v[1] * dt + 0.5 * this.accel[1] * dt * dt] : null;
+    var speed = Math.hypot(this.v[0], this.v[1]);
+    var gate = Math.max(this.size * 2.5, (speed + 900) * dt + this.size * (2 + Math.min(this.miss, 5)));
+    var best = null, bestCost = Infinity;
     balls.forEach(function (b) {
       var cx = (b.box[0] + b.box[2]) / 2, cy = (b.box[1] + b.box[3]) / 2;
-      var d = pred ? Math.hypot(cx - pred[0], cy - pred[1]) - b.score * 40 : -b.score;
-      if ((!pred || d < gate) && d < bd) { bd = d; best = b; }
+      var d = pred ? Math.hypot(cx - pred[0], cy - pred[1]) : 0;
+      // Confidence helps rank plausible candidates, but never overrides the physical gate.
+      if (pred && d > gate) return;
+      var cost = pred ? d / gate - 0.12 * b.score : -b.score;
+      if (cost < bestCost) { bestCost = cost; best = b; }
     });
-    if (!best && balls.length && this.miss > 6) best = balls.reduce(function (a, b) { return b.score > a.score ? b : a; });
     if (best) {
       var c = [(best.box[0] + best.box[2]) / 2, (best.box[1] + best.box[3]) / 2];
-      if (this.p && this.miss < 4) this.v = [0.6 * (c[0] - this.p[0]) / (this.miss + 1) + 0.4 * this.v[0], 0.6 * (c[1] - this.p[1]) / (this.miss + 1) + 0.4 * this.v[1]];
-      else this.v = [0, 0];
-      this.p = c; this.miss = 0; this.size = Math.max(6, ((best.box[2] - best.box[0]) + (best.box[3] - best.box[1])) / 2);
+      if (this.p && this.miss < 5) {
+        var measured = [(c[0] - this.p[0]) / (dt * (this.miss + 1)), (c[1] - this.p[1]) / (dt * (this.miss + 1))];
+        var nv = [0.65 * measured[0] + 0.35 * this.v[0], 0.65 * measured[1] + 0.35 * this.v[1]];
+        this.accel = [0.35 * (nv[0] - this.v[0]) / dt, 0.35 * (nv[1] - this.v[1]) / dt];
+        this.v = nv;
+      } else { this.v = [0, 0]; this.accel = [0, 0]; }
+      this.p = c; this.miss = 0; this.lastScore = best.score;
+      this.size = Math.max(4, ((best.box[2] - best.box[0]) + (best.box[3] - best.box[1])) / 2);
       return { x: c[0], y: c[1], r: this.size / 2, score: best.score, seen: true };
     }
     this.miss++;
-    if (pred && this.miss <= 3) { this.p = pred; return { x: pred[0], y: pred[1], r: this.size / 2, score: 0, seen: false }; }
+    if (pred && this.miss <= 2) {
+      this.p = pred; this.v[0] += this.accel[0] * dt; this.v[1] += this.accel[1] * dt;
+      return { x: pred[0], y: pred[1], r: this.size / 2, score: 0, seen: false };
+    }
+    if (this.miss > 8) { this.p = null; this.v = [0, 0]; this.accel = [0, 0]; }
     return null;
   };
 
-  root.BAFilmTrack = { Tracker: Tracker, BallTracker: BallTracker, iou: iou, hungarian: hungarian, cosd: cosd };
+  root.BAFilmTrack = { Tracker: Tracker, BallTracker: BallTracker, iou: iou, hungarian: hungarian, cosd: cosd, KF: KF, box: box, xyah: xyah };
 })(typeof self !== "undefined" ? self : this);
