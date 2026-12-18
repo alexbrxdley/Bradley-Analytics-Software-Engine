@@ -20967,6 +20967,120 @@
    ],
    "title": "LAKERS at TIMBERWOLVES | FULL GAME HIGHLIGHTS | December 16, 2026"
   },
+  "401910130": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "HoopZone Highlights",
+     "id": "T2LnjRweAmI",
+     "title": "Portland Trail Blazers vs Indiana Pacers Full Game Highlights | Dec 17, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "Xij3gvPkkjE",
+     "title": "Indiana Pacers vs Portland Trail Blazers Full Game Highlights - December 17, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "HoopZone Highlights",
+     "id": "Sh1QoUXp5qw",
+     "title": "Portland Trail Blazers vs Indiana Pacers Game 2nd  Highlights | Dec 17, 2026 | NBA Highlights - High"
+    }
+   ],
+   "blocked": [],
+   "day": "20261217",
+   "id": "CoR4XSjEI_8",
+   "published": "2026-12-18T03:00:48+00:00",
+   "teams": [
+    "POR",
+    "IND"
+   ],
+   "title": "TRAIL BLAZERS at PACERS | FULL GAME HIGHLIGHTS | December 17, 2026"
+  },
+  "401910131": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "pNxjVaIrA14",
+     "title": "Philadelphia 76ers vs Dallas Mavericks Full Game Highlights - December 17, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Sports Strom ",
+     "id": "1CQWhgIiZS8",
+     "title": "Philadelphia 76ers vs Dallas Mavericks \ud83d\udd25 | NBA Game Recap &amp; Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "Cheffy",
+     "id": "PJwOrwTQnTE",
+     "title": "Dallas Mavericks Vs Philadelphia 76ers LIVE Play-By-Play Reaction | Highlights, Scoreboard, Stats"
+    }
+   ],
+   "blocked": [],
+   "day": "20261217",
+   "id": "cIuKr3mjvdw",
+   "published": "2026-12-18T02:50:29+00:00",
+   "teams": [
+    "DAL",
+    "PHI"
+   ],
+   "title": "MAVERICKS at 76ERS | FULL GAME HIGHLIGHTS | December 17, 2026"
+  },
   "401937079": {
    "allowed": [
     "AR",
@@ -22393,5 +22507,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-17T16:26:15+00:00"
+ "updated": "2026-12-18T03:57:19+00:00"
 }
