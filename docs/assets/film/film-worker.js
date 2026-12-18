@@ -41,7 +41,7 @@ function feetOf(t) {
 }
 function offCourt(t) {
   var p = feetOf(t); if (!p) return false;
-  return Math.abs(p[0]) > court.L / 2 + 2.5 || Math.abs(p[1]) > court.W / 2 + 2.5;
+  return Math.abs(p[0]) > court.L / 2 + 0.5 || Math.abs(p[1]) > court.W / 2 + 0.5;
 }
 var DIGIT_CLASS = [26, 93, 25, 94, 632, 631, 933, 29, 27, 1109];   // where "0".."9" are in the reader's 6625 characters
 // letters a jersey digit gets read as (their places in the same list): I l | ! i -> 1, O o D Q -> 0, S s -> 5, Z z -> 2,
@@ -843,6 +843,7 @@ function learnTeams() {                               // the two jerseys, from t
 }
 function slotOut(t) { var k = boundTo[t.id]; return k != null ? SLOT0 + k : t.id; }
 function onCourtStrict(t) {                           // standing on the court (a little give at the lines)
+  if (court && court.lost) return false;               // (after a cut to another camera the court isn't known: nobody new)
   var p = feetOf(t); if (!p) return !t.off;
   return Math.abs(p[0]) <= court.L / 2 + 0.25 && Math.abs(p[1]) <= court.W / 2 + 0.25;
 }
@@ -1028,6 +1029,8 @@ function slotRead(s, reads, live) {
   // a number another place of his team has already: one player. Back in that place (the longer one) if it's free.
   var dup = slots.filter(function (o) { return o !== s && o.team === s.team && o.num === top; })[0];
   if (dup) {
+    // (a number already his on the floor is never taken by someone else: an unsure read stays unread)
+    if (dup.tid != null && live.some(function (x) { return x.id === dup.tid && onCourtStrict(x); })) { delete s.votes[top]; return; }
     if (dup.tid == null && s.tid != null) {
       var tl = live.filter(function (x) { return x.id === s.tid; })[0];
       if (tl) { unbind(s); bind(dup, tl); s.mergeInto = SLOT0 + dup.k; s.votes = {}; return; }

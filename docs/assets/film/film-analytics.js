@@ -182,7 +182,7 @@
   function analyze(input) {
     var frames = input.frames || [], tracks = input.tracks || [], calib = input.calib || {}, labels = input.labels || {}, meta = input.meta || {};
     var fps = meta.fps || 10, dt = 1 / fps, C = court(calib.court), n = frames.length;
-    var Hs = frameHomographies(frames, calib);
+    var Hs = frameHomographies(frames, calib), anyCourt = Hs.some(Boolean);
     var hasCourt = Hs.some(function (h) { return !!h; });
 
     // ---- every track's points: picture box, court spot (feet), on the court or not
@@ -198,7 +198,8 @@
           if (la[2] > 50 && ra[2] > 50) foot = [(la[0] + ra[0]) / 2, Math.max(la[1], ra[1])];
         }
         var c = Hs[fi] ? apply(Hs[fi], foot) : null;
-        var on = c ? (Math.abs(c[0]) <= C.L / 2 + 3 && Math.abs(c[1]) <= C.W / 2 + 3) : true;
+        // (a calibrated film, this frame's court unknown -- after a cut: not counted as on it; a film never calibrated: everyone)
+        var on = c ? (Math.abs(c[0]) <= C.L / 2 + 0.5 && Math.abs(c[1]) <= C.W / 2 + 0.5) : !anyCourt;
         t.pts.push({ f: fi, b: [q[1], q[2], q[3], q[4]], c: c, on: on, s: q[5], k: k || null });
       });
     });
@@ -349,6 +350,16 @@
       }
     });
     var players = Object.keys(P).map(function (k) { return P[k]; });
+    // one number, one player a team: a number read on two of them stays with the surer, longer one
+    ["A", "B"].forEach(function (tm) {
+      var groups = {};
+      players.forEach(function (pl) { if (pl.team === tm && pl.num) (groups[String(pl.num)] || (groups[String(pl.num)] = [])).push(pl); });
+      Object.keys(groups).forEach(function (num) {
+        var g = groups[num]; if (g.length < 2) return;
+        g.sort(function (a, b) { return ((b.numSure ? 1e6 : 0) + b.pts.length) - ((a.numSure ? 1e6 : 0) + a.pts.length); });
+        g.slice(1).forEach(function (pl) { pl.num = null; pl.numSure = false; });
+      });
+    });
     // players with very little time (a few seconds) are kept but marked: usually a partial box or a fan by the line
     players.forEach(function (pl) { pl.minor = pl.pts.length < Math.min(fps * 4, n * 0.25); });
     // five a team on the floor: in any frame with more, the ones seen least over the whole film (the bench, a coach
