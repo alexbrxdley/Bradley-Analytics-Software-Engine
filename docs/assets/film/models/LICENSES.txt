@@ -1,3 +1,6 @@
 
 hls.js 1.7.5 (assets/film/hls/hls.light.min.js): plays Hudl game streams in the Film Room.
   Copyright (c) 2017 Dailymotion. Apache License 2.0 -- see assets/film/hls/LICENSE.txt.
+
+jersey-num.onnx: Bradley Analytics' own jersey-number reader, trained for the Film Room on synthetic jersey numbers
+  (rendered with SIL Open Font License fonts from Google Fonts; no fonts are shipped).

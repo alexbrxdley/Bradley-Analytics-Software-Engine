@@ -302,7 +302,7 @@
       '<div><label>Court</label><select class="f-court">' + courtOpts + "</select></div>" +
       '<div><label>Camera</label><select class="f-cam"><option value="moving"' + sel(false, !!m.fixed) + '>Moving (a broadcast, someone filming)</option><option value="fixed"' + sel(true, !!m.fixed) + ">Fixed (on a tripod, never moves)</option></select></div></div>" +
       '<div class="fr-row"><div><label>Detail</label><select class="f-fps"><option value="5"' + sel(5, m.fps) + '>Fast (5 frames a second)</option><option value="8"' + sel(8, m.fps) + '>Standard (8 a second)</option><option value="12"' + sel(12, m.fps) + ">Fine (12 a second)</option></select></div>" +
-      '<div class="src-mode' + (src === "link" ? "" : " fr-hidden") + '"><label>Tracking a Hudl game</label><select class="f-mode"><option value="play"' + sel("play", m.mode) + '>Watch it while it tracks (plays as it\'s tracked)</option><option value="fast"' + sel("fast", m.mode) + ">As fast as this device can (frame by frame)</option></select></div>" +
+      '<div class="src-mode"><label>While it tracks</label><select class="f-mode"><option value="play"' + sel("play", m.mode) + '>Watch it at normal speed</option><option value="fast"' + sel("fast", m.mode) + ">Every frame, as fast as this device can (most detail)</option></select></div>" +
       '<div><label>Body tracking</label><select class="f-pose"><option value="0"' + sel(false, !!m.pose) + '>Off</option><option value="1"' + sel(true, !!m.pose) + ">On: each player's joints (about twice as slow)</option></select></div></div>" +
       '<div class="fr-row src-yt-live' + (src === "link" ? "" : " fr-hidden") + '"><div><label class="fr-check"><input type="checkbox" class="f-live"' + (m.live ? " checked" : "") + '> A live YouTube game: track it as it\'s played and show the players live on the home page (beta)</label></div></div>' +
       '<p class="fr-note">Best results: the whole court (or the half being played) in view, a steady camera, 720p or better. Works best on a computer with Chrome or Edge (it uses the graphics card). ' +
@@ -315,7 +315,7 @@
     $$(".fr-pill", w).forEach(function (p) { p.addEventListener("click", function () {
       src = p.getAttribute("data-src"); $$(".fr-pill", w).forEach(function (q) { q.classList.toggle("on", q === p); });
       $(".src-yt", w).classList.toggle("fr-hidden", src !== "link"); $(".src-up", w).classList.toggle("fr-hidden", src !== "upload");
-      $(".src-yt-live", w).classList.toggle("fr-hidden", src !== "link"); $(".src-mode", w).classList.toggle("fr-hidden", src !== "link");
+      $(".src-yt-live", w).classList.toggle("fr-hidden", src !== "link"); $(".src-mode", w).classList.toggle("fr-hidden", false);
       var lo = $(".f-linkonly", w); if (lo) lo.classList.toggle("fr-hidden", src !== "link");
     }); });
     $(".f-cancel", w).addEventListener("click", function () { cleanup(); job = null; addIdle(); });
@@ -470,7 +470,6 @@
             job.player = { getCurrentTime: function () { return v.currentTime; }, getDuration: function () { return v.duration; },
               getPlayerState: function () { return v.ended ? 0 : v.paused ? 2 : 1; }, playVideo: function () { var p = v.play(); if (p && p.catch) p.catch(function () {}); },
               pauseVideo: function () { v.pause(); }, seekTo: function (t) { v.currentTime = t; }, setPlaybackRate: function (r) { v.playbackRate = r; } };
-            if (job.source === "upload") job.player = null;
             v.currentTime = job.startT != null ? job.startT : Math.min(5, v.duration / 3); v.onseeked = function () { v.onseeked = null; res(); };
           };
           if (v.readyState >= 1 && v.videoWidth) go(); else v.onloadedmetadata = function () { v.onloadedmetadata = null; if (v.videoWidth) go(); else v.addEventListener("loadeddata", go, { once: true }); };
@@ -526,7 +525,7 @@
   }
   // capturing this tab, cropped to the YouTube player (Chrome's Region Capture; otherwise cropped by its position)
   function startCapture() {
-    if (job.stream || job.source === "hls") return Promise.resolve();
+    if (job.stream || job.source === "hls" || job.source === "upload") return Promise.resolve();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return Promise.reject(new Error("This browser can't capture the YouTube player. Use Chrome or Edge on a computer, or add the video as a file."));
     return navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30, displaySurface: "browser" }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude" }).then(function (stream) {
       job.stream = stream;
@@ -545,7 +544,7 @@
   // else the rings sit a fraction of a second off the players on a saved film
   function grabTimed(t) {
     var v = job.video;
-    if (job.source === "hls" && v && v.requestVideoFrameCallback && !v.paused) {
+    if ((job.source === "hls" || job.source === "upload") && v && v.requestVideoFrameCallback && !v.paused) {
       return new Promise(function (res, rej) {
         var done = false, to = setTimeout(function () { if (!done) { done = true; grab().then(function (bm) { res({ bm: bm, t: t }); }, rej); } }, 250);
         v.requestVideoFrameCallback(function (now, md) {
@@ -591,7 +590,7 @@
       // the starting five, named by the coach on this frame: the tracker starts knowing who each of them is (stronger
       // than any jersey read), and keeps them all game
       '<div class="cal-lineup"><b>Starting five</b> <span class="fr-note">(optional: who\'s who on this frame)</span>' +
-      '<div class="fr-top"><select class="cal-player"><option value="">Pick a player from your roster…</option>' +
+      '<div class="fr-top"><select class="cal-player"><option value="">Pick a player from your roster…</option><option value="__ref">Not a player (a referee, a coach)</option>' +
       roster.map(function (r) { return '<option value="' + esc(r.id) + '">' + esc((r.number ? "#" + r.number + " " : "") + (r.name || "")) + "</option>"; }).join("") +
       '</select><button class="fr-btn small cal-arm" type="button">Click a player on the video</button><button class="fr-btn small ghost cal-unassign" type="button">Clear</button></div>' +
       '<p class="fr-note cal-assign-status">' + (roster.length ? "Once the court is set and the players have rings, pick a player, press the button, then click him." : "Add your players in My Team → Player Roster to name them here.") + "</p></div>" +
@@ -672,6 +671,7 @@
       ["A", "B"].forEach(function (tm) {
         var ours = tm === ok, col = ours ? (m.ourColor ? visible(m.ourColor) : pr.colors[tm]) : (m.oppColor ? visible(m.oppColor) : pr.colors[tm]);
         col = col || (ours ? "#F5D370" : "#8fb3ff");
+        byTeam[tm] = byTeam[tm].filter(function (p) { return !(job.calib.notPlayers || []).some(function (q) { return Math.abs(q.t - curT()) < 0.6 && BAFilmTrack.iou(q.box, p.box) > 0.5; }); });
         byTeam[tm].sort(function (a, b) { return (b.box[3] - b.box[1]) - (a.box[3] - a.box[1]); }).slice(0, 5).forEach(function (p) {
           var b = p.box, bw = b[2] - b[0], num = p.num && p.conf >= 0.55 ? p.num : null;
           cx.save(); cx.shadowColor = "rgba(0,0,0,.85)"; cx.shadowBlur = 6; cx.strokeStyle = col; cx.lineWidth = lw * 1.6;
@@ -718,6 +718,14 @@
         var pid = $(".cal-player", w).value, tm = ourKeyBy(job.probe && job.probe.colors);
         var hit = calHits.filter(function (h2) { var b = h2.b; return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]; }).sort(function (a,b) { return (a.b[2]-a.b[0])*(a.b[3]-a.b[1]) - (b.b[2]-b.b[0])*(b.b[3]-b.b[1]); })[0];
         if (!pid) { $(".cal-assign-status", w).textContent = "Choose a roster player first."; return; }
+        if (pid === "__ref") {                         // a referee (or a coach) the tracker took for a player: never one
+          var rb = (job.probe && job.probe.people || []).filter(function (p2) { var b = p2.box; return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]; })[0];
+          rb = hit ? hit.b : rb && rb.box;
+          if (!rb) { $(".cal-assign-status", w).textContent = "Click inside his box."; return; }
+          (job.calib.notPlayers = job.calib.notPlayers || []).push({ box: rb.slice(), t: curT() });
+          $(".cal-assign-status", w).textContent = "Marked: not a player. The tracker will leave him out all game (" + job.calib.notPlayers.length + " marked).";
+          assignArmed = false; $(".cal-arm", w).textContent = "Click a player on the video"; draw(); return;
+        }
         if (!hit) { $(".cal-assign-status", w).textContent = "Click inside a detected player's box. If no box appears, wait for the frame scan to finish."; return; }
         var rp = roster.filter(function (z) { return String(z.id) === String(pid); })[0];
         if (!rp) return;
@@ -740,7 +748,7 @@
     });
     $(".cal-rimL", w).addEventListener("click", function () { clickRim = 0; msg.textContent = "Click the middle of the left rim on the film."; });
     $(".cal-rimR", w).addEventListener("click", function () { clickRim = 1; msg.textContent = "Click the middle of the right rim on the film."; });
-    $(".cal-unassign", w).addEventListener("click", function () { job.calib.assignments = []; assignArmed = false; $(".cal-arm", w).textContent = "Click a player on the video"; $(".cal-assign-status", w).textContent = "Starting five cleared."; draw(); });
+    $(".cal-unassign", w).addEventListener("click", function () { job.calib.assignments = []; job.calib.notPlayers = []; assignArmed = false; $(".cal-arm", w).textContent = "Click a player on the video"; $(".cal-assign-status", w).textContent = "Starting five cleared."; draw(); });
     $(".cal-arm", w).addEventListener("click", function () { assignArmed = true; clickRim = -1; $(".cal-arm", w).textContent = "Now click the player's box"; $(".cal-assign-status", w).textContent = "Click inside the detected player's box on the video."; });
     $(".cal-back", w).addEventListener("click", function () { $(".fr-host").classList.add("fr-hidden"); filmStep(); });
     function snap() {
@@ -833,7 +841,7 @@
     bindSteps(w);
     job.result = null;
     var stage = $(".trk-stage", w), cv = $(".trk-cv", w), cx = cv.getContext("2d");
-    var playing = job.source === "hls" && job.meta.mode !== "fast";
+    var playing = (job.source === "hls" || job.source === "upload") && job.meta.mode !== "fast";
     // A Hudl game, watched while it's tracked. The tracker reads the stream (a hidden copy, a little ahead); the video
     // you watch follows about a second behind it, and each picture gets the tracking worked out for that same moment
     // (smoothed between the tracked frames) -- so the rings sit on the players instead of trailing them.
@@ -842,7 +850,8 @@
       stage.innerHTML = ""; stage.style.setProperty("--ar", (job.W / job.H).toFixed(3));
       var hold = document.createElement("div"); hold.className = "fr-offscreen"; hold.appendChild(job.video); job.video.style.display = "block"; w.appendChild(hold);
       dv = document.createElement("video"); dv.muted = true; dv.playsInline = true; dv.preload = "auto"; stage.appendChild(dv); job.dv = dv;
-      attachStream(dv, job.hlsUrl).then(function (hls) { job.dvHls = hls; }).catch(function () {});
+      if (job.source === "upload") dv.src = URL.createObjectURL(job.file);
+      else attachStream(dv, job.hlsUrl).then(function (hls) { job.dvHls = hls; }).catch(function () {});
       cv.className = "trk-cv fr-ov"; cv.removeAttribute("style"); cv.width = job.W; cv.height = job.H; stage.appendChild(cv);
       requestAnimationFrame(follow);
     } else stage.style.display = "none";              // (a file shows in the canvas; YouTube plays in its own spot above)
@@ -854,9 +863,12 @@
           if (lastT - buf[0].t >= 0.9) { job.dvGo = true; dv.currentTime = buf[0].t; dv.play().catch(function () {}); }
         } else if (!job.paused) {
           var lag = lastT - ct;
+          // the video you watch plays at normal speed, always: about a second behind the tracking (a nudge of a few
+          // percent keeps that gap -- too small to see); the tracker keeps up by tracking fewer frames, never by
+          // slowing the game down
           if (lag > 8) dv.currentTime = lastT - 1;
-          if (lag < 0.15 && !dv.paused) dv.pause(); else if (dv.paused && lag > 0.6) dv.play().catch(function () {});
-          dv.playbackRate = (job.rate || 1) * (lag > 2.5 ? 1.3 : lag > 1.5 ? 1.12 : lag < 0.45 ? 0.8 : 1);
+          if (lag < 0.1 && !dv.paused) dv.pause(); else if (dv.paused && lag > 0.5) dv.play().catch(function () {});
+          dv.playbackRate = lag > 2 ? 1.06 : lag < 0.5 ? 0.95 : 1;
         } else if (!dv.paused) dv.pause();
         if (job.dvGo) {
           while (buf.length > 2 && buf[1].t < ct - 1) buf.shift();
@@ -942,7 +954,7 @@
     // the models were loaded while calibrating (the same worker): straight to tracking
     (job.pwInit ? job.pwInit.then(function () { return true; }, function () { return false; }) : Promise.resolve(false)).then(function (warm) {
       if (!job.running) return { type: "error" };
-      if (warm && job.pw) worker = job.pw; else { if (job.pw) try { job.pw.terminate(); } catch (e) {} worker = new Worker(BASE + "film-worker.js?v=8"); warm = false; }
+      if (warm && job.pw) worker = job.pw; else { if (job.pw) try { job.pw.terminate(); } catch (e) {} worker = new Worker(BASE + "film-worker.js?v=9"); warm = false; }
       job.pw = null; job.pwInit = null; job.pwProbe = null; job.worker = worker; worker.onmessage = onMsg;
       if (!warm) return ask(initMsg());
       job.backend = job.pwBackend; $(".trk-txt", w).textContent = "Tracking with the " + (job.backend === "webgpu" ? "graphics card (WebGPU)" : "processor (WebAssembly: slower)") + "…";
@@ -954,13 +966,14 @@
       var nums0 = roster.map(function (x) { return String(x.number || ""); }).filter(Boolean);
       worker.postMessage({ type: "roster", nums: nums0, rgb: job.meta.ourColor ? hexRGB(job.meta.ourColor) : null });
       if (job.calib && job.calib.assignments && job.calib.assignments.length) worker.postMessage({ type: "manualAssignments", t: job.calib.assignments[0].t || job.startT || 0, people: job.calib.assignments });
+      if (job.calib && job.calib.notPlayers && job.calib.notPlayers.length) worker.postMessage({ type: "notPlayers", people: job.calib.notPlayers });
       // the court: anyone standing off it -- the benches, the coaches, the table, the crowd -- is never one of the ten.
       // (Calibrated on a later frame than tip-off: known from that frame on.)
       var k0 = job.calib && job.calib.keyframes && job.calib.keyframes[0];
       if (k0 && k0.H) worker.postMessage({ type: "court", H: k0.H, L: C.L, W: C.W, fixed: !!job.meta.fixed, t: k0.t, later: !!job.calLater });
       // the numbers read on the calibration frame (2. Calibrate): the tracker starts with them
       if (job.probe && job.probe.people) worker.postMessage({ type: "seed", t: job.probe.t, people: job.probe.people.filter(function (p) { return p.num && p.conf >= 0.7 && (p.team === "A" || p.team === "B"); }) });
-      return job.source === "upload" || (job.source === "hls" && !playing) ? runFile() : runYouTube();
+      return (job.source === "upload" || job.source === "hls") && !playing ? runFile() : runYouTube();
     }).then(finishTracking);
 
     // the frame is painted before it goes to the tracker (it can't be used here afterwards), the boxes once it's back
@@ -1005,7 +1018,7 @@
       var el = (performance.now() - t0) / 1000, frac = job.duration ? Math.min(1, t / job.duration) : 0;
       $(".fr-progress i", w).style.width = (frac * 100).toFixed(1) + "%";
       $(".k-fps", w).textContent = (done / el).toFixed(1);
-      if (job.source === "upload" || (job.source === "hls" && !playing)) { var left = (job.duration - t) * job.meta.fps / (done / el); $(".k-eta", w).textContent = fmtT(left); }
+      if ((job.source === "upload" || job.source === "hls") && !playing) { var left = (job.duration - t) * job.meta.fps / (done / el); $(".k-eta", w).textContent = fmtT(left); }
       else $(".k-eta", w).textContent = fmtT((job.duration - t) / (job.rate || 1));
       $(".trk-txt", w).textContent = "Tracking " + fmtT(t) + " of " + fmtT(job.duration) + "…";
     }
@@ -1054,9 +1067,11 @@
               paint(bm);
               behind = t - nextT > 1.5 / fps ? behind + 1 : Math.max(0, behind - 1);
               nextT = Math.max(nextT + 1 / fps, t + 0.5 / fps);
-              // can't keep up at full speed: slow the video down
-              if (behind > 6 && job.rate > 0.25) { job.rate = job.rate > 0.5 ? 0.5 : 0.25; p.setPlaybackRate(job.rate); behind = 0; }
-              return ask({ type: "frame", bitmap: bm, i: idx, t: t }, [bm]).then(function (res) {
+              // can't keep up: the game keeps playing at normal speed; the tracker skips its extras on this frame (the
+              // jersey reading, the poses, the pictures) and takes the newest frame next. The numbers are read
+              // afterwards, carefully, on each player's clearest moments (the number pass).
+              var lite = behind > 2;
+              return ask({ type: "frame", bitmap: bm, i: idx, t: t, lite: lite }, [bm]).then(function (res) {
                 job.frames[idx] = res.type === "result" ? { t: t, P: res.P, B: res.B, M: res.M, cut: res.cut, S: shownIds(res) } : { t: t, P: [], B: null, M: null };
                 if (res.type === "result") show(res, t);
                 progress(t);
@@ -1204,14 +1219,14 @@
   // the tracker's start-up message (its models)
   function initMsg() {
     var u = function (f) { return new URL(BASE + f, location.href).href; };
-    return { type: "init", ortBase: u("ort/"), models: { det: u("models/yolo11n.onnx"), pose: u("models/yolo11n-pose.onnx"), ocrDet: u("models/ocr-det.onnx"), ocrRec: u("models/ocr-rec.onnx"),
+    return { type: "init", ortBase: u("ort/"), models: { det: u("models/yolo11n.onnx"), pose: u("models/yolo11n-pose.onnx"), ocrDet: u("models/ocr-det.onnx"), ocrRec: u("models/ocr-rec.onnx"), num: u("models/jersey-num.onnx"),
       detWide: u("models/yolo11n-wide.onnx"), poseWide: u("models/yolo11n-pose-wide.onnx") }, wide: !(job.W && job.H && job.W / job.H < 1.3), usePose: !!job.meta.pose, fps: job.meta.fps };
   }
   // 2. Calibrate starts the tracker (its models load while the spots are clicked) and has it look at the frame shown:
   // the players on it, their teams and their numbers
   function probeWorker() {
     if (job.pw || job.imported || !window.Worker) return job.pwInit;
-    var pw = new Worker(BASE + "film-worker.js?v=8"); job.pw = pw;
+    var pw = new Worker(BASE + "film-worker.js?v=9"); job.pw = pw;
     job.pwInit = new Promise(function (res, rej) {
       pw.onmessage = function (e) {
         var m = e.data || {};
@@ -1781,11 +1796,16 @@
       var box = document.createElement("div"); box.className = "vw-who";
       box.innerHTML = '<b>Who is he?</b><select class="vw-who-r"><option value="">Pick from your roster…</option>' +
         roster.map(function (r) { return '<option value="' + esc(r.id) + '"' + (String(p.rosterId || "") === String(r.id) ? " selected" : "") + ">" + esc((r.number ? "#" + r.number + " " : "") + r.name) + "</option>"; }).join("") +
-        '</select><span>or #</span><input class="vw-who-n" inputmode="numeric" maxlength="2" value="' + esc(p.num || "") + '"><button type="button" class="fr-btn small vw-who-ok">Set for the whole film</button><button type="button" class="vw-who-x" aria-label="Close">✕</button>';
+        '</select><span>or #</span><input class="vw-who-n" inputmode="numeric" maxlength="2" value="' + esc(p.num || "") + '"><button type="button" class="fr-btn small vw-who-ok">Set for the whole film</button><button type="button" class="fr-btn small ghost vw-who-ref" title="A referee, a coach, someone off the floor: no ring, no stats">Not a player</button><button type="button" class="vw-who-x" aria-label="Close">✕</button>';
       stage.appendChild(box);
       ["pointerdown", "click", "pointermove"].forEach(function (ev) { box.addEventListener(ev, function (e) { e.stopPropagation(); }); });
       $(".vw-who-r", box).addEventListener("change", function (e) { var r = roster.filter(function (x) { return String(x.id) === e.target.value; })[0]; if (r && r.number) $(".vw-who-n", box).value = r.number; });
       $(".vw-who-x", box).addEventListener("click", function () { box.remove(); });
+      $(".vw-who-ref", box).addEventListener("click", function () {
+        L.teamOf = L.teamOf || {}; (p.pieces || [p.id]).forEach(function (pid) { L.teamOf[pid] = "ref"; });
+        delete L.playerOf[p.id]; delete L.numberOf[p.id];
+        box.remove(); edited();
+      });
       $(".vw-who-ok", box).addEventListener("click", function () {
         var r = roster.filter(function (x) { return String(x.id) === $(".vw-who-r", box).value; })[0], n = $(".vw-who-n", box).value.replace(/\D/g, "").slice(0, 2);
         // (one number a player: whoever had it before loses it)
