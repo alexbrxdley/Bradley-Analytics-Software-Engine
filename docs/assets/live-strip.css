@@ -806,9 +806,9 @@ a.ls-tk::after { display: none !important; }
 .ls-radio-btn .ls-rb-ico { width: clamp(110px, 32%, 150px); height: auto; aspect-ratio: 168 / 112; flex: none; overflow: visible; transform-origin: 50% 90%;
   filter: drop-shadow(0 8px 12px rgba(0,0,0,.55)); transition: transform .35s cubic-bezier(.22,1,.36,1), filter .25s; }
 .ls-radio-btn:hover .ls-rb-ico { transform: translateY(-3px) rotate(-2deg) scale(1.04); filter: drop-shadow(0 0 14px rgba(245,211,112,.45)) drop-shadow(0 10px 14px rgba(0,0,0,.55)); }
-.ls-rb-ico .ant { transform-origin: 130px 30px; transform-box: view-box; animation: lsAnt 3.4s ease-in-out infinite; }
-.ls-radio-btn.live .ls-rb-ico .ndl { animation: lsNdl 2.6s ease-in-out infinite; transform-box: view-box; }
-.ls-radio-btn.live .ls-rb-ico .led { animation: lsBlink 1.6s ease-in-out infinite; }
+/* (nothing inside the radio drawing moves on its own: a moving part repaints the whole picture every frame -- the needle
+   sweeps only while it's pointed at) */
+.ls-radio-btn:hover .ls-rb-ico .ndl { animation: lsNdl 2.6s ease-in-out infinite; transform-box: view-box; }
 .ls-rb-t { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; flex: 1; }
 .ls-rb-name { font: 900 clamp(30px, 9.6cqw, 56px)/.95 "Playfair Display", Georgia, serif; letter-spacing: -.01em; white-space: nowrap;
   background: linear-gradient(100deg, #8a6a1d 0%, #D4AF37 22%, #FFF1B8 40%, #F5D370 52%, #B8901F 70%, #F5D370 88%, #8a6a1d 100%); background-size: 220% 100%;

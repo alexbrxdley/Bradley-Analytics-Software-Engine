@@ -42,10 +42,15 @@
   // ------------------------------------------------------------ helpers
   function getJSON(url) {
     if (FILM && /espn\.com/.test(url)) return Promise.resolve().then(function () { return FILM.json(url); });
-    return fetch(url, { cache: "no-cache" }).then(function (r) {
+    // (a game's summary is shared with Bradley Radio: the same page asking twice in a few seconds gets one answer)
+    var c = /summary\?event=/.test(url) ? (window.__baJSON || (window.__baJSON = {})) : null, h = c && c[url];
+    if (h && performance.now() - h.at < 4000) return h.p;
+    var p = fetch(url, { cache: "no-cache" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     });
+    if (c) { c[url] = { at: performance.now(), p: p }; p.catch(function () { delete c[url]; }); }
+    return p;
   }
   var source = "espn";
   var loaded = {};                                  // id -> the game as last read (live updates replace it)

@@ -118,6 +118,7 @@
     this.kf = new KF(xyah(det.box));
     this.id = id; this.state = NEW; this.start = frame; this.last = frame; this.hits = 1; this.score = det.score;
     this.emb = det.emb ? det.emb.slice() : null; this.nEmb = det.emb ? 1 : 0;
+    this.context = det.context ? det.context.slice() : null; this.nContext = det.context ? 1 : 0;
     this.box = det.box.slice(); this.kps = det.kps || null;
   }
   Track.prototype.feed = function (det, frame) {
@@ -131,6 +132,15 @@
         for (i = 0; i < this.emb.length; i++) { this.emb[i] = a * this.emb[i] + (1 - a) * det.emb[i]; s += this.emb[i] * this.emb[i]; }
         s = Math.sqrt(s) || 1; for (i = 0; i < this.emb.length; i++) this.emb[i] /= s;
         this.nEmb++;
+      }
+    }
+    if (det.context && det.clean) {
+      if (!this.context) { this.context = det.context.slice(); this.nContext = 1; }
+      else {
+        var ca = Math.min(0.88, 1 - 1 / (this.nContext + 1)), cs = 0;
+        for (var ci = 0; ci < this.context.length; ci++) { this.context[ci] = ca * this.context[ci] + (1 - ca) * det.context[ci]; cs += this.context[ci] * this.context[ci]; }
+        cs = Math.sqrt(cs) || 1; for (ci = 0; ci < this.context.length; ci++) this.context[ci] /= cs;
+        this.nContext++;
       }
     }
   };
@@ -169,7 +179,8 @@
         var c = Math.min(1 - ov, 0.32 + 0.48 * dist / g);
         var ap = cosd(t.emb, d.emb);
         if (ap > 0.55 && t.nEmb > 3 && d.clean) return 9;              // clearly a different jersey
-        return (1 - self.appW) * c + self.appW * ap * (ov > 0.02 ? 1 : 0.6);
+        var ctx = t.context && d.context && t.nContext > 2 ? cosd(t.context, d.context) : 0.35;
+        return (1 - self.appW) * c + self.appW * ap * (ov > 0.02 ? 1 : 0.6) + (t.context && d.context ? 0.10 * ctx : 0);
       });
     });
     var m1 = hungarian(cost, this.match), usedT = {}, usedD = {};
@@ -218,10 +229,12 @@
     this.archive.forEach(function (t) {
       if (!t.emb || t.nEmb < 4) return;
       var gap = (f - t.last), h = Math.max(20, t.box[3] - t.box[1]);
+      if (!sameSize(t.box, d.box)) return;                       // height/scale is a useful identity cue
       var cx = (t.box[0] + t.box[2]) / 2 - (d.box[0] + d.box[2]) / 2, cy = (t.box[3]) - (d.box[3]);
       var dist = Math.sqrt(cx * cx + cy * cy) / h, reach = 1.5 + gap * 0.25;     // (in body heights)
       if (dist > reach) return;
-      var c = cosd(t.emb, d.emb) + 0.02 * dist;
+      var heightRatio = Math.abs(Math.log((d.box[3] - d.box[1]) / Math.max(1, h)));
+      var c = cosd(t.emb, d.emb) + 0.02 * dist + 0.06 * heightRatio;
       if (c < bc) { bc = c; best = t; }
     });
     return best;

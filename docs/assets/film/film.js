@@ -17,7 +17,7 @@
   var BASE = (function () { var s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]+$/, "") : "assets/film/"; })();
   var app = document.getElementById("film-app");
   var A = null, sb = null, me = null, teams = [], team = null, roster = [], sessions = [];
-  var MAXW = 1280;                                   // frames are tracked at most this wide
+  var MAXW = 1920;                                   // frames are tracked at most this wide
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function $(s, r) { return (r || app).querySelector(s); }
@@ -36,6 +36,44 @@
   var job = null;                                    // the film being added (source, settings, calibration, tracking)
   var view = null;                                   // the session being watched
   function curMeta() { return (job && job.meta) || (view && view.data && view.data.meta) || {}; }
+
+  // the players drawn on a frame (what the tracker showed: on the court, the ten)
+  function shownIds(res) { return Object.keys(res.show || {}).map(Number); }
+  // the tracker's clean-up, applied to the saved frames: stretches dropped, stretches moved to their player's place
+  function applyFix(frames, fix) {
+    if (!fix) return;
+    var within = function (f, a, b) { return f.t >= a - 0.01 && f.t <= b + 0.01; };
+    (fix.drop || []).forEach(function (d) {
+      frames.forEach(function (f) {
+        if (!f || !within(f, d[1], d[2])) return;
+        f.P = (f.P || []).filter(function (q) { return q[0] !== d[0]; });
+        if (f.S) f.S = f.S.filter(function (id) { return id !== d[0]; });
+      });
+    });
+    (fix.moves || []).forEach(function (mv) {
+      var map = {}; map[mv[0]] = mv[3]; if (mv.length > 4) map[mv[4]] = mv[5];
+      frames.forEach(function (f) {
+        if (!f || !within(f, mv[1], mv[2])) return;
+        (f.P || []).forEach(function (q) { if (map[q[0]] != null) q[0] = map[q[0]]; });
+        if (f.S) f.S = f.S.map(function (id) { return map[id] != null ? map[id] : id; });
+      });
+    });
+  }
+  // which of the tracker's two teams is ours: the one wearing our roster's numbers; else the one in our jersey colour
+  function decideOurs(tracks, colors) {
+    var rn = roster.map(function (r) { return String(r.number || ""); }).filter(Boolean), hit = { A: 0, B: 0 };
+    (tracks || []).forEach(function (t) {
+      if (t.slot == null || !t.num) return;
+      var n = Object.keys(t.num).filter(function (k) { return t.num[k] >= 99; })[0] || Object.keys(t.num).sort(function (a, b) { return t.num[b] - t.num[a]; })[0];
+      if (n && rn.indexOf(String(n)) >= 0) hit[t.team] = (hit[t.team] || 0) + 1;
+    });
+    if (hit.A !== hit.B) return hit.A > hit.B ? "A" : "B";
+    return ourKeyBy(colors);
+  }
+  function ourKeyLive() {                             // (while tracking: the numbers read so far)
+    var tr = Object.keys(job.slotInfo || {}).map(function (id) { var o = job.slotInfo[id], nm = null; if (o.num) { nm = {}; nm[o.num] = 99; } return { slot: 1, team: o.team, num: nm }; });
+    return decideOurs(tr, job.colors);
+  }
 
   // ------------------------------------------------------------------ the player card
   // Pointing at a player -- his body, the ring at his feet or the number over his head -- on any picture with the
@@ -334,7 +372,7 @@
             var d = JSON.parse(txt);
             if (d.kind !== "ba-film-track" || !d.frames) throw new Error("That isn't a Film Room tracking file.");
             job.imported = true; job.meta.fps = d.meta.fps; job.backend = d.meta.backend;
-            job.frames = d.frames.map(function (q) { return { t: q[0], P: q[1], B: q[2], M: q[3], cut: !!q[4] }; });
+            job.frames = d.frames.map(function (q) { return { t: q[0], P: q[1], B: q[2], M: q[3], cut: !!q[4], S: q[5] || null }; });
             job.tracks = d.tracks; job.thumbs = {}; job.fileWH = [d.meta.W, d.meta.H];
             calibrate();
           }).catch(function (e) { msg.textContent = String(e.message || e); });
@@ -500,6 +538,22 @@
       });
     });
   }
+  // the picture on screen and its exact moment in the film: a playing video's currentTime runs ahead of the frame it
+  // shows, so the frame is taken when the browser presents it (requestVideoFrameCallback) with that frame's own time --
+  // else the rings sit a fraction of a second off the players on a saved film
+  function grabTimed(t) {
+    var v = job.video;
+    if (job.source === "hls" && v && v.requestVideoFrameCallback && !v.paused) {
+      return new Promise(function (res, rej) {
+        var done = false, to = setTimeout(function () { if (!done) { done = true; grab().then(function (bm) { res({ bm: bm, t: t }); }, rej); } }, 250);
+        v.requestVideoFrameCallback(function (now, md) {
+          if (done) return; done = true; clearTimeout(to);
+          createImageBitmap(v, { resizeWidth: job.W, resizeHeight: job.H, resizeQuality: "medium" }).then(function (bm) { res({ bm: bm, t: md.mediaTime }); }, rej);
+        });
+      });
+    }
+    return grab().then(function (bm) { return { bm: bm, t: t }; });
+  }
   // the current picture of the film, as an ImageBitmap at tracking size
   function grab() {
     if (job.source === "upload" || job.source === "hls") return createImageBitmap(job.video, { resizeWidth: job.W, resizeHeight: job.H, resizeQuality: "medium" });
@@ -595,7 +649,9 @@
       var pr = job.probe, who = $(".cal-who", w);
       if (!pr || Math.abs(pr.t - curT()) > 0.3) { if (who) who.textContent = job.pw ? "Finding the players on this frame…" : ""; return; }
       if (!Hc) { who.textContent = pr.people.filter(function (p) { return p.team === "A" || p.team === "B"; }).length + " people found: the players get their rings once the court is set (4 spots)."; return; }
-      var ok = ourKeyBy(pr.colors), m = job.meta || {}, X = C.L / 2 + 1, Y = C.W / 2 + 1, lw = Math.max(2.5, cv.width / 420), fs = Math.max(13, cv.width / 72), byTeam = { A: [], B: [] };
+      var rn0 = roster.map(function (r) { return String(r.number || ""); }).filter(Boolean), hit0 = { A: 0, B: 0 };
+      pr.people.forEach(function (p) { if (p.num && p.conf >= 0.55 && rn0.indexOf(String(p.num)) >= 0 && hit0[p.team] != null) hit0[p.team]++; });
+      var ok = hit0.A !== hit0.B ? (hit0.A > hit0.B ? "A" : "B") : ourKeyBy(pr.colors), m = job.meta || {}, X = C.L / 2 + 1, Y = C.W / 2 + 1, lw = Math.max(2.5, cv.width / 420), fs = Math.max(13, cv.width / 72), byTeam = { A: [], B: [] };
       pr.people.forEach(function (p) {
         if (p.team !== "A" && p.team !== "B") return;
         var c = FA.apply(Hc, [(p.box[0] + p.box[2]) / 2, p.box[3]]);
@@ -606,10 +662,8 @@
         var ours = tm === ok, col = ours ? (m.ourColor ? visible(m.ourColor) : pr.colors[tm]) : (m.oppColor ? visible(m.oppColor) : pr.colors[tm]);
         col = col || (ours ? "#F5D370" : "#8fb3ff");
         byTeam[tm].sort(function (a, b) { return (b.box[3] - b.box[1]) - (a.box[3] - a.box[1]); }).slice(0, 5).forEach(function (p) {
-          var b = p.box, bw = b[2] - b[0], num = p.num && p.conf >= 0.55 ? p.num : null;
-          cx.save(); cx.shadowColor = "rgba(0,0,0,.85)"; cx.shadowBlur = 6; cx.strokeStyle = col; cx.lineWidth = lw * 1.6;
-          cx.beginPath(); cx.ellipse((b[0] + b[2]) / 2, b[3], bw * 0.62, bw * 0.2, 0, 0, 7); cx.stroke(); cx.globalAlpha = 0.18; cx.fillStyle = col; cx.fill(); cx.restore();
-          numPill(cx, (b[0] + b[2]) / 2, b[1], num ? "#" + num : "?", col, fs, !!num);
+          var b = p.box, num = p.num && p.conf >= 0.55 ? p.num : null;
+          drawPlayerMark(cx, b[0], b[1], b[2], b[3], col, false, num);
           calHits.push({ b: b, p: p, ours: ours, col: col, num: num });
         });
       });
@@ -806,7 +860,7 @@
     });
     cv.addEventListener("pointerleave", function () { if (job) job.hotId = null; ttip.classList.add("fr-hidden"); });
     function liveCard(id, b, res) {
-      var tm = res.show[id], ok = ourKeyBy(job.colors), ours = tm === ok, num = (res.N && res.N[id]) || (job.slotInfo[id] || {}).num || null;
+      var tm = res.show[id], ok = ourKeyLive(), ours = tm === ok, num = (res.N && res.N[id]) || (job.slotInfo[id] || {}).num || null;
       // his picture, cut from the film the first time he's pointed at
       if (!job.thumbs2[id]) try {
         var src = playing ? dv : cv, k = (playing ? dv.videoWidth / job.W : 1) || 1, tc = document.createElement("canvas"), bw = b[2] - b[0], bh = b[3] - b[1];
@@ -826,12 +880,12 @@
       job.liveAt = performance.now();
       try {
         var fr = job.frames.filter(Boolean); if (fr.length < 5) return;
-        var ok = ourKeyBy(job.colors), tr = Object.keys(job.slotInfo).map(function (id) {
+        var ok = ourKeyLive(), tr = Object.keys(job.slotInfo).map(function (id) {
           var o = job.slotInfo[id], nm = null; if (o.num) { nm = {}; nm[o.num] = 99; }
           return { id: +id, slot: 1, team: ok === "A" ? o.team : (o.team === "A" ? "B" : "A"), num: nm };
         });
         var kf = (job.calib.keyframes || []).map(function (k) { var bi = 0; fr.forEach(function (f, i) { if (Math.abs(f.t - k.t) < Math.abs(fr[bi].t - k.t)) bi = i; }); return Object.assign({}, k, { i: bi }); });
-        job.liveR = FA.analyze({ frames: fr, tracks: tr, calib: { court: job.calib.court, fixed: job.calib.fixed, keyframes: kf }, labels: {}, roster: roster || [], meta: { fps: job.meta.fps } });
+        job.liveR = FA.analyze({ frames: fr, tracks: tr, calib: { court: job.calib.court, fixed: job.calib.fixed, keyframes: kf }, labels: {}, roster: roster || [], meta: { fps: job.meta.fps, oursFixed: true } });
       } catch (e) { job.liveR = null; }
     }
     var Hk = job.calib.keyframes[0] && job.calib.keyframes[0].H;
@@ -851,7 +905,7 @@
     // the models were loaded while calibrating (the same worker): straight to tracking
     (job.pwInit ? job.pwInit.then(function () { return true; }, function () { return false; }) : Promise.resolve(false)).then(function (warm) {
       if (!job.running) return { type: "error" };
-      if (warm && job.pw) worker = job.pw; else { if (job.pw) try { job.pw.terminate(); } catch (e) {} worker = new Worker(BASE + "film-worker.js?v=5"); warm = false; }
+      if (warm && job.pw) worker = job.pw; else { if (job.pw) try { job.pw.terminate(); } catch (e) {} worker = new Worker(BASE + "film-worker.js?v=6"); warm = false; }
       job.pw = null; job.pwInit = null; job.pwProbe = null; job.worker = worker; worker.onmessage = onMsg;
       if (!warm) return ask(initMsg());
       job.backend = job.pwBackend; $(".trk-txt", w).textContent = "Tracking with the " + (job.backend === "webgpu" ? "graphics card (WebGPU)" : "processor (WebAssembly: slower)") + "…";
@@ -933,7 +987,7 @@
           var sent = ask({ type: "frame", bitmap: bm, i: idx, t: t, poseEvery: 1 }, [bm]);
           next = i < N ? seek(i / fps).then(grab) : null;
           return sent.then(function (res) {
-            if (res.type === "result") { job.frames[idx] = { t: t, P: res.P, B: res.B, M: res.M, cut: res.cut }; lastMs = res.ms; show(res, t); }
+            if (res.type === "result") { job.frames[idx] = { t: t, P: res.P, B: res.B, M: res.M, cut: res.cut, S: shownIds(res) }; lastMs = res.ms; show(res, t); }
             else job.frames[idx] = { t: t, P: [], B: null, M: null };
             progress(t);
             return loop();
@@ -957,15 +1011,15 @@
             var t = p.getCurrentTime();
             if (p.getPlayerState() === 0 || (!job.meta.live && t >= job.duration - 0.05)) { return resolve(); }
             if (t + 0.02 < nextT) { return setTimeout(tick, 15); }
-            grab().then(function (bm) {
-              var idx = i++;
+            grabTimed(t).then(function (g) {
+              var bm = g.bm, idx = i++; t = g.t;
               paint(bm);
               behind = t - nextT > 1.5 / fps ? behind + 1 : Math.max(0, behind - 1);
               nextT = Math.max(nextT + 1 / fps, t + 0.5 / fps);
               // can't keep up at full speed: slow the video down
               if (behind > 6 && job.rate > 0.25) { job.rate = job.rate > 0.5 ? 0.5 : 0.25; p.setPlaybackRate(job.rate); behind = 0; }
               return ask({ type: "frame", bitmap: bm, i: idx, t: t }, [bm]).then(function (res) {
-                job.frames[idx] = res.type === "result" ? { t: t, P: res.P, B: res.B, M: res.M, cut: res.cut } : { t: t, P: [], B: null, M: null };
+                job.frames[idx] = res.type === "result" ? { t: t, P: res.P, B: res.B, M: res.M, cut: res.cut, S: shownIds(res) } : { t: t, P: [], B: null, M: null };
                 if (res.type === "result") show(res, t);
                 progress(t);
                 tick();
@@ -985,7 +1039,17 @@
       // calibration frame index (the frame nearest its time)
       job.calib.keyframes.forEach(function (k) { var best = 0; job.frames.forEach(function (f, i) { if (Math.abs(f.t - k.t) < Math.abs(job.frames[best].t - k.t)) best = i; }); k.i = best; });
       job.onDone = function (m) {
-        job.tracks = m.tracks; job.thumbs = {}; if (m.colors) job.colors = m.colors;
+        if (m.colors) job.colors = m.colors;
+        // the tracker's clean-up of the whole film (referees and bench stretches out, swapped stretches put back), on
+        // every frame -- what's saved and watched later is this, not the first pass
+        applyFix(job.frames, m.fix);
+        // our team: the one wearing our roster's numbers (else our jersey colour) is "A" from here on, everywhere
+        if (decideOurs(m.tracks, job.colors) === "B") {
+          m.tracks.forEach(function (t) { if (t.slot != null) t.team = t.team === "A" ? "B" : "A"; });
+          job.colors = { A: (job.colors || {}).B, B: (job.colors || {}).A };
+        }
+        job.meta.oursFixed = true;
+        job.tracks = m.tracks; job.thumbs = {};
         var ids2 = Object.keys(m.thumbs || {}), left = ids2.length;
         if (!left) return review();
         ids2.forEach(function (id) { var fr = new FileReader(); fr.onload = function () { job.thumbs[id] = fr.result; if (!--left) review(); }; fr.readAsDataURL(m.thumbs[id]); });
@@ -1011,6 +1075,20 @@
     var o = new Array(9);
     for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
     return o;
+  }
+  // One look for every player marker -- while tracking, on 2. Calibrate and on a saved film: a ring at his feet, a slim
+  // box, and his number over his head once it's known (no "?": an unread number isn't shown as if it were one)
+  function drawPlayerMark(cx, x1, y1, x2, y2, col, hot, number) {
+    var lw = Math.max(2.5, cx.canvas.width / 420), w = x2 - x1;
+    cx.save();
+    cx.shadowColor = hot ? "rgba(245,211,112,.95)" : "rgba(0,0,0,.85)"; cx.shadowBlur = hot ? 14 : 6;
+    cx.strokeStyle = hot ? "#F5D370" : col; cx.lineWidth = lw * (hot ? 2.1 : 1.6);
+    cx.beginPath(); cx.ellipse((x1 + x2) / 2, y2, w * 0.62, w * 0.2, 0, 0, 7); cx.stroke();
+    cx.globalAlpha = 0.16; cx.fillStyle = col; cx.fill(); cx.globalAlpha = 1;
+    cx.shadowBlur = 0; cx.strokeStyle = col; cx.lineWidth = Math.max(1, lw * 0.5); cx.globalAlpha = 0.55;
+    cx.strokeRect(x1, y1, x2 - x1, y2 - y1); cx.globalAlpha = 1;
+    if (number != null && String(number).trim()) numPill(cx, (x1 + x2) / 2, y1, "#" + String(number), col, Math.max(13, cx.canvas.width / 72), true);
+    cx.restore();
   }
   // the boxes over the film: each player in his team's colour with his name or number, the ball in red
   function drawBoxes(cx, res, an, scale, opt) {
@@ -1042,30 +1120,19 @@
       var tm = an ? (an.teamOf[q[0]] || "x") : null;
       if (an && (tm === "x" || tm === "ref")) return;            // (only the ten players: no referees)
       var who = an ? (an.players || []).filter(function (pp) { return pp.id === owner[q[0]]; })[0] : null;
-      if (an && (!who || who.minor)) return;                     // (nobody on the court: the bench, the crowd)
-      if (an && who && who.on && opt.fi != null && who.on.indexOf(opt.fi) < 0) return;   // (more than five of a team)
+      if (an && !who) return;
+      if (an && !opt.slot && who.minor) return;                  // (nobody on the court: the bench, the crowd)
+      if (an && !opt.slot && who && who.on && opt.fi != null && who.on.indexOf(opt.fi) < 0) return;   // (more than five of a team)
       if (opt.show && !opt.show(tm, owner[q[0]])) return;
       // (nobody standing off the court: the benches, the coaches, the table)
       if (an && an.Hs && opt.fi != null && an.Hs[opt.fi] && opt.C) {
         var fc = FA.apply(an.Hs[opt.fi], [(q[1] + q[3]) / 2, q[4]]);
-        if (Math.abs(fc[0]) > opt.C.L / 2 + 2 || Math.abs(fc[1]) > opt.C.W / 2 + 2) return;
+        if (Math.abs(fc[0]) > opt.C.L / 2 + 0.5 || Math.abs(fc[1]) > opt.C.W / 2 + 0.5) return;
       }
       var hot = opt.hot != null && owner[q[0]] === opt.hot, foc = opt.focus != null && owner[q[0]] === opt.focus;
-      if (hot || foc) {                                  // the player under the pointer / in focus: a glowing gold ring
-        var hx1 = q[1] * scale, hx2 = q[3] * scale, hy2 = q[4] * scale;
-        cx.save(); cx.shadowColor = "rgba(245,211,112,.9)"; cx.shadowBlur = 14; cx.strokeStyle = "#F5D370"; cx.lineWidth = lw * 2;
-        cx.beginPath(); cx.ellipse((hx1 + hx2) / 2, hy2, (hx2 - hx1) * 0.7, (hx2 - hx1) * 0.24, 0, 0, 7); cx.stroke(); cx.restore();
-        cx.lineWidth = lw;
-      }
       var tc = (an && an.colors) || {};
       var col = tm === "A" ? (tc.A || "#F5D370") : tm === "B" ? (tc.B || "#8fb3ff") : "rgba(245,211,112,.9)";
-      cx.strokeStyle = col;
-      var x1 = q[1] * scale, y1 = q[2] * scale, x2 = q[3] * scale, y2 = q[4] * scale;
-      // a ring at the feet (as broadcast graphics do) and a slim box
-      cx.beginPath(); cx.ellipse((x1 + x2) / 2, y2, (x2 - x1) * 0.55, (x2 - x1) * 0.18, 0, 0, 7); cx.stroke();
-      cx.globalAlpha = 0.45; cx.strokeRect(x1, y1, x2 - x1, y2 - y1); cx.globalAlpha = 1;
-      // his number, in a pill above his head ("?" until it's been read)
-      if (an && tm !== "ref") { numPill(cx, (x1 + x2) / 2, y1, who && who.num ? "#" + who.num : "?", col, Math.max(12, cx.canvas.width / 80), !!(who && who.num)); cx.lineWidth = lw; }
+      drawPlayerMark(cx, q[1] * scale, q[2] * scale, q[3] * scale, q[4] * scale, col, hot || foc, who && who.num ? who.num : null);
     });
     if (res.B) { cx.strokeStyle = "#ff8a2a"; cx.lineWidth = lw * 1.2; cx.beginPath(); cx.arc(res.B[0] * scale, res.B[1] * scale, Math.max(6, res.B[2] * scale + 4), 0, 7); cx.stroke(); }
   }
@@ -1078,13 +1145,8 @@
     var hot = job && job.hotId;
     (res.P || []).forEach(function (q) {
       var tm = res.show ? res.show[q[0]] : "A"; if (!tm) return;
-      var col = colors[tm] || (tm === "B" ? "#8fb3ff" : "#F5D370"), x1 = q[1], y1 = q[2], x2 = q[3], y2 = q[4], w = x2 - x1;
-      cx.save(); cx.shadowColor = hot === q[0] ? "rgba(245,211,112,.95)" : "rgba(0,0,0,.85)"; cx.shadowBlur = hot === q[0] ? 16 : 6;
-      cx.strokeStyle = hot === q[0] ? "#F5D370" : col; cx.lineWidth = lw * (hot === q[0] ? 2.2 : 1.6);
-      cx.beginPath(); cx.ellipse((x1 + x2) / 2, y2, w * 0.62, w * 0.2, 0, 0, 7); cx.stroke();
-      cx.globalAlpha = 0.18; cx.fillStyle = col; cx.fill(); cx.restore();
-      var nm = res.N && res.N[q[0]];
-      numPill(cx, (x1 + x2) / 2, y1, nm ? "#" + nm : "?", col, fs, !!nm);
+      var col = colors[tm] || (tm === "B" ? "#8fb3ff" : "#F5D370");
+      drawPlayerMark(cx, q[1], q[2], q[3], q[4], col, hot === q[0], (res.N && res.N[q[0]]) || null);
     });
     if (res.B) { cx.fillStyle = "#ff8a2a"; cx.strokeStyle = "#fff"; cx.lineWidth = 2; cx.beginPath(); cx.arc(res.B[0], res.B[1], Math.max(5, res.B[2] * 0.6), 0, 7); cx.fill(); cx.stroke(); }
   }
@@ -1105,7 +1167,7 @@
   // the players on it, their teams and their numbers
   function probeWorker() {
     if (job.pw || job.imported || !window.Worker) return job.pwInit;
-    var pw = new Worker(BASE + "film-worker.js?v=5"); job.pw = pw;
+    var pw = new Worker(BASE + "film-worker.js?v=6"); job.pw = pw;
     job.pwInit = new Promise(function (res, rej) {
       pw.onmessage = function (e) {
         var m = e.data || {};
@@ -1122,7 +1184,7 @@
   // ------------------------------------------------------------------ 4. review
   function runAnalysis(src) {
     var R = FA.analyze({ frames: src.frames, tracks: src.tracks, calib: src.calib, labels: src.labels || {}, roster: roster || [], colors: src.colors || null,
-                        meta: { fps: src.meta.fps, ourColor: src.meta.ourColor } });
+                        meta: { fps: src.meta.fps, ourColor: src.meta.ourColor, oursFixed: !!src.meta.oursFixed } });
     // the jersey colours picked in step 1 are the teams' colours everywhere (a dark one lightened so it shows on the floor)
     var m = src.meta || {};
     if (R && (m.ourColor || m.oppColor)) R.colors = Object.assign({}, R.colors || {}, m.ourColor ? { A: visible(m.ourColor) } : {}, m.oppColor ? { B: visible(m.oppColor) } : {});
@@ -1365,7 +1427,7 @@
       return txt;
     }).then(function (t) {
       var d = JSON.parse(t);
-      d.frames = d.frames.map(function (f) { return { t: f[0], P: f[1], B: f[2], M: f[3], cut: !!f[4] }; });
+      d.frames = d.frames.map(function (f) { return { t: f[0], P: f[1], B: f[2], M: f[3], cut: !!f[4], S: f[5] || null }; });
       view.data = d;
       view.result = runAnalysis(d);
       drawView(localFile);
@@ -1556,6 +1618,39 @@
     }
     var frames = d.frames, times = frames.map(function (f) { return f.t; });
     function frameAt(t) { var lo = 0, hi = times.length - 1; while (lo < hi) { var mid = (lo + hi) >> 1; if (times[mid] < t) lo = mid + 1; else hi = mid; } return lo; }
+    // Tracked with the ten places (film-worker.js): the film shows exactly the players the tracker showed -- after its
+    // clean-up of the whole film -- each one's ring moving smoothly between the tracked frames (and across a short
+    // moment he wasn't seen, behind someone), so the rings stay on the players instead of trailing or jumping.
+    var slotMode = (d.tracks || []).some(function (t) { return t.slot != null; });
+    if (window.BA_FILM_DEBUG) window.__vframes = frames;
+    var seenAt = {};                                   // each player: the frames he's drawn on
+    if (slotMode) frames.forEach(function (f, i) {
+      var S = f.S ? f.S : null;
+      (f.P || []).forEach(function (q) { if (q[0] >= 900000 && (!S || S.indexOf(q[0]) >= 0)) (seenAt[q[0]] || (seenAt[q[0]] = [])).push(i); });
+    });
+    function boxIn(f, id) { var P = f.P || []; for (var k = 0; k < P.length; k++) if (P[k][0] === id) return P[k]; return null; }
+    function lerpQ(a, b, k) { return [a[0], a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, a[4] + (b[4] - a[4]) * k]; }
+    function cutBetween(i, j) { for (var k = i + 1; k <= j; k++) if (frames[k].cut) return true; return false; }
+    function smoothAt(t) {
+      var i1 = frameAt(t), i0 = times[i1] > t && i1 > 0 ? i1 - 1 : i1, f0 = frames[i0];
+      var out = [];
+      Object.keys(seenAt).forEach(function (id) {
+        var L = seenAt[id], lo = 0, hi = L.length - 1, a = -1;
+        while (lo <= hi) { var mid = (lo + hi) >> 1; if (L[mid] <= i0) { a = mid; lo = mid + 1; } else hi = mid - 1; }
+        var ia = a >= 0 ? L[a] : null, ib = a + 1 < L.length ? L[a + 1] : null;
+        if (ia == null) return;
+        var qa = boxIn(frames[ia], +id);
+        var qb = ib != null ? boxIn(frames[ib], +id) : null;
+        // (moved between the two only as far as a player can: else it's not one smooth run -- the nearer one is shown)
+        var hgt = Math.max(20, qa[4] - qa[2]), jump = qb ? Math.hypot((qb[1] + qb[3] - qa[1] - qa[3]) / 2, qb[4] - qa[4]) : 0;
+        if (qb && frames[ib].t - frames[ia].t <= 0.9 && !cutBetween(ia, ib) && jump <= 1.1 * hgt * Math.max(0.5, frames[ib].t - frames[ia].t) / 0.5) {
+          var k = Math.max(0, Math.min(1, (t - frames[ia].t) / Math.max(1e-6, frames[ib].t - frames[ia].t)));
+          out.push(lerpQ(qa, qb, k));
+        } else if (t - frames[ia].t <= 0.3) out.push(qa);
+        else if (qb && frames[ib].t - t <= 0.3) out.push(qb);
+      });
+      return { t: t, P: out, B: f0 && f0.B, cut: f0 && f0.cut };
+    }
     var teamCol = { A: "#F5D370", B: "#8fb3ff", ref: "#777" };
     // who's shown on the film (everyone, one team, one player), the player under the pointer, and a player in focus
     var vis = { mode: "all", one: null, hot: null, focus: null, fi: 0 };
@@ -1582,10 +1677,10 @@
     }
     var tip = document.createElement("div"); tip.className = "fr-tip fr-hidden"; stage.appendChild(tip); view.tip = tip;
     function under(e) {                                  // the player whose box is under the pointer, on the frame shown
-      var f = frames[vis.fi]; if (!f || !ov.width) return null;
+      var f = slotMode ? smoothAt(view.time ? view.time() : 0) : frames[vis.fi]; if (!f || !ov.width) return null;
       var r = ov.getBoundingClientRect(), x = (e.clientX - r.left) * ov.width / r.width, y = (e.clientY - r.top) * ov.height / r.height, best = null, bd = 1e9;
       (f.P || []).forEach(function (q) {
-        var p = owners[q[0]]; if (!p || p.minor || !shown(p.team, p.id)) return;
+        var p = owners[q[0]]; if (!p || (!slotMode && p.minor) || !shown(p.team, p.id)) return;
         var bw = q[3] - q[1];
         if (x < q[1] - Math.max(8, bw * 0.25) || x > q[3] + Math.max(8, bw * 0.25) || y < q[2] - Math.max(30, bw * 0.9) || y > q[4] + Math.max(10, bw * 0.3)) return;   // (his number over his head, his ring)
         var dd = Math.abs(x - (q[1] + q[3]) / 2) + Math.abs(y - (q[2] + q[4]) / 2);
@@ -1607,8 +1702,10 @@
     }
     function tipHtml(p) {
       var b = p.box || {}, g = sofar(p), col = (view.result.colors || {})[p.team] || teamCol[p.team] || "#fff";
-      var pic = d.thumbs && (d.thumbs[p.id] || (p.pieces || []).map(function (id) { return d.thumbs[id]; }).filter(Boolean)[0]);
-      return card({ num: p.num, ours: p.team === "A", col: col, thumb: pic, name: p.name,
+      var rp = p.rosterId ? roster.filter(function (r) { return String(r.id) === String(p.rosterId); })[0] : null;
+      if (!rp && p.num && p.team === "A") rp = roster.filter(function (r) { return String(r.number) === String(p.num); })[0];
+      var pic = (rp && rp.photo) || (d.thumbs && (d.thumbs[p.id] || (p.pieces || []).map(function (id) { return d.thumbs[id]; }).filter(Boolean)[0])) || "";
+      return card({ num: p.num || (rp && rp.number), ours: p.team === "A" || !!rp, col: col, thumb: pic, name: p.name || (rp && rp.name),
         groups: [["This game, so far", [[g.pts, "PTS"], [g.fgm + "/" + g.fga, "FG"], [g.reb, "REB"], [g.ast, "AST"]]],
                  ["Whole film", [[b.pts || 0, "PTS"], [(b.fgm || 0) + "/" + (b.fga || 0), "FG"], [b.reb || 0, "REB"], [b.ast || 0, "AST"],
                    [b.dist_ft != null ? Math.round(b.dist_ft) : "–", "FEET"], [b.top_mph != null ? b.top_mph : "–", "TOP MPH"], [b.touches || 0, "TOUCHES"], [b.pm != null ? (b.pm > 0 ? "+" : "") + b.pm : "–", "+/-"]]]],
@@ -1646,7 +1743,8 @@
       if (f && ov.width) {
         var cx = ov.getContext("2d"); cx.clearRect(0, 0, ov.width, ov.height);
         var who = vis.focus != null ? vis.focus : vis.hot;
-        if (Math.abs(f.t - t) < 0.6) drawBoxes(cx, f, R, 1, { show: shown, hot: vis.hot, focus: vis.focus, trail: trailOf(who, fi), fi: fi, C: C });
+        if (slotMode) drawBoxes(cx, smoothAt(t), R, 1, { show: shown, hot: vis.hot, focus: vis.focus, trail: trailOf(who, fi), fi: fi, C: C, slot: true });
+        else if (Math.abs(f.t - t) < 0.6) drawBoxes(cx, f, R, 1, { show: shown, hot: vis.hot, focus: vis.focus, trail: trailOf(who, fi), fi: fi, C: C });
       }
       while (mg.firstChild) mg.removeChild(mg.firstChild);
       var H = dc.mode === "live" ? R.Hs[fi] : null;
@@ -1739,7 +1837,7 @@
   function saveEdits() {
     var s = view.s, d = view.data, msg = $(".vw-smsg");
     msg.textContent = "Saving…";
-    var data = { v: 1, meta: d.meta, calib: d.calib, frames: d.frames.map(function (f) { return [f.t, f.P, f.B, f.M, f.cut ? 1 : 0]; }), tracks: d.tracks, labels: d.labels, thumbs: d.thumbs };
+    var data = { v: 1, meta: d.meta, calib: d.calib, frames: d.frames.map(function (f) { return f.S ? [f.t, f.P, f.B, f.M, f.cut ? 1 : 0, f.S] : [f.t, f.P, f.B, f.M, f.cut ? 1 : 0]; }), tracks: d.tracks, labels: d.labels, thumbs: d.thumbs };
     gzipJSON(data).then(function (g) {
       return sb.storage.from("film-data").upload(s.data_path, g.blob, { upsert: true, contentType: g.gz ? "application/gzip" : "application/json" });
     }).then(function (r) {
@@ -1761,7 +1859,8 @@
       box.innerHTML = "<p class='fr-note'>Check each player's team and name him (your roster's names come up as you type). If one player shows up twice, pick “same as”.</p>" +
         '<datalist id="fr-roster2">' + roster.map(function (r) { return '<option value="' + esc(r.name) + '">'; }).join("") + "</datalist>" +
         '<div class="fr-people">' + ppl.map(function (p) {
-          var pic = d.thumbs && (d.thumbs[p.id] || p.pieces.map(function (id) { return d.thumbs[id]; }).filter(Boolean)[0]);
+          var rp = p.rosterId ? roster.filter(function (r) { return String(r.id) === String(p.rosterId); })[0] : null;
+          var pic = (rp && rp.photo) || (d.thumbs && (d.thumbs[p.id] || p.pieces.map(function (id) { return d.thumbs[id]; }).filter(Boolean)[0]));
           var same = ppl.filter(function (q) { return q !== p && q.team === p.team; });
           return '<div class="fr-person ' + esc(p.team) + '" data-id="' + p.id + '">' + (pic ? '<img alt="" src="' + pic + '">' : "<span></span>") + "<div>" +
             '<select class="pp-team">' + ["A", "B", "ref", "x"].map(function (t2) { return '<option value="' + t2 + '"' + (p.team === t2 ? " selected" : "") + ">" + esc(teamName(t2)) + "</option>"; }).join("") + "</select>" +

@@ -240,7 +240,7 @@
     if (slotMode) {
       // the worker's two teams: A is ours when our jersey colour was given (else the one it saw more of)
       var swap = false;
-      if (meta.ourColor) {
+      if (meta.ourColor && !meta.oursFixed) {
         var oc0 = colorHist(meta.ourColor), mean = { A: null, B: null };
         cand.forEach(function (t) { var st = slotT[t.id], e = st.emb; if (!e) return; var m0 = mean[st.team] || (mean[st.team] = e.map(function () { return 0; })); e.forEach(function (v, i) { m0[i] += v * t.pts.length; }); });
         if (mean.A && mean.B) swap = cos(oc0, mean.B) > cos(oc0, mean.A) + 0.02;
@@ -341,9 +341,11 @@
       Object.keys(votes).forEach(function (k) { if (ok && ok.indexOf(k) < 0) return; tot += votes[k]; if (!best || votes[k] > votes[best]) best = k; });
       pl.num = numsSet[rid] || (best && votes[best] >= 1.5 && votes[best] >= 0.55 * tot ? best : null);
       pl.numSure = !!numsSet[rid] || (best && votes[best] >= 3);
-      if (!pl.name && pl.num && roster.length) {
-        var r0 = roster.filter(function (r) { return String(r.number) === String(pl.num); })[0];
-        if (r0 && pl.team === "A") { pl.name = r0.name; pl.rosterId = r0.id; }
+      // our players and the Player Roster: by number (read, or set in Review), or by the name picked in Review
+      if (roster.length && pl.team === "A") {
+        var r0 = pl.num ? roster.filter(function (r) { return String(r.number) === String(pl.num); })[0] : null;
+        if (!r0 && pl.name) { var wanted = String(pl.name).trim().toLowerCase(); r0 = roster.filter(function (r) { return String(r.name || "").trim().toLowerCase() === wanted; })[0]; }
+        if (r0) { if (!pl.name) pl.name = r0.name; if (!pl.num && r0.number != null && String(r0.number).trim()) pl.num = String(r0.number); pl.rosterId = r0.id; }
       }
     });
     var players = Object.keys(P).map(function (k) { return P[k]; });

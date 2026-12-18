@@ -8,8 +8,7 @@
 .br-fab svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform-origin: 50% 90%;
   filter: drop-shadow(0 10px 14px rgba(0,0,0,.55)); transition: filter .25s; }
 .br-fab:hover svg { filter: drop-shadow(0 0 12px rgba(245,211,112,.5)) drop-shadow(0 10px 14px rgba(0,0,0,.55)); }
-.br-ico .ant { transform-origin: 130px 30px; transform-box: view-box; animation: brAntSway 3.4s ease-in-out infinite; }
-.br-ico .led { animation: brLed 1.8s ease-in-out infinite; }
+.br-fab svg { will-change: transform; }
 .br-fab.talk .br-ico .ndl { animation: brNdl 1.6s ease-in-out infinite; transform-box: view-box; }
 .br-fab.talk .br-ico .cone { animation: brConeS .16s ease-in-out infinite alternate; transform-origin: 51px 64px; transform-box: view-box; }
 .br-fab.talk svg { animation: brTalk .5s ease-in-out infinite alternate; }
@@ -88,22 +87,28 @@
 
 /* ------------------------------------------------------------ the big set */
 .brx { position: relative; width: min(820px, 94vw, 108vh); aspect-ratio: 900 / 420; container-type: inline-size; margin-top: 6vh; }
-.brx-art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 26px 36px rgba(0,0,0,.6)); }
-.brx-art [data-act] { cursor: pointer; }
-.brx-ant { transform-origin: 720px 76px; transform-box: view-box; }
-.brx-ant.wig { animation: brWig .7s cubic-bezier(.3,1.6,.5,1); }
-@keyframes brWig { 25% { transform: rotate(-5deg); } 50% { transform: rotate(3deg); } 75% { transform: rotate(-1.5deg); } }
-.brx-cone { transform-origin: 222px 226px; transform-box: view-box; }
-.br-stage.talk .brx-cone { animation: brCone .15s ease-in-out infinite alternate; }
-@keyframes brCone { from { transform: scale(.93); } to { transform: scale(1.06); } }
-.br-stage.talk .brx-glass { animation: brGlow 2.4s ease-in-out infinite; }
-@keyframes brGlow { 50% { opacity: .9; } }
+.brx-art { position: absolute; left: 0; top: -11.905%; width: 100%; height: auto; pointer-events: none; user-select: none; }
+.brx-shadow { display: none; }
+/* (what moves is on its own layer: the speaker's cone pulsing and the dial's glow, only while it talks) */
+.brx-cone-o { position: absolute; left: 13.8%; top: 30.5%; width: 21.8%; aspect-ratio: 1; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, transparent 40%, rgba(0,0,0,.28) 70%, transparent 72%); will-change: transform, opacity; }
+.br-stage.talk .brx-cone-o { animation: brCone .16s ease-in-out infinite alternate; }
+@keyframes brCone { from { opacity: .5; transform: scale(.94); } to { opacity: .9; transform: scale(1.05); } }
+.brx-glow-o { position: absolute; left: 48.4%; top: 28.6%; width: 43.3%; height: 20%; border-radius: 1.2cqw; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at 50% 60%, rgba(255,240,190,.55), transparent 70%); will-change: opacity; }
+.br-stage.talk .brx-glow-o { animation: brGlow 2.4s ease-in-out infinite; }
+@keyframes brGlow { 50% { opacity: 1; } }
 /* the dial: today's games as stations, the red needle on the one playing */
 .brx-dial { position: absolute; left: 48.44%; top: 28.57%; width: 43.33%; height: 20%; }
-.brx-needle { position: absolute; top: 4%; bottom: 4%; width: .45cqw; min-width: 2px; margin-left: -.22cqw; border-radius: 2px; background: #c3141b;
-  box-shadow: 0 0 .8cqw rgba(195,20,27,.7); transition: left .9s cubic-bezier(.3,1.3,.5,1); pointer-events: none; }
-.brx-stations { position: absolute; left: 0; right: 0; bottom: 6%; height: 34%; }
-.brx-stn { position: absolute; top: 0; transform: translateX(-50%); padding: .25cqw .5cqw; border: 0; border-radius: .6cqw; background: none; cursor: pointer;
+.brx-needle { position: absolute; left: 50%; top: 4%; bottom: 4%; width: .45cqw; min-width: 2px; margin-left: -.22cqw; border-radius: 2px; background: #c3141b;
+  box-shadow: 0 0 .8cqw rgba(195,20,27,.7); pointer-events: none; z-index: 2; }
+/* the stations: every game of the day going by on the dial, round and round (it waits while you point at it) */
+.brx-stations { position: absolute; left: 1.5%; right: 1.5%; bottom: 6%; height: 34%; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.brx-track { display: flex; gap: 3.2cqw; width: max-content; height: 100%; align-items: center; animation: brMarq var(--dur, 12s) linear infinite; will-change: transform; }
+.brx-stations:hover .brx-track { animation-play-state: paused; }
+@keyframes brMarq { from { transform: translateX(0); } to { transform: translateX(calc(-50% - 1.6cqw)); } }
+.brx-stn { position: relative; flex: none; padding: .25cqw .5cqw; border: 0; border-radius: .6cqw; background: none; cursor: pointer;
   font: 800 1.15cqw/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .04em; color: #6a3c0c; white-space: nowrap; transition: color .2s, background .2s; }
 .brx-stn:hover { color: #c3141b; background: rgba(255,255,255,.25); }
 .brx-stn.on { color: #8a0e12; background: rgba(255,255,255,.35); }

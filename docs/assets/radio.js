@@ -165,13 +165,31 @@
         pl.scoringPlay ? Number(pl.scoreValue) || 0 : 0, sd === "home" ? 0 : sd === "away" ? 1 : -1, Number(pl.homeScore) || 0, Number(pl.awayScore) || 0]);
     });
     var state = ((((s.header || {}).competitions || [])[0] || {}).status || {}).type || {};
-    return { plays: out, final: state.state === "post", live: state.state === "in" };
+    var when = (((s.header || {}).competitions || [])[0] || {}).date, start = "";
+    try { if (when) start = new Date(when).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) {}
+    return { plays: out, final: state.state === "post", live: state.state === "in", pre: state.state === "pre", start: start };
   }
+  // the game's summary: one request shared with the live windows (the same page asking twice at once gets one answer)
+  function summary(id) {
+    var url = ESPN + "summary?event=" + encodeURIComponent(id), c = window.__baJSON || (window.__baJSON = {}), h = c[url];
+    if (h && performance.now() - h.at < 4000) return h.p;
+    var p = fetch(url, { cache: "no-cache" }).then(function (r) { if (r.ok === false) throw new Error("HTTP " + r.status); return r.json(); });
+    c[url] = { at: performance.now(), p: p };
+    p.catch(function () { delete c[url]; });
+    return p;
+  }
+  var said = {};
   function poll() {
     clearTimeout(timer);
     if (!st.on || !st.game) return;
-    fetch(ESPN + "summary?event=" + encodeURIComponent(st.game.id)).then(function (r) { return r.json(); }).then(function (s) {
+    var gid = st.game.id;
+    summary(gid).then(function (s) {
+      if (!st.game || st.game.id !== gid) return;       // (tuned to another station meanwhile: that answer's not for now)
       var got = parse(s), was = plays.length;
+      if (got.pre && !plays.length && !said[gid]) {
+        said[gid] = 1; var g0 = st.game;
+        queue.push((g0.away.name || g0.away.tri) + " and " + (g0.home.name || g0.home.tri) + " haven't tipped off yet" + (got.start ? ": tip-off is at " + got.start : "") + ". Stay tuned: the call starts with the opening tip.");
+      }
       plays = got.plays; live = got.live;
       if (pos == null && plays.length) {
         var at = st.last ? plays.map(function (p) { return p[0]; }).indexOf(st.last) : -1;
@@ -185,7 +203,7 @@
       }
       if (plays.length !== was) paintList();
       pump();
-    }).catch(function () {}).then(function () { if (st.on && !final) timer = setTimeout(poll, document.hidden ? 15000 : 5000); });
+    }).catch(function () {}).then(function () { if (st.on && st.game && st.game.id === gid && !final) timer = setTimeout(poll, document.hidden ? 15000 : 5000); });
   }
 
   // ---------------------------------------------------------------- the radio in the corner, and opened up
@@ -315,7 +333,9 @@
       stage.className = "br-stage";
       stage.innerHTML = '<div class="br-top"><div class="br-list-h"><span class="br-live-dot"></span><b class="br-title"></b><small class="br-sub"></small></div>' +
         '<div class="br-list" tabindex="-1"></div><button type="button" class="br-follow" data-act="follow">Follow the call</button></div>' +
-        '<div class="br-bottom"><div class="brx">' + bigSet() +
+        // (the set itself is one still picture -- drawn once, never repainted; only the parts that move are separate)
+        '<div class="br-bottom"><div class="brx"><img class="brx-art" alt="" draggable="false" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(bigSet().replace('<svg class="brx-art" viewBox="0 0 900 420"', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -50 900 470"')) + '">' +
+        '<i class="brx-cone-o" aria-hidden="true"></i><i class="brx-glow-o" aria-hidden="true"></i>' +
         '<div class="brx-dial"><div class="brx-needle"></div><div class="brx-stations"></div></div>' +
         '<div class="brx-lcd"><b class="brx-onair">● ON AIR</b><span class="brx-now"></span><span class="brx-sc"></span></div>' +
         '<div class="brx-keys">' +
@@ -331,7 +351,7 @@
         var row = e.target.closest ? e.target.closest(".br-row[data-i]") : null;
         if (row) { audio(); playFrom(+row.getAttribute("data-i")); return; }
         var stn = e.target.closest ? e.target.closest(".brx-stn[data-g]") : null;
-        if (stn) { var gg = stations.filter(function (x) { return x.id === stn.getAttribute("data-g"); })[0]; if (gg) { staticBurst(350); tune(gg); } return; }
+        if (stn) { var gid = stn.getAttribute("data-g"), gg = stations.filter(function (x) { return x.id === gid; })[0] || tunedTo[gid]; if (gg) { staticBurst(350); tune(gg); } return; }
         var t = e.target.closest ? e.target.closest("[data-act]") : null;
         if (t) { act(t.getAttribute("data-act"), t, e); return; }
         if (!e.target.closest(".brx") && !e.target.closest(".br-top")) close();
@@ -393,22 +413,30 @@
           var x = { tri: (t.team || {}).abbreviation, name: (t.team || {}).shortDisplayName || (t.team || {}).name, logo: (t.team || {}).logo, color: "#" + ((t.team || {}).color || "999") };
           if (t.homeAway === "home") h = x; else a = x;
         });
-        return { id: String(ev.id), home: h, away: a, live: ((c.status || {}).type || {}).state === "in" };
+        var stt = ((c.status || {}).type || {}).state;
+        return { id: String(ev.id), home: h, away: a, live: stt === "in", final: stt === "post", pre: stt === "pre" };
       });
     });
   }
   function paintStations() {
     if (!stage) return;
-    var g = st.game || {}, list = stations.slice(0, 8);
-    if (g.id && !list.some(function (x) { return x.id === g.id; })) list = [g].concat(list.slice(0, 7));
-    var box = stage.querySelector(".brx-stations"), n = list.length, at = 0;
-    box.innerHTML = list.map(function (x, k) {
-      if (x.id === g.id) at = k;
-      return '<button type="button" class="brx-stn' + (x.id === g.id ? " on" : "") + (x.live ? " live" : "") + '" data-g="' + esc(x.id) + '" style="left:' + ((k + 0.5) / n * 100).toFixed(2) + '%" title="' +
-        esc((x.away.name || x.away.tri) + " at " + (x.home.name || x.home.tri)) + '">' + esc((x.away.tri || "") + "·" + (x.home.tri || "")) + "</button>";
-    }).join("");
-    stage.querySelector(".brx-needle").style.left = (n ? (at + 0.5) / n * 100 : 50).toFixed(2) + "%";
+    // every game of the day, going by on the dial without stopping (it waits while you point at it); the one on air lit
+    // (a game tuned in from a window stays on the dial too, even if it isn't on today's list: you can always go back)
+    var g = st.game || {}, list = stations.slice();
+    Object.keys(tunedTo).forEach(function (id) { if (!list.some(function (x) { return x.id === id; })) list.unshift(tunedTo[id]); });
+    var box = stage.querySelector(".brx-stations"), sig = list.map(function (x) { return x.id + (x.live ? "L" : ""); }).join(",") + "|" + g.id;
+    if (box.getAttribute("data-sig") === sig) return;
+    box.setAttribute("data-sig", sig);
+    var item = function (x) {
+      return '<button type="button" class="brx-stn' + (x.id === g.id ? " on" : "") + (x.live ? " live" : "") + '" data-g="' + esc(x.id) + '" title="' +
+        esc((x.away.name || x.away.tri) + " at " + (x.home.name || x.home.tri) + (x.live ? " (live)" : x.final ? " (final: from the tip)" : x.pre ? " (not started)" : "")) + '">' +
+        esc((x.away.tri || "") + "·" + (x.home.tri || "")) + "</button>";
+    };
+    var one = list.map(item).join("");
+    // (twice over, so the strip loops without a seam; its speed the same whatever the number of games)
+    box.innerHTML = '<div class="brx-track" style="--dur:' + Math.max(8, list.length * 3.2) + 's">' + one + one + "</div>";
   }
+
   function close() {
     if (!stage || !stage.classList.contains("open")) return;
     stage.classList.add("closing");
@@ -449,8 +477,9 @@
   function nextStation() {
     staticBurst(400);
     (stations.length ? Promise.resolve(stations) : gamesToday()).then(function (games) {
-      if (!games.length) return;
       stations = games;
+      Object.keys(tunedTo).forEach(function (id) { if (!games.some(function (x) { return x.id === id; })) games = games.concat([tunedTo[id]]); });
+      if (!games.length) return;
       var i = games.map(function (g) { return g.id; }).indexOf(st.game && st.game.id);
       tune(games[(i + 1) % games.length]);
     }).catch(function () {});
@@ -532,11 +561,15 @@
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
+  var tunedTo = {};
   function tune(game, fromEl) {
     if (!game || !game.id) return;
+    game.id = String(game.id);
+    if (!stations.some(function (x) { return x.id === game.id; })) tunedTo[game.id] = game;
     var changed = !st.game || st.game.id !== game.id;
+    clearTimeout(timer);
     st.on = true; st.paused = false; st.game = game;
-    if (changed) { st.last = null; plays = []; cur = -1; final = false; }
+    if (changed) { st.last = null; plays = []; cur = -1; final = false; listSig = ""; }
     st.follow = !!game.live; live = !!game.live;
     pos = changed ? null : st.follow ? Math.max(0, plays.length - 1) : 0;
     save();
@@ -548,11 +581,13 @@
       fab.animate([{ transform: "translate(" + (a.left - b.left) + "px," + (a.top - b.top) + "px) scale(1.6)", opacity: 0.4 }, { transform: "none", opacity: 1 }],
         { duration: 650, easing: "cubic-bezier(.22,1,.36,1)" });
     }
-    jingle();
+    setTimeout(jingle, 0);
     queue.push(game.live ? "Good evening, and welcome to Bradley Radio. Live play by play: " + (game.away.name || game.away.tri) + " at " + (game.home.name || game.home.tri) + "."
       : "From the Bradley Radio archive: " + (game.away.name || game.away.tri) + " at " + (game.home.name || game.home.tri) + ". Here's how it went, from the opening tip.");
     setTimeout(pump, 700);
-    poll(); paint(); paintList(); if (stage && stage.classList.contains("open")) paintStations();
+    paint();
+    // (the plays and the list come a moment later: the click itself answers at once)
+    setTimeout(function () { poll(); paintList(); if (stage && stage.classList.contains("open")) paintStations(); }, 30);
   }
 
   window.BARadio = { tune: tune, open: function () { if (st.on) { ensureFab(); open(); } }, off: off };
