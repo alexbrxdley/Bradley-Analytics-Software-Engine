@@ -22050,6 +22050,177 @@
    ],
    "title": "LAKERS at NUGGETS | FULL GAME HIGHLIGHTS | December 19, 2026"
   },
+  "401910149": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "guisalles",
+     "id": "GVkYEbWLQBk",
+     "title": "Brooklyn Nets vs Washington Wizards Full Game Highlights | Dec 20, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "guisalles",
+     "id": "yOOn_HgBIbg",
+     "title": "Brooklyn Nets vs Washington Wizards Game 2nd Highlights | Dec 20, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "guisalles",
+     "id": "fgCk4qGfqgo",
+     "title": "Brooklyn Nets vs Washington Wizards Game 1st+2nd Highlights | Dec 20, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261220",
+   "id": "jPYbnx_U1cU",
+   "published": "2026-12-20T22:51:33+00:00",
+   "teams": [
+    "WSH",
+    "BKN"
+   ],
+   "title": "WIZARDS at NETS | FULL GAME HIGHLIGHTS | December 20, 2026"
+  },
+  "401910150": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "guisalles",
+     "id": "-iHZamcwI60",
+     "title": "Houston Rockets vs Toronto Raptors Full Game Highlights | Dec 20, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "rxjMRPlro7Y",
+     "title": "Houston Rockets vs Toronto Raptors Full Game Highlights - December 20, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "guisalles",
+     "id": "FYS74ThE6_I",
+     "title": "Houston Rockets vs Toronto Raptors Game 2nd Highlights | Dec 20, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261220",
+   "id": "BdfxUHGos1U",
+   "published": "2026-12-20T23:19:14+00:00",
+   "teams": [
+    "HOU",
+    "TOR"
+   ],
+   "title": "ROCKETS at RAPTORS | FULL GAME HIGHLIGHTS | December 20, 2026"
+  },
+  "401910151": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "NEXA World",
+     "id": "Xhr0ohDKMwc",
+     "title": "Phoenix Suns vs Memphis Grizzlies FULL GAME Highlights | Dec 20, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "guisalles",
+     "id": "wc0yCOS1cuM",
+     "title": "Memphis Grizzlies vs Phoenix Suns Full Game Highlights | Dec 20, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "NEXA World",
+     "id": "dj5x457WtCY",
+     "title": "Phoenix Suns vs Memphis Grizzlies GAME 1+2 Highlights | Dec 20, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261220",
+   "id": "Cc_jWzZAnJk",
+   "published": "2026-12-20T23:39:55+00:00",
+   "teams": [
+    "PHX",
+    "MEM"
+   ],
+   "title": "SUNS at GRIZZLIES | FULL GAME HIGHLIGHTS | December 20, 2026"
+  },
   "401937079": {
    "allowed": [
     "AR",
@@ -23476,5 +23647,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-20T12:31:09+00:00"
+ "updated": "2026-12-20T23:51:22+00:00"
 }
