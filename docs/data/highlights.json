@@ -84,7 +84,8 @@
   "20261216",
   "20261217",
   "20261218",
-  "20261219"
+  "20261219",
+  "20261220"
  ],
  "games": {
   "401909088": {
@@ -22449,6 +22450,63 @@
    ],
    "title": "SPURS at PELICANS | FULL GAME HIGHLIGHTS | December 20, 2026"
   },
+  "401910156": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "YHE0qgQ99e0",
+     "title": "Boston Celtics vs Detroit Pistons Full Game Highlights - December 20, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Detroit Pistons",
+     "id": "krgMSDZr9Nk",
+     "title": "Pistons Come Up Short in Boston | Detroit Pistons vs. Boston Celtics Highlights | 12.20.26 #NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "Detroit Pistons",
+     "id": "qxKSeEg_esc",
+     "title": "4th Quarter Highlights  l  Pistons at Celtics  l 12.20.26 #NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261220",
+   "id": "QIu0yeVk9Kg",
+   "published": "2026-12-21T03:58:18+00:00",
+   "teams": [
+    "DET",
+    "BOS"
+   ],
+   "title": "PISTONS at CELTICS | FULL GAME HIGHLIGHTS | December 20, 2026"
+  },
   "401910157": {
    "allowed": [
     "AR",
@@ -22505,6 +22563,63 @@
     "MIL"
    ],
    "title": "WARRIORS at BUCKS | FULL GAME HIGHLIGHTS | December 20, 2026"
+  },
+  "401910158": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "guisalles",
+     "id": "kJm82LbFe28",
+     "title": "Los Angeles Clippers vs Indiana Pacers Full Game Highlights | Dec 20, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "yCE2TifNsSI",
+     "title": "Los Angeles Clippers vs Indiana Pacers Full Game Highlights - December 20, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Indiana Pacers",
+     "id": "-7GnOz_2SKY",
+     "title": "Andrew Nembhard &amp; Ivica Zubac Double-Doubles Lead Pacers to Win Over Clippers | Full Game Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261220",
+   "id": "blIAM2hLU1o",
+   "published": "2026-12-21T05:50:15+00:00",
+   "teams": [
+    "IND",
+    "LAC"
+   ],
+   "title": "PACERS at CLIPPERS | FULL GAME HIGHLIGHTS | December 20, 2026"
   },
   "401937079": {
    "allowed": [
@@ -23932,5 +24047,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-21T03:49:13+00:00"
+ "updated": "2026-12-21T11:16:09+00:00"
 }
