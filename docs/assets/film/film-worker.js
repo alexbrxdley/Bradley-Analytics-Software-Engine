@@ -61,11 +61,17 @@ async function init(m) {
   ort.env.logLevel = "error";
   var tries = m.backend === "wasm" ? ["wasm"] : ["webgpu", "wasm"];
   if (m.wide && m.models.detWide) { SW = 640; SH = 384; m.models.det = m.models.detWide; if (m.models.poseWide) m.models.pose = m.models.poseWide; }
+  // (the sharper detector -- YOLO11s, seeing the picture at 1024 x 576 -- where a graphics card can run it: far-away and
+  // half-hidden players found far more often)
+  var baseDet = m.models.det, baseW = SW, baseH = SH;
   for (var i = 0; i < tries.length; i++) {
     try {
       if (tries[i] === "webgpu" && !(self.navigator && navigator.gpu)) continue;
       post({ type: "status", text: "Loading the player detector (" + (tries[i] === "webgpu" ? "graphics card" : "processor") + ")…" });
-      det = await ort.InferenceSession.create(m.models.det, { executionProviders: [tries[i]], graphOptimizationLevel: "all" });
+      // (the sharp one only on a graphics card -- or when asked for, tracking ahead of time; else the light one)
+      var sharp = m.models.detSharp && (tries[i] === "webgpu" || m.forceSharp);
+      SW = sharp ? 1024 : baseW; SH = sharp ? 576 : baseH;
+      det = await ort.InferenceSession.create(sharp ? m.models.detSharp : baseDet, { executionProviders: [tries[i]], graphOptimizationLevel: "all" });
       if (m.usePose && m.models.pose) pose = await ort.InferenceSession.create(m.models.pose, { executionProviders: [tries[i]], graphOptimizationLevel: "all" });
       backend = tries[i];
       break;
@@ -442,7 +448,10 @@ async function frame(m) {
     if (t.kps) r.push(t.kps.map(function (v, k) { return k % 3 === 2 ? Math.round(v * 100) : Math.round(v); }));
     return r;
   });
-  post({ type: "result", i: m.i, t: m.t, P: P, show: show, N: N, colors: teamColor, dbg: self.BA_DBG ? { net: netStat, tl: teamLab, sp: teamSpread, t: live.map(function (t) { var f = teamFit(t.id); return [t.id, teamNow[t.id] || "-", f ? [f.team, Math.round(f.d), Math.round(f.other)] : null, playerOf(t), boundTo[t.id] != null ? boundTo[t.id] : "", Math.round(t.box[3] - t.box[1]), isRef(t) ? "REF" : "", lookOf[t.id] && lookOf[t.id].torso ? lookOf[t.id].torso.lab.map(Math.round).concat(Math.round(lookOf[t.id].torso.sd)) : null]; }) } : null, B: b ? [Math.round(b.x), Math.round(b.y), Math.round(b.r), b.seen ? 1 : 0, Math.round(b.score * 100)] : null,
+  // (every tracked player's team, placed in the ten or not yet: the shared engine draws them all -- assets/film/ba-track.js)
+  var T = {};
+  live.forEach(function (t) { var tm = teamNow[t.id]; if ((tm === "A" || tm === "B") && !isRef(t) && onCourtStrict(t)) T[slotOut(t)] = tm; });
+  post({ type: "result", i: m.i, t: m.t, fw: m.fw || W, fh: m.fh || H, sent0: m.sent0, T: T, P: P, show: show, N: N, colors: teamColor, dbg: self.BA_DBG ? { net: netStat, tl: teamLab, sp: teamSpread, t: live.map(function (t) { var f = teamFit(t.id); return [t.id, teamNow[t.id] || "-", f ? [f.team, Math.round(f.d), Math.round(f.other)] : null, playerOf(t), boundTo[t.id] != null ? boundTo[t.id] : "", Math.round(t.box[3] - t.box[1]), isRef(t) ? "REF" : "", lookOf[t.id] && lookOf[t.id].torso ? lookOf[t.id].torso.lab.map(Math.round).concat(Math.round(lookOf[t.id].torso.sd)) : null]; }) } : null, B: b ? [Math.round(b.x), Math.round(b.y), Math.round(b.r), b.seen ? 1 : 0, Math.round(b.score * 100)] : null,
     M: motion ? motion.map(function (v, k) { return k === 2 || k === 5 ? Math.round(v * 100) / 100 : Math.round(v * 1e5) / 1e5; }) : null, cut: cut,
     ms: Math.round(performance.now() - t0), det: Math.round(tDet), n: found.people.length });
 }
@@ -831,15 +840,21 @@ function torsoColor(img, lb, b) {                     // the torso's main colour
   var bw = b[2] - b[0], bh = b[3] - b[1];
   var x1 = Math.round((b[0] + bw * 0.3) * lb.k + lb.ox), x2 = Math.round((b[2] - bw * 0.3) * lb.k + lb.ox);
   var y1 = Math.round((b[1] + bh * 0.2) * lb.k + lb.oy), y2 = Math.round((b[1] + bh * 0.48) * lb.k + lb.oy);
-  var d = img.data, s = [0, 0, 0], n = 0, all = [0, 0, 0], na = 0, F = floor;
+  var d = img.data, s = [0, 0, 0], n = 0, all = [0, 0, 0], na = 0, F = floor, tot = 0, s2 = [0, 0, 0], n2 = 0;
   for (var y = Math.max(0, y1); y < Math.min(SH, y2); y++) for (var x = Math.max(0, x1); x < Math.min(SW, x2); x++) {
     var o = (y * SW + x) * 4, r = d[o], g = d[o + 1], bl = d[o + 2], mx = Math.max(r, g, bl), mn = Math.min(r, g, bl);
+    tot++;
+    var col = mx > 40 && (mx - mn) / mx > 0.25;
+    if (col) { s2[0] += r; s2[1] += g; s2[2] += bl; n2++; }
     // (the floor showing around him isn't his jersey)
     if (F && Math.abs(r - F[0]) + Math.abs(g - F[1]) + Math.abs(bl - F[2]) < 70) continue;
     all[0] += r; all[1] += g; all[2] += bl; na++;
-    if (mx > 40 && (mx - mn) / mx > 0.25) { s[0] += r; s[1] += g; s[2] += bl; n++; }
+    if (col) { s[0] += r; s[1] += g; s[2] += bl; n++; }
   }
-  if (n > na * 0.45) return [s[0] / n, s[1] / n, s[2] / n];
+  // (a jersey the colour of the floor -- the Celtics' green on a green-painted lane: "the floor" took most of the
+  // torso, so the jersey is what's there after all; and lettering on a coloured jersey doesn't make it white)
+  if (tot > 8 && na < tot * 0.4) { if (n2 > tot * 0.3) return [s2[0] / n2, s2[1] / n2, s2[2] / n2]; }
+  if (n > na * 0.3) return [s[0] / n, s[1] / n, s[2] / n];
   return na > 6 ? [all[0] / na, all[1] / na, all[2] / na] : null;
 }
 function shownNow(live) {                              // what's drawn while tracking: no referees, at most 5 a team

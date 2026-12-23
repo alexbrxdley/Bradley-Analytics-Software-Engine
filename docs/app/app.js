@@ -13,7 +13,7 @@
   function get(k, d) { try { var v = localStorage.getItem("baapp:" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function put(k, v) { try { localStorage.setItem("baapp:" + k, JSON.stringify(v)); } catch (e) {} }
   // the accent: gradient gold, holographic silver, or any colour from the wheel ("wheel", with S.accHex)
-  var ACCENTS = [["Gold", "#F5D370", "#B8860B"], ["Holographic silver", "#F2F4F7", "#8E959E"]];
+  var ACCENTS = [["Gold", "#F5D370", "#B8860B"], ["Holographic silver", "#C7CDD4", "#7C838C"]];
   var S = { accent: get("accent", 0), accHex: get("accHex", "#4FA3FF"), wall: get("wall", "logo"), tilt: get("tilt", true), hap: get("hap", true), splash: get("splash", true),
             alerts: get("alerts", true), bubble: get("bubble", true),
             teams: get("teams", []), name: get("name", ""), widgets: get("widgets", ["live", "next", "form", "cooking", "hl", "race", "points", "daily"]), noauto: get("noauto", false) };
@@ -46,6 +46,7 @@
   }
   document.documentElement.classList.toggle("ls-noauto", !!S.noauto);
 
+  (function () { var b = null; try { b = sessionStorage.getItem("baapp:back"); sessionStorage.removeItem("baapp:back"); } catch (e) {} if (b === "games") setTimeout(function () { try { go("games"); } catch (e) {} }, 0); })();
   // ------------------------------------------------------------ the opening
   (function () {
     var sp = $("#splash");
@@ -57,7 +58,7 @@
       gl = BAWall.splash($("#sp-gl"), { fail: function () { sp.classList.remove("gl"); $(".sp-logo", sp).classList.remove("gl"); } });
       if (gl) { sp.classList.add("gl"); $(".sp-logo", sp).classList.add("gl"); }
     }
-    setTimeout(function () { sp.remove(); document.body.classList.remove("booting"); }, sp.classList.contains("skip") ? 0 : gl ? 2400 : 2000);
+    setTimeout(function () { sp.remove(); document.body.classList.remove("booting"); }, sp.classList.contains("skip") ? 0 : gl ? 3000 : 2000);
   })();
 
   // ------------------------------------------------------------ the wallpaper, and the tilt
@@ -107,12 +108,22 @@
   addEventListener("pageshow", function () { revive(true); });
   addEventListener("click", function () { revive(false); }, true);
   addEventListener("touchend", function () { revive(false); }, true);
-  function motionPrompt() {                                // iPhones ask before an app may read the tilt: one tap
+  function motionPrompt() {                                // iPhones ask before an app may read the tilt: one tap, once
     if (!S.tilt || !needsAsk()) return;
-    if (get("motionOK", false)) {
-      var once = function () { askMotion(); removeEventListener("touchend", once, true); };
-      addEventListener("touchend", once, true); return;
-    }
+    listen();                                              // (already allowed: the tilt simply comes in -- nothing to ask)
+    setTimeout(function () {
+      if (T.last) { put("motionOK", true); return; }
+      // allowed before, or asked before: no box again -- the first touch quietly asks the phone, which only shows its
+      // own question if it has forgotten the answer
+      if (get("motionOK", false) || get("motionAsked", false)) {
+        var once = function () { askMotion(); removeEventListener("touchend", once, true); };
+        addEventListener("touchend", once, true); return;
+      }
+      put("motionAsked", true);
+      showMotionBox();
+    }, 1200);
+  }
+  function showMotionBox() {
     var box = document.createElement("div"); box.className = "motion-ask glass";
     box.innerHTML = '<span>Let the wallpaper and the gold move as you tilt your phone?</span><button class="chip" type="button">Not now</button><button class="btn" type="button">Allow</button>';
     document.body.appendChild(box);
@@ -235,6 +246,9 @@
   function newPost() { hap(); if (window.BACommunity) window.BACommunity.share({}); else go("community"); }
   // a page of the site that opens on its own (Blacktop): full screen over the app
   function openFull(url, title) {
+    // (Blacktop -- a full 3D game -- gets the whole phone to itself: it opens as its own page, not inside the app's
+    // window, which on a phone left it short of memory and touch; its "Back to the app" button comes back to Games)
+    if (/^\/games\/blacktop\//.test(url)) { try { sessionStorage.setItem("baapp:back", "games"); } catch (e) {} location.href = url.replace(/[?#].*$/, "") + "?app=1"; return; }
     var v = $("#viewer"); v.querySelector(".sheet-t").textContent = (title || "").replace(/\s*\(opens in a new tab\)/i, "");
     v.querySelector("iframe").src = url; v.hidden = false;
   }
@@ -493,116 +507,142 @@
     $("#stories").innerHTML = html; $("#stories").hidden = !html;
   }
   $("#stories").addEventListener("click", function (e) {
-    var s = e.target.closest("[data-story]"); if (s) { openStory(+s.getAttribute("data-story")); return; }
+    var s = e.target.closest("[data-story]"); if (s) { startStories(+s.getAttribute("data-story")); return; }
     var j = e.target.closest("[data-jump-g]"); if (j && L) { L.select(j.getAttribute("data-jump-g")); var ls = $("#live-strip"); scrollTo({ top: ls.getBoundingClientRect().top + scrollY - 90, behavior: "smooth" }); }
   });
-  // ---- a game's story, as on Instagram: each highlight on its own (the game's video, a highlight at a time), the picture
-  //      zoomed to 3:4. Tap the right side: the next highlight; the left: back one; hold: pause; swipe sideways: the next
-  //      or the last game; swipe down: close. The bars at the top are this game's highlights.
-  //      (YouTube doesn't say where each play starts, so a highlight is ten seconds of the video, played straight on)
-  var storyAt = -1, SEG = 10;
-  var ST = { f: null, vid: null, q: [], t: 0, at: 0, dur: 0, state: -1, muted: false, started: false, held: false, hi: null };
+  // ---- the stories, as on Instagram: each game's highlights is one story, playing from start to end, the picture zoomed
+  //      to 3:4. Tap the right side: the next game's; the left: the one before; hold: pause; swipe sideways: next / back;
+  //      swipe down: close. The bars at the top are the games, the one playing filling as it plays.
+  //      Smooth: the next game's player is made (and loaded) while this one plays, so a tap switches at once, sliding
+  //      across; only two players exist at a time.
+  var storyAt = -1, SL = [];                                 // (the list as it was when the stories opened)
   var IOS_WEB = /iPhone|iPad|iPod/.test(navigator.userAgent) && !(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
-  function ytCmd(func, args) { try { ST.f.contentWindow.postMessage(JSON.stringify({ event: "command", func: func, args: args || [] }), "*"); } catch (e) {} }
-  function ytSrc(vid) {
-    return "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(vid) + "?autoplay=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&modestbranding=1&playsinline=1&enablejsapi=1" +
+  var PL = {}, held = false;                                 // the players, by story index: { f, vid, q, t, at, dur, state, started }
+  function ytSrc(vid, auto) {
+    return "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(vid) + "?autoplay=" + (auto ? 1 : 0) + "&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&modestbranding=1&playsinline=1&enablejsapi=1" +
       (IOS_WEB ? "&mute=1" : "") + "&origin=" + encodeURIComponent(location.origin);
   }
-  function storyTime() { return ST.t + (ST.state === 1 && !ST.held ? (performance.now() - ST.at) / 1000 : 0); }
-  function segs() { return ST.dur ? Math.max(1, Math.ceil((ST.dur - 0.5) / SEG)) : 1; }
-  function storyLoad(vid) {
-    var box = $("#story .story-v");
-    ST.vid = vid; ST.t = 0; ST.at = performance.now(); ST.dur = 0; ST.state = -1; ST.started = false; ST.muted = IOS_WEB;
-    box.classList.remove("live");
-    if (!ST.f) {
-      ST.f = document.createElement("iframe"); ST.f.title = "Highlights";
-      ST.f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture");
-      ST.f.addEventListener("load", function () {                // (ask the player to report its time, until it does)
-        var n = 0, me = ST.vid; (function hello() { if (ST.vid !== me || ST.state !== -1 || ++n > 20 || !ST.f) return;
-          try { ST.f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: "story", channel: "widget" }), "*"); } catch (e) {}
-          setTimeout(hello, 400); })();
-      });
-      box.insertBefore(ST.f, box.firstChild);
-    }
-    ST.f.src = ytSrc(vid);
-    $("#story .st-snd").hidden = !ST.muted;
+  function ytCmd(P, func, args) { try { P.f.contentWindow.postMessage(JSON.stringify({ event: "command", func: func, args: args || [] }), "*"); } catch (e) {} }
+  function player(i, auto) {                                 // story i's player: made once, kept while it's this one or the next
+    if (PL[i]) return PL[i];
+    var s = SL[i]; if (!s) return null;
+    var P = PL[i] = { f: document.createElement("iframe"), vid: s.v.id, q: (s.v.alts || []).map(function (a) { return a && a.id; }).filter(Boolean),
+      t: 0, at: performance.now(), dur: 0, state: -1, started: false, i: i };
+    P.f.title = "Highlights"; P.f.className = "st-f"; P.f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture");
+    P.f.addEventListener("load", function () {               // (ask the player to report its time, until it does)
+      var n = 0, me = P.f.src; (function hello() { if (!PL[i] || PL[i] !== P || P.f.src !== me || P.state !== -1 || ++n > 25) return;
+        try { P.f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: "story" + i, channel: "widget" }), "*"); } catch (e) {}
+        setTimeout(hello, 350); })();
+    });
+    P.f.src = ytSrc(P.vid, auto);
+    $("#story .story-v").insertBefore(P.f, $("#story .st-veil"));
+    return P;
   }
+  function drop(i) { var P = PL[i]; if (!P) return; try { P.f.remove(); } catch (e) {} delete PL[i]; }
   addEventListener("message", function (e) {
-    if (!ST.f || storyAt < 0 || !/youtube/.test(e.origin) || e.source !== ST.f.contentWindow) return;
+    if (storyAt < 0 || !/youtube/.test(e.origin)) return;
+    var P = null; Object.keys(PL).forEach(function (k) { if (PL[k].f.contentWindow === e.source) P = PL[k]; });
+    if (!P) return;
     var d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch (er) { return; }
     if (!d) return;
-    if (d.event === "onError") { if (ST.q.length) storyLoad(ST.q.shift()); else openStory(storyAt + 1); return; }
+    if (d.event === "onError") {                             // (not allowed here: the game's other video, else the next game)
+      if (P.q.length) { P.vid = P.q.shift(); P.state = -1; P.f.src = ytSrc(P.vid, P.i === storyAt); }
+      else if (P.i === storyAt) openStory(storyAt + 1); else drop(P.i);
+      return;
+    }
     var inf = d.info || {};
     if (d.event === "onStateChange" && typeof d.info === "number") inf = { playerState: d.info };
-    if (typeof inf.duration === "number" && inf.duration > 0) ST.dur = inf.duration;
-    if (typeof inf.currentTime === "number") { ST.t = inf.currentTime; ST.at = performance.now(); }
-    if (typeof inf.muted === "boolean") { ST.muted = inf.muted; $("#story .st-snd").hidden = !ST.muted; }
-    if (typeof inf.playerState === "number") {
-      ST.state = inf.playerState;
-      if (ST.state === 1 && !ST.started) { ST.started = true; $("#story .story-v").classList.add("live"); }
-      if (ST.state === 0) openStory(storyAt + 1);                // (the game's video is over: the next game)
-      if (ST.state === 2 && !ST.held && ST.started) ytCmd("playVideo");
+    if (d.event === "onReady" && P.i === storyAt && !P.started) { if (IOS_WEB) ytCmd(P, "mute"); ytCmd(P, "playVideo"); }
+    if (typeof inf.duration === "number" && inf.duration > 0) P.dur = inf.duration;
+    if (typeof inf.currentTime === "number") { P.t = inf.currentTime; P.at = performance.now(); }
+    if (P.i === storyAt && typeof inf.muted === "boolean") $("#story .st-snd").hidden = !inf.muted;
+    if (typeof inf.playerState !== "number") return;
+    P.state = inf.playerState;
+    if (P.i !== storyAt) {                                    // (the next one, loading: kept still, ready to go)
+      if (P.state === 1) { ytCmd(P, "pauseVideo"); ytCmd(P, "seekTo", [0, true]); }
+      return;
     }
+    if (P.state === 1 && !P.started) { P.started = true; $("#story .story-v").classList.add("live"); preloadNext(); }
+    if (!P.started && (P.state === 5 || P.state === -1)) { if (IOS_WEB) ytCmd(P, "mute"); ytCmd(P, "playVideo"); }   // (made ready ahead: go)
+    if (P.state === 0) openStory(storyAt + 1);                // (this game's over: the next game's)
+    if (P.state === 2 && !held && P.started) ytCmd(P, "playVideo");
   });
+  function preloadNext() { if (storyAt >= 0 && storyAt + 1 < SL.length) player(storyAt + 1, false); }
+  function storyTime(P) { return P.t + (P.state === 1 && !held ? (performance.now() - P.at) / 1000 : 0); }
   function storyBars() {
     if (storyAt < 0) return;
-    var n = segs(), bars = $("#story .story-bars");
-    if (bars.children.length !== n) bars.innerHTML = new Array(n + 1).join("<i><b></b></i>");
-    var t = storyTime(), k = Math.min(n - 1, Math.floor(t / SEG)), len = ST.dur ? Math.min(SEG, ST.dur - k * SEG) : SEG;
-    for (var j = 0; j < n; j++) bars.children[j].firstChild.style.transform = "scaleX(" + (j < k ? 1 : j > k ? 0 : Math.max(0, Math.min(1, (t - k * SEG) / len)).toFixed(3)) + ")";
+    var bars = $("#story .story-bars"), P = PL[storyAt];
+    if (bars.children.length !== SL.length) bars.innerHTML = new Array(SL.length + 1).join("<i><b></b></i>");
+    for (var j = 0; j < bars.children.length; j++) {
+      var k = j < storyAt ? 1 : j > storyAt ? 0 : P && P.dur ? Math.max(0, Math.min(1, storyTime(P) / P.dur)) : 0;
+      var b = bars.children[j].firstChild, v = "scaleX(" + k.toFixed(4) + ")";
+      if (b._v !== v) { b._v = v; b.style.transform = v; }
+    }
     requestAnimationFrame(storyBars);
   }
-  function storyStep(d) {                                    // the next highlight (+1), or back one (-1)
-    if (storyAt < 0) return;
-    var t = storyTime(), k = Math.floor(t / SEG), n = segs();
-    if (d > 0) { if (!ST.dur || k + 1 >= n) { openStory(storyAt + 1); return; } t = (k + 1) * SEG; }
-    else if (t - k * SEG > 2) t = k * SEG;
-    else if (k > 0) t = (k - 1) * SEG;
-    else { if (storyAt > 0) { openStory(storyAt - 1); return; } t = 0; }
-    ytCmd("seekTo", [t, true]); ytCmd("playVideo"); ST.t = t; ST.at = performance.now(); hap();
-  }
-  function openStory(i) {
-    if (i < 0 || i >= stories.length) { closeStory(); return; }
-    var first = storyAt < 0;
+  function openStory(i, dir) {
+    if (i < 0) i = 0;
+    if (i >= SL.length) { closeStory(); return; }
+    var first = storyAt < 0, from = storyAt;
     storyAt = i;
-    var s = stories[i], v = s.v, g = s.g, box = $("#story");
+    var s = SL[i], v = s.v, g = s.g, box = $("#story");
     box.hidden = false; document.body.classList.add("story-on");
     var score = g && (g.final || g.live) ? " " + g.away.score + "-" + g.home.score : "";
     var d = String(v.day || "").replace(/^(\d{4})(\d{2})(\d{2})$/, "$2/$3").replace(/^0/, "");
     box.querySelector(".story-who").innerHTML = '<img alt="" src="' + esc(B.logo(s.a)) + '"><span>' + esc(s.a + " @ " + s.h + score) + " <small>" + esc(d) + '</small></span><img alt="" src="' + esc(B.logo(s.h)) + '">';
     box.querySelector(".story-foot").innerHTML = g ? '<button class="chip" type="button" data-to-game="' + g.id + '">See the game windows</button>' : "";
-    box.querySelector(".story-n").textContent = stories.length > 1 ? (i + 1) + " / " + stories.length : "";
     var seen = get("seen", {}); seen[v.id] = 1; put("seen", seen);
     if (window.BAMini && BAMini.vid()) BAMini.close();
-    ST.q = (v.alts || []).map(function (a) { return a && a.id; }).filter(Boolean);
-    $("#story .story-bars").innerHTML = "";
-    storyLoad(v.id);
+    // this one's player (made already if it was the next one: it just starts), the one after it made ready, the rest gone
+    var P = player(i, true), stage = $("#story .story-v");
+    Object.keys(PL).forEach(function (k) { if (+k !== i && +k !== i + 1) drop(+k); });
+    Object.keys(PL).forEach(function (k) { PL[k].f.classList.toggle("on", +k === i); });
+    stage.classList.toggle("live", !!(P && P.started));
+    if (P) { P.t = 0; P.at = performance.now(); if (P.state !== -1) { ytCmd(P, "seekTo", [0, true]); ytCmd(P, "playVideo"); if (IOS_WEB) ytCmd(P, "mute"); } }
+    $("#story .st-snd").hidden = !IOS_WEB;
+    if (!first && from !== i && stage.animate) {            // (sliding across, as on Instagram)
+      var k = (dir || (i > from ? 1 : -1));
+      stage.animate([{ transform: "translateX(" + (k * 18) + "%) scale(.96)", opacity: 0.4 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.22,1,.36,1)" });
+    }
+    if (P && P.started) preloadNext();
     if (first) requestAnimationFrame(storyBars);
   }
+  function startStories(i) { SL = stories.slice(); openStory(i); }
   function closeStory() {
-    $("#story").hidden = true; document.body.classList.remove("story-on"); storyAt = -1;
-    if (ST.f) { ST.f.remove(); ST.f = null; } ST.vid = null;
+    $("#story").hidden = true; document.body.classList.remove("story-on"); storyAt = -1; held = false;
+    Object.keys(PL).forEach(function (k) { drop(+k); });
+    $("#story .story-bars").innerHTML = "";
     storyKey = ""; drawStories();
   }
   $("#story .story-x").addEventListener("click", closeStory);
-  $("#story .st-snd").addEventListener("click", function (e) { e.stopPropagation(); ytCmd("unMute"); ytCmd("playVideo"); ST.muted = false; this.hidden = true; });
+  $("#story .st-snd").addEventListener("click", function (e) { e.stopPropagation(); var P = PL[storyAt]; if (P) { ytCmd(P, "unMute"); ytCmd(P, "playVideo"); } this.hidden = true; });
+  // (a finger on a story's cover: its player starts loading at once, before the tap has even finished)
+  $("#stories").addEventListener("pointerdown", function (e) {
+    var c = e.target.closest("[data-story]"); if (!c || storyAt >= 0) return;
+    var i = +c.getAttribute("data-story"); SL = stories.slice();
+    Object.keys(PL).forEach(function (k) { if (+k !== i) drop(+k); });
+    var P = player(i, true); if (P) P.f.classList.remove("on");
+    setTimeout(function () { if (storyAt < 0) drop(i); }, 1500);     // (it was a scroll, not a tap)
+  });
   (function gestures() {                                     // tap, hold, swipe -- as on Instagram
-    var el = $("#story"), x0 = null, y0 = 0, t0 = 0, hold = null;
+    var el = $("#story"), x0 = null, y0 = 0, hold = null;
     el.addEventListener("pointerdown", function (e) {
       if (e.target.closest("button, a")) return;
-      x0 = e.clientX; y0 = e.clientY; t0 = Date.now();
-      hold = setTimeout(function () { ST.held = true; ST.t = storyTime(); ytCmd("pauseVideo"); el.classList.add("held"); }, 230);
+      x0 = e.clientX; y0 = e.clientY;
+      hold = setTimeout(function () { held = true; var P = PL[storyAt]; if (P) { P.t = storyTime(P); ytCmd(P, "pauseVideo"); } el.classList.add("held"); }, 230);
     });
     function up(e, cancel) {
       if (x0 == null) return;
       clearTimeout(hold);
-      var dx = e.clientX - x0, dy = e.clientY - y0, wasHeld = ST.held; x0 = null;
-      if (wasHeld) { ST.held = false; ST.at = performance.now(); ytCmd("playVideo"); el.classList.remove("held"); }
+      var dx = e.clientX - x0, dy = e.clientY - y0, wasHeld = held; x0 = null;
+      if (wasHeld) { held = false; var P = PL[storyAt]; if (P) { P.at = performance.now(); ytCmd(P, "playVideo"); } el.classList.remove("held"); }
       if (cancel) return;
       if (dy > 110 && Math.abs(dy) > Math.abs(dx)) { closeStory(); return; }
-      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) { openStory(dx < 0 ? storyAt + 1 : Math.max(0, storyAt - 1)); return; }
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) { hap(); openStory(dx < 0 ? storyAt + 1 : storyAt - 1, dx < 0 ? 1 : -1); return; }
       if (wasHeld || Math.abs(dx) > 12 || Math.abs(dy) > 12) return;
-      storyStep(e.clientX < innerWidth * 0.33 ? -1 : 1);
+      hap();
+      if (e.clientX < innerWidth * 0.33) { if (storyAt > 0) openStory(storyAt - 1, -1); else { var P0 = PL[storyAt]; if (P0) { ytCmd(P0, "seekTo", [0, true]); P0.t = 0; P0.at = performance.now(); } } }
+      else openStory(storyAt + 1, 1);
     }
     el.addEventListener("pointerup", function (e) { up(e, false); });
     el.addEventListener("pointercancel", function (e) { up(e, true); });
@@ -636,7 +676,7 @@
       var pl = [], ps = idx.p || [];
       for (var i = 0; i < ps.length && pl.length < 40; i++) { var x = ps[i]; if (!x[6]) continue; var n = norm(x[1]); if (n.indexOf(t) === 0 || n.indexOf(" " + t) >= 0) pl.push(x); }
       pl.sort(function (a, b) { return (norm(b[1]).indexOf(t) === 0) - (norm(a[1]).indexOf(t) === 0) || (b[5] - a[5]) || (b[4] - b[3]) - (a[4] - a[3]); });
-      items = teams.concat(pl.slice(0, 7).map(function (x) { return { k: "PLAYER", n: x[1], s: x[3] + "-" + x[4], p: "players/" + x[2] }; }));
+      items = teams.concat(pl.slice(0, 7).map(function (x) { return { k: "PLAYER", n: x[1], s: x[3] + "-" + (x[5] ? "present" : +x[4] + 1), p: "players/" + x[2] }; }));   // (Kobe: 1996-2016)
       sg.innerHTML = items.map(function (it, i) { return '<button type="button" class="hs-it" data-i="' + i + '"><span class="k">' + it.k + "</span>" + esc(it.n) + "<small>" + esc(it.s) + "</small></button>"; }).join("");
       sg.classList.toggle("on", items.length > 0); sg.classList.toggle("glass", items.length > 0);
     }
@@ -651,6 +691,7 @@
   // ------------------------------------------------------------ Personal Dashboard: your widgets (app/widgets.js), your teams and players
   var editing = false;
   if (!S.players) S.players = get("players", []);
+  if (!S.wsize) S.wsize = get("wsize", {});                // (a widget made wide, or small, by you)
   $("#edit-mine").addEventListener("click", function () { editing = !editing; this.textContent = editing ? "Done" : "Edit"; this.classList.toggle("on", editing); drawMine(); hap(); });
   function teamPicker() {
     return '<div class="w glass"><h3>Your teams <small>tap to add or remove</small></h3><div class="teams-pick">' + ALL.map(function (t) {
@@ -669,12 +710,18 @@
       var cat = W.catalog, has = function (id) { return S.widgets.indexOf(id) >= 0; };
       box.innerHTML = '<div class="w glass"><h3>Your widgets <small>in this order</small></h3>' + (S.widgets.length ? S.widgets.map(function (id, i) {
           var c = cat.filter(function (x) { return x.id === id; })[0]; if (!c) return "";
-          return '<div class="wedit"><span>' + esc(c.name) + ' <small class="note">' + (c.size === "s" ? "small" : "wide") + '</small></span><span class="wbtns">' +
+          var size = S.wsize[id] || c.size;
+          return '<div class="wedit"><span>' + esc(c.name) + '</span><span class="wbtns">' +
+            '<button type="button" class="wsz" data-size="' + esc(id) + '" aria-label="Size">' + (size === "s" ? "Small" : "Wide") + "</button>" +
+            (i > 0 ? '<button type="button" class="wmv" data-top="' + i + '" aria-label="Move to the top">&#8607;</button>' : "") +
             '<button type="button" class="wmv" data-up="' + i + '" aria-label="Move up">&uarr;</button><button type="button" class="wmv" data-down="' + i + '" aria-label="Move down">&darr;</button>' +
             '<button type="button" class="wmv x" data-rm="' + i + '" aria-label="Remove">&times;</button></span></div>';
         }).join("") : '<p class="note">No widgets yet: add some below.</p>') + "</div>" +
-        '<h2 class="h">Add widgets</h2><div class="wgal">' + cat.filter(function (c) { return !has(c.id); }).map(function (c) {
-          return '<button type="button" class="wadd glass" data-add="' + c.id + '"><b>' + esc(c.name) + "</b><span>" + esc(c.desc) + '</span><i>+</i></button>'; }).join("") + "</div>" +
+        '<h2 class="h">Add widgets</h2>' + ["Live", "Your teams", "League", "Watch", "You", "More"].map(function (gname) {
+          var inG = cat.filter(function (c) { return !has(c.id) && c.group === gname; });
+          return inG.length ? '<div class="wgal-h">' + esc(gname) + '</div><div class="wgal">' + inG.map(function (c) {
+            return '<button type="button" class="wadd glass" data-add="' + c.id + '"><b>' + esc(c.name) + "</b><span>" + esc(c.desc) + '</span><i>+</i></button>'; }).join("") + "</div>" : "";
+        }).join("") +
         teamPicker() + playerPicker() +
         '<div class="w glass"><h3>Live windows</h3><div class="wedit"><span>Scroll by themselves</span><button class="toggle" type="button" data-noauto aria-pressed="' + !S.noauto + '"><i></i></button></div></div>';
       return;
@@ -689,6 +736,12 @@
     if (t && editing) { var k = t.getAttribute("data-team"), i = S.teams.indexOf(k); if (i >= 0) S.teams.splice(i, 1); else S.teams.push(k); put("teams", S.teams); t.classList.toggle("on", i < 0); hap(); return; }
     var b;
     if ((b = e.target.closest("[data-up]"))) return moveW(+b.getAttribute("data-up"), -1);
+    if ((b = e.target.closest("[data-top]"))) { var ti = +b.getAttribute("data-top"); S.widgets.unshift(S.widgets.splice(ti, 1)[0]); put("widgets", S.widgets); drawMine(); hap(); return; }
+    if ((b = e.target.closest("[data-size]"))) {
+      var wid = b.getAttribute("data-size"), base = (window.BAWidgets.catalog.filter(function (x) { return x.id === wid; })[0] || {}).size;
+      var now = S.wsize[wid] || base; S.wsize[wid] = now === "s" ? "w" : "s"; if (S.wsize[wid] === base) delete S.wsize[wid];
+      put("wsize", S.wsize); drawMine(); hap(); return;
+    }
     if ((b = e.target.closest("[data-down]"))) return moveW(+b.getAttribute("data-down"), 1);
     if ((b = e.target.closest("[data-rm]"))) { S.widgets.splice(+b.getAttribute("data-rm"), 1); put("widgets", S.widgets); drawMine(); hap(); return; }
     if ((b = e.target.closest("[data-add]"))) { S.widgets.push(b.getAttribute("data-add")); put("widgets", S.widgets); drawMine(); hap(); return; }
@@ -707,14 +760,14 @@
       if (!t) { sg.innerHTML = ""; return; }
       var hits = (d.p || []).filter(function (x) { return x[6] && String(x[1]).toLowerCase().indexOf(t) >= 0; })
         .sort(function (a, b) { return (b[4] || 0) - (a[4] || 0); }).slice(0, 6);
-      sg.innerHTML = hits.map(function (x) { return '<button type="button" class="pl-it" data-addpl="' + esc(x[1]) + '" data-slug="' + esc(x[2]) + '">' + esc(x[1]) + " <small>" + esc(x[3] + "-" + x[4]) + "</small></button>"; }).join("");
+      sg.innerHTML = hits.map(function (x) { return '<button type="button" class="pl-it" data-addpl="' + esc(x[1]) + '" data-slug="' + esc(x[2]) + '">' + esc(x[1]) + " <small>" + esc(x[3] + "-" + (x[5] ? "present" : +x[4] + 1)) + "</small></button>"; }).join("");
     }).catch(function () {});
   });
   function storyOf(gid) {
     var i = -1; stories.forEach(function (s, k) { if (s.id === gid) i = k; });
-    if (i >= 0) { openStory(i); return; }
+    if (i >= 0) { startStories(i); return; }
     var v = HL[gid]; if (!v) return;
-    stories = [{ id: gid, v: v, g: null, a: (v.teams || [])[0], h: (v.teams || [])[1] }]; openStory(0);
+    SL = [{ id: gid, v: v, g: null, a: (v.teams || [])[0], h: (v.teams || [])[1] }]; openStory(0);
   }
 
   // ------------------------------------------------------------ Account: the website's Account page, then the app's settings

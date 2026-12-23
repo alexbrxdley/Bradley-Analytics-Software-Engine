@@ -9,8 +9,7 @@
   filter: drop-shadow(0 10px 14px rgba(0,0,0,.55)); transition: filter .25s; }
 .br-fab:hover svg { filter: drop-shadow(0 0 12px rgba(245,211,112,.5)) drop-shadow(0 10px 14px rgba(0,0,0,.55)); }
 .br-fab svg { will-change: transform; }
-.br-fab.talk .br-ico .ndl { animation: brNdl 1.6s ease-in-out infinite; transform-box: view-box; }
-.br-fab.talk .br-ico .cone { animation: brConeS .16s ease-in-out infinite alternate; transform-origin: 51px 64px; transform-box: view-box; }
+/* (nothing inside the picture moves -- that redrew it every frame on every page; the whole radio rocks instead) */
 .br-fab.talk svg { animation: brTalk .5s ease-in-out infinite alternate; }
 .br-fab.paused svg { filter: grayscale(.65) brightness(.8) drop-shadow(0 10px 14px rgba(0,0,0,.55)); }
 .br-fab.bye { animation: brOut .4s cubic-bezier(.6,0,.8,.4) both; }
@@ -56,8 +55,9 @@
 .br-list-h small { margin-left: auto; font: 700 9.5px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #F5D370; }
 .br-live-dot { width: 8px; height: 8px; border-radius: 50%; background: #e33; animation: brDot 1.6s infinite; }
 @keyframes brDot { 50% { opacity: .35; } }
-.br-list { position: relative; flex: 1; overflow-y: auto; padding: 4px 10px 34px; scrollbar-width: thin; overscroll-behavior: contain; outline: none;
-  -webkit-mask-image: linear-gradient(180deg, #000 80%, transparent); mask-image: linear-gradient(180deg, #000 80%, transparent); }
+.br-list { position: relative; flex: 1; overflow-y: auto; padding: 4px 10px 34px; scrollbar-width: thin; overscroll-behavior: contain; outline: none; }
+/* (the list fades out at its foot under a still layer, not a mask on the scrolling list: a mask is redrawn on every scroll) */
+.br-top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 18%; pointer-events: none; background: linear-gradient(rgba(18,17,16,0), #121110); }
 /* each play: its team's logo, the time, the play, the points and the score (with logos); a click listens from there */
 .br-row { display: grid; grid-template-columns: 18px 62px 1fr 30px auto; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 12px;
   margin: 2px 0; font: 13.5px/1.35 Inter, Helvetica Neue, Arial, sans-serif; color: #CFC9BE; cursor: pointer; transition: background .25s, color .25s; }
@@ -70,8 +70,8 @@
 .br-row.now { background: linear-gradient(90deg, rgba(245,211,112,.2), rgba(245,211,112,.07)); box-shadow: inset 3px 0 0 #F5D370; color: #fff; }
 .br-row.now .x::after { content: ""; display: inline-block; width: 14px; height: 10px; margin-left: 8px; vertical-align: -1px;
   background: linear-gradient(#F5D370, #F5D370) 0 100%/3px 60% no-repeat, linear-gradient(#F5D370, #F5D370) 5px 100%/3px 100% no-repeat, linear-gradient(#F5D370, #F5D370) 10px 100%/3px 40% no-repeat; }
-.br-stage.talk .br-row.now .x::after { animation: brBars .5s ease-in-out infinite alternate; }
-@keyframes brBars { to { background-size: 3px 30%, 3px 70%, 3px 100%; } }
+.br-stage.talk .br-row.now .x::after { transform-origin: 50% 100%; animation: brBars .5s ease-in-out infinite alternate; }
+@keyframes brBars { to { transform: scaleY(.55); } }
 /* a live game's top row: LIVE (back to the newest play) */
 .br-livepill { display: inline-flex; align-items: center; gap: 8px; margin: 8px 10px 6px; padding: 7px 16px; border-radius: 999px; cursor: pointer;
   background: transparent; border: 1.5px solid #ff3b30; color: #ff4b40; font: 800 12px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .16em;
@@ -104,8 +104,11 @@
   box-shadow: 0 0 .8cqw rgba(195,20,27,.7); pointer-events: none; z-index: 2; }
 /* the stations: every game of the day going by on the dial, round and round (it waits while you point at it) */
 /* (the strip covers the whole dial face, so a scroll or a swipe anywhere on the dial turns it; the stations sit along its foot) */
-.brx-stations { position: absolute; left: 1.5%; right: 1.5%; top: 0; bottom: 0; overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.brx-stations { position: absolute; left: 1.5%; right: 1.5%; top: 0; bottom: 0; overflow: hidden; }
+/* (the dial's ends fade under still layers in the glass's own colour -- no mask on the moving strip) */
+.brx-dial::before, .brx-dial::after { content: ""; position: absolute; top: 6%; bottom: 6%; width: 9%; z-index: 1; pointer-events: none; }
+.brx-dial::before { left: 1%; border-radius: 1cqw 0 0 1cqw; background: linear-gradient(90deg, #e9ac48, rgba(240,186,82,0)); }
+.brx-dial::after { right: 1%; border-radius: 0 1cqw 1cqw 0; background: linear-gradient(270deg, #e9ac48, rgba(240,186,82,0)); }
 .brx-track { display: flex; gap: 3.2cqw; width: max-content; height: 100%; align-items: flex-end; padding-bottom: 1.45cqw; box-sizing: border-box; }
 /* the dial is a strip you can scroll (it drifts by itself: assets/radio.js) */
 .brx-stations { overflow-x: auto !important; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; cursor: grab; touch-action: pan-x; }

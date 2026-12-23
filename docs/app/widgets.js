@@ -39,9 +39,22 @@
     ["injuries", "Injury report", "Your teams' injuries", "w"],
     ["wire", "Trade wire", "Trades and signings for your teams", "w"],
     ["today", "Your teams today", "Your teams' games on the day shown", "w"],
-    ["hubs", "Team hubs", "Record, standing and next game for each team", "w"]
+    ["hubs", "Team hubs", "Record, standing and next game for each team", "w"],
+    ["leaders", "League leaders", "The season's leaders: the whole league, your teams or your players", "w"],
+    ["races", "Award races", "MVP, Defensive Player, Rookie and Sixth Man of the Year, as the model has them", "w"]
   ];
-  var catalog = CAT.map(function (c) { return { id: c[0], name: c[1], desc: c[2], size: c[3] }; });
+  // (the Add widgets gallery, in groups)
+  var GROUP = { live: "Live", wp: "Live", close: "Live", slate: "Live", cooking: "Live", flow: "Live", chart: "Live",
+    next: "Your teams", form: "Your teams", race: "Your teams", today: "Your teams", hubs: "Your teams", injuries: "Your teams", wire: "Your teams", ago: "Your teams", yours: "Your teams",
+    leaders: "League", races: "League", hl: "Watch", points: "You", daily: "You" };
+  var catalog = CAT.map(function (c) { return { id: c[0], name: c[1], desc: c[2], size: c[3], group: GROUP[c[0]] || "More" }; });
+  // each widget's own choices (which stat, whose players...), kept on the phone
+  function wopt(id, k, d) { try { var o = JSON.parse(localStorage.getItem("baapp:wopt") || "{}"); return o[id] && o[id][k] != null ? o[id][k] : d; } catch (er) { return d; } }
+  function setOpt(id, k, v) { try { var o = JSON.parse(localStorage.getItem("baapp:wopt") || "{}"); (o[id] = o[id] || {})[k] = v; localStorage.setItem("baapp:wopt", JSON.stringify(o)); } catch (er) {} }
+  function chips(id, k, list, cur) {
+    return '<div class="wg-chips">' + list.map(function (x) { return '<button type="button" data-wopt="' + id + "|" + k + "|" + x[0] + '" class="' + (String(cur) === String(x[0]) ? "on" : "") + '">' + e(x[1]) + "</button>"; }).join("") + "</div>";
+  }
+  function fold(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, ""); }
   var byId = {}; catalog.forEach(function (c) { byId[c.id] = c; });
   var LIVE = { live: 1, wp: 1, close: 1, slate: 1, cooking: 1, yours: 1, chart: 1, flow: 1, today: 1 };
   var X = null, boxes = {};
@@ -267,6 +280,38 @@
       });
     }
   };
+  var LSTATS = [["pts", "PTS"], ["reb", "REB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["fgp", "FG%"]];
+  F.leaders = function (b) {
+    var R = window.BARaces; if (!R || !R.players) { b.innerHTML = '<p class="wg-note">Loading&hellip;</p>'; return; }
+    var stat = wopt("leaders", "stat", "pts"), who = wopt("leaders", "who", "league");
+    return R.players().then(function (rows) {
+      var maxGp = rows.reduce(function (m, r) { return Math.max(m, r.gp || 0); }, 0);
+      var list = rows.filter(function (r) { return r.gp && r.min && r[stat] != null && (who !== "league" || r.gp >= 0.5 * maxGp); });
+      if (who === "teams") list = list.filter(function (r) { return X.S.teams.indexOf(ab(r.team)) >= 0; });
+      if (who === "players") { var mineP = {}; (X.S.players || []).forEach(function (p) { mineP[fold(p.name)] = 1; }); list = list.filter(function (r) { return mineP[fold(r.name)]; }); }
+      list.sort(function (a, c) { return c[stat] - a[stat]; });
+      list = list.slice(0, 6);
+      var top = list.length ? list[0][stat] : 1;
+      b.innerHTML = chips("leaders", "who", [["league", "League"], ["teams", "Your teams"], ["players", "Your players"]], who) + chips("leaders", "stat", LSTATS, stat) +
+        (list.length ? list.map(function (r, i) {
+          return '<div class="wg-lb"><span class="n">' + (i + 1) + '</span><img alt="" src="' + e(r.head || X.B.logo(ab(r.team))) + '"' + (r.head ? "" : ' class="lg"') + '><div><b>' + e(r.short || r.name) + "</b><small>" + e(ab(r.team)) + " &middot; " + r.gp + ' GP</small><i style="width:' + Math.round(100 * r[stat] / (top || 1)) + '%"></i></div><span class="v">' + (+r[stat]).toFixed(1) + "</span></div>";
+        }).join("") : '<p class="wg-note">' + (who === "players" ? "Add your players in <b>Edit</b>." : who === "teams" ? "Pick your teams in <b>Edit</b>." : "No numbers yet.") + "</p>");
+    }).catch(function () { b.innerHTML = '<p class="wg-note">Couldn&rsquo;t reach the season&rsquo;s numbers.</p>'; });
+  };
+  F.races = function (b) {
+    var R = window.BARaces; if (!R || !R.load) { b.innerHTML = '<p class="wg-note">Loading&hellip;</p>'; return; }
+    var cur = wopt("races", "race", "mvp");
+    return R.load().then(function (races) {
+      var have = R.RACES.filter(function (x) { return races[x[0]] && races[x[0]].length; });
+      if (!races[cur] || !races[cur].length) cur = have.length ? have[0][0] : "mvp";
+      var list = (races[cur] || []).slice(0, 5), top = list.length ? list[0].share : 1;
+      b.innerHTML = chips("races", "race", have.map(function (x) { return [x[0], x[1]]; }), cur) +
+        (list.length ? list.map(function (x, i) {
+          var r = x.r;
+          return '<div class="wg-lb"><span class="n">' + (i + 1) + '</span><img alt="" src="' + e(r.head || X.B.logo(ab(r.team))) + '"' + (r.head ? "" : ' class="lg"') + '><div><b>' + e(r.short || r.name) + "</b><small>" + e(x.line) + '</small><i style="width:' + Math.round(100 * x.share / (top || 1)) + '%"></i></div><span class="v">' + x.share.toFixed(x.share < 10 ? 1 : 0) + "%</span></div>";
+        }).join("") + '<p class="wg-note">The Bradley Analytics model&rsquo;s share of each race, from this season&rsquo;s numbers. Not betting odds.</p>' : '<p class="wg-note">Not enough games yet.</p>');
+    }).catch(function () { b.innerHTML = '<p class="wg-note">Couldn&rsquo;t reach the season&rsquo;s numbers.</p>'; });
+  };
   function news(b, key) {
     return getJSON("data/news.json", 600e3).then(function (d) {
       var mineT = X.S.teams, list = (d[key] || []).filter(function (x) { return !mineT.length || mineT.indexOf(ab(x.team)) >= 0; }).slice(0, 8);
@@ -280,13 +325,15 @@
   function draw(box, ids, ctx) {
     X = ctx; boxes = {};
     box.innerHTML = '<div class="wg-grid">' + ids.filter(function (id) { return byId[id]; }).map(function (id) {
-      var c = byId[id];
-      return '<section class="wg glass ' + (c.size === "s" ? "s" : "w") + '" data-wid="' + id + '"><h3>' + e(c.name) + '</h3><div class="wb"><p class="wg-note">Loading&hellip;</p></div></section>';
+      var c = byId[id], size = (ctx.S.wsize && ctx.S.wsize[id]) || c.size;
+      return '<section class="wg glass ' + (size === "s" ? "s" : "w") + '" data-wid="' + id + '"><h3>' + e(c.name) + '</h3><div class="wb"><p class="wg-note">Loading&hellip;</p></div></section>';
     }).join("") + "</div>";
     ids.forEach(function (id) { var b = box.querySelector('[data-wid="' + id + '"] .wb'); if (b && F[id]) { boxes[id] = b; try { F[id](b); } catch (er) { b.innerHTML = '<p class="wg-note">Couldn&rsquo;t show this one.</p>'; } } });
     if (!box._wired) {
       box._wired = true;
       box.addEventListener("click", function (ev) {
+        var o = ev.target.closest("[data-wopt]");
+        if (o) { var bits = o.getAttribute("data-wopt").split("|"); setOpt(bits[0], bits[1], bits[2]); X.hap(); if (boxes[bits[0]] && F[bits[0]]) F[bits[0]](boxes[bits[0]]); return; }
         var g = ev.target.closest("[data-game]"); if (g) { X.hap(); X.game(g.getAttribute("data-game")); return; }
         var h = ev.target.closest("[data-hl]"); if (h) { X.hap(); X.story(h.getAttribute("data-hl")); return; }
         var gm = ev.target.closest("[data-games]"); if (gm) { X.hap(); X.route("games", gm.getAttribute("data-games")); return; }

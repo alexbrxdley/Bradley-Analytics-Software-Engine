@@ -297,36 +297,92 @@
       redraw: function () { dirty = true; }
     };
   }
-  // ------------------------------------------------------------ the opening: the real logo, in metal
-  // The app's logo in its own colours (assets/icon-512.png) on the same 3D badge as the wallpaper (its bevels from the
-  // logo's layers): it swings round to face you and grows, and a band of light runs across the metal.
-  // BAWall.splash(canvas) -> false where WebGL isn't available (the page shows the plain logo instead).
+  // ------------------------------------------------------------ the opening: the real logo, as a thick metal coin
+  // The logo's own layers (the disc, the ball's lines, the letters; assets/ba-logo-1440-*.webp) made into a coin with
+  // depth: raised, bevelled lines and letters on its face (gold lines, pearl-silver letters), a holographic silver ring
+  // round it and a thick holographic silver edge. It swings round to face you and grows, settling with a little bounce,
+  // and a band of light runs across the metal. Drawn by ray casting the coin in the GPU (sharp at any size).
+  // BAWall.splash(canvas, { fail }) -> false where WebGL isn't available (the page shows the plain logo instead).
   var SFS = [
     "precision highp float;",
     "varying vec2 v;",
-    "uniform vec2 uRes; uniform sampler2D uN; uniform sampler2D uA; uniform float uAng; uniform float uScale; uniform float uSweep;",
+    "uniform vec2 uRes; uniform sampler2D uN; uniform sampler2D uM;",
+    "uniform float uAng; uniform float uTilt; uniform float uScale; uniform float uSweep; uniform float uFade;",
+    "const float TH = 0.052;",                                                  // (half the coin's thickness; its radius is 0.5)
+    "vec3 rainbow(float h){ return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }",
+    "vec3 holo(vec3 n, vec3 rd, float k){",                                     // (holographic silver: silver, with a rainbow sheen that moves with the angle)
+    "  float f = dot(n, vec3(0.35, 0.55, 0.75)) * 1.3 + dot(rd, vec3(0.6, 0.4, 0.2)) + k;",
+    "  vec3 rb = rainbow(fract(f));",
+    "  return mix(vec3(0.70, 0.72, 0.76), 0.55 + 0.45 * rb, 0.42);",
+    "}",
+    "vec3 env(vec3 r, float sweep){",                                           // (the room the metal reflects: a bright soft top, a dark floor, a moving band of light)
+    "  float sky = smoothstep(-0.25, 0.9, r.y);",
+    "  vec3 c = mix(vec3(0.05, 0.05, 0.06), vec3(0.95, 0.95, 0.98), sky * 0.85);",
+    "  float band = exp(-pow((r.x * 0.9 + r.y * 0.5 - (sweep * 3.4 - 1.7)) * 3.2, 2.0));",
+    "  return c + band * vec3(1.0, 0.97, 0.9) * 1.1;",
+    "}",
     "void main(){",
     "  vec2 px = vec2(v.x, 1.0 - v.y) * uRes;",
-    "  float s = min(uRes.x, uRes.y) * 0.68 * uScale;",          // (the canvas is larger than the logo: room for the swing)
-    "  vec2 p = (px - uRes * 0.5) / s;",
-    "  float d = 2.4, ca = cos(uAng), sa = sin(uAng), den = d * ca - p.x * sa;",
-    "  float x = p.x * d / den, y = p.y * (d + x * sa) / d;",
-    "  vec2 q = vec2(x, y) + 0.5;",
-    "  vec3 col = vec3(0.0); float a = 0.0;",
-    "  if (den > 0.0 && q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) {",
-    "    vec4 N = texture2D(uN, q); vec4 A = texture2D(uA, q); a = A.a;",
-    "    vec3 n = normalize(N.xyz * 2.0 - 1.0);",
-    "    n = vec3(n.x * ca + n.z * sa, n.y, -n.x * sa + n.z * ca);",          // (the logo's turn turns its surface too)
-    "    vec3 L = normalize(vec3(-0.9 + uSweep * 1.8, 0.5, 0.75)), H = normalize(L + vec3(0.0, 0.0, 1.0));",
-    "    float diff = max(dot(n, L), 0.0), spec = pow(max(dot(n, H), 0.0), 50.0);",
-    "    vec3 R = reflect(vec3(0.0, 0.0, -1.0), n);",
-    "    float band = exp(-pow((R.x * 0.85 + R.y * 0.45 + (p.x + p.y) * 0.9 - (uSweep * 3.2 - 1.6)) * 2.6, 2.0));",
-    "    float edge = clamp((1.0 - n.z) * 3.0, 0.0, 1.0);",
-    "    vec3 alb = A.rgb;",
-    "    col = alb * (0.55 + 0.6 * diff) + spec * mix(vec3(1.0), alb + 0.25, 0.5) * 0.8 + band * (0.35 + 0.65 * edge) * mix(vec3(1.0, 0.97, 0.9), alb + 0.35, 0.45) * 0.75;",
+    "  float sc = min(uRes.x, uRes.y) * 0.68 * uScale;",
+    "  vec2 p = (px - uRes * 0.5) / sc;",
+    "  float D = 3.2;",
+    "  vec3 ro = vec3(0.0, 0.0, D), rd = normalize(vec3(p.x, -p.y, -D));",
+    "  float ca = cos(uAng), sa = sin(uAng), cx = cos(uTilt), sx = sin(uTilt);",
+    // (world -> coin: undo the tilt about x, then the turn about y)
+    "  vec3 o1 = vec3(ca * ro.x - sa * ro.z, ro.y, sa * ro.x + ca * ro.z); vec3 d1 = vec3(ca * rd.x - sa * rd.z, rd.y, sa * rd.x + ca * rd.z);",
+    "  vec3 o = vec3(o1.x, cx * o1.y + sx * o1.z, -sx * o1.y + cx * o1.z); vec3 d = vec3(d1.x, cx * d1.y + sx * d1.z, -sx * d1.y + cx * d1.z);",
+    "  vec3 col = vec3(0.0); float a = 0.0; float aa = 1.6 / sc;",
+    "  float tf = (TH - o.z) / d.z; vec3 q = o + tf * d; float rq = length(q.xy);",
+    "  if (d.z < 0.0 && rq < 0.5 + aa) {",                                      // the face
+    "    vec2 uv = vec2(q.x + 0.5, 0.5 - q.y);",
+    "    vec4 N = texture2D(uN, uv), M = texture2D(uM, uv);",
+    "    vec3 nl = normalize(N.xyz * 2.0 - 1.0);",
+    // (coin -> world: the turn about y, then the tilt about x)
+    "    vec3 n1 = vec3(nl.x, cx * nl.y - sx * nl.z, sx * nl.y + cx * nl.z); vec3 n = vec3(ca * n1.x + sa * n1.z, n1.y, -sa * n1.x + ca * n1.z);",
+    "    vec3 r = reflect(rd, n);",
+    "    vec3 E = env(r, uSweep);",
+    "    vec3 disc = vec3(0.075, 0.075, 0.085) + 0.10 * E * 0.4;",
+    "    vec3 ring = holo(n, rd, 0.15) * (0.35 + 0.75 * E);",
+    "    vec3 gold = vec3(1.0, 0.78, 0.36) * (0.28 + 0.85 * E) + vec3(0.2, 0.12, 0.0) * 0.2;",
+    "    vec3 pearl = vec3(0.92, 0.93, 0.96) * (0.45 + 0.6 * E);",
+    "    col = disc; col = mix(col, ring, M.r); col = mix(col, gold, M.g); col = mix(col, pearl, M.b);",
+    "    float L = max(dot(n, normalize(vec3(-0.4 + uSweep * 0.8, 0.55, 0.75))), 0.0);",
+    "    col *= 0.75 + 0.35 * L;",
+    "    a = 1.0 - smoothstep(0.5 - aa, 0.5 + aa, rq);",
     "  }",
+    "  if (a < 1.0) {",                                                         // the edge: a band of holographic silver, finely ridged
+    "    float A = dot(d.xy, d.xy), B = 2.0 * dot(o.xy, d.xy), C = dot(o.xy, o.xy) - 0.25, disc = B * B - 4.0 * A * C;",
+    "    if (disc > 0.0 && A > 1e-6) {",
+    "      float t = (-B - sqrt(disc)) / (2.0 * A); vec3 qs = o + t * d;",
+    "      if (qs.z <= TH && qs.z >= -TH) {",
+    "        vec3 ns = vec3(qs.xy * 2.0, 0.0);",
+    "        float rid = sin(atan(qs.y, qs.x) * 140.0); ns = normalize(ns + vec3(-qs.y, qs.x, 0.0) * rid * 0.18);",
+    "        vec3 n1 = vec3(ns.x, cx * ns.y - sx * ns.z, sx * ns.y + cx * ns.z); vec3 n = vec3(ca * n1.x + sa * n1.z, n1.y, -sa * n1.x + ca * n1.z);",
+    "        vec3 E = env(reflect(rd, n), uSweep);",
+    "        vec3 side = holo(n, rd, 0.55) * (0.3 + 0.8 * E);",
+    "        col = mix(side, col, a); a = 1.0;",
+    "      }",
+    "    }",
+    "  }",
+    "  a *= uFade;",
     "  gl_FragColor = vec4(col * a, a);",
     "}"].join("\n");
+  // the coin's face: the bevels (normals) and what each part is (ring, lines, letters), from the logo's own layers
+  function coinTex(base) {
+    var S = 1024;
+    return Promise.all(["under", "ball", "letters"].map(function (n) { return loadImg(base + "assets/ba-logo-1440-" + n + ".webp"); })).then(function (ims) {
+      var U = alphaOf(ims[0], S), Bl = alphaOf(ims[1], S), T = alphaOf(ims[2], S), N = S * S;
+      var hgt = new Float32Array(N), m = new Uint8Array(N * 4);
+      for (var i = 0; i < N; i++) {
+        var j = i * 4, ua = U[j + 3] / 255, lum = (U[j] + U[j + 1] + U[j + 2]) / 765, ba = Bl[j + 3] / 255, ta = T[j + 3] / 255;
+        var ring = Math.min(1, ua * Math.max(0, (lum - 0.3) / 0.45));
+        hgt[i] = Math.max(ua * (0.3 + 0.3 * ring), ba * 0.74, ta * 1.0);
+        m[j] = Math.round(ring * 255); m[j + 1] = Math.round(ba * 255); m[j + 2] = Math.round(ta * 255); m[j + 3] = Math.round(Math.max(ua, ba, ta) * 255);
+      }
+      var nrm = normals(blur(hgt, S, S, 2, 2), S, S, 10, false);
+      return { S: S, n: nrm, m: m };
+    });
+  }
   function splash(canvas, opts) {
     opts = opts || {};
     var gl = null;
@@ -339,34 +395,34 @@
     gl.useProgram(pr);
     var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     var loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    var U = {}; ["uRes", "uN", "uA", "uAng", "uScale", "uSweep"].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
-    gl.uniform1i(U.uN, 0); gl.uniform1i(U.uA, 1);
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var U = {}; ["uRes", "uN", "uM", "uAng", "uTilt", "uScale", "uSweep", "uFade"].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+    gl.uniform1i(U.uN, 0); gl.uniform1i(U.uM, 1);
+    var dpr = Math.min(3, window.devicePixelRatio || 1);       // (as sharp as the screen)
     canvas.width = Math.round(canvas.clientWidth * dpr); canvas.height = Math.round(canvas.clientHeight * dpr);
-    var base = opts.base || "/";
-    Promise.all([logoTex(base), loadImg(base + "assets/icon-512.png")]).then(function (r) {
-      var t = r[0], S = t.w, c = document.createElement("canvas"); c.width = c.height = S;
-      var x = c.getContext("2d"); x.drawImage(r[1], 10, 10, 491, 491, 0, 0, S, S);   // (the icon has a small margin; the layers don't)
-      var col = x.getImageData(0, 0, S, S).data;
-      [[gl.TEXTURE0, t.n], [gl.TEXTURE1, col]].forEach(function (p) {
-        var tex = gl.createTexture(); gl.activeTexture(p[0]); gl.bindTexture(gl.TEXTURE_2D, tex);
+    coinTex(opts.base || "/").then(function (t) {
+      [[gl.TEXTURE0, t.n], [gl.TEXTURE1, t.m]].forEach(function (pp) {
+        var tex = gl.createTexture(); gl.activeTexture(pp[0]); gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, p[1] instanceof Uint8Array ? p[1] : new Uint8Array(p[1].buffer));
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, t.S, t.S, 0, gl.RGBA, gl.UNSIGNED_BYTE, pp[1]);
+        gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       });
       var t0 = performance.now();
-      var easeBack = function (k) { var c1 = 1.4, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
+      var back = function (k) { var c1 = 1.25, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
+      var out = function (k) { return 1 - Math.pow(1 - k, 3); };
       (function frame(now) {
-        var s = (now - t0) / 1000, k = Math.min(1, s / 0.95);
+        var s = (now - t0) / 1000, k = Math.min(1, s / 1.45), e = back(k);
         gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform2f(U.uRes, canvas.width, canvas.height);
-        gl.uniform1f(U.uAng, 1.25 * (1 - easeBack(k)));
-        gl.uniform1f(U.uScale, 0.7 + 0.3 * easeBack(k));
-        gl.uniform1f(U.uSweep, Math.max(0, Math.min(1, (s - 0.45) / 0.9)));
+        gl.uniform1f(U.uAng, 1.38 * (1 - e));                  // (from side-on, round to face you)
+        gl.uniform1f(U.uTilt, 0.42 * (1 - out(k)));
+        gl.uniform1f(U.uScale, 0.55 + 0.45 * e);
+        gl.uniform1f(U.uSweep, Math.max(0, Math.min(1, (s - 0.95) / 1.1)));
+        gl.uniform1f(U.uFade, Math.min(1, s / 0.25));
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         canvas.classList.add("on");
-        if (s < 1.6) requestAnimationFrame(frame);
+        if (s < 2.4) requestAnimationFrame(frame);
       })(t0);
     }).catch(function () { if (opts.fail) opts.fail(); });
     return true;

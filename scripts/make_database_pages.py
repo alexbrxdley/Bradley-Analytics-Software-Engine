@@ -371,6 +371,21 @@ class Pages:
 
 
 SITE = "https://www.bradley-analytics.com"
+
+
+def career_years(fr, to, active=False):
+    """A career's years the way people say them: the first season's start to the last season's end (Kobe Bryant:
+    1996-2016, not 1996-2015 -- each season is kept by the year it starts). Still playing: "present"."""
+    try:
+        fr = int(fr)
+    except (TypeError, ValueError):
+        return ""
+    if active:
+        return f"{fr}-present"
+    try:
+        return f"{fr}-{int(to) + 1}"
+    except (TypeError, ValueError):
+        return str(fr)
 HEADSHOT = "https://cdn.nba.com/headshots/nba/latest/1040x760/{}.png"
 
 
@@ -488,7 +503,7 @@ def build(folder, site):
                 "career": career.get(pid, {})}
         info = p.get("info") or {}
         bits = [b for b in [info.get("pos"), info.get("height"), f"{info.get('weight')} lb" if info.get("weight") else None,
-                            f"{p.get('from')}-{p.get('to')}"] if b]
+                            career_years(p.get("from"), p.get("to"), p.get("active"))] if b]
         trs = []
         recent = [x for x in db.season_list[-2:]]
         for r in season_rows(p).values():
@@ -501,7 +516,7 @@ def build(folder, site):
         c = career.get(pid, {})
         gp = c.get("GP") or 0
         desc = (f"{p['name']} career stats: {div(c.get('PTS'), gp)} points, {div(c.get('REB'), gp)} rebounds and "
-                f"{div(c.get('AST'), gp)} assists per game over {gp} games ({p.get('from')}-{p.get('to')}).") if gp else \
+                f"{div(c.get('AST'), gp)} assists per game over {gp} games ({career_years(p.get('from'), p.get('to'), p.get('active'))}).") if gp else \
             f"{p['name']} stats."
         awards_html = ""
         if aw:
@@ -519,7 +534,7 @@ def build(folder, site):
             person["image"] = img
         pages.write(f"players/{slug}", f"{p['name']} Stats", desc, body, data, ld=person, img=img,
                     crumbs=[("Home", ""), ("Players", "players")])
-        directory.append((p["name"], slug, p.get("from"), p.get("to")))
+        directory.append((p["name"], slug, p.get("from"), p.get("to"), p.get("active")))
         # a page for each of his last two seasons ("Kyrie Irving 2025-26 stats")
         for s, r in season_rows(p).items():
             if s not in recent:
@@ -768,7 +783,7 @@ def build(folder, site):
     lead = {"career": {}, "career_pg": {}, "season": {}, "active": {}}
     for k in CAREER_STATS:
         lead["career"][k] = [[pid, db.players[pid]["name"], db.pslug(pid), career[pid][k], db.players[pid].get("from"),
-                              db.players[pid].get("to")] for pid in sorted(career, key=lambda x: -career[x][k])[:100] if career[pid][k]]
+                              db.players[pid].get("to"), db.players[pid].get("active")] for pid in sorted(career, key=lambda x: -career[x][k])[:100] if career[pid][k]]
         lead["active"][k] = [[pid, db.players[pid]["name"], db.pslug(pid), career[pid][k]]
                              for pid in sorted([x for x in career if db.players[x].get("active")], key=lambda x: -career[x][k])[:25]
                              if career[pid][k]]
@@ -798,9 +813,9 @@ def build(folder, site):
     # ---- the directories: every player A to Z, every franchise, every season, every draft (links a search engine
     # follows to reach each page -- and a reader browsing)
     groups = {}
-    for nm, sl, fr_, to_ in sorted(directory, key=lambda x: (x[0].split()[-1] if x[0].split() else x[0]).lower()):
+    for nm, sl, fr_, to_, act_ in sorted(directory, key=lambda x: (x[0].split()[-1] if x[0].split() else x[0]).lower()):
         last = (nm.split()[-1] if nm.split() else nm)[:1].upper()
-        groups.setdefault(last if last.isalpha() else "#", []).append(f'<li><a href="/players/{esc(sl)}">{esc(nm)}</a> <small>{esc(fr_ or "")}-{esc(to_ or "")}</small></li>')
+        groups.setdefault(last if last.isalpha() else "#", []).append(f'<li><a href="/players/{esc(sl)}">{esc(nm)}</a> <small>{esc(career_years(fr_, to_, act_))}</small></li>')
     letters = sorted(groups)
     body = ("<h1>NBA Players A to Z</h1><p>Every NBA player's stats, career and season by season: "
             f"{len(directory)} players from {db.season_list[0]} to {db.season_list[-1]}.</p>"

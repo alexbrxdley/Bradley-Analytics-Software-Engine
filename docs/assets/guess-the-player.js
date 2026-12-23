@@ -5,6 +5,8 @@
    says how it compares with the answer: green (right, or close enough: the answer's range shows, e.g. "25-27 PPG"),
    gold (close: the arrow says higher or lower) or grey. The daily one is the same for everyone and goes on the
    leaderboard (80 points for one guess, 10 fewer for each guess after); Practice is as many as you like.
+   Hints (up to 3 a game, the button at the top): pick a column and the answer's value for it shows in the gold row above
+   your guesses (his team, his season, his points a game as a 2-point range...). Each one costs 15 points.
 
    Data: data/guess-player.json, written with the Database pages every night (scripts/make_database_pages.py, from the
    NBA's stats): every player-season since 1979-80 with 8+ points a game or an All-Star nod. Possible answers are the
@@ -17,7 +19,7 @@
   var esc = B.esc;
   var DEPTH = ["Missed playoffs", "1st round", "2nd round", "Conf. finals", "Lost Finals", "Champion"];
   var DEPTH_S = ["Missed", "1st Rd", "2nd Rd", "Conf F", "Finals", "Champ"];
-  var D = null, ANS = null, guesses = [], done = false, mode = "daily";
+  var D = null, ANS = null, guesses = [], done = false, mode = "daily", hints = [], HINTS = 3, HINT_COST = 15;
 
   // ------------------------------------------------------------ the data
   function load() {
@@ -95,15 +97,40 @@
       var c = compare(g, ANS), html = COLS.map(function (col, i) { var v = c[col[0]]; if (col[0] === "name") v.pid = g.pid; return cell(col[0], v, i); }).join("");
       return '<div class="gtp-row' + (g.key === ANS.key ? " win" : "") + '">' + html + "</div>";
     }).join("");
+    var hintRow = hints.length ? '<div class="gtp-row gtp-hintrow"><div class="gtp-c h nm"><b>Hints</b><small>&minus;' + (hints.length * HINT_COST) + " pts</small></div>" +
+      COLS.slice(1).map(function (col) { return hints.indexOf(col[0]) >= 0 ? hintCell(col[0]) : '<div class="gtp-c hq"><b>?</b></div>'; }).join("") + "</div>" : "";
     var empty = "";
     for (var i = guesses.length; i < MAX; i++) empty += '<div class="gtp-row gtp-empty">' + COLS.map(function () { return "<div></div>"; }).join("") + "</div>";
-    return '<div class="gtp-grid-wrap"><div class="gtp-grid">' + head + rows + (done ? "" : empty) + "</div></div>";
+    return '<div class="gtp-grid-wrap"><div class="gtp-grid">' + head + hintRow + rows + (done ? "" : empty) + "</div></div>";
+  }
+  // a hint: the answer's own value for a column (the stats as the same range a right guess shows)
+  function hintCell(k) {
+    var a = ANS, t = "", logo = "";
+    if (k === "season") t = a.season;
+    else if (k === "team") { t = a.team; logo = '<img class="gtp-logo" alt="" src="' + esc(B.logo(espnTri(a.team))) + '" onerror="this.style.display=\'none\'">'; }
+    else if (k === "pos") t = a.pos || "–";
+    else if (k === "age") t = a.age;
+    else if (k === "pts") t = band(a.pts, 2);
+    else if (k === "reb" || k === "ast") t = band(a[k], 1);
+    else if (k === "allstar") t = a.allstar ? "Yes" : "No";
+    else if (k === "playoffs") t = DEPTH_S[a.playoffs];
+    return '<div class="gtp-c h">' + logo + "<b>" + esc(t) + "</b></div>";
+  }
+  function hintPicker() {
+    var box = root.querySelector(".gtp-hintpick"); if (!box) return;
+    if (!box.hidden) { box.hidden = true; return; }
+    box.innerHTML = '<div class="gtp-k">Hint: which column? (&minus;' + HINT_COST + " points)</div><div class=\"gtp-hcols\">" +
+      COLS.slice(1).map(function (c) { return '<button type="button" data-hc="' + c[0] + '"' + (hints.indexOf(c[0]) >= 0 ? " disabled" : "") + ">" + c[1] + "</button>"; }).join("") + "</div>";
+    box.hidden = false;
   }
   function draw() {
     var won = guesses.some(function (g) { return g.key === ANS.key; });
     var top = '<div class="gtp-top"><div class="gtp-modes"><button type="button" data-m="daily" class="' + (mode === "daily" ? "on" : "") + '">Today</button>' +
       '<button type="button" data-m="practice" class="' + (mode === "practice" ? "on" : "") + '">Practice</button></div>' +
-      '<div class="gtp-count"><b>' + guesses.length + "</b> / " + MAX + " guesses</div></div>";
+      '<div class="gtp-right">' + (done ? "" : '<button type="button" class="gtp-hint"' + (hints.length >= HINTS ? " disabled" : "") + ' aria-label="Use a hint">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Hint <b>' + (HINTS - hints.length) + "</b></button>") +
+      '<div class="gtp-count"><b>' + guesses.length + "</b> / " + MAX + " guesses</div></div></div>" +
+      '<div class="gtp-hintpick" hidden></div>';
     var input = done ? "" : '<div class="gtp-ask"><div class="gtp-search"><input class="gtp-q" type="text" placeholder="Type a player…" autocomplete="off" spellcheck="false" aria-label="A player">' +
       '<div class="gtp-sugg" hidden></div></div>' +
       '<button type="button" class="gm-btn gtp-go" disabled>Guess</button></div>' +
@@ -126,6 +153,12 @@
   var chosen = null;
   function bind() {
     root.querySelectorAll(".gtp-modes button").forEach(function (b) { b.addEventListener("click", function () { start(b.getAttribute("data-m")); }); });
+    var hb = root.querySelector(".gtp-hint"); if (hb) hb.addEventListener("click", hintPicker);
+    var hp = root.querySelector(".gtp-hintpick");
+    if (hp) hp.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-hc]:not([disabled])"); if (!b || hints.length >= HINTS || done) return;
+      hints.push(b.getAttribute("data-hc")); save(); draw();
+    });
     var again = root.querySelector(".gtp-again"); if (again) again.addEventListener("click", function () { start("practice"); });
     var pr = root.querySelector(".gtp-practice"); if (pr) pr.addEventListener("click", function () { start("practice"); });
     var q = root.querySelector(".gtp-q"); if (!q) return;
@@ -182,20 +215,20 @@
     });
     q.focus({ preventScroll: true });
   }
-  function save() { if (mode === "daily") B.store("gtp:" + DAY, { g: guesses.map(function (x) { return x.key; }), done: done }); }
+  function save() { if (mode === "daily") B.store("gtp:" + DAY, { g: guesses.map(function (x) { return x.key; }), done: done, h: hints }); }
   function finish() {
     done = true; save(); draw();
     if (mode !== "daily") return;
-    var won = guesses.some(function (g) { return g.key === ANS.key; }), score = won ? Math.max(10, 90 - guesses.length * 10) : 0;
-    B.askName().then(function (n) { return B.submit(GAME, DAY, { name: n, score: score, extra: { guesses: won ? guesses.length + "/" + MAX : "X/" + MAX } }); })
+    var won = guesses.some(function (g) { return g.key === ANS.key; }), score = won ? Math.max(5, 90 - guesses.length * 10 - hints.length * HINT_COST) : 0;
+    B.askName().then(function (n) { return B.submit(GAME, DAY, { name: n, score: score, extra: { guesses: (won ? guesses.length + "/" + MAX : "X/" + MAX) + (hints.length ? " · " + hints.length + " hint" + (hints.length > 1 ? "s" : "") : "") } }); })
       .then(board).catch(function () {});
   }
   function start(m) {
-    mode = m; guesses = []; done = false; chosen = null;
+    mode = m; guesses = []; done = false; chosen = null; hints = [];
     if (m === "daily") {
       ANS = pickAnswer("gtp|" + DAY);
       var s = B.store("gtp:" + DAY);
-      if (s && s.g) { s.g.forEach(function (k) { var r = D.rows.filter(function (x) { return x.key === k; })[0]; if (r) guesses.push(r); }); done = !!s.done; }
+      if (s && s.g) { s.g.forEach(function (k) { var r = D.rows.filter(function (x) { return x.key === k; })[0]; if (r) guesses.push(r); }); done = !!s.done; hints = (s.h || []).slice(0, HINTS); }
     } else ANS = pickAnswer("gtp|practice|" + Date.now() + "|" + Math.random());
     draw();
   }

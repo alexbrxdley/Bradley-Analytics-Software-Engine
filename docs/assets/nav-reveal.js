@@ -120,14 +120,13 @@
     moved.forEach(function (e) { e.style.transition = "translate " + ms + "ms " + ease; e.style.translate = to ? to.get(e) || "0px 0px" : "0px 0px"; });
   }
   function clear(list) { list.forEach(function (e) { e.style.transition = "none"; e.style.translate = ""; }); requestAnimationFrame(function () { list.forEach(function (e) { e.style.transition = ""; }); }); }
-  function rel() { var nb = nav.getBoundingClientRect(), m = new Map(); items().forEach(function (e) { var r = e.getBoundingClientRect(); m.set(e, [r.left - nb.left, r.top - nb.top]); }); return m; }
 
   var outMoved = [];
   function setGlass(on) {
     if (on === glass && !leaving) return;
     if (on) {
       if (leaving) {                                     // (scrolled back down while it was leaving: stay the pill)
-        clearTimeout(leaving); leaving = null; nav.classList.remove("nav-glass-out"); clear(outMoved); outMoved = [];
+        clearTimeout(leaving); leaving = null; nav.classList.remove("nav-glass-out"); nav.style.height = ""; clear(outMoved); outMoved = [];
         if (glass) return;
       }
       glass = true;
@@ -147,27 +146,24 @@
       });
     } else {
       if (!glass || leaving) return;
-      // backwards: the pill stretches back out into the rectangle while everything in it slides to where it sits in the
-      // rectangle, together; at the end the bar goes back into the page with everything already in place
-      var lensOn = nav.classList.contains("nav-lens"), target = null, stretched = null;
-      if (!reduced()) {
-        nav.classList.remove("nav-glass", "nav-lens"); target = rel();                  // (where each goes: the rectangle)
-        nav.classList.add("nav-glass"); if (lensOn) nav.classList.add("nav-lens");
-        nav.style.transition = "none"; nav.classList.add("nav-glass-out"); stretched = rel();   // (the pill stretched out)
-        nav.classList.remove("nav-glass-out"); void nav.offsetWidth; nav.style.transition = "";
-      }
+      // backwards: the mirror of the way in. What's inside takes the rectangle's own layout at once (the name back in
+      // place of the logo, the pages' and buttons' sizes growing on the same curve -- site.css), each item is put back
+      // where it sat in the pill and slides to its place in the rectangle while the pill stretches back out and its
+      // height grows to the rectangle's: at the end the bar goes back into the page with nothing left to move
+      var before = reduced() ? null : snap(), h0 = nav.getBoundingClientRect().height, h1 = ph ? ph.offsetHeight : 0;
+      if (h1 > 0 && !reduced()) { nav.style.height = h0 + "px"; }
       nav.classList.add("nav-glass-out");
-      outMoved = [];
-      if (target) {
-        var to = new Map();
-        target.forEach(function (p, e) { var q = stretched.get(e); if (!q) return; var dx = p[0] - q[0], dy = p[1] - q[1]; if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return; if (Math.abs(dx) > 900 || Math.abs(dy) > 300) return; to.set(e, dx.toFixed(1) + "px " + dy.toFixed(1) + "px"); outMoved.push(e); });
-        outMoved.forEach(function (e) { e.style.transition = "none"; e.style.translate = "0px 0px"; });
-        void nav.offsetWidth;
-        run(outMoved, OUT_MS, OUT_EASE, to);
-      }
+      outMoved = place(before);
+      void nav.offsetWidth;
+      requestAnimationFrame(function () {
+        if (!leaving) return;
+        if (h1 > 0 && !reduced()) nav.style.height = h1 + "px";
+        run(outMoved, OUT_MS, OUT_EASE);
+      });
       leaving = setTimeout(function () {
         leaving = null; glass = false;
         nav.classList.remove("nav-glass", "nav-glass-out", "nav-glass-start", "nav-lens");
+        nav.style.height = "";
         if (ph) ph.classList.remove("on");
         clear(outMoved); outMoved = [];
       }, OUT_MS + 10);

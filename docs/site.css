@@ -962,7 +962,18 @@ html.bq-no-transition *::after {
 }
 .site-nav.nav-glass.nav-glass-out {
   transition: top .55s cubic-bezier(.65, 0, .35, 1), left .55s cubic-bezier(.65, 0, .35, 1), right .55s cubic-bezier(.65, 0, .35, 1),
-              padding .55s cubic-bezier(.65, 0, .35, 1), border-radius .55s cubic-bezier(.65, 0, .35, 1); }
+              padding .55s cubic-bezier(.65, 0, .35, 1), border-radius .55s cubic-bezier(.65, 0, .35, 1), height .55s cubic-bezier(.65, 0, .35, 1); }
+/* (backwards, out of the glass: what's inside takes the rectangle's own sizes at once -- the name back in place of the
+   logo, the pages' and buttons' sizes growing smoothly -- while assets/nav-reveal.js slides each item from where it sat in
+   the pill to where it sits in the rectangle and grows the bar's height, all on the bar's own curve: nothing jumps at the end) */
+.site-nav.nav-glass-out .nav-links a, .site-nav.nav-glass-out .nav-links .divider {
+  transition: padding .55s cubic-bezier(.65, 0, .35, 1), line-height .55s cubic-bezier(.65, 0, .35, 1), font-size .55s cubic-bezier(.65, 0, .35, 1); }
+.site-nav.nav-glass-out .ba-bell, .site-nav.nav-glass-out .ba-acct, .site-nav.nav-glass-out .hamburger-btn {
+  transition: width .55s cubic-bezier(.65, 0, .35, 1), height .55s cubic-bezier(.65, 0, .35, 1), margin .55s cubic-bezier(.65, 0, .35, 1), padding .55s cubic-bezier(.65, 0, .35, 1); }
+.site-nav.nav-glass-out .brand-text { animation: navBrandIn .32s .15s cubic-bezier(.4, 0, .2, 1) both; }
+.site-nav.nav-glass-out, .site-nav.nav-glass-out .nav-links { flex-wrap: nowrap; }      /* (one line all the way: nothing hops between lines) */
+.site-nav.nav-glass-out .brand-trigger { position: relative; }
+@keyframes navBrandIn { from { opacity: 0; } to { opacity: 1; } }
 .site-nav.nav-glass::before {
   border-radius: inherit;
   background:
@@ -1001,14 +1012,15 @@ html.bq-no-transition *::after {
 @keyframes navGlassLinks { 0% { opacity: .4; } 100% { opacity: 1; } }
 @keyframes navGlassKidsOut { 0% { opacity: 1; } 50% { opacity: .7; } 100% { opacity: 1; } }
 @keyframes navGlassGlintOut { 0% { opacity: 1; background-position: -40% 0; } 85% { opacity: 1; } 100% { opacity: 0; background-position: 130% 0; } }
-.site-nav.nav-glass .brand-text, .site-nav.nav-glass .brand-caret { display: none; }
+.site-nav.nav-glass:not(.nav-glass-out) .brand-text, .site-nav.nav-glass:not(.nav-glass-out) .brand-caret { display: none; }
 .site-nav.nav-glass .nav-glass-logo { display: block; width: var(--glass-logo, 42px); height: var(--glass-logo, 42px); border-radius: 50%;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2), 0 2px 8px rgba(0, 0, 0, 0.45); animation: navGlassLogo .7s cubic-bezier(.22, 1, .36, 1) both; }
-.site-nav.nav-glass.nav-glass-out .nav-glass-logo { animation: navGlassLogoOut .45s cubic-bezier(.65, 0, .35, 1) both; }
+.site-nav.nav-glass.nav-glass-out .nav-glass-logo { position: absolute; left: 0; top: 50%; margin-top: calc(var(--glass-logo, 42px) / -2);
+  animation: navGlassLogoOut .28s cubic-bezier(.4, 0, .2, 1) both; }
 .site-nav.nav-glass { align-items: center; }
-.site-nav.nav-glass .brand-dropdown { flex: 0 0 auto; display: flex; align-items: center; align-self: center; margin: 0; }
-.site-nav.nav-glass .brand-trigger { padding: 0; margin: 0 6px 0 0; display: flex; align-items: center; line-height: 0; height: var(--glass-logo, 42px); }
-.site-nav.nav-glass .ba-acct, .site-nav.nav-glass .ba-bell, .site-nav.nav-glass .hamburger-btn { align-self: center; margin-top: 0; margin-bottom: 0; }
+.site-nav.nav-glass:not(.nav-glass-out) .brand-dropdown { flex: 0 0 auto; display: flex; align-items: center; align-self: center; margin: 0; }
+.site-nav.nav-glass:not(.nav-glass-out) .brand-trigger { padding: 0; margin: 0 6px 0 0; display: flex; align-items: center; line-height: 0; height: var(--glass-logo, 42px); }
+.site-nav.nav-glass:not(.nav-glass-out) .ba-acct, .site-nav.nav-glass:not(.nav-glass-out) .ba-bell, .site-nav.nav-glass:not(.nav-glass-out) .hamburger-btn { align-self: center; margin-top: 0; margin-bottom: 0; }
 .site-nav.nav-glass .nav-links a:not(.active) { color: #E6E6EA; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
 .site-nav.nav-glass .nav-links a.active { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.6)); }
 .site-nav.nav-glass .nav-links .divider { color: rgba(255, 255, 255, 0.32); }
@@ -1018,20 +1030,20 @@ html.bq-no-transition *::after {
 /* computers: one line in the pill -- the logo, the bell and your picture the same size, all centred on the pages' text */
 @media (min-width: 801px) {
   .site-nav.nav-glass { --glass-logo: 40px; }
-  .site-nav.nav-glass .nav-links { flex-wrap: nowrap; flex: 1 1 auto; min-width: 0; align-self: center; }
-  .site-nav.nav-glass .nav-links > * { flex: 0 0 auto; }
-  .site-nav.nav-glass .nav-links a { padding-top: 4px; padding-bottom: 4px; line-height: 1.2; }
-  .site-nav.nav-glass .nav-links .divider { padding-top: 0; padding-bottom: 0; line-height: 1.2; }
+  .site-nav.nav-glass:not(.nav-glass-out) .nav-links { flex-wrap: nowrap; flex: 1 1 auto; min-width: 0; align-self: center; }
+  .site-nav.nav-glass:not(.nav-glass-out) .nav-links > * { flex: 0 0 auto; }
+  .site-nav.nav-glass:not(.nav-glass-out) .nav-links a { padding-top: 4px; padding-bottom: 4px; line-height: 1.2; }
+  .site-nav.nav-glass:not(.nav-glass-out) .nav-links .divider { padding-top: 0; padding-bottom: 0; line-height: 1.2; }
   .site-nav.nav-glass .nav-glass-logo { flex: none; min-width: var(--glass-logo); max-width: none; max-height: none; }
-  .site-nav.nav-glass .ba-bell, .site-nav.nav-glass .ba-acct { flex: none; width: var(--glass-logo); height: var(--glass-logo); margin-left: 6px; }
+  .site-nav.nav-glass:not(.nav-glass-out) .ba-bell, .site-nav.nav-glass:not(.nav-glass-out) .ba-acct { flex: none; width: var(--glass-logo); height: var(--glass-logo); margin-left: 6px; }
 }
 @media (max-width: 800px) {
   /* phones: the bar stays at the top (the rectangle) until it turns into the pill: the logo, then the alert bell, your
      picture and the menu button */
   .site-nav { position: sticky; top: 0; }
   .site-nav.nav-glass { --glass-logo: 38px; flex-wrap: nowrap; }
-  .site-nav.nav-glass .hamburger-btn { padding: 8px 6px 8px 8px; }
-  .site-nav.nav-glass .brand-dropdown { margin-right: auto; }
+  .site-nav.nav-glass:not(.nav-glass-out) .hamburger-btn { padding: 8px 6px 8px 8px; }
+  .site-nav.nav-glass:not(.nav-glass-out) .brand-dropdown { margin-right: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .site-nav.nav-glass, .site-nav.nav-glass .nav-glass-logo, .site-nav.nav-glass::after, .site-nav.nav-glass > *, .site-nav.nav-glass .nav-links > * { animation: none !important; transition: none; }
@@ -1104,6 +1116,7 @@ html.bq-no-transition *::after {
 .ba-film-frame { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid rgba(212,175,55,.35); background: #000;
   box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.03) inset; }
 .ba-film-frame video { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; background: #000; }
+.ba-film-trk { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 16/9; pointer-events: none; }
 .ba-film-cap { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
   padding: 40px 22px 16px; background: linear-gradient(to top, rgba(0,0,0,.82), rgba(0,0,0,0)); color: #ECECEA; font: 500 14px/1.4 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; }
 .ba-film-cap b { font-weight: 500; flex: 1 1 320px; }

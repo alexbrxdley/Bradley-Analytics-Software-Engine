@@ -286,3 +286,7 @@ html.bq-js-ready .page-content .ba-acct img { opacity: 1; transform: none; trans
 .pf3-draft-logos { margin-left: auto; display: flex; gap: 2px; }
 .pf3-draft-logos img { width: 22px; height: 22px; object-fit: contain; }
 .pf3-dl { width: 18px; height: 18px; object-fit: contain; vertical-align: -4px; }
+
+/* your @username and its verified check: always on the same line */
+.acct-head h2[data-ba-user] { white-space: nowrap; }
+.acct-head h2[data-ba-user] .ba-vf { vertical-align: -.08em; }

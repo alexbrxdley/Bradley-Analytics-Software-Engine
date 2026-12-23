@@ -24,6 +24,32 @@
   // the list (or an archive from the start), it reads on from there, play after play.
   var plays = [], cur = -1, pos = null, queue = [], talking = false, timer = null, fab = null, stage = null, needTap = false, final = false, voice = null, live = false;
   var synth = window.speechSynthesis;
+  var BASE = ((document.currentScript && document.currentScript.src) || "/assets/radio.js").replace(/radio\.js(\?.*)?$/, "");
+  var TOUCH = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+  var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  // ---------------------------------------------------------------- the sound, on phones too
+  // A phone only lets a page talk once a tap has started it: the first words are said inside the tap itself (a silent
+  // word), after which the radio may talk on its own. iPhones also silence a page's voice when the ring switch is on
+  // silent -- unless the page plays sound as media: the radio then plays as media (the audio session set to playback,
+  // and a silent media track running underneath), so it's heard like any other audio.
+  var unlocked = false, carrier = null;
+  var SILENT = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";   // (a tenth of a second of silence, looped)
+  function unlock() {
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    audio();
+    if (synth) {
+      try { if (synth.paused) synth.resume(); } catch (e) {}
+      if (!unlocked) { try { var u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); } catch (e) {} unlocked = true; }
+    }
+    if (IOS && !carrier) {
+      try {
+        carrier = new Audio(SILENT); carrier.loop = true; carrier.setAttribute("playsinline", ""); carrier.preload = "auto";
+        var pr = carrier.play(); if (pr && pr.catch) pr.catch(function () { carrier = null; });
+      } catch (e) { carrier = null; }
+    }
+  }
+  function stopCarrier() { if (carrier) { try { carrier.pause(); } catch (e) {} carrier = null; } }
 
   // ---------------------------------------------------------------- the keys' icons: shiny silver (no emoji anywhere)
   var SI_N = 0;
@@ -124,9 +150,18 @@
     if (voice) u.voice = voice;
     u.lang = voice ? voice.lang : "en-US";
     u.rate = /!/.test(text) ? 1.14 : 1.07; u.pitch = 0.9; u.volume = Math.max(0, Math.min(1, st.vol));
-    u.onstart = function () { talking = true; needTap = false; paint(); };
-    u.onend = function () { talking = false; paint(); if (done) done(); };
+    // (a phone that won't let it talk yet says nothing at all -- no error: after a moment it asks for a tap instead of
+    // sitting silent; the tap starts the sound and it says this again)
+    var started = false, dog = setTimeout(function () {
+      if (started || !st.on || st.paused) return;
+      try { synth.cancel(); } catch (e) {}
+      talking = false; needTap = true; queue.unshift(text); paint();
+    }, TOUCH ? 2600 : 6000);
+    u.onstart = function () { started = true; clearTimeout(dog); talking = true; needTap = false; paint(); };
+    u.onend = function () { clearTimeout(dog); if (!started && needTap) return; talking = false; paint(); if (done) done(); };
     u.onerror = function (e) {
+      clearTimeout(dog);
+      if (needTap && !started) return;
       talking = false;
       if (e && /not-allowed/.test(e.error || "")) { needTap = true; queue.unshift(text); }
       paint();
@@ -335,7 +370,8 @@
     fab.type = "button"; fab.className = "br-fab"; fab.setAttribute("aria-label", "Bradley Radio");
     fab.innerHTML = '<i class="br-w w1"></i><i class="br-w w2"></i><i class="br-w w3"></i>' + radioIcon("br-ico") + '<b class="br-tap">Tap to listen</b>';
     fab.addEventListener("click", function () {
-      if (needTap) { needTap = false; audio(); pump(); paint(); }
+      unlock();
+      if (needTap) { needTap = false; pump(); paint(); }
       open();
     });
     document.body.appendChild(fab);
@@ -348,7 +384,8 @@
       stage.innerHTML = '<div class="br-top"><div class="br-list-h"><span class="br-live-dot"></span><b class="br-title"></b><small class="br-sub"></small></div>' +
         '<div class="br-list" tabindex="-1"></div><button type="button" class="br-follow" data-act="follow">Follow the call</button></div>' +
         // (the set itself is one still picture -- drawn once, never repainted; only the parts that move are separate)
-        '<div class="br-bottom"><div class="brx"><img class="brx-art" alt="" draggable="false" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(bigSet().replace('<svg class="brx-art" viewBox="0 0 900 420"', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -50 900 470"')) + '">' +
+        // (a ready-made picture: drawing the set's vector art on a phone as it opened was what made it stutter)
+        '<div class="br-bottom"><div class="brx"><img class="brx-art" alt="" draggable="false" decoding="async" src="' + BASE + (innerWidth < 760 ? "radio-set-900.webp" : "radio-set.webp") + '?v=1">' +
         '<i class="brx-cone-o" aria-hidden="true"></i><i class="brx-glow-o" aria-hidden="true"></i>' +
         '<div class="brx-dial"><div class="brx-needle"></div><div class="brx-stations"></div></div>' +
         '<div class="brx-lcd"><b class="brx-onair"><i class="brx-dot"></i>ON AIR</b><span class="brx-now"></span><span class="brx-sc"></span></div>' +
@@ -362,6 +399,8 @@
         '<div class="brx-vu" aria-hidden="true"><span>Signal</span><i></i></div>' +
         '</div><div class="br-hint">Click a game on the dial to tune in · click any play to hear it from there · click outside to close</div></div>';
       stage.addEventListener("click", function (e) {
+        unlock();
+        if (needTap) { needTap = false; pump(); paint(); }
         var row = e.target.closest ? e.target.closest(".br-row[data-i]") : null;
         if (row) { audio(); playFrom(+row.getAttribute("data-i")); return; }
         var stn = e.target.closest ? e.target.closest(".brx-stn[data-g]") : null;
@@ -389,6 +428,10 @@
         if (e.target.closest && e.target.closest(".brx-dial")) return;
         e.preventDefault();
       }, { passive: false });
+      var art = stage.querySelector("img.brx-art");
+      art.addEventListener("error", function () {                  // (the picture missing: drawn here, as before)
+        art.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(bigSet().replace('<svg class="brx-art" viewBox="0 0 900 420"', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -50 900 470"'));
+      }, { once: true });
       document.body.appendChild(stage);
       document.addEventListener("keydown", function (e) { if (e.key === "Escape" && stage.classList.contains("open")) close(); });
     }
@@ -485,7 +528,7 @@
     }, { passive: true });
   }
   function startDial() {
-    if (dialRaf || !stage) return;
+    if (dialRaf || !stage || TOUCH) return;                // (a phone: the strip waits for your finger -- no work every frame)
     var step = function (now) {
       dialRaf = 0;
       if (!stage || !stage.classList.contains("open")) return;
@@ -557,6 +600,7 @@
   function off() {
     st.on = false; save();
     if (synth) synth.cancel();
+    stopCarrier();
     clearTimeout(timer); queue = []; talking = false; pos = null;
     close();
     if (fab) { fab.classList.add("bye"); setTimeout(function () { if (fab) { fab.remove(); fab = null; } }, 400); }
@@ -607,7 +651,7 @@
     listSig = sig;
     var keep = box.scrollTop;
     var top = live || g.live ? '<button type="button" class="br-livepill' + (st.follow ? " on" : "") + '" data-act="live"><i></i>LIVE</button>' : "";
-    var html = [], upto = Math.max(0, plays.length - (st.all ? plays.length : 250));
+    var html = [], upto = Math.max(0, plays.length - (st.all ? plays.length : TOUCH ? 120 : 250));
     if (cur >= 0 && cur < upto) upto = Math.max(0, cur - 20);
     for (var k = plays.length - 1; k >= upto; k--) {
       var p = plays[k], side = p[5] === 0 ? "h" : p[5] === 1 ? "a" : "";
@@ -647,7 +691,8 @@
     pos = changed ? null : st.follow ? Math.max(0, plays.length - 1) : 0;
     save();
     if (synth) synth.cancel();
-    talking = false; queue = [];
+    talking = false; queue = []; needTap = false;
+    unlock();                                          // (inside the tap that turned it on: the sound may start)
     ensureFab().classList.remove("bye");
     if (fromEl && fab && fab.animate) {                // (the radio flies from the window's button into its corner)
       var a = fromEl.getBoundingClientRect(), b = fab.getBoundingClientRect();

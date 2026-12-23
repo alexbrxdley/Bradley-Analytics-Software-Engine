@@ -3987,4 +3987,14 @@ window.__renderer = renderer; window.__bt = { get game() { return game; }, start
     });
   })();
 </script>
+<script>
+  // opened from the app: a way back to it (top left), over the game
+  (function () {
+    if (!/[?&]app=1\b/.test(location.search)) return;
+    var b = document.createElement("a"); b.href = "/app/"; b.textContent = "\u2039 App"; b.setAttribute("aria-label", "Back to the app");
+    b.style.cssText = "position:fixed;z-index:99999;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));padding:8px 14px;border-radius:999px;" +
+      "background:rgba(10,10,12,.6);border:1px solid rgba(245,211,112,.55);color:#F5D370;font:700 13px/1 -apple-system,Helvetica Neue,Arial,sans-serif;text-decoration:none;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)";
+    document.body.appendChild(b);
+  })();
+</script>
 </body></html>

@@ -52,7 +52,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .sp-gl { position: absolute; left: -22%; top: -22%; width: 144%; height: 144%; opacity: 0; pointer-events: none; }
 .sp-gl.on { opacity: 1; }
 .sp-logo.gl img, .sp-logo.gl .sp-shine { display: none; }
-.splash.gl { animation-delay: 1.85s; }
+.splash.gl { animation-delay: 2.45s; }
+.splash.gl .sp-logo { width: min(68vw, 320px); }
 .sp-logo.gl::after { content: ""; position: absolute; inset: -30%; border-radius: 50%; pointer-events: none; opacity: 0;
   background: radial-gradient(closest-side, rgba(245,211,112,.32), rgba(245,211,112,.08) 55%, transparent);
   animation: spGlow 1.2s ease .55s forwards; }
@@ -69,6 +70,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   display: grid; grid-template-columns: 50px 1fr 50px; align-items: center; }
 /* (frosted behind the name and the buttons, fading out below them, so whatever scrolls under it never fights the name:
    its own layer UNDER the header, so the name and both buttons sit sharp on top of the blur, never in it) */
+/* (the status bar's own strip: solid. An iPhone softly blurs whatever a page shows under its status bar -- the top of the
+   name, the buttons and the alerts with it -- unless something solid sits there: then it takes that colour instead) */
+.top-cap { position: fixed; left: 0; right: 0; top: 0; z-index: 2147483400; height: var(--st); background-color: #050505; pointer-events: none; }
 .top-blur { position: fixed; left: 0; right: 0; top: 0; z-index: 30; height: calc(var(--st) + var(--top-h) + 22px); pointer-events: none;
   background: linear-gradient(rgba(4,4,4,.8), rgba(4,4,4,.5) 70%, rgba(4,4,4,0));
   -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
@@ -292,10 +296,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .swatches button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; }
 .swatches button.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.6) inset; }
 .swatches .acc-gold { background: linear-gradient(135deg, #B8860B, #F5D370 40%, #FFF3C8 55%, #F5D370 70%, #B8860B); }
-.swatches .acc-holo { background: linear-gradient(135deg, #8E959E, #E9EEF3 22%, #F4D8FF 38%, #D2F1FF 52%, #FFF1C8 66%, #DDFBEA 80%, #8E959E); }
+.swatches .acc-holo { background: linear-gradient(135deg, #5E646C, #C4C9D0 18%, #FF9FD0 32%, #9FB4FF 44%, #8FFFD4 56%, #FFF08A 68%, #F2F4F7 78%, #6E747C); }
 .swatches .acc-wh { position: relative; background: conic-gradient(#f33, #ff3, #3f3, #3ff, #33f, #f3f, #f33); }
 .swatches .acc-wh i { position: absolute; inset: 7px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55); }
-html.acc-holo { --gold: linear-gradient(calc(110deg + var(--tx) * 90deg), #8E959E, #E9EEF3 16%, #F4D8FF 30%, #D2F1FF 42%, #FFFFFF 50%, #FFF1C8 58%, #DDFBEA 70%, #E9EEF3 84%, #8E959E); }
+/* holographic silver: real silver (greys with bright chrome highlights), shot through with strong rainbow bands that move with the tilt */
+html.acc-holo { --gold: linear-gradient(calc(115deg + var(--tx) * 120deg), #5E646C 0%, #AEB4BC 10%, #F2F4F7 16%, #8C929A 24%, #FF9FD0 31%, #B79BFF 37%, #7FDBFF 43%, #8FFFC4 49%, #FFF08A 55%, #FFB98A 60%, #C4C9D0 67%, #FBFCFD 73%, #9BA1A9 82%, #5E646C 100%); }
+html.acc-holo .brand, html.acc-holo .sp-name { background-image: linear-gradient(calc(100deg + var(--tx) * 60deg), #D9DDE2 0 30%, #FF9FD0 40%, #9FB4FF 48%, #8FFFD4 55%, #FFF08A 62%, #C9CED4 72%, #8C929A); }
 /* the colour wheel */
 .accpick { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(0,0,0,.45); opacity: 0; transition: opacity .25s ease; }
 .accpick.on { opacity: 1; }
@@ -346,7 +352,8 @@ html.acc-holo { --gold: linear-gradient(calc(110deg + var(--tx) * 90deg), #8E959
 .story-stage { position: relative; z-index: 2; display: flex; justify-content: center; }
 /* (the 16:9 video zoomed to fill a 3:4 frame: its middle, the sides cropped) */
 .story-v { position: relative; width: min(100vw, calc((100vh - var(--st) - var(--sb) - 150px) * .75)); aspect-ratio: 3 / 4; overflow: hidden; border-radius: 14px; background: #000; }
-.story-v iframe { position: absolute; top: 0; left: 50%; height: 100%; width: calc(100% * 64 / 27); transform: translateX(-50%); border: 0; pointer-events: none; }
+.story-v iframe { position: absolute; top: 0; left: 50%; height: 100%; width: calc(100% * 64 / 27); transform: translateX(-50%); border: 0; pointer-events: none; visibility: hidden; }
+.story-v iframe.on { visibility: visible; }
 .st-veil { position: absolute; inset: 0; background: #000; transition: opacity .35s ease .15s; pointer-events: none; }
 .story-v.live .st-veil { opacity: 0; }
 .st-snd { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; font: 700 12.5px/1 -apple-system, sans-serif; z-index: 2; }
@@ -381,7 +388,7 @@ html.app-menu .bam.float { z-index: 25 !important; }
 .wg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 12px; }
 .wg { padding: 12px; border-radius: 22px; min-width: 0; overflow: hidden; }
 .wg > * { min-width: 0; max-width: 100%; } .wg small, .wg b, .wg .wg-note { overflow-wrap: anywhere; }
-.wg.w { grid-column: 1 / -1; }
+.wg.w { grid-column: 1 / -1; margin: 0; }       /* (not the page cards' own side margins: every widget lines up on the same edges) */
 .wg h3 { margin: 0 0 8px; font: 700 11px/1 -apple-system, Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .13em; text-transform: uppercase; color: var(--acc1); }
 .wg-note { margin: 6px 0 0; color: var(--mute); font-size: 12.5px; line-height: 1.35; }
 .wg-note b { color: #e9e6df; }
@@ -486,3 +493,24 @@ html.app-menu .bam.float { z-index: 25 !important; }
 .lact .lx { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.1); color: #cfc9bf; font-size: 14px; line-height: 22px; margin-left: 2px; }
 .lact.bump b { animation: lactBump .5s ease; }
 @keyframes lactBump { 40% { transform: scale(1.25); color: var(--acc1); } }
+
+/* Bradley Radio in the app: its corner above the tab bar */
+.br-fab { right: 12px; bottom: calc(var(--tabs-h) + var(--sb) + 12px); }
+
+/* Personal Dashboard: the leaders and award races widgets, the size switch, the gallery's groups */
+.wg-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 8px; padding-bottom: 2px; }
+.wg-chips::-webkit-scrollbar { display: none; }
+.wg-chips button { flex: none; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--mute); font: 700 11px/1 -apple-system, sans-serif; letter-spacing: .04em; background: rgba(0,0,0,.25); }
+.wg-chips button.on { color: #111; background: var(--gold); border-color: transparent; }
+.wg-lb { display: flex; align-items: center; gap: 9px; padding: 6px 0; border-top: 1px solid var(--line); }
+.wg-lb:first-of-type { border-top: 0; }
+.wg-lb .n { width: 14px; color: var(--mute); font: 700 12px/1 -apple-system, sans-serif; text-align: center; flex: none; }
+.wg-lb img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; object-position: 50% 15%; background: rgba(255,255,255,.06); flex: none; }
+.wg-lb img.lg { border-radius: 0; object-fit: contain; background: none; }
+.wg-lb > div { flex: 1; min-width: 0; }
+.wg-lb b { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-lb small { display: block; color: var(--mute); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-lb i { display: block; height: 3px; margin-top: 4px; border-radius: 2px; background: var(--gold); }
+.wg-lb .v { font: 800 15px/1 -apple-system, sans-serif; font-variant-numeric: tabular-nums; flex: none; }
+.wsz { padding: 5px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--acc1); font: 700 11px/1 -apple-system, sans-serif; }
+.wgal-h { margin: 14px 16px 8px; color: var(--mute); font: 700 11px/1 -apple-system, sans-serif; letter-spacing: .14em; text-transform: uppercase; }

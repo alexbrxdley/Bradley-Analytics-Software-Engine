@@ -34,9 +34,10 @@ layout: null
 <link rel="preload" as="image" href="assets/ba-logo-962-ball.webp">
 <link rel="preload" as="image" href="assets/ba-logo-962-letters.webp">
 <link rel="stylesheet" href="assets/live-strip.css?v=46">
-<link rel="stylesheet" href="assets/account.css?v=7">
+<link rel="stylesheet" href="assets/account.css?v=8">
 <link rel="stylesheet" href="assets/community.css?v=1">
-<link rel="stylesheet" href="app/app.css?v=6">
+<link rel="stylesheet" href="assets/radio.css?v=7">
+<link rel="stylesheet" href="app/app.css?v=7">
 <script>
   window.BA_PUSH = { worker: "{{ site.push_worker_url }}", key: "{{ site.push_public_key }}" };
   window.BA_SB = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}", google: "{{ site.google_client_id }}" };
@@ -53,13 +54,13 @@ layout: null
       <i class="sp-shine"></i>
       <canvas class="sp-gl" id="sp-gl"></canvas>
     </div>
-    <div class="sp-name">Bradley Analytics</div>
   </div>
 
   <!-- the wallpaper (app/wallpaper.js): lit by the phone's tilt -->
   <div class="bg" aria-hidden="true"><canvas id="wall"></canvas><div class="bg-shade"></div></div>
 
   <!-- the top: a round glass button each side, the name in the middle (its menu), over its own frosted layer -->
+  <div class="top-cap" aria-hidden="true"></div>
   <div class="top-blur" aria-hidden="true"></div>
   <header class="top">
     <button class="round" type="button" id="top-left" aria-label="New post">
@@ -175,12 +176,14 @@ layout: null
 
   <script src="assets/games.js?v=11"></script>
   <script src="assets/mini-player.js?v=17"></script>
+  <script src="assets/radio.js?v=7" defer></script>
+  <script src="assets/award-races.js?v=2" defer></script>
   <script src="assets/account.js?v=9" defer></script>
   <script src="assets/community.js?v=1" defer></script>
   <script src="assets/alert-rules.js?v=4"></script>
-  <script src="app/wallpaper.js?v=2"></script>
-  <script src="app/widgets.js?v=2"></script>
-  <script src="app/app.js?v=6"></script>
+  <script src="app/wallpaper.js?v=3"></script>
+  <script src="app/widgets.js?v=3"></script>
+  <script src="app/app.js?v=7"></script>
   <script src="assets/live-strip.js?v=52"></script>
   <script src="assets/reel-generator.js?v=3" defer></script>
 </body></html>

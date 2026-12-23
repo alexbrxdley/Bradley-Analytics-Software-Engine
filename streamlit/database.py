@@ -122,6 +122,21 @@ def page(path):
 
 
 # ------------------------------------------------------------------------------------------------ small helpers
+def career_years(fr, to, active=False):
+    """A career's years the way people say them: the first season's start to the last season's end (Kobe Bryant:
+    1996-2016, not 1996-2015; the Database keeps each season by the year it starts). Still playing: "present"."""
+    try:
+        fr = int(fr)
+    except (TypeError, ValueError):
+        return ""
+    if active:
+        return f"{fr}-present"
+    try:
+        return f"{fr}-{int(to) + 1}"
+    except (TypeError, ValueError):
+        return str(fr)
+
+
 def esc(s):
     return _htmlmod.escape(str(s if s is not None else ""), quote=True)
 
@@ -878,7 +893,7 @@ def render_player(d):
         bits.append(esc(info["school"]))
     chips = _accolades(d.get("aw") or [], info)
     chip_html = "".join(f'<span class="dbx-chip" title="{esc(", ".join(x for x in ss if x))}">{c}</span>' for c, ss in chips[:14])
-    eyebrow = ("Active" if d.get("active") else "Career") + f" &middot; {esc(d.get('from'))}&ndash;{esc(d.get('to'))}" + \
+    eyebrow = ("Active" if d.get("active") else "Career") + f" &middot; {esc(career_years(d.get('from'), d.get('to'), d.get('active'))).replace('-', '&ndash;')}" + \
         (f" &middot; {team_txt}" if team_txt and d.get("active") else "")
     _html(f'<div class="dbx-hero dbx-phero">{headshot(d["id"])}<div class="dbx-hero-t"><div class="dbx-eyebrow">{eyebrow}</div>'
           f'<h1 class="dbx-name">{esc(d["name"])}</h1><div class="dbx-sub">{" <span class=dbx-bar>|</span> ".join(bits)}</div>'
@@ -1111,7 +1126,7 @@ def _player_options(idx):
         counts[r[1]] = counts.get(r[1], 0) + 1
     labels, paths = [], {}
     for r in rows:
-        lab = r[1] if counts[r[1]] == 1 else f"{r[1]} ({r[3]}-{r[4]})"
+        lab = r[1] if counts[r[1]] == 1 else f"{r[1]} ({career_years(r[3], r[4], r[5])})"
         labels.append(lab)
         paths[lab] = f"players/{r[2]}"
     return labels, paths
@@ -1387,7 +1402,7 @@ def render_leaders(d):
     with c2:
         kind = _seg("Kind:", kinds, default=kinds[0], key=f"dbx_l_kind_{len(kinds)}") or kinds[0]
     if kind == "Career totals":
-        rows = [((link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1])) + f' <small style="color:#8D877D">{x[4]}-{x[5]}</small>', x[3])
+        rows = [((link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1])) + f' <small style="color:#8D877D">{career_years(x[4], x[5], len(x) > 6 and x[6])}</small>', x[3])
                 for x in (d.get("career") or {}).get(stat, [])[:50]]
         _html(_bar_list(rows, fmt="{:,.0f}"))
     elif kind == "Career per game":
@@ -1573,7 +1588,7 @@ html,body{margin:0;background:transparent;font-family:"Source Sans","Source Sans
    var pl=[]; var ps=idx.p||[];
    for(var i=0;i<ps.length && pl.length<40;i++){ var x=ps[i]; if(!x[6]) continue; var n=norm(x[1]); if(n.indexOf(t)===0 || n.indexOf(' '+t)>=0) pl.push(x); }
    pl.sort(function(a,b){ return (norm(b[1]).indexOf(t)===0)-(norm(a[1]).indexOf(t)===0) || (b[5]-a[5]) || (b[4]-b[3])-(a[4]-a[3]); });
-   items=teams.concat(pl.slice(0,7).map(function(x){return {k:'PLAYER',n:x[1],s:x[3]+'-'+x[4],p:'players/'+x[2]};}));
+   items=teams.concat(pl.slice(0,7).map(function(x){return {k:'PLAYER',n:x[1],s:x[3]+'-'+(x[5]?'present':(+x[4]+1)),p:'players/'+x[2]};}));
    sg.innerHTML=items.map(function(it,i){return '<div class="it" data-i="'+i+'"><span class="k">'+it.k+'</span>'+it.n.replace(/[<&]/g,'')+'<small>'+it.s+'</small></div>';}).join('');
    sg.classList.toggle('on',items.length>0); fit(); }
  function open(it){ if(!it) return; try{ if(window.parent && window.parent.BADash && window.parent.BADash.dbNav){ window.parent.BADash.dbNav(it.p); return; } }catch(e){}

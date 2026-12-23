@@ -19,6 +19,7 @@
      standings: [{ entries: [{ team: { abbreviation }, st: { winPercent } }] }]
      teams: rows { tri, opp }      index: the Database's db/index.json (for the rookies), or null
    BARaces.load() -> the same, fetching everything itself (the app)
+   BARaces.players() -> every player's season rows (the app's League Leaders widget)
    BARaces.RACES   [[key, name, long name]] */
 (function (root) {
   "use strict";
@@ -110,5 +111,12 @@
     cached.catch(function () { cached = null; });
     return cached;
   }
-  root.BARaces = { RACES: RACES, compute: compute, load: load, shapePlayers: shapePlayers };
+  // every player's season numbers (the app's League Leaders widget)
+  var pc = null, pat = 0;
+  function players() {
+    if (pc && Date.now() - pat < 300e3) return pc;
+    pat = Date.now(); pc = get(PLAYERS).then(shapePlayers); pc.catch(function () { pc = null; });
+    return pc;
+  }
+  root.BARaces = { RACES: RACES, compute: compute, load: load, players: players, shapePlayers: shapePlayers };
 })(typeof window !== "undefined" ? window : globalThis);
