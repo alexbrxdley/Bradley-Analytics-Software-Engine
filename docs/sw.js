@@ -1,5 +1,7 @@
 /* The site's service worker: it shows the live game alerts (assets/notify.js) and, when the notification server in
    worker/ is set up, receives them while the site is closed. It doesn't cache anything: pages always load fresh. */
+// (the alert rules' score card drawing: assets/alert-rules.js)
+try { importScripts("assets/alert-rules.js?v=4"); } catch (e) {}
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) { e.waitUntil(self.clients.claim()); });
 
@@ -35,17 +37,35 @@ function icon(m) {
   return Promise.race([draw, timeout]);
 }
 
+// a score card (the end of a quarter, halftime, a final, a run): the big picture under the alert, where the phone shows one
+function cardImage(m) {
+  if (!m.card || !self.BAAlerts || !self.BAAlerts.drawCard || typeof OffscreenCanvas === "undefined") return Promise.resolve(null);
+  var timeout = new Promise(function (r) { setTimeout(function () { r(null); }, 4000); });
+  var draw = Promise.all([m.card.a.l, m.card.h.l].map(function (u) { return u ? bitmap(u).catch(function () { return null; }) : null; })).then(function (ims) {
+    var W = 720, H = 360, c = new OffscreenCanvas(W, H);
+    self.BAAlerts.drawCard(c.getContext("2d"), W, H, m.card, ims[0], ims[1]);
+    return c.convertToBlob({ type: "image/png" });
+  }).then(function (blob) { return blob.arrayBuffer(); }).then(function (buf) {
+    var b = new Uint8Array(buf), s = "";
+    for (var i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    return "data:image/png;base64," + btoa(s);
+  }).catch(function () { return null; });
+  return Promise.race([draw, timeout]);
+}
+
 self.addEventListener("push", function (e) {
   var m = {};
   try { m = e.data ? e.data.json() : {}; } catch (err) { m = { body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(icon(m).then(function (ic) {
-    return self.registration.showNotification(m.title || "Bradley Analytics", {
+  e.waitUntil(Promise.all([icon(m), cardImage(m)]).then(function (r) {
+    var opts = {
       body: m.body || "",
       tag: m.tag || undefined,
-      icon: ic,
+      icon: r[0],
       badge: "favicon-32x32.png",
       data: { url: m.url || "index.html#live-strip" }
-    });
+    };
+    if (r[1]) opts.image = r[1];
+    return self.registration.showNotification(m.title || "Bradley Analytics", opts);
   }));
 });
 
@@ -53,6 +73,13 @@ self.addEventListener("notificationclick", function (e) {
   e.notification.close();
   var url = new URL((e.notification.data && e.notification.data.url) || "index.html#live-strip", self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+    // the app open (bradley-analytics.com/app/): it shows the game, or plays the highlights, itself
+    for (var k = 0; k < list.length; k++) {
+      if (/\/app\/?(\?|#|$)/.test(new URL(list[k].url).pathname + "") && "focus" in list[k]) {
+        list[k].postMessage({ type: "ba-alert-open", url: url });
+        return list[k].focus();
+      }
+    }
     for (var i = 0; i < list.length; i++) {
       if (list[i].url === url && "focus" in list[i]) return list[i].focus();
     }

@@ -8,8 +8,8 @@
 
    BAReel.button(game)  the round holographic-silver button (a clapperboard) that sits right of the highlights button.
    Clicking it asks which player or team; while the reel is made (it records in real time, about 26 seconds) a ring
-   fills around the button; then it downloads (a computer) or opens the phone's share sheet (Save Video puts it in the
-   camera roll). The file is MP4 where the browser can record it (Chrome, Edge, Safari), else WebM. */
+   fills around the button; then the reel plays in a box with Save video (a download on a computer, the phone's share
+   sheet on a phone -- Save Video puts it in the camera roll) and Post to Community. The file is MP4 where the browser can record it (Chrome, Edge, Safari), else WebM. */
 (function () {
   "use strict";
   if (window.BAReel) return;
@@ -123,7 +123,7 @@
         else { if (pics.away) c.drawImage(pics.away, 140, 520, 320, 320); if (pics.home) c.drawImage(pics.home, 620, 520, 320, 320); text(c, "@", W / 2, 720, 90, GOLD, 800); }
         c.restore();
         tag(c, tagText, 1180, a);
-        caption(c, (won ? "W " : "L ") + g.away.tri + " " + g.away.score + " - " + g.home.tri + " " + g.home.score, 1340, a);
+        caption(c, (g.final ? (won ? "W " : "L ") : "LIVE ") + g.away.tri + " " + g.away.score + " - " + g.home.tri + " " + g.home.score, 1340, a);
       }
       // 3.4-8.4 s: the stat line, counting up
       else if (t < 8.6) {
@@ -276,7 +276,7 @@
     var types = ["video/mp4;codecs=avc1.640028", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
     var type = types.filter(function (t) { return window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0];
     if (!type) return Promise.reject(new Error("This browser can't make videos. Try Chrome, Edge or Safari."));
-    var stream = cv.captureStream(FPS), rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 9e6 }), chunks = [];
+    var stream = cv.captureStream(FPS), rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6 }), chunks = [];
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     return new Promise(function (res, rej) {
       rec.onstop = function () { res(new Blob(chunks, { type: type.split(";")[0] })); };
@@ -337,14 +337,47 @@
     busy = true; btn.classList.add("busy"); btn.style.setProperty("--p", "0");
     var lab = btn.querySelector(".rg-l");
     var team = g[who.side], opp = g[who.side === "home" ? "away" : "home"];
+    var draw = null;
     Promise.all([img(who.p && who.p.img), img(g.away.logo), img(g.home.logo), img("/assets/footer-icon.png")]).then(function (pics) {
-      var draw = plan(g, who, { head: pics[0], away: pics[1], home: pics[2], logo: pics[3], app: btn._app });
+      draw = plan(g, who, { head: pics[0], away: pics[1], home: pics[2], logo: pics[3], app: btn._app });
       return record(draw, function (p) { var n = String(Math.round(p * 100)); btn.style.setProperty("--p", n); if (lab) lab.setAttribute("data-p", n); });
     }).then(function (blob) {
-      var nm = (who.kind === "player" ? who.name : team.tri) + "-vs-" + opp.tri + "-bradley-analytics";
-      return deliver(blob, nm.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
+      var nm = ((who.kind === "player" ? who.name : team.tri) + "-vs-" + opp.tri + "-bradley-analytics").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      return poster(draw).then(function (pic) { done(blob, nm, pic, g, who, team, opp); });
     }).catch(function (e) { alert((e && e.message) || "Couldn't make the reel."); })
       .then(function () { busy = false; btn.classList.remove("busy"); btn.classList.add("done"); setTimeout(function () { btn.classList.remove("done"); }, 2500); });
+  }
+
+  // a picture of the reel (its matchup card), for Community and profiles
+  function poster(draw) {
+    return new Promise(function (res) {
+      try {
+        var cv = document.createElement("canvas"); cv.width = W; cv.height = H; draw(cv.getContext("2d"), 2.0);
+        cv.toBlob(function (b) { res(b); }, "image/jpeg", 0.82);
+      } catch (e) { res(null); }
+    });
+  }
+  // the reel is ready: watch it, save it (the phone's share sheet: Save Video puts it in Photos), or post it to Community
+  function done(blob, nm, pic, g, who, team, opp) {
+    var url = URL.createObjectURL(blob);
+    var shade = document.createElement("div"); shade.className = "rg-shade";
+    shade.innerHTML = '<div class="rg-box rg-done" role="dialog" aria-label="Your reel"><div class="rg-h"><b>Your reel is ready</b><button type="button" class="rg-x" aria-label="Close">' +
+      '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#cfd3d8" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z"/></svg></button></div>' +
+      '<video class="rg-vid" src="' + url + '" playsinline autoplay muted loop controls></video>' +
+      '<div class="rg-acts"><button type="button" class="rg-save">Save video</button><button type="button" class="rg-post">Post to Community</button></div></div>';
+    document.body.appendChild(shade);
+    var close = function () { shade.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000); };
+    shade.addEventListener("click", function (e) { if (e.target === shade || e.target.closest(".rg-x")) close(); });
+    shade.querySelector(".rg-save").addEventListener("click", function () { deliver(blob, nm); });
+    shade.querySelector(".rg-post").addEventListener("click", function () {
+      var title = (who.kind === "player" ? who.name : team.name || team.tri) + " vs " + opp.tri + (g.final ? "" : " (live)");
+      community().then(function (C) { close(); C.share({ kind: "reel", title: title, video: blob, poster: pic, game_id: g.id }); }).catch(function () { alert("Couldn't open Community."); });
+    });
+  }
+  function community() {
+    try { if (window.top !== window && window.top.BACommunity) return Promise.resolve(window.top.BACommunity); } catch (e) {}
+    if (window.BACommunity) return Promise.resolve(window.BACommunity);
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=1"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
   }
 
   window.BAReel = { button: button, eligible: eligible, _plan: plan, _record: record };

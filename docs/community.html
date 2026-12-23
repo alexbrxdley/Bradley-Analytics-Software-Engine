@@ -1,0 +1,13 @@
+---
+layout: page
+title: Community
+---
+<!-- Community: takes, live game windows, reels and charts from everyone on Bradley Analytics, with likes and comments.
+     Built by assets/community.js (the same feed is the app's Community tab). community.html?post=ID opens on one post. -->
+<link rel="stylesheet" href="assets/community.css?v=1">
+<p class="cm-intro" style="text-align:center;color:#a9a39a;max-width:560px;margin:-6px auto 22px;">Takes, live game windows, reels and charts from everyone on Bradley Analytics. Post a window with its
+  <svg viewBox="0 0 24 24" width="15" height="15" style="vertical-align:-2px" fill="none" stroke="#F5D370" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 3 10.2l7.2 2.6L13 20z"/></svg>
+  button, a reel from the Reel Generator, or a chart from the Database&rsquo;s Community Uploads.</p>
+<div id="community"></div>
+<script src="assets/community.js?v=1"></script>
+<script>BACommunity.mount(document.getElementById("community"));</script>

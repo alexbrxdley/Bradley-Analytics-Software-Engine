@@ -33,9 +33,10 @@ layout: null
 <link rel="preload" as="image" href="assets/ba-logo-962-under.webp">
 <link rel="preload" as="image" href="assets/ba-logo-962-ball.webp">
 <link rel="preload" as="image" href="assets/ba-logo-962-letters.webp">
-<link rel="stylesheet" href="assets/live-strip.css?v=44">
+<link rel="stylesheet" href="assets/live-strip.css?v=45">
 <link rel="stylesheet" href="assets/account.css?v=7">
-<link rel="stylesheet" href="app/app.css?v=4">
+<link rel="stylesheet" href="assets/community.css?v=1">
+<link rel="stylesheet" href="app/app.css?v=5">
 <script>
   window.BA_PUSH = { worker: "{{ site.push_worker_url }}", key: "{{ site.push_public_key }}" };
   window.BA_SB = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}", google: "{{ site.google_client_id }}" };
@@ -66,6 +67,8 @@ layout: null
     <button class="round" type="button" id="bell" aria-label="Notifications and articles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h12l-1.4-2V10a4.6 4.6 0 0 0-9.2 0v5L6 17Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><i class="dot" hidden></i></button>
     <div class="menu glass" id="brand-menu" role="menu" hidden></div>
   </header>
+  <!-- your team's game, live, on every screen (tap: the game) -->
+  <div class="lact glass" id="lact" role="button" aria-label="Your team's live game" hidden></div>
 
   <!-- ===================================================================== Home -->
   <main class="view on" id="v-home" aria-label="Home">
@@ -113,15 +116,7 @@ layout: null
   <!-- ===================================================================== the other tabs -->
   <section class="pane" id="p-db" data-tab="db" aria-label="Database"></section>
   <section class="pane" id="p-games" data-tab="games" aria-label="Games"></section>
-  <section class="pane scroll" id="p-community" data-tab="community" aria-label="Community">
-    <h2 class="h">Community</h2>
-    <div class="card compose glass">
-      <textarea id="post-text" rows="3" maxlength="500" placeholder="Share a take, a chart, a prediction&hellip;"></textarea>
-      <div class="row"><span class="note">Posts stay on this phone for now: posting with your account, comments, live game windows, reels and charts are next.</span><button class="btn" id="post-go" type="button">Post</button></div>
-    </div>
-    <div id="posts"></div>
-    <footer class="app-foot"></footer>
-  </section>
+  <section class="pane" id="p-community" data-tab="community" aria-label="Community"></section>
   <section class="pane scroll" id="p-me" data-tab="me" aria-label="Account">
     <div class="me-frame" id="me-frame"></div>
     <h2 class="h">App settings</h2>
@@ -131,6 +126,13 @@ layout: null
       <div class="set-row"><span>Tilt effects (wallpaper and gold shine)</span><button class="toggle" id="set-tilt" type="button" aria-pressed="true"><i></i></button></div>
       <div class="set-row"><span>Haptics</span><button class="toggle" id="set-hap" type="button" aria-pressed="true"><i></i></button></div>
       <div class="set-row"><span>Opening animation</span><button class="toggle" id="set-splash" type="button" aria-pressed="true"><i></i></button></div>
+    </div>
+    <h2 class="h">Alerts</h2>
+    <div class="card set glass">
+      <div class="set-row"><span>Alerts while the app is open</span><button class="toggle" id="set-alerts" type="button" aria-pressed="true"><i></i></button></div>
+      <div class="set-row"><span>Live score bubble for your team</span><button class="toggle" id="set-bubble" type="button" aria-pressed="true"><i></i></button></div>
+      <div class="set-col"><span>Which alerts</span><div class="al-types" id="set-types"></div></div>
+      <p class="note">For your teams: the ones picked in your alert settings above, else your Personal Dashboard&rsquo;s. Alerts on the lock screen come with the App Store and Google Play app.</p>
     </div>
     <h2 class="h">More from Bradley Analytics</h2>
     <div class="tiles">
@@ -172,8 +174,11 @@ layout: null
   <script src="assets/games.js?v=11"></script>
   <script src="assets/mini-player.js?v=17"></script>
   <script src="assets/account.js?v=8" defer></script>
+  <script src="assets/community.js?v=1" defer></script>
+  <script src="assets/alert-rules.js?v=4"></script>
   <script src="app/wallpaper.js?v=1"></script>
-  <script src="app/app.js?v=4"></script>
-  <script src="assets/live-strip.js?v=50"></script>
-  <script src="assets/reel-generator.js?v=2" defer></script>
+  <script src="app/widgets.js?v=1"></script>
+  <script src="app/app.js?v=5"></script>
+  <script src="assets/live-strip.js?v=51"></script>
+  <script src="assets/reel-generator.js?v=3" defer></script>
 </body></html>

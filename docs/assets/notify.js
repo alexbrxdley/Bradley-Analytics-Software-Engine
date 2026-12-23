@@ -87,10 +87,21 @@
       try { return c.toDataURL("image/png"); } catch (e) { return srcs[0]; }
     });
   }
+  // a score card alert: the big picture (assets/alert-rules.js drawCard)
+  function cardFor(m) {
+    if (!m.card || !R.drawCard) return Promise.resolve(null);
+    return Promise.all([m.card.a.l, m.card.h.l].map(function (u) { return u ? loadImg(u).catch(function () { return null; }) : null; })).then(function (ims) {
+      var c = document.createElement("canvas"); c.width = 720; c.height = 360;
+      R.drawCard(c.getContext("2d"), 720, 360, m.card, ims[0], ims[1]);
+      try { return c.toDataURL("image/png"); } catch (e) { return null; }
+    }).catch(function () { return null; });
+  }
   function show(m) {
     if (!CAN_NOTIFY || Notification.permission !== "granted") return;
-    iconFor(m).then(function (icon) {
+    Promise.all([iconFor(m), cardFor(m)]).then(function (r) {
+      var icon = r[0];
       var opts = { body: m.body, tag: m.tag, icon: icon, badge: "favicon-32x32.png", data: { url: m.url || "index.html#live-strip" } };
+      if (r[1]) opts.image = r[1];
       swReg().then(function (r) { return r.showNotification(m.title, opts); }).catch(function () { try { new Notification(m.title, opts); } catch (e) {} });
     });
   }

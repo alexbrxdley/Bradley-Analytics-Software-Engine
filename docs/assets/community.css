@@ -1,0 +1,84 @@
+/* Community (assets/community.js): the feed and the "post to Community" sheet -- dark glass cards, gold accents */
+/* (the website's pages fade their paragraphs and pictures in as you scroll; the feed's are drawn later, so they show as they are) */
+html.bq-js-ready .page-content .cm p, html.bq-js-ready .page-content .cm img, html.bq-js-ready .page-content .cm video, html.bq-js-ready .page-content .cm li { opacity: 1 !important; transform: none !important; transition: none !important; }
+.cm { max-width: 620px; margin: 0 auto; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #ECECEA; }
+.cm-card { position: relative; margin: 0 0 14px; padding: 14px; border-radius: 22px; text-align: left;
+  background: linear-gradient(135deg, rgba(255,255,255,.1), rgba(255,255,255,.03) 45%, rgba(255,255,255,.05)), rgba(18,18,20,.55);
+  border: 1px solid rgba(255,255,255,.13); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 28px rgba(0,0,0,.35);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); }
+.cm-note { color: #8D877D; text-align: center; font-size: 13.5px; margin: 18px 0; }
+.cm-note a, .cm-msg a { color: #F5D370; }
+.cm-btn { display: inline-flex; align-items: center; justify-content: center; padding: 9px 18px; border-radius: 999px; border: 0; cursor: pointer; text-decoration: none;
+  font: 800 13px/1 -apple-system, Helvetica Neue, Helvetica, Arial, sans-serif; color: #111; background: linear-gradient(110deg, #B8860B, #F5D370 45%, #FFF0B8 55%, #B8860B); }
+.cm-btn:disabled { opacity: .5; cursor: default; }
+.cm-btn.danger { background: #c0262c; color: #fff; } .cm-btn.ghost { background: rgba(255,255,255,.1); color: #ECECEA; }
+.cm-signin { text-align: center; } .cm-signin b { font: 700 18px/1.3 "Playfair Display", Georgia, serif; color: #F5D370; } .cm-signin p { color: #a9a39a; font-size: 14px; margin: 6px 0 12px; }
+.cm-av { display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }
+.cm-av img { width: 100%; height: 100%; object-fit: cover; }
+.cm-av svg { width: 62%; height: 62%; fill: none; stroke: #cfd3d8; stroke-width: 1.8; stroke-linecap: round; }
+/* the box to post */
+.cm-new { display: flex; gap: 12px; align-items: flex-start; }
+.cm-new-r { flex: 1; min-width: 0; }
+.cm-new textarea { width: 100%; box-sizing: border-box; resize: none; border: 0; outline: 0; background: transparent; color: #fff; font-family: inherit; font-size: 16px; line-height: 1.4; padding: 8px 0; min-height: 44px; }
+.cm-new-b { display: flex; align-items: center; gap: 10px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 10px; }
+.cm-attach { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; background: rgba(255,255,255,.07); }
+.cm-attach svg { width: 20px; height: 20px; fill: none; stroke: #F5D370; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cm-file { flex: 1; min-width: 0; color: #a9a39a; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-msg { margin: 8px 0 0; color: #a9a39a; font-size: 12.5px; min-height: 0; }
+.cm-msg:empty { display: none; }
+/* the kinds */
+.cm-tabs { display: flex; gap: 8px; overflow-x: auto; margin: 4px 0 14px; padding: 2px; scrollbar-width: none; }
+.cm-tabs::-webkit-scrollbar { display: none; }
+.cm-tabs button { flex: none; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: #cfc9bf; cursor: pointer;
+  font: 700 12.5px/1 -apple-system, Helvetica Neue, Helvetica, Arial, sans-serif; }
+.cm-tabs button.on { background: linear-gradient(110deg, #B8860B, #F5D370 45%, #FFF0B8 55%, #B8860B); color: #111; border-color: transparent; }
+/* a post */
+.cm-post-c header { display: flex; align-items: center; gap: 10px; }
+.cm-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cm-user { color: #fff; font-weight: 700; font-size: 14.5px; text-decoration: none; }
+.cm-who small { color: #8D877D; font-size: 12px; }
+.cm-name { margin: 12px 0 0; font: 700 17px/1.3 "Playfair Display", Georgia, serif; color: #F4F1EA; text-align: left; }
+.cm-text-b { margin: 10px 0 0; white-space: pre-wrap; font-size: 15px; line-height: 1.45; color: #e6e2da; overflow-wrap: anywhere; }
+.cm-media { margin: 12px -14px 0; background: #000; }
+.cm-media img, .cm-media video { display: block; width: 100%; max-height: 80vh; object-fit: contain; background: #000; }
+.cm-post-c footer { display: flex; gap: 18px; margin-top: 12px; }
+.cm-ic { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: #ECECEA; cursor: pointer; padding: 4px 2px; font: 600 13.5px/1 -apple-system, sans-serif; }
+.cm-ic svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.cm-menu { margin-left: auto; } .cm-menu svg { fill: #cfc9bf; stroke: none; }
+.cm-like.on { color: #ff3b52; } .cm-like.on svg { fill: #ff3b52; stroke: #ff3b52; }
+.cm-like.pop svg { animation: cmPop .45s cubic-bezier(.2,1.6,.4,1); }
+@keyframes cmPop { 40% { transform: scale(1.35); } }
+.cm-post-c.focus { box-shadow: 0 0 0 2px #F5D370, 0 0 26px rgba(245,211,112,.35); }
+.cm-del { display: flex; gap: 8px; margin-top: 10px; }
+/* comments */
+.cm-thread { margin-top: 12px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 10px; }
+.cm-c { display: flex; gap: 9px; margin: 0 0 10px; font-size: 14px; line-height: 1.35; }
+.cm-c > div { min-width: 0; } .cm-c span { overflow-wrap: anywhere; } .cm-c .cm-user { font-size: 13.5px; }
+.cm-c small { display: block; color: #8D877D; font-size: 11.5px; margin-top: 2px; }
+.cm-cdel { border: 0; background: none; color: #8D877D; cursor: pointer; padding: 0; font: inherit; text-decoration: underline; }
+.cm-reply { display: flex; gap: 8px; margin-top: 6px; }
+.cm-reply input { flex: 1; min-width: 0; padding: 10px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: rgba(0,0,0,.3); color: #fff; font-size: 16px; outline: 0; }
+.cm-more { display: block; margin: 6px auto 24px; padding: 10px 20px; border-radius: 999px; border: 1px solid rgba(212,175,55,.5); background: transparent; color: #F5D370; cursor: pointer; font-weight: 700; }
+/* the sheet to post something */
+.cm-shade { position: fixed; inset: 0; z-index: 2147483100; background: rgba(0,0,0,.0); display: flex; align-items: flex-end; justify-content: center; transition: background .25s; }
+.cm-shade.on { background: rgba(0,0,0,.55); }
+.cm-sheet { width: min(560px, 100%); max-height: 92vh; overflow: auto; border-radius: 26px 26px 0 0; padding: 8px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(160deg, rgba(40,40,44,.92), rgba(18,18,20,.94)); border: 1px solid rgba(255,255,255,.16); border-bottom: 0;
+  -webkit-backdrop-filter: blur(26px) saturate(1.6); backdrop-filter: blur(26px) saturate(1.6); box-shadow: 0 -20px 60px rgba(0,0,0,.5);
+  transform: translateY(100%); transition: transform .32s cubic-bezier(.2,.9,.25,1); color: #ECECEA; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.cm-shade.on .cm-sheet { transform: none; }
+.cm-grab { display: block; width: 38px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.3); margin: 0 auto 8px; }
+.cm-sh-h { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 12px; }
+.cm-sh-h b { font: 700 16px/1.2 "Playfair Display", Georgia, serif; }
+.cm-sh-h .cm-x { justify-self: start; border: 0; background: none; color: #cfc9bf; font-size: 15px; cursor: pointer; }
+.cm-sh-h .cm-go { justify-self: end; border: 0; border-radius: 999px; padding: 8px 16px; font-weight: 800; cursor: pointer; color: #111; background: linear-gradient(110deg, #B8860B, #F5D370 45%, #FFF0B8 55%, #B8860B); }
+.cm-sh-h .cm-go:disabled { opacity: .45; }
+.cm-prev { display: block; width: 100%; max-height: 46vh; object-fit: contain; border-radius: 16px; background: #000; margin-bottom: 12px; }
+.cm-title, .cm-text { width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; background: rgba(0,0,0,.3); color: #fff; outline: 0;
+  padding: 11px 13px; margin-bottom: 10px; font: 16px/1.35 -apple-system, Helvetica Neue, Helvetica, Arial, sans-serif; resize: none; }
+.cm-title { font-weight: 700; }
+.cm-toast { position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 2147483200; padding: 11px 18px; border-radius: 999px;
+  background: rgba(20,20,22,.94); border: 1px solid rgba(212,175,55,.55); color: #fff; font: 14px -apple-system, Helvetica Neue, sans-serif; white-space: nowrap; transition: opacity .35s; }
+.cm-toast.out { opacity: 0; } .cm-toast a { color: #F5D370; }
+.cm-pv:empty { display: none; }
+.cm-sheet .cm-attach { margin: 0 0 6px; }

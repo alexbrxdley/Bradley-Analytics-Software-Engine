@@ -924,3 +924,18 @@ a.ls-tk::after { display: none !important; }
 @keyframes rgGlow { 0%, 100% { box-shadow: 0 0 8px rgba(214,222,236,.35), inset 0 0 8px rgba(214,222,236,.12); }
   50% { box-shadow: 0 0 18px rgba(214,222,236,.7), 0 0 26px rgba(206,186,255,.18), inset 0 0 12px rgba(214,222,236,.22); } }
 @media (prefers-reduced-motion: reduce) { .ba-reel-gen.pill { animation: none; } }
+
+/* the post button on each live game window (next to its save button): post it to Community (assets/community.js) */
+.ls-post { flex: 0 0 auto; box-sizing: border-box; width: 21px; height: 21px; padding: 3.5px; margin: -4px 2px -4px auto; border: 1px solid rgba(170,170,170,.45); border-radius: 50%;
+  background: none; cursor: pointer; display: inline-grid; place-items: center; }
+.ls-post svg { width: 100%; height: 100%; display: block; fill: none; stroke: #F5D370; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+@media (hover: hover) { .ls-post:hover { border-color: rgba(245,211,112,.8); } }
+.ls-title-row .ls-post + .ls-save { margin-left: 4px; }
+.ls-post.busy { opacity: .5; }
+/* the Reel Generator's reel, ready: watch it, save it, or post it to Community */
+.rg-done { text-align: center; }
+.rg-vid { display: block; width: 100%; max-height: 58vh; aspect-ratio: 9 / 16; object-fit: contain; margin: 10px auto 12px; border-radius: 14px; background: #000; }
+.rg-acts { display: flex; gap: 10px; }
+.rg-acts button { flex: 1; padding: 12px 10px; border-radius: 999px; cursor: pointer; font: 800 13.5px/1 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; }
+.rg-save { border: 1px solid rgba(220,224,230,.5); background: rgba(255,255,255,.06); color: #fff; }
+.rg-post { border: 0; color: #111; background: linear-gradient(110deg, #B8860B, #F5D370 45%, #FFF0B8 55%, #B8860B); }

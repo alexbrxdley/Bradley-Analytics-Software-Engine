@@ -15,8 +15,14 @@
      recap      a 9 a.m. recap of last night: your teams' results and the top performance
      games      the day's games are ready to play (Daily Play, 82-0, GM Challenge), at 5 p.m.
      trade      trades, signings and waivers (your teams and players; with nothing picked, trades only)
+     score      a live score card for your teams at the end of each quarter and at halftime: a big picture of the score
+                (where the phone shows pictures in alerts), with each team's top scorer so far
+     soon       your team tips off in 15 minutes
+     run        a 10-0 run or bigger, in your teams' games
+     (score, soon and run are only ever for the teams you pick: with none picked, they're off)
 
-   Each alert: { kind, teams, player, title, body, url, tag, img, imgs (two logos), round + ring (a player's face) } */
+   Each alert: { kind, teams, player, title, body, url, tag, img, imgs (two logos), round + ring (a player's face),
+                 card (a score card: drawn big by drawCard()) } */
 (function (root) {
   "use strict";
   var SITE_LOGO = "assets/icon-192.png";
@@ -39,8 +45,12 @@
     ["injury", "Injuries & late scratches", "Injury report changes for your teams and players"],
     ["trade", "Trades & signings", "Your teams' moves (with no teams picked: trades)"],
     ["recap", "Morning recap", "9 a.m.: last night's results and the top performance"],
-    ["games", "Game reminders", "5 p.m.: the day's games are ready to play"]
+    ["games", "Game reminders", "5 p.m.: the day's games are ready to play"],
+    ["score", "Live score cards", "Your teams' score at the end of each quarter, as a big card"],
+    ["soon", "Tip-off soon", "15 minutes before your teams play"],
+    ["run", "Scoring runs", "A 10-0 run or bigger in your teams' games"]
   ];
+  var MINE_ONLY = { score: 1, soon: 1, run: 1 };
   function fold(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z ]/g, "").trim(); }
   function teamLogo(t) { return t === "BOS" ? CELTICS_LOGO : "https://a.espncdn.com/i/teamlogos/nba/500/" + String(t).toLowerCase() + ".png"; }
   function nyParts(now) {
@@ -96,7 +106,42 @@
         if (mm && +mm[2] >= 7) g.dog = mm[1] === H ? A : mm[1] === A ? H : "";
         else { var ph = pct(home), pa = pct(away); if (ph && pa && Math.abs(ph.p - pa.p) >= 0.25) g.dog = ph.p < pa.p ? H : A; }
       }
+      var card = function (label) {
+        return { a: { t: A, s: as, c: TEAM_RING[A] || "#D4AF37", l: logos[A] }, h: { t: H, s: hs, c: TEAM_RING[H] || "#D4AF37", l: logos[H] }, st: label };
+      };
+      var tops = function () {
+        return [away, home].map(function (c) { var t = ""; (c.leaders || []).forEach(function (L) { if (L.name === "points" && L.leaders && L.leaders[0] && L.leaders[0].athlete) t = (L.leaders[0].athlete.shortName || L.leaders[0].athlete.displayName) + " " + Math.round(+L.leaders[0].value || parseFloat(L.leaders[0].displayValue) || 0); }); return t; })
+          .filter(Boolean).join(" \u00b7 ");
+      };
+      // 15 minutes before tip-off
+      if (state === "pre" && !g.soon) {
+        var mins = (Date.parse(ev.date || comp.date || "") - Date.now()) / 60000;
+        if (mins > 0 && mins <= 16) { g.soon = 1; game("soon", "soon", "Tip-off in " + Math.max(1, Math.round(mins)) + " minutes: " + nick(away.team) + " at " + nick(home.team), "Tap for the live game windows"); }
+      }
       if (!first && g.s === "pre" && state === "in") game("tipoff", "tip", nick(away.team) + " at " + nick(home.team), "Tip-off");
+      // scoring runs: points scored while the other team scored none (between one look and the next)
+      if (state === "in") {
+        if (g.pa != null) {
+          var dA = as - g.pa, dH = hs - g.ph;
+          if (dA > 0 && dH === 0) { g.ra = (g.ra || 0) + dA; g.rh = 0; } else if (dH > 0 && dA === 0) { g.rh = (g.rh || 0) + dH; g.ra = 0; } else if (dA > 0 && dH > 0) { g.ra = 0; g.rh = 0; }
+          [[away, g.ra || 0, "a"], [home, g.rh || 0, "h"]].forEach(function (x) {
+            var key = "rn" + x[2];
+            if (x[1] >= 10 && !g[key]) {
+              g[key] = 1; g.rc = (g.rc || 0) + 1;
+              game("run", "run" + g.rc, nick(x[0].team) + " on a " + x[1] + "-0 run", score + " \u00b7 " + when + " " + (st.displayClock || ""), { img: logoOf(x[0]), imgs: null, card: card(when + " " + (st.displayClock || "")) });
+            }
+            if (x[1] === 0) g[key] = 0;
+          });
+        }
+        g.pa = as; g.ph = hs;
+      }
+      // the end of each quarter and halftime: the score card
+      var nm = String(type.name || "");
+      if (state === "in" && (/END_PERIOD|HALFTIME/.test(nm)) && period >= 1 && period <= 4 && (g.q || 0) < period) {
+        g.q = period;
+        var lab = /HALFTIME/.test(nm) || period === 2 ? "HALFTIME" : "END OF Q" + period;
+        game("score", "q" + period, (lab === "HALFTIME" ? "Halftime: " : "End of Q" + period + ": ") + nick(away.team) + " " + as + ", " + nick(home.team) + " " + hs, tops() || "Tap for the live game windows", { card: card(lab) });
+      }
       if (state === "in") {
         // deficits (the biggest each team has faced), for comebacks
         g.md = g.md || {}; g.md[A] = Math.max(g.md[A] || 0, hs - as); g.md[H] = Math.max(g.md[H] || 0, as - hs);
@@ -123,7 +168,7 @@
       if (!first && g.s !== "post" && state === "post") {
         var w = hs > as ? home : away, top = "";
         (w.leaders || []).forEach(function (L) { if (L.name === "points" && L.leaders && L.leaders[0]) top = " · " + L.leaders[0].athlete.displayName + " " + L.leaders[0].displayValue + " PTS"; });
-        game("final", "final", score, "Final" + (period > 4 ? "/" + periodName(period) : "") + (g.dog && w.team.abbreviation === g.dog ? " · Upset" : "") + top, { img: logoOf(w) });
+        game("final", "final", score, "Final" + (period > 4 ? "/" + periodName(period) : "") + (g.dog && w.team.abbreviation === g.dog ? " · Upset" : "") + top, { img: logoOf(w), card: card(period > 4 ? "FINAL/" + periodName(period) : "FINAL") });
         // won in the final minute after trailing or tied at the last look
         var lo = g.lo;
         if (lo && lo.p >= 4 && lo.cl <= 60 && (w === home ? lo.hs <= lo.as : lo.as <= lo.hs))
@@ -265,6 +310,7 @@
 
   function allowed(m, p) {
     if (p.types[m.kind] === false) return false;
+    if (MINE_ONLY[m.kind]) return !!p.teams.length && m.teams.some(function (t) { return p.teams.indexOf(t) >= 0; });
     if (m.kind === "recap" || m.kind === "games") return true;
     if (m.kind === "injury") return !!(p.teams.length || p.players.length) && wants(p, m.teams, m.player);
     if (m.kind === "trade" && !p.teams.length && !p.players.length) return !!m.trade;
@@ -279,7 +325,30 @@
     return { img: m.img || "", imgs: m.imgs || null };
   }
 
+  // ------------------------------------------------------------ the score card (a big picture in the alert)
+  // drawCard(ctx, W, H, card, imgAway, imgHome): the two logos, the score, the period, on black with each team's colour
+  // glowing from its side. Works on a page canvas and in the service worker (OffscreenCanvas).
+  function drawCard(x, W, H, c, ia, ih) {
+    var g = x.createLinearGradient(0, 0, W, 0);
+    g.addColorStop(0, c.a.c); g.addColorStop(0.42, "#0b0b0c"); g.addColorStop(0.58, "#0b0b0c"); g.addColorStop(1, c.h.c);
+    x.fillStyle = "#0b0b0c"; x.fillRect(0, 0, W, H);
+    x.globalAlpha = 0.45; x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalAlpha = 1;
+    var sh = x.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, "rgba(0,0,0,.1)"); sh.addColorStop(1, "rgba(0,0,0,.55)"); x.fillStyle = sh; x.fillRect(0, 0, W, H);
+    var L = H * 0.42, cy = H * 0.44;
+    [[ia, W * 0.16], [ih, W * 0.84]].forEach(function (p) { if (!p[0]) return; var im = p[0], k = L / Math.max(im.width || 1, im.height || 1); x.drawImage(im, p[1] - im.width * k / 2, cy - im.height * k / 2, im.width * k, im.height * k); });
+    x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff";
+    x.font = "800 " + Math.round(H * 0.26) + "px Helvetica, Arial, sans-serif";
+    var lead = c.a.s === c.h.s ? 0 : c.a.s > c.h.s ? -1 : 1;
+    x.fillStyle = lead > 0 ? "rgba(255,255,255,.55)" : "#fff"; x.fillText(String(c.a.s), W * 0.38, cy);
+    x.fillStyle = lead < 0 ? "rgba(255,255,255,.55)" : "#fff"; x.fillText(String(c.h.s), W * 0.62, cy);
+    x.fillStyle = "rgba(255,255,255,.5)"; x.fillText("\u2013", W * 0.5, cy);
+    x.font = "700 " + Math.round(H * 0.075) + "px Helvetica, Arial, sans-serif"; x.fillStyle = "#F5D370";
+    x.fillText(String(c.st || ""), W * 0.5, H * 0.8);
+    x.fillStyle = "rgba(255,255,255,.8)"; x.font = "700 " + Math.round(H * 0.07) + "px Helvetica, Arial, sans-serif";
+    x.fillText(c.a.t, W * 0.16, H * 0.8); x.fillText(c.h.t, W * 0.84, H * 0.8);
+  }
+
   root.BAAlerts = { KINDS: KINDS, TEAMS: TEAMS, TEAM_RING: TEAM_RING, CELTICS_LOGO: CELTICS_LOGO, teamLogo: teamLogo, gameDay: gameDay, nyParts: nyParts,
     detect: detect, detectNews: detectNews, detectHighlights: detectHighlights, due: due, recapFor: recapFor, reminder: reminder,
-    allowed: allowed, pictureFor: pictureFor, wants: wants };
+    allowed: allowed, pictureFor: pictureFor, wants: wants, drawCard: drawCard };
 })(typeof globalThis !== "undefined" ? globalThis : this);

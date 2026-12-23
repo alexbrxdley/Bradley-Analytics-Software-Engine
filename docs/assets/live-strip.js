@@ -1120,8 +1120,33 @@
       b.addEventListener("touchstart", function () { var c = card._baPic; if (!c || (!c.pending && !c.blob) || card._baChanged) prerender(card, true); }, { passive: true });
     }
     b.addEventListener("click", function (e) { e.stopPropagation(); saveCard(card, nameOf(), b); });
+    // (and left of it: post the window to Community -- assets/community.js)
+    var pb = el("button", "ls-post", POST_ICON);
+    pb.type = "button"; pb.title = "Post this window to Community"; pb.setAttribute("aria-label", "Post this window to Community");
+    pb.addEventListener("click", function (e) { e.stopPropagation(); postCard(card, nameOf(), pb); });
+    row.appendChild(pb);
     row.appendChild(b);
     return row;
+  }
+  var POST_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.2l7.2 2.6L13 20z"/><path d="m10.2 12.8 4.3-4.3"/></svg>';
+  function community() {
+    try { if (window.top !== window && window.top.BACommunity) return Promise.resolve(window.top.BACommunity); } catch (e) {}
+    if (window.BACommunity) return Promise.resolve(window.BACommunity);
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=1"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
+  }
+  function postCard(card, name, b) {
+    if (b.classList.contains("busy")) return;
+    b.classList.add("busy");
+    var c = card._baPic, g = shownGame();
+    var fresh = c && c.blob && !c.pending && !card._baChanged && (!card._baDirty || Date.now() - c.t < 15000);
+    Promise.all([fresh ? Promise.resolve(c.blob) : prerender(card, true), community()]).then(function (r) {
+      if (!r[0] || !r[1]) throw new Error("no picture");
+      var title = String(name || "Live game window").replace(/\s+/g, " ").trim();
+      title = title.charAt(0) + title.slice(1).toLowerCase();
+      if (g && g.away && g.home) title += " \u00b7 " + g.away.tri + (g.live || g.final ? " " + g.away.score + "-" + g.home.score + " " : " at ") + g.home.tri;
+      r[1].share({ kind: "window", title: title, image: r[0], game_id: g && g.id });
+    }).catch(function () { b.classList.add("err"); setTimeout(function () { b.classList.remove("err"); }, 1500); })
+      .then(function () { b.classList.remove("busy"); });
   }
   // The picture: the window as it is, with the Bradley Analytics logo and "bradley-analytics.com" above its title (the
   // same size as the title). It is drawn on top of the rendered window afterwards, so making a picture never changes the
@@ -1155,7 +1180,7 @@
     var jobs = [], within = function (pr, ms) { return Promise.race([pr, new Promise(function (res) { setTimeout(res, ms); })]); };
     [].forEach.call(card.querySelectorAll("img"), function (im) {
       var src = im.getAttribute("src") || "";
-      if (!src || /^(data:|blob:)/.test(src) || im.closest(".ls-pick-list") || im.closest(".ls-save")) return;
+      if (!src || /^(data:|blob:)/.test(src) || im.closest(".ls-pick-list") || im.closest(".ls-save") || im.closest(".ls-post")) return;
       jobs.push(picDataOf(src).then(function (d) {
         if (!d) return;
         pics.push([im, "src", src, im.getAttribute("loading")]);
@@ -1202,7 +1227,7 @@
         fontEmbedCSS: css || "", skipFonts: !css, fetchRequestInit: { mode: "cors", cache: "force-cache" },
         style: { borderRadius: "0", margin: "0", transform: "none", background: "linear-gradient(160deg, #11100e 0%, #050505 80%)",
                  webkitFontSmoothing: "antialiased", textRendering: "geometricPrecision" },
-        filter: function (n) { return !(n.classList && (n.classList.contains("ls-save") || n.classList.contains("ls-pick-list"))) && !(n.getAttribute && n.getAttribute("data-snap") === "svg"); } };
+        filter: function (n) { return !(n.classList && (n.classList.contains("ls-save") || n.classList.contains("ls-post") || n.classList.contains("ls-pick-list"))) && !(n.getAttribute && n.getAttribute("data-snap") === "svg"); } };
       var o2 = Object.assign({}, opts, { filter: function (n) { return opts.filter(n) && !(n.tagName === "IMG" && !/^(data:|blob:|\/|assets\/)/.test(n.getAttribute("src") || "") && n.src.indexOf(location.origin) !== 0); } });
       var o3 = Object.assign({}, o2, { skipFonts: true, fontEmbedCSS: "", filter: function (n) { return opts.filter(n) && n.tagName !== "IMG"; } });
       var within = function (pr, ms) { return Promise.race([pr, new Promise(function (res, rej) { setTimeout(function () { rej(new Error("slow")); }, ms); })]); };
@@ -1301,7 +1326,7 @@
   function svgSwap(card, fontCss) {
     var out = [];
     card.querySelectorAll("svg").forEach(function (sv) {
-      if (sv.closest(".ls-save") || sv.closest(".ls-pick-list") || sv.querySelector("foreignObject, use") ||
+      if (sv.closest(".ls-save") || sv.closest(".ls-post") || sv.closest(".ls-pick-list") || sv.querySelector("foreignObject, use") ||
           [].some.call(sv.querySelectorAll("image"), function (im) { return !/^data:/.test(im.getAttribute("href") || ""); })) return;
       var q = sv.getBoundingClientRect(), par = sv.parentNode;
       if (q.width < 24 || q.height < 24 || !par) return;

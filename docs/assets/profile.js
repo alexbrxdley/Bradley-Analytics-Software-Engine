@@ -112,7 +112,7 @@
       "Charts and stats they share to Community Uploads show up here.") + "</p></div>";
     return '<div class="pf3-grid">' + posts.map(function (p, i) {
       return '<button type="button" class="pf3-post" data-i="' + i + '" title="' + esc(p.name) + '">' + (p.image_url ? '<img alt="" loading="lazy" src="' + esc(p.image_url) + '">' :
-        '<span class="pf3-stat-card"><i>' + (p.kind === "stat" ? "Invented stat" : "Chart") + "</i><b>" + esc(p.name) + "</b></span>") +
+        '<span class="pf3-stat-card"><i>' + ({ stat: "Invented stat", text: "Take", window: "Live window", reel: "Reel", image: "Picture" }[p.kind] || "Chart") + "</i><b>" + esc(p.name) + "</b></span>") +
         '<span class="pf3-cap">' + esc(p.name) + "</span></button>";
     }).join("") + "</div>";
   }
@@ -122,7 +122,8 @@
     sh.innerHTML = '<div class="pf3-modal" role="dialog"><button type="button" class="pf3-x" aria-label="Close">&times;</button>' +
       (p.image_url ? '<img alt="" src="' + esc(p.image_url) + '">' : "") + '<div class="pf3-mt"><a href="profile.html?u=' + encodeURIComponent(user) + '">@' + esc(user) + "</a>" +
       "<h3>" + esc(p.name) + "</h3>" + (p.description ? "<p>" + esc(p.description) + "</p>" : "") +
-      '<p class="acct-note">' + esc(p.source || (p.kind === "stat" ? "Stat Formula Creator" : "")) + " · " + esc(nice(String(p.created).slice(0, 10))) + "</p></div></div>";
+      '<p class="acct-note">' + esc(p.source || (p.kind === "stat" ? "Stat Formula Creator" : "")) + " · " + esc(nice(String(p.created).slice(0, 10))) + "</p>" +
+      (p.id ? '<p class="acct-note"><a href="community.html?post=' + encodeURIComponent(p.id) + '">' + (p.kind === "reel" ? "Watch it" : "Likes and comments") + " in Community</a></p>" : "") + "</div></div>";
     document.body.appendChild(sh);
     var close = function () { sh.remove(); };
     sh.addEventListener("click", function (e) { if (e.target === sh || e.target.closest(".pf3-x")) close(); });

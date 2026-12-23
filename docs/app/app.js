@@ -15,7 +15,9 @@
   var ACCENTS = [["Gold", "#F5D370", "#B8860B"], ["Silver", "#F2F4F7", "#8E959E"], ["Rose gold", "#F6C6B0", "#B9725A"], ["Emerald", "#7EE2B0", "#1E8F5C"],
                  ["Royal", "#9CC2FF", "#2F5FD0"], ["Crimson", "#FF9A8F", "#C0262C"], ["Purple", "#D5B4FF", "#6F3FC7"]];
   var S = { accent: get("accent", 0), wall: get("wall", "logo"), tilt: get("tilt", true), hap: get("hap", true), splash: get("splash", true),
-            teams: get("teams", []), name: get("name", ""), widgets: get("widgets", ["today", "hubs", "news"]), noauto: get("noauto", false) };
+            alerts: get("alerts", true), bubble: get("bubble", true),
+            teams: get("teams", []), name: get("name", ""), widgets: get("widgets", ["live", "next", "form", "cooking", "hl", "race", "points", "daily"]), noauto: get("noauto", false) };
+  (function () { var i = S.widgets.indexOf("news"); if (i >= 0) { S.widgets.splice(i, 1, "injuries", "wire"); put("widgets", S.widgets); } })();   // (the first draft's "news")
   if (get("floor", null) && !get("wall", null)) S.wall = get("floor") === "walnut" ? "walnut" : get("floor") === "plain" ? "plain" : "logo";   // (the first draft's setting)
   function hexRgb(h) { var n = parseInt(String(h).slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; }
   function applyAccent() {
@@ -100,8 +102,8 @@
 
   // ------------------------------------------------------------ tabs and screens
   var current = "home", homeMode = "home", homeY = 0, stacks = {};
-  var ROOT = { db: "/database", games: "/games.html", me: "/account.html" };
-  var ROOTS = { db: /^\/database(\.html)?$/, games: /^\/games(\.html)?$/, me: /^\/account(\.html)?$/ };
+  var ROOT = { db: "/database", games: "/games.html", community: "/community.html", me: "/account.html" };
+  var ROOTS = { db: /^\/database(\.html)?$/, games: /^\/games(\.html)?$/, community: /^\/community(\.html)?$/, me: /^\/account(\.html)?$/ };
   function go(tab, opts) {
     opts = opts || {};
     if (tab === current && !opts.force) {                  // the tab you're on, tapped again: back to its top
@@ -119,9 +121,8 @@
     $$(".pane").forEach(function (p) { p.classList.toggle("on", p.id === "p-" + tab); });
     document.body.classList.toggle("pane-open", !home);
     if (home) requestAnimationFrame(function () { scrollTo(0, homeY); });
-    if (tab === "db" || tab === "games") ensureFrame(tab, opts.url);
+    if (tab === "db" || tab === "games" || tab === "community") ensureFrame(tab, opts.url);
     if (tab === "me") { ensureMe(); drawSettings(); }
-    if (tab === "community") drawPosts();
     if (home && homeMode === "mine") drawMine();
     updateTopLeft();
     hap();
@@ -147,7 +148,7 @@
     if (!f) {
       p.innerHTML = '<p class="loading">Loading&hellip;</p>';
       f = document.createElement("iframe");
-      f.setAttribute("data-tab", tab); f.title = tab === "db" ? "Database" : "Games";
+      f.setAttribute("data-tab", tab); f.title = { db: "Database", games: "Games", community: "Community" }[tab];
       f.setAttribute("allow", "autoplay; fullscreen; clipboard-write; web-share; gyroscope; accelerometer");
       f.addEventListener("load", function () { var l = p.querySelector(".loading"); if (l) l.remove(); });
       f.src = url || ROOT[tab];
@@ -185,7 +186,7 @@
     updateTopLeft();
   }
   function updateTopLeft() {
-    var b = $("#top-left"), st = stacks[current], back = current !== "home" && current !== "community" && st && st.length > 1;
+    var b = $("#top-left"), st = stacks[current], back = current !== "home" && st && st.length > 1;
     b.classList.toggle("back", !!back);
     b.setAttribute("aria-label", back ? "Back" : "New post");
   }
@@ -194,8 +195,10 @@
       var st = stacks[current]; if (!st || st.length < 2) return;
       st.pop(); navFrame(current, st[st.length - 1], true); updateTopLeft(); hap(); return;
     }
-    go("community"); setTimeout(function () { var t = $("#post-text"); if (t) t.focus(); }, 250);
+    newPost();
   });
+  // a new post (the + at the top left): the Community sheet, over the whole app
+  function newPost() { hap(); if (window.BACommunity) window.BACommunity.share({}); else go("community"); }
   // a page of the site that opens on its own (Blacktop): full screen over the app
   function openFull(url, title) {
     var v = $("#viewer"); v.querySelector(".sheet-t").textContent = (title || "").replace(/\s*\(opens in a new tab\)/i, "");
@@ -210,9 +213,12 @@
       $$(".sheet").forEach(function (sh) { if (!sh.hidden) { sh.hidden = true; var f = sh.querySelector("iframe"); if (f) f.src = "about:blank"; } });
       if (tab === "home") { setHome("home"); return; }
       if (tab === "db") { if (current === "db") ensureFrame("db", url); else go("db", { url: url }); return; }
+      if ((tab === "games" || tab === "community") && url) { if (current === tab) ensureFrame(tab, url); else go(tab, { url: url }); return; }
       if (current !== tab) go(tab);
     },
-    pageChanged: pageChanged, external: external, open: openFull, igIcon: igIcon, toast: toast
+    pageChanged: pageChanged, external: external, open: openFull, igIcon: igIcon, toast: toast,
+    // (something was posted to Community from anywhere in the app: the Community tab shows it)
+    posted: function () { try { var f = frameOf("community"); if (f && f.contentWindow.BACommunity) f.contentWindow.BACommunity.refresh(); } catch (e) {} }
   };
   window.BA_MINI_INSET = function () { return BAApp.insets(); };   // (the floating highlights player stays between the top bar and the tab bar)
 
@@ -274,6 +280,8 @@
   function onLive() {
     $("#home-wait").hidden = true;
     drawDates(); drawFeat(); drawMore(); drawStories();
+    if (homeMode === "mine" && current === "home" && !editing && window.BAWidgets) window.BAWidgets.tick();
+    drawBubble();
   }
   setTimeout(function () { var w = $("#home-wait"); if (!w.hidden && $("#live-strip").hidden) w.innerHTML = "Couldn&rsquo;t reach the scores. Check your connection and pull down to try again."; }, 15000);
 
@@ -519,88 +527,74 @@
     sg.addEventListener("click", function (e) { var el = e.target.closest(".hs-it"); if (el) open(items[+el.getAttribute("data-i")]); });
   })();
 
-  // ------------------------------------------------------------ Personal Dashboard
-  var WIDGETS = { today: "Your teams today", hubs: "Team hubs", news: "Your teams' news" };
-  var editing = false, hubCache = {};
-  $("#edit-mine").addEventListener("click", function () { editing = !editing; this.textContent = editing ? "Done" : "Edit"; this.classList.toggle("on", editing); drawMine(); });
+  // ------------------------------------------------------------ Personal Dashboard: your widgets (app/widgets.js), your teams and players
+  var editing = false;
+  if (!S.players) S.players = get("players", []);
+  $("#edit-mine").addEventListener("click", function () { editing = !editing; this.textContent = editing ? "Done" : "Edit"; this.classList.toggle("on", editing); drawMine(); hap(); });
   function teamPicker() {
-    return '<div class="w glass"><h3>Favourite teams <small>tap to add or remove</small></h3><div class="teams-pick">' + ALL.map(function (t) {
+    return '<div class="w glass"><h3>Your teams <small>tap to add or remove</small></h3><div class="teams-pick">' + ALL.map(function (t) {
       return '<button type="button" data-team="' + t + '" class="' + (S.teams.indexOf(t) >= 0 ? "on" : "") + '" aria-label="' + esc(B.names[t]) + '"><img alt="" src="' + esc(B.logo(t)) + '"></button>';
     }).join("") + "</div></div>";
   }
+  function playerPicker() {
+    return '<div class="w glass"><h3>Your players <small>for the Your players widget</small></h3><div class="pl-chips">' + S.players.map(function (p, i) {
+      return '<button type="button" class="pl-chip" data-unpl="' + i + '">' + esc(p.name) + ' <b>&times;</b></button>'; }).join("") + "</div>" +
+      '<input class="pl-q" type="search" placeholder="Add a player…" autocomplete="off"><div class="pl-sg"></div></div>';
+  }
   function drawMine() {
-    var box = $("#mine");
-    if (editing || !S.teams.length) {
-      box.innerHTML = teamPicker() + '<div class="w glass"><h3>On your dashboard</h3>' + Object.keys(WIDGETS).map(function (k) {
-        return '<div class="wedit"><span>' + esc(WIDGETS[k]) + '</span><button class="toggle" type="button" data-w="' + k + '" aria-pressed="' + (S.widgets.indexOf(k) >= 0) + '"><i></i></button></div>';
-      }).join("") + '<div class="wedit"><span>Live windows scroll by themselves</span><button class="toggle" type="button" data-noauto aria-pressed="' + !S.noauto + '"><i></i></button></div></div>' +
-        '<p class="note center" style="margin:0 20px">Coming next here: your players, putting the live windows in your own order, and widgets.</p>';
+    var box = $("#mine"), W = window.BAWidgets;
+    if (!W) { box.innerHTML = '<p class="empty">Loading&hellip;</p>'; return; }
+    if (editing || (!S.teams.length && !S.widgets.length)) {
+      var cat = W.catalog, has = function (id) { return S.widgets.indexOf(id) >= 0; };
+      box.innerHTML = '<div class="w glass"><h3>Your widgets <small>in this order</small></h3>' + (S.widgets.length ? S.widgets.map(function (id, i) {
+          var c = cat.filter(function (x) { return x.id === id; })[0]; if (!c) return "";
+          return '<div class="wedit"><span>' + esc(c.name) + ' <small class="note">' + (c.size === "s" ? "small" : "wide") + '</small></span><span class="wbtns">' +
+            '<button type="button" class="wmv" data-up="' + i + '" aria-label="Move up">&uarr;</button><button type="button" class="wmv" data-down="' + i + '" aria-label="Move down">&darr;</button>' +
+            '<button type="button" class="wmv x" data-rm="' + i + '" aria-label="Remove">&times;</button></span></div>';
+        }).join("") : '<p class="note">No widgets yet: add some below.</p>') + "</div>" +
+        '<h2 class="h">Add widgets</h2><div class="wgal">' + cat.filter(function (c) { return !has(c.id); }).map(function (c) {
+          return '<button type="button" class="wadd glass" data-add="' + c.id + '"><b>' + esc(c.name) + "</b><span>" + esc(c.desc) + '</span><i>+</i></button>'; }).join("") + "</div>" +
+        teamPicker() + playerPicker() +
+        '<div class="w glass"><h3>Live windows</h3><div class="wedit"><span>Scroll by themselves</span><button class="toggle" type="button" data-noauto aria-pressed="' + !S.noauto + '"><i></i></button></div></div>';
       return;
     }
-    box.innerHTML = S.widgets.map(function (k) { return '<div class="w glass" data-wid="' + k + '"><h3>' + esc(WIDGETS[k] || k) + "</h3><div class='wb'><p class='note'>Loading&hellip;</p></div></div>"; }).join("");
-    S.widgets.forEach(function (k) { var b = $('[data-wid="' + k + '"] .wb'); if (b) fill(k, b); });
+    W.draw(box, S.widgets, { L: L, S: S, B: B, esc: esc, hap: hap, route: BAApp.route,
+      game: function (id) { setHome("home"); if (L) L.select(id); setTimeout(function () { var ls = $("#live-strip"); scrollTo({ top: ls.getBoundingClientRect().top + scrollY - 90, behavior: "smooth" }); }, 80); },
+      story: storyOf });
   }
+  function moveW(i, d) { var j = i + d; if (j < 0 || j >= S.widgets.length) return; var t = S.widgets[i]; S.widgets[i] = S.widgets[j]; S.widgets[j] = t; put("widgets", S.widgets); drawMine(); hap(); }
   $("#mine").addEventListener("click", function (e) {
     var t = e.target.closest("[data-team]");
-    if (t) { var k = t.getAttribute("data-team"), i = S.teams.indexOf(k); if (i >= 0) S.teams.splice(i, 1); else S.teams.push(k); put("teams", S.teams); t.classList.toggle("on", i < 0); hap(); return; }
-    var w = e.target.closest("[data-w]");
-    if (w) { var id = w.getAttribute("data-w"), j = S.widgets.indexOf(id); if (j >= 0) S.widgets.splice(j, 1); else S.widgets.push(id); put("widgets", S.widgets); w.setAttribute("aria-pressed", j < 0); return; }
+    if (t && editing) { var k = t.getAttribute("data-team"), i = S.teams.indexOf(k); if (i >= 0) S.teams.splice(i, 1); else S.teams.push(k); put("teams", S.teams); t.classList.toggle("on", i < 0); hap(); return; }
+    var b;
+    if ((b = e.target.closest("[data-up]"))) return moveW(+b.getAttribute("data-up"), -1);
+    if ((b = e.target.closest("[data-down]"))) return moveW(+b.getAttribute("data-down"), 1);
+    if ((b = e.target.closest("[data-rm]"))) { S.widgets.splice(+b.getAttribute("data-rm"), 1); put("widgets", S.widgets); drawMine(); hap(); return; }
+    if ((b = e.target.closest("[data-add]"))) { S.widgets.push(b.getAttribute("data-add")); put("widgets", S.widgets); drawMine(); hap(); return; }
+    if ((b = e.target.closest("[data-unpl]"))) { S.players.splice(+b.getAttribute("data-unpl"), 1); put("players", S.players); drawMine(); return; }
+    if ((b = e.target.closest("[data-addpl]"))) { S.players.push({ name: b.getAttribute("data-addpl"), slug: b.getAttribute("data-slug") }); put("players", S.players); drawMine(); hap(); return; }
     var na = e.target.closest("[data-noauto]");
     if (na) { S.noauto = !S.noauto; put("noauto", S.noauto); na.setAttribute("aria-pressed", !S.noauto); document.documentElement.classList.toggle("ls-noauto", S.noauto);
-      $$("#more .gw iframe").forEach(function (f) { f.src = frameUrl(f.parentNode); }); return; }
-    var g = e.target.closest("[data-jump]");
-    if (g && L) { setHome("home"); L.select(g.getAttribute("data-jump")); }
+      $$("#more .gw iframe").forEach(function (f) { f.src = frameUrl(f.parentNode); }); }
   });
-  function hub(t) {
-    if (!hubCache[t]) hubCache[t] = B.getJSON(TEAM + t.toLowerCase()).then(function (d) {
-      var tm = d.team || {}, rec = ((tm.record || {}).items || [])[0] || {}, nx = (tm.nextEvent || [])[0] || {};
-      return { rec: rec.summary || "", standing: tm.standingSummary || "", next: nx.shortName || "", when: nx.date || "" };
-    }).catch(function () { return {}; });
-    return hubCache[t];
+  // adding a player: names from the Database's index (players who played in the last few seasons first)
+  var plIdx = null;
+  $("#mine").addEventListener("input", function (e) {
+    if (!e.target.classList.contains("pl-q")) return;
+    var q = e.target, sg = q.nextElementSibling, t = q.value.trim().toLowerCase();
+    (plIdx ? Promise.resolve(plIdx) : fetch("db/index.json").then(function (r) { return r.json(); }).then(function (d) { plIdx = d; return d; })).then(function (d) {
+      if (!t) { sg.innerHTML = ""; return; }
+      var hits = (d.p || []).filter(function (x) { return x[6] && String(x[1]).toLowerCase().indexOf(t) >= 0; })
+        .sort(function (a, b) { return (b[4] || 0) - (a[4] || 0); }).slice(0, 6);
+      sg.innerHTML = hits.map(function (x) { return '<button type="button" class="pl-it" data-addpl="' + esc(x[1]) + '" data-slug="' + esc(x[2]) + '">' + esc(x[1]) + " <small>" + esc(x[3] + "-" + x[4]) + "</small></button>"; }).join("");
+    }).catch(function () {});
+  });
+  function storyOf(gid) {
+    var i = -1; stories.forEach(function (s, k) { if (s.id === gid) i = k; });
+    if (i >= 0) { openStory(i); return; }
+    var v = HL[gid]; if (!v) return;
+    stories = [{ id: gid, v: v, g: null, a: (v.teams || [])[0], h: (v.teams || [])[1] }]; openStory(0);
   }
-  function fill(k, b) {
-    var mine = S.teams, games = L ? L.games() : [];
-    if (k === "today") {
-      var g = games.filter(function (x) { return mine.indexOf(x.home.tri) >= 0 || mine.indexOf(x.away.tri) >= 0; });
-      b.innerHTML = g.length ? g.map(function (x) { return '<div class="row" data-jump="' + x.id + '"><img alt="" src="' + esc(x.away.logo) + '"><div class="grow"><b>' + esc(x.away.tri + " at " + x.home.tri) + "</b><span>" + esc(statusOf(x)) + (x.live || x.final ? " · " + esc(x.away.score + "-" + x.home.score) : "") + '</span></div><img alt="" src="' + esc(x.home.logo) + '"></div>'; }).join("")
-        : '<p class="note">None of your teams play on the day shown.</p>';
-    } else if (k === "hubs") {
-      b.innerHTML = '<div class="hubs">' + mine.map(function (t) { return '<button class="hub" type="button" data-hubteam="' + t + '" style="--tc:' + (B.colors[t] || "#D4AF37") + '"><img alt="" src="' + esc(B.logo(t)) + '"><b>' + esc(B.names[t]) + '</b><span data-hub="' + t + '">&hellip;</span></button>'; }).join("") + "</div>";
-      mine.forEach(function (t) { hub(t).then(function (h) { var s = b.querySelector('[data-hub="' + t + '"]'); if (s) s.textContent = [h.rec, h.standing, h.next && "Next: " + h.next].filter(Boolean).join(" · ") || "Team page"; }); });
-    } else if (k === "news") {
-      B.getJSON("data/news.json").then(function (d) {
-        var tx = (d.transactions || []).filter(function (x) { return mine.indexOf(x.team) >= 0; }).map(function (x) { return { t: x.team, h: x.name, p: x.desc }; });
-        var inj = (d.injuries || []).filter(function (x) { return mine.indexOf(x.team) >= 0; }).map(function (x) { return { t: x.team, h: x.name + " · " + x.status, p: x.note }; });
-        var all = tx.concat(inj).slice(0, 12);
-        b.innerHTML = all.length ? all.map(function (x) { return '<div class="row"><img alt="" src="' + esc(B.logo(x.t)) + '"><div class="grow"><b>' + esc(x.h) + "</b><span>" + esc(x.p || "") + "</span></div></div>"; }).join("") : '<p class="note">No news for your teams right now.</p>';
-      }).catch(function () { b.innerHTML = '<p class="note">Couldn&rsquo;t load the news.</p>'; });
-    }
-  }
-  $("#mine").addEventListener("click", function (e) {           // a team hub: that team's page in the Database
-    var h = e.target.closest("[data-hubteam]"); if (!h) return;
-    var name = B.names[h.getAttribute("data-hubteam")] || ""; BAApp.route("db", "/teams/" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
-  });
-
-  // ------------------------------------------------------------ Community (a draft: posts stay on this phone)
-  function initials(n) { return String(n || "BA").split(/\s+/).map(function (x) { return x.charAt(0); }).join("").slice(0, 2).toUpperCase(); }
-  function ago(t) { var m = Math.round((Date.now() - t) / 60000); return m < 1 ? "now" : m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; }
-  function myName() { var A = window.BAAccount; return (A && A.handle && A.handle()) || S.name || "You"; }
-  function drawPosts() {
-    var posts = get("posts", []);
-    $("#posts").innerHTML = posts.length ? posts.map(function (p, i) {
-      return '<div class="post glass"><div class="who"><i>' + esc(initials(p.by)) + "</i>" + esc(p.by) + " <small>" + esc(ago(p.t)) + "</small></div><p>" + esc(p.text) + '</p><div class="act"><button type="button" data-like="' + i + '" class="' + (p.liked ? "on" : "") + '">&#9829; ' + (p.likes || 0) + "</button></div></div>";
-    }).join("") : '<p class="empty">No posts yet. Be the first.</p>';
-  }
-  $("#post-go").addEventListener("click", function () {
-    var t = $("#post-text").value.trim(); if (!t) return;
-    var posts = get("posts", []); posts.unshift({ by: myName(), text: t, t: Date.now(), likes: 0 }); put("posts", posts);
-    $("#post-text").value = ""; drawPosts(); toast("Posted"); hap();
-  });
-  $("#posts").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-like]"); if (!b) return;
-    var posts = get("posts", []), p = posts[+b.getAttribute("data-like")]; if (!p) return;
-    p.liked = !p.liked; p.likes = Math.max(0, (p.likes || 0) + (p.liked ? 1 : -1)); put("posts", posts); drawPosts(); hap();
-  });
 
   // ------------------------------------------------------------ Account: the website's Account page, then the app's settings
   function ensureMe() {
@@ -627,22 +621,135 @@
     }).join("");
     $("#set-acc").innerHTML = ACCENTS.map(function (a, i) { return '<button type="button" data-acc="' + i + '" title="' + a[0] + '" class="' + (S.accent === i ? "on" : "") + '" style="background:linear-gradient(135deg,' + a[1] + "," + a[2] + ')"></button>'; }).join("");
     $("#set-tilt").setAttribute("aria-pressed", S.tilt); $("#set-hap").setAttribute("aria-pressed", S.hap); $("#set-splash").setAttribute("aria-pressed", S.splash);
+    $("#set-alerts").setAttribute("aria-pressed", S.alerts); $("#set-bubble").setAttribute("aria-pressed", S.bubble);
+    var p = R ? alertPrefs() : { types: {} };
+    $("#set-types").innerHTML = (R ? R.KINDS : []).map(function (k) {
+      return '<div class="set-row al-t"><span>' + esc(k[1]) + "<small>" + esc(k[2]) + '</small></span><button class="toggle" type="button" data-kind="' + k[0] + '" aria-pressed="' + (p.types[k[0]] !== false) + '"><i></i></button></div>';
+    }).join("");
   }
+  $("#set-alerts").addEventListener("click", function () { S.alerts = !S.alerts; put("alerts", S.alerts); this.setAttribute("aria-pressed", S.alerts); hap(); });
+  $("#set-bubble").addEventListener("click", function () { S.bubble = !S.bubble; put("bubble", S.bubble); this.setAttribute("aria-pressed", S.bubble); drawBubble(); hap(); });
+  // (the same choices as the website's alerts: "ba-notify" on this phone)
+  $("#set-types").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-kind]"); if (!b) return;
+    var n = null; try { n = JSON.parse(localStorage.getItem("ba-notify") || "null"); } catch (er) {}
+    n = n || { on: false, teams: [], players: [], types: {} }; n.types = n.types || {};
+    var k = b.getAttribute("data-kind"), on = b.getAttribute("aria-pressed") !== "true";
+    n.types[k] = on; try { localStorage.setItem("ba-notify", JSON.stringify(n)); } catch (er) {}
+    b.setAttribute("aria-pressed", on); hap();
+  });
   $("#set-wall").addEventListener("click", function (e) { var b = e.target.closest("[data-wall]"); if (!b) return; S.wall = b.getAttribute("data-wall"); put("wall", S.wall); if (wall) wall.set(S.wall); drawSettings(); hap(); });
   $("#set-acc").addEventListener("click", function (e) { var b = e.target.closest("[data-acc]"); if (!b) return; S.accent = +b.getAttribute("data-acc"); put("accent", S.accent); applyAccent(); drawSettings(); hap(); });
   $("#set-tilt").addEventListener("click", function () { S.tilt = !S.tilt; put("tilt", S.tilt); this.setAttribute("aria-pressed", S.tilt); if (S.tilt && needsAsk()) askMotion(); hap(); });
   $("#set-hap").addEventListener("click", function () { S.hap = !S.hap; put("hap", S.hap); this.setAttribute("aria-pressed", S.hap); hap(); });
   $("#set-splash").addEventListener("click", function () { S.splash = !S.splash; put("splash", S.splash); this.setAttribute("aria-pressed", S.splash); hap(); });
 
+  // ------------------------------------------------------------ alerts in the app (the rules are the website's: assets/alert-rules.js)
+  // While the app is open it follows the night's games itself, once a minute, and drops each alert in from the top as a
+  // glass banner: tip-off soon, quarter and halftime score cards, scoring runs, close games, clutch finishes, upsets,
+  // big nights, triple-doubles, finals, highlights (one tap plays them), injuries and trades. Which ones: the same
+  // choices as the website's alerts (kept on this phone as "ba-notify"), for your teams (the alert settings' teams, else
+  // the Personal Dashboard's). With no teams picked, only the night's biggest moments. The bell keeps the last 40.
+  var R = window.BAAlerts, AL = { seen: get("alertsSeen", {}), inbox: get("inbox", []), q: [], showing: false };
+  function alertPrefs() {
+    var n = null; try { n = JSON.parse(localStorage.getItem("ba-notify") || "null"); } catch (e) {}
+    var types = {}; (R ? R.KINDS : []).forEach(function (k) { types[k[0]] = !(n && n.types && n.types[k[0]] === false); });
+    return { types: types, teams: (n && n.teams && n.teams.length ? n.teams : S.teams).slice(), players: (n && n.players) || [] };
+  }
+  var BIG = { final: 1, close: 1, clutch: 1, upset: 1, big: 1, stat: 1, highlights: 1 };
+  function alertsTick() {
+    if (!R || !S.alerts || document.hidden) return;
+    var p = alertPrefs(), day = R.gameDay(), seen = AL.seen;
+    if (seen._day !== day) seen = AL.seen = { _day: day, inj: seen.inj, injx: seen.injx, tx: seen.tx, hl: seen.hl, nt: seen.nt };
+    var jobs = [B.getJSON("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=" + day).then(function (sb) { return R.detect(sb, seen); }).catch(function () { return []; })];
+    if (Date.now() - (seen.nt || 0) > 10 * 60e3) {
+      seen.nt = Date.now();
+      jobs.push(B.getJSON("data/news.json").then(function (n) { return R.detectNews(n, seen); }).catch(function () { return []; }));
+      jobs.push(B.getJSON("data/highlights-recent.json").then(function (h) { return R.detectHighlights(h, seen); }).catch(function () { return []; }));
+    }
+    Promise.all(jobs).then(function (lists) {
+      var all = [].concat.apply([], lists).filter(function (m) { return R.allowed(m, p) && (p.teams.length || p.players.length || BIG[m.kind]); });
+      put("alertsSeen", AL.seen);
+      all.slice(0, 6).forEach(function (m) { var pic = R.pictureFor(m, p); m.img = pic.img; m.imgs = pic.imgs; m.at = Date.now(); AL.inbox.unshift(m); AL.q.push(m); });
+      if (all.length) { AL.inbox = AL.inbox.slice(0, 40); put("inbox", AL.inbox); $("#bell .dot").hidden = false; }
+      nextBanner();
+    });
+  }
+  function pictureHtml(m) {
+    var srcs = (m.imgs && m.imgs.filter(Boolean).length ? m.imgs : [m.img]).filter(Boolean);
+    return '<span class="al-pic' + (m.round ? " round" : "") + '"' + (m.round ? ' style="--ring:' + esc(m.ring || "#D4AF37") + '"' : "") + ">" + srcs.map(function (u) { return '<img alt="" src="' + esc(u) + '">'; }).join("") + "</span>";
+  }
+  function cardHtml(c) {
+    return '<span class="al-card" style="--ca:' + esc(c.a.c) + ";--ch:" + esc(c.h.c) + '"><img alt="" src="' + esc(c.a.l || "") + '"><b>' + esc(c.a.s) + '</b><i>' + esc(c.st) + "</i><b>" + esc(c.h.s) + '</b><img alt="" src="' + esc(c.h.l || "") + '"></span>';
+  }
+  function nextBanner() {
+    if (AL.showing || !AL.q.length) return;
+    var m = AL.q.shift(); AL.showing = true;
+    var el = document.createElement("div"); el.className = "al-ban glass"; el.setAttribute("role", "status");
+    el.innerHTML = pictureHtml(m) + '<span class="al-tx"><b>' + esc(m.title) + "</b><small>" + esc(m.body || "") + "</small>" + (m.card ? cardHtml(m.card) : "") + "</span>";
+    document.body.appendChild(el); hap();
+    requestAnimationFrame(function () { el.classList.add("on"); });
+    var gone = false, done = function () { if (gone) return; gone = true; el.classList.remove("on"); setTimeout(function () { el.remove(); AL.showing = false; nextBanner(); }, 350); };
+    var t = setTimeout(done, m.card ? 7000 : 5200);
+    el.addEventListener("click", function () { clearTimeout(t); done(); openAlert(m.url, m.kind); });
+    var y0 = null;
+    el.addEventListener("touchstart", function (e) { y0 = e.touches[0].clientY; }, { passive: true });
+    el.addEventListener("touchend", function (e) { if (y0 != null && e.changedTouches[0].clientY - y0 < -25) { clearTimeout(t); done(); } y0 = null; }, { passive: true });
+  }
+  // an alert tapped (a banner, the bell, or a notification on the phone): the game's windows, or its highlights
+  function openAlert(url, kind) {
+    url = String(url || "");
+    var gm = /[?&]game=(\d+)/.exec(url), dm = /[?&]day=(\d{4}-\d{2}-\d{2})/.exec(url);
+    $("#news").hidden = true;
+    if (gm && (kind === "highlights" || /Highlights/.test(kind || ""))) { setHome("home"); storyOf(gm[1]); return; }
+    if (gm) { setHome("home"); if (L) L.show(gm[1], dm && dm[1]); setTimeout(function () { var ls = $("#live-strip"); scrollTo({ top: ls.getBoundingClientRect().top + scrollY - 90, behavior: "smooth" }); }, 300); return; }
+    if (/todays-play|games\.html/.test(url)) { BAApp.route("games", "/" + url.replace(/^\//, "")); return; }
+    setHome("home");
+  }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (e) {
+    var d = e.data || {}; if (d.type === "ba-alert-open") openAlert(new URL(d.url, location.origin).pathname.replace(/^\//, "") + new URL(d.url, location.origin).search, /hl-|highlights/i.test(d.url) ? "highlights" : "");
+  });
+  setTimeout(alertsTick, 6000);
+  setInterval(alertsTick, 60e3);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(alertsTick, 1500); });
+
+  // ---- the live score bubble: your team's game, live, just under the top bar on every screen (tap: the game)
+  var bubbleOff = get("bubbleOff", {});
+  function drawBubble() {
+    var el = $("#lact"); if (!el) return;
+    var W = window.BAWidgets, mine = function (g) { return S.teams.indexOf(W ? W.ab(g.home.tri) : g.home.tri) >= 0 || S.teams.indexOf(W ? W.ab(g.away.tri) : g.away.tri) >= 0; };
+    var g = S.bubble && L ? L.games().filter(function (x) { return x.live && mine(x) && !bubbleOff[x.id]; })[0] : null;
+    el.hidden = !g;
+    if (!g) return;
+    var k = [g.id, g.away.score, g.home.score, g.tick || g.status].join("|");
+    if (el._k === k) return;
+    var bump = el._k && el._k.split("|")[0] === g.id && el._k !== k;
+    el._k = k; el.setAttribute("data-game", g.id);
+    el.innerHTML = '<img alt="" src="' + esc(g.away.logo) + '"><b>' + esc(g.away.score) + '</b><span class="lv"><i></i>' + esc(g.tick || g.status) + '</span><b>' + esc(g.home.score) + '</b><img alt="" src="' + esc(g.home.logo) + '"><button type="button" class="lx" aria-label="Hide">&times;</button>';
+    if (bump) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
+  }
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest("#lact"); if (!el) return;
+    var id = el.getAttribute("data-game");
+    if (e.target.closest(".lx")) { bubbleOff[id] = 1; put("bubbleOff", bubbleOff); el.hidden = true; return; }
+    hap(); openAlert("index.html?game=" + id);
+  });
+
   // ------------------------------------------------------------ the bell: notifications and articles
   $("#bell").addEventListener("click", function () {
     var sh = $("#news"), body = sh.querySelector(".sheet-body"); sh.hidden = false; hap();
     body.innerHTML = '<p class="note center">Loading&hellip;</p>';
+    $("#bell .dot").hidden = true;
+    var inbox = AL.inbox.length ? '<h2 class="h">Alerts</h2>' + AL.inbox.map(function (m, i) {
+      return '<button type="button" class="news al-row" data-al="' + i + '">' + pictureHtml(m) + "<div><b>" + esc(m.title) + "</b> <small>" + esc(agoT(m.at)) + "</small><p>" + esc(m.body || "") + "</p>" + (m.card ? cardHtml(m.card) : "") + "</div></button>";
+    }).join("") : "";
     B.getJSON("data/news.json").then(function (d) {
       var items = (d.transactions || []).map(function (x) { return '<div class="news"><img alt="" src="' + esc(B.logo(x.team)) + '"><div><b>' + esc(x.name) + "</b> <small>" + esc((x.date || "").slice(0, 10)) + "</small><p>" + esc(x.desc) + "</p></div></div>"; });
-      body.innerHTML = '<h2 class="h">Latest NBA moves</h2>' + (items.join("") || '<p class="note center">Nothing new.</p>');
-    }).catch(function () { body.innerHTML = '<p class="note center">Couldn&rsquo;t load the news.</p>'; });
+      body.innerHTML = inbox + '<h2 class="h">Latest NBA moves</h2>' + (items.join("") || '<p class="note center">Nothing new.</p>');
+    }).catch(function () { body.innerHTML = inbox + '<p class="note center">Couldn&rsquo;t load the news.</p>'; });
   });
+  function agoT(t) { var m = Math.round((Date.now() - (t || 0)) / 60000); return m < 1 ? "now" : m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; }
+  $("#news").addEventListener("click", function (e) { var r = e.target.closest("[data-al]"); if (!r) return; var m = AL.inbox[+r.getAttribute("data-al")]; if (m) openAlert(m.url, m.kind); });
 
   // ------------------------------------------------------------ start
   loadHL();

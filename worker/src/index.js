@@ -142,7 +142,7 @@ export async function run(env, fetchImpl = fetch, now = Date.now()) {
       const mine = list.filter((m) => allowed(m, rec.prefs)).slice(0, 6);
       for (const m of mine) {
         const pic = pictureFor(m, rec.prefs);
-        const status = await sendPush(rec.subscription, { title: m.title, body: m.body, tag: m.tag, url: m.url, img: pic.img, imgs: pic.imgs, round: !!m.round, ring: m.ring || "" }, opts).catch(() => 0);
+        const status = await sendPush(rec.subscription, { title: m.title, body: m.body, tag: m.tag, url: m.url, img: pic.img, imgs: pic.imgs, round: !!m.round, ring: m.ring || "", card: m.card || null }, opts).catch(() => 0);
         if (status === 404 || status === 410) { await env.ALERTS.delete(k.name); return; }   // the browser dropped it
         if (status >= 200 && status < 300) sent++;
       }
