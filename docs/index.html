@@ -23,7 +23,7 @@
 <title>Bradley Analytics Software Engine</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=22">
+<link rel="stylesheet" href="site.css?v=23">
 {% include head-extra.html %}
 <script>document.documentElement.classList.add('bq-js-ready');</script>
 <style>
@@ -477,32 +477,18 @@
   </section>
   <script src="assets/book.js?v=1" defer></script>
 
-  <!-- Bradley Video Tracking Software on a Celtics game: the game film itself, with the engine's tracking drawn over it as
-       it plays (assets/film/ba-track.js -- the same engine as the Film Room and the highlights' tracking switch; the
-       tracking was made ahead of time by that engine: assets/film/celtics-track.json) -->
-  <section class="ba-film-home bq-scroll-fade" aria-label="Bradley Video Tracking Software on a Celtics game">
+  <!-- The Film Room tracking the Celtics: big, right under the Book (plays by itself, silently, while it's on screen) -->
+  <section class="ba-film-home bq-scroll-fade" aria-label="The Film Room tracking a Celtics game">
     <div class="ba-film-frame">
-      <video src="assets/film/celtics-tracked.mp4?v=1" poster="assets/film/celtics-tracked.jpg?v=1" muted playsinline loop preload="metadata" aria-label="Bradley Video Tracking Software on a Celtics game"></video>
-      <canvas class="ba-film-trk" aria-hidden="true"></canvas>
-      <div class="ba-film-cap"><span class="ba-film-k">Bradley Video Tracking Software</span><b>Every player followed with his own identity, in his team&rsquo;s colours with his number: the same engine as the Film Room and the highlights.</b>
+      <video src="assets/film/film-demo.mp4?v=5" poster="assets/film/film-demo.jpg?v=5" muted playsinline loop preload="metadata" aria-label="The Film Room tracking a Celtics game"></video>
+      <div class="ba-film-cap"><span class="ba-film-k">Film Room</span><b>All ten players tracked, live, in their team&rsquo;s colours with their numbers, the ball, and everyone on the digital court.</b>
         <a class="ba-film-go" href="database.html?page=Film%20Room">Track your own film</a></div>
     </div>
   </section>
-  <script src="assets/film/ba-track.js?v=1" defer></script>
   <script>
     (function () {
       var v = document.querySelector(".ba-film-home video");
       if (!v) return;
-      // the tracking, drawn over the film as it plays
-      var started = false;
-      function track() {
-        if (started || !window.BATrack) return; started = true;
-        fetch("assets/film/celtics-track.json?v=1").then(function (r) { return r.json(); }).then(function (d) {
-          var cv = document.querySelector(".ba-film-trk");
-          BATrack.replay({ video: v, canvas: cv, data: d, place: BATrack.placeOf(v, cv, "cover"), badge: true });
-        }).catch(function () {});
-      }
-      v.addEventListener("play", function () { if (window.BATrack) track(); else window.addEventListener("load", track); });
       if (!("IntersectionObserver" in window)) { v.play().catch(function () {}); return; }
       new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.intersectionRatio >= 0.35) v.play().catch(function () {}); else v.pause(); }); }, { threshold: [0, 0.35] }).observe(v);
     })();
@@ -575,8 +561,8 @@
     })();
   </script>
   <script src="assets/live-strip.js?v=52"></script>
-  <script src="assets/highlight-track.js?v=2" defer></script>
-  <script src="assets/reel-generator.js?v=3" defer></script>
+  <script src="assets/highlight-track.js?v=3" defer></script>
+  <script src="assets/reel-generator.js?v=4" defer></script>
   <script src="assets/film/film-live.js?v=6" defer></script>
   <script src="assets/award-races.js?v=2"></script>
   <script src="assets/live-boards.js?v=5"></script>

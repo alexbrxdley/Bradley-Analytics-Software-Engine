@@ -23,7 +23,7 @@
 
   function engineJs() {
     if (window.BATrack) return Promise.resolve(window.BATrack);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=1"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=2"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
   }
   function worker() { return engineJs().then(function (T) { return T.engine({ wide: true, fps: 10 }); }); }
 

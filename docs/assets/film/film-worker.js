@@ -450,7 +450,12 @@ async function frame(m) {
   });
   // (every tracked player's team, placed in the ten or not yet: the shared engine draws them all -- assets/film/ba-track.js)
   var T = {};
-  live.forEach(function (t) { var tm = teamNow[t.id]; if ((tm === "A" || tm === "B") && !isRef(t) && onCourtStrict(t)) T[slotOut(t)] = tm; });
+  live.forEach(function (t) {
+    if (isRef(t) || t.off || !onCourtStrict(t)) return;
+    var tm = teamNow[t.id], o = slotOut(t);
+    T[o] = tm === "A" || tm === "B" ? tm : "?";                     // ("?": a player, his team not known yet)
+    if (!N[o] && lockId[t.id]) N[o] = lockId[t.id];                   // (his number, read already)
+  });
   post({ type: "result", i: m.i, t: m.t, fw: m.fw || W, fh: m.fh || H, sent0: m.sent0, T: T, P: P, show: show, N: N, colors: teamColor, dbg: self.BA_DBG ? { net: netStat, tl: teamLab, sp: teamSpread, t: live.map(function (t) { var f = teamFit(t.id); return [t.id, teamNow[t.id] || "-", f ? [f.team, Math.round(f.d), Math.round(f.other)] : null, playerOf(t), boundTo[t.id] != null ? boundTo[t.id] : "", Math.round(t.box[3] - t.box[1]), isRef(t) ? "REF" : "", lookOf[t.id] && lookOf[t.id].torso ? lookOf[t.id].torso.lab.map(Math.round).concat(Math.round(lookOf[t.id].torso.sd)) : null]; }) } : null, B: b ? [Math.round(b.x), Math.round(b.y), Math.round(b.r), b.seen ? 1 : 0, Math.round(b.score * 100)] : null,
     M: motion ? motion.map(function (v, k) { return k === 2 || k === 5 ? Math.round(v * 100) / 100 : Math.round(v * 1e5) / 1e5; }) : null, cut: cut,
     ms: Math.round(performance.now() - t0), det: Math.round(tDet), n: found.people.length });

@@ -85,13 +85,14 @@
   // what it saw (alpha) and corrects its speed (beta); the frame on screen gets the estimate carried to its own time.
   function Smoother(o) {
     o = o || {};
-    this.A = o.alpha || 0.62; this.B = o.beta || 0.22; this.tracks = {}; this.colors = {}; this.closeup = 0; this.fw = 1; this.fh = 1; this.lastT = -1;
+    this.A = o.alpha || 0.62; this.B = o.beta || 0.22; this.tracks = {}; this.colors = {}; this.closeup = 0; this.fw = 1; this.fh = 1; this.lastT = -1; this.gap = 0.1;
   }
   Smoother.prototype.reset = function () { this.tracks = {}; this.closeup = 0; };
   // one answer: t (seconds, the picture's own time), P [[id, x1, y1, x2, y2, score]], show {id: team}, N {id: number}
   Smoother.prototype.push = function (t, r, fw, fh) {
     var self = this; this.fw = fw || this.fw; this.fh = fh || this.fh;
     if (r.cut || (this.lastT >= 0 && (t < this.lastT - 0.05 || t > this.lastT + 2.5))) this.reset();       // (a cut, a jump back, a long gap)
+    if (this.lastT >= 0 && t > this.lastT) this.gap = this.gap * 0.8 + Math.min(1.5, t - this.lastT) * 0.2;   // (how often answers come)
     this.lastT = t;
     if (r.colors) ["A", "B"].forEach(function (k) { if (r.colors[k] && !self.colors[k + "lock"]) { self.colors[k] = r.colors[k]; } });
     var show = Object.assign({}, r.T || {}, r.show || {}), N = r.N || {}, heights = [];      // (placed in the ten, or followed and on a team)
@@ -99,6 +100,8 @@
       var id = String(p[0]), team = show[id];
       if (!team || team === "ref") return;                      // (only the ten on the floor)
       var x = (p[1] + p[3]) / 2, y = (p[2] + p[4]) / 2, w = p[3] - p[1], h = p[4] - p[2];
+      // (the stands and the far crowd: feet high up the picture, or a body far smaller than a player's)
+      if (p[4] < self.fh * 0.3 || h < self.fh * 0.055) return;
       heights.push(h / self.fh);
       var k = self.tracks[id];
       if (!k) { self.tracks[id] = { x: x, y: y, w: w, h: h, vx: 0, vy: 0, vw: 0, vh: 0, t: t, first: t, last: t, seen: 1, team: team, num: N[id] || null }; return; }
@@ -120,7 +123,7 @@
     var med = heights.length ? heights[heights.length >> 1] : 0;
     if (heights.length && med > 0.4) this.closeup = Math.min(3, this.closeup + 1); else if (heights.length >= 3) this.closeup = Math.max(0, this.closeup - 1);
     // (gone a while: dropped)
-    Object.keys(this.tracks).forEach(function (id) { if (t - self.tracks[id].last > 1.2) delete self.tracks[id]; });
+    Object.keys(this.tracks).forEach(function (id) { if (t - self.tracks[id].last > Math.max(1.2, self.gap * 4)) delete self.tracks[id]; });
   };
   // where everyone is at time t (the frame on screen): [{ id, box: [x1, y1, x2, y2], team, num, a }]
   Smoother.prototype.at = function (t) {
@@ -128,10 +131,10 @@
     if (this.closeup >= 2) return out;
     Object.keys(this.tracks).forEach(function (id) {
       var k = self.tracks[id]; if (k.seen < 2) return;
-      var since = t - k.last; if (since > 0.55) return;
-      var dt = Math.max(-0.25, Math.min(0.35, t - k.t));
+      var hold = Math.max(0.55, self.gap * 2.6), since = t - k.last; if (since > hold) return;
+      var dt = Math.max(-0.25, Math.min(Math.max(0.35, self.gap * 1.2), t - k.t));
       var x = k.x + k.vx * dt, y = k.y + k.vy * dt, w = Math.max(4, k.w + k.vw * dt), h = Math.max(8, k.h + k.vh * dt);
-      var a = Math.min(1, (k.seen - 1) / 2) * (since > 0.2 ? Math.max(0, 1 - (since - 0.2) / 0.35) : 1);
+      var fadeAt = hold * 0.6, a = Math.min(1, (k.seen - 1) / 2) * (since > fadeAt ? Math.max(0, 1 - (since - fadeAt) / (hold - fadeAt)) : 1);
       if (a <= 0.02) return;
       out.push({ id: id, box: [x - w / 2, y - h / 2, x + w / 2, y + h / 2], team: k.team, num: k.num, a: a });
     });
@@ -153,7 +156,7 @@
     list.sort(function (a, b) { return a.box[3] - b.box[3]; });            // (the ones further back first)
     var cols = opts.colors || sm.colors;
     list.forEach(function (o) {
-      var col = cols[o.team] || (o.team === "A" ? "#F5D370" : "#9FC2FF");
+      var col = cols[o.team] || (o.team === "A" ? "#F5D370" : o.team === "B" ? "#DDE3EA" : "#B9C0C8");
       paint.ring(cx, pl.x + o.box[0] * kx, pl.y + o.box[1] * ky, pl.x + o.box[2] * kx, pl.y + o.box[3] * ky, col, o.a);
     });
     if (opts.numbers !== false) list.forEach(function (o) {
@@ -170,7 +173,7 @@
   function engine(o) {
     if (shared) return shared;
     shared = new Promise(function (res, rej) {
-      var w = new Worker(BASE + "film-worker.js?v=10");
+      var w = new Worker(BASE + "film-worker.js?v=11");
       var to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 90000);
       w.onmessage = function (e) {
         var m = e.data || {};
