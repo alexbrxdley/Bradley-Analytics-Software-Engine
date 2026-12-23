@@ -946,3 +946,8 @@ a.ls-tk::after { display: none !important; }
 .rg-acts button { flex: 1; padding: 12px 10px; border-radius: 999px; cursor: pointer; font: 800 13.5px/1 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; }
 .rg-save { border: 1px solid rgba(220,224,230,.5); background: rgba(255,255,255,.06); color: #fff; }
 .rg-post { border: 0; color: #111; background: linear-gradient(110deg, #B8860B, #F5D370 45%, #FFF0B8 55%, #B8860B); }
+
+/* the tracking look: which parts are drawn (rings + numbers, names, trails, spacing) */
+.ls-look { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ls-look-c { font: 700 11px/1 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .02em; padding: 6px 10px; border-radius: 999px; border: 1px solid #3a3640; background: transparent; color: #9a9aa2; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.ls-look-c.on { color: #111; background: linear-gradient(135deg, #FFF0B8, #F5D370 45%, #D9A82B); border-color: #F5D370; }

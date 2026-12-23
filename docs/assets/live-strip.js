@@ -3490,15 +3490,23 @@
       // (above the video: the switch that tracks the players on it -- assets/highlight-track.js)
       var T = window.BAHLTrack, can = T && T.supported();
       hlBox.innerHTML = '<div class="ls-yt-tools"><b class="ls-track-k">BRADLEY VIDEO TRACKING SOFTWARE</b><label class="ls-track-sw' + (can ? "" : " off") + '" aria-label="Track the players" title="' + (can ? "Track the players in the video (asks to share this tab)" : "Works in Chrome or Edge on a computer") + '">' +
-        '<input type="checkbox"' + (can ? "" : " disabled") + '><i></i></label><small class="ls-track-msg"></small></div>' +
+        '<input type="checkbox"' + (can ? "" : " disabled") + '><i></i></label>' +
+        (can ? '<span class="ls-look">' + [["rings", "Rings + numbers"], ["names", "Names"], ["trails", "Trails"], ["spacing", "Spacing"]].map(function (k) { return '<button type="button" class="ls-look-c" data-k="' + k[0] + '">' + k[1] + "</button>"; }).join("") + "</span>" : "") +
+        '<small class="ls-track-msg"></small></div>' +
         '<div class="ls-yt-slot"><span class="ls-yt-away">Playing in the corner</span></div>';
       var sw = hlBox.querySelector(".ls-track-sw input"), msgEl = hlBox.querySelector(".ls-track-msg");
+      // (the look: which parts are drawn -- kept on this computer, changed while it tracks)
+      var paintChips = function () { var L = window.BATrack && window.BATrack.look; [].forEach.call(hlBox.querySelectorAll(".ls-look-c"), function (b) { b.classList.toggle("on", !L || L[b.getAttribute("data-k")] !== false); }); };
+      [].forEach.call(hlBox.querySelectorAll(".ls-look-c"), function (b) {
+        b.addEventListener("click", function () { var k = b.getAttribute("data-k"); (T.engine ? T.engine() : Promise.resolve(window.BATrack)).then(function (B) { if (B) { B.setLook(k, B.look[k] === false); paintChips(); } }); });
+      });
+      if (T && T.engine) T.engine().then(paintChips, function () {});
       if (sw && can) sw.addEventListener("change", function () {
         if (!sw.checked) { T.stop("off"); msgEl.textContent = ""; return; }
         var bx = document.querySelector(".bam");
         if (!bx) { sw.checked = false; return; }
         msgEl.textContent = "Pick \u201cThis tab\u201d to share, then the players light up…";
-        T.start(bx, function () { sw.checked = false; msgEl.textContent = ""; }).then(function () { msgEl.textContent = "Tracking (only on this computer)"; })
+        T.start(bx, function () { sw.checked = false; msgEl.textContent = ""; }, { home: g.home.tri, away: g.away.tri }).then(function () { msgEl.textContent = "Tracking (only on this computer)"; })
           .catch(function (e) { sw.checked = false; msgEl.textContent = /denied|NotAllowed/i.test(String(e && (e.name || e.message))) ? "" : (e && e.message) || "Couldn't start tracking."; });
       });
       var opts = { vid: v.id, blocked: v.blocked, allowed: v.allowed, alts: v.alts || [], title: hlTitle(g),

@@ -18,7 +18,9 @@
    3. Only what's real. A ring shows once a player has been followed for a moment, fades in and out, and only the ten
       on the floor get one (referees, benches and the crowd don't). A camera cut clears everything at once; a close-up
       or a replay angle (players too big for the game camera) hides the rings until the game camera is back.
-   4. One look. Each team's ring in its own jersey colour, his number over his head, a soft glow on the floor.
+   4. One look. Each team's ring in its own jersey colour, his number (and name, when the rosters are known) over his
+      head, a soft glow on the floor, a fading trail where his feet have been, and each team's spacing on the floor
+      (its shape, dashed). Each part can be turned off (BATrack.setLook), kept on this device.
 
    BATrack.live({ video, canvas, place, crop, wide, fps, onStatus })     track a playing <video> (or a stream in a <video>)
        place() -> { x, y, w, h } where the tracked picture sits in the canvas (CSS pixels); crop() -> [sx, sy, sw, sh] or null
@@ -85,15 +87,17 @@
   // what it saw (alpha) and corrects its speed (beta); the frame on screen gets the estimate carried to its own time.
   function Smoother(o) {
     o = o || {};
-    this.A = o.alpha || 0.62; this.B = o.beta || 0.22; this.tracks = {}; this.colors = {}; this.closeup = 0; this.fw = 1; this.fh = 1; this.lastT = -1; this.gap = 0.1;
+    this.A = o.alpha || 0.62; this.B = o.beta || 0.22; this.tracks = {}; this.trail = {}; this.colors = {}; this.closeup = 0; this.fw = 1; this.fh = 1; this.lastT = -1; this.gap = 0.1;
   }
-  Smoother.prototype.reset = function () { this.tracks = {}; this.closeup = 0; };
+  Smoother.prototype.reset = function () { this.tracks = {}; this.trail = {}; this.closeup = 0; };
   // one answer: t (seconds, the picture's own time), P [[id, x1, y1, x2, y2, score]], show {id: team}, N {id: number}
   Smoother.prototype.push = function (t, r, fw, fh) {
     var self = this; this.fw = fw || this.fw; this.fh = fh || this.fh;
     if (r.cut || (this.lastT >= 0 && (t < this.lastT - 0.05 || t > this.lastT + 2.5))) this.reset();       // (a cut, a jump back, a long gap)
     if (this.lastT >= 0 && t > this.lastT) this.gap = this.gap * 0.8 + Math.min(1.5, t - this.lastT) * 0.2;   // (how often answers come)
     this.lastT = t;
+    // (the trails stay on the floor while the camera pans: every point carried with the camera's own motion)
+    if (r.M && r.M.length === 6) { var M = r.M; Object.keys(this.trail).forEach(function (id) { self.trail[id].forEach(function (q) { var x = q[1], y = q[2]; q[1] = M[0] * x + M[1] * y + M[2]; q[2] = M[3] * x + M[4] * y + M[5]; }); }); }
     if (r.colors) ["A", "B"].forEach(function (k) { if (r.colors[k] && !self.colors[k + "lock"]) { self.colors[k] = r.colors[k]; } });
     var show = Object.assign({}, r.T || {}, r.show || {}), N = r.N || {}, heights = [];      // (placed in the ten, or followed and on a team)
     (r.P || []).forEach(function (p) {
@@ -147,22 +151,62 @@
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     return { w: r.width, h: r.height, dpr: dpr };
   }
+  // the look (the switch's chips): rings + numbers, name tags, trails, the team's spacing -- any mix, kept on this device
+  var LOOK_KEY = "ba-track-look", LOOK = { rings: true, names: true, trails: true, spacing: true };
+  try { var sv = JSON.parse(localStorage.getItem(LOOK_KEY) || "null"); if (sv) Object.keys(LOOK).forEach(function (k) { if (typeof sv[k] === "boolean") LOOK[k] = sv[k]; }); } catch (e) {}
+  function setLook(k, on) { LOOK[k] = !!on; try { localStorage.setItem(LOOK_KEY, JSON.stringify(LOOK)); } catch (e) {} }
+  function hull(pts) {
+    pts = pts.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    var cr = function (o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }, lo = [], up = [];
+    pts.forEach(function (p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
+    for (var i = pts.length - 1; i >= 0; i--) { var p = pts[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
+  function rgbaOf(col, a) { var c = hexRgb(col); return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a.toFixed(3) + ")"; }
   function drawAll(cv, sm, t, place, opts) {
     var g = fitCanvas(cv), cx = cv.getContext("2d"), pl = place ? place() : { x: 0, y: 0, w: g.w, h: g.h };
     cx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0); cx.clearRect(0, 0, g.w, g.h);
     if (!pl || pl.w < 10) return;
-    var kx = pl.w / sm.fw, ky = pl.h / sm.fh, list = sm.at(t);
+    var look = opts.look || LOOK, kx = pl.w / sm.fw, ky = pl.h / sm.fh, list = sm.at(t);
+    var X = function (x) { return pl.x + x * kx; }, Y = function (y) { return pl.y + y * ky; };
     cx.save(); cx.beginPath(); cx.rect(pl.x, pl.y, pl.w, pl.h); cx.clip();
     list.sort(function (a, b) { return a.box[3] - b.box[3]; });            // (the ones further back first)
-    var cols = opts.colors || sm.colors;
+    var cols = opts.colors || sm.colors, colOf = function (o) { return cols[o.team] || (o.team === "A" ? "#F5D370" : o.team === "B" ? "#DDE3EA" : "#B9C0C8"); };
+    // the trails: where each man's feet have been this last second (kept in the picture's own pixels, moved with the camera)
+    var seen = {};
     list.forEach(function (o) {
-      var col = cols[o.team] || (o.team === "A" ? "#F5D370" : o.team === "B" ? "#DDE3EA" : "#B9C0C8");
-      paint.ring(cx, pl.x + o.box[0] * kx, pl.y + o.box[1] * ky, pl.x + o.box[2] * kx, pl.y + o.box[3] * ky, col, o.a);
+      seen[o.id] = 1;
+      var tr = sm.trail[o.id] || (sm.trail[o.id] = []), fx = (o.box[0] + o.box[2]) / 2, fy = o.box[3];
+      if (!tr.length || t - tr[tr.length - 1][0] > 0.05 || t < tr[tr.length - 1][0]) tr.push([t, fx, fy]);
+      while (tr.length && (t - tr[0][0] > 1.1 || tr[0][0] > t)) tr.shift();
+    });
+    Object.keys(sm.trail).forEach(function (id) { if (!seen[id]) delete sm.trail[id]; });
+    // the spacing: each team's shape on the floor (three or more of them in the picture)
+    if (look.spacing) ["A", "B"].forEach(function (tm) {
+      var pts = list.filter(function (o) { return o.team === tm && o.a > 0.5; }).map(function (o) { return [X((o.box[0] + o.box[2]) / 2), Y(o.box[3])]; });
+      if (pts.length < 3) return;
+      var h = hull(pts), col = cols[tm] || (tm === "A" ? "#F5D370" : "#DDE3EA");
+      cx.beginPath(); h.forEach(function (p, i) { if (i) cx.lineTo(p[0], p[1]); else cx.moveTo(p[0], p[1]); }); cx.closePath();
+      cx.fillStyle = rgbaOf(col, 0.09); cx.fill();
+      cx.setLineDash([6, 5]); cx.lineWidth = 1.4; cx.strokeStyle = rgbaOf(col, 0.62); cx.stroke(); cx.setLineDash([]);
+    });
+    if (look.trails) list.forEach(function (o) {
+      var tr = sm.trail[o.id]; if (!tr || tr.length < 3) return;
+      var col = colOf(o), lw = Math.max(1.5, (o.box[2] - o.box[0]) * kx * 0.07);
+      cx.lineCap = "round"; cx.lineWidth = lw;
+      for (var i = 1; i < tr.length; i++) {
+        var k = i / tr.length;
+        cx.strokeStyle = rgbaOf(col, 0.7 * k * o.a);
+        cx.beginPath(); cx.moveTo(X(tr[i - 1][1]), Y(tr[i - 1][2])); cx.lineTo(X(tr[i][1]), Y(tr[i][2])); cx.stroke();
+      }
+    });
+    if (look.rings !== false) list.forEach(function (o) {
+      paint.ring(cx, X(o.box[0]), Y(o.box[1]), X(o.box[2]), Y(o.box[3]), colOf(o), o.a);
     });
     if (opts.numbers !== false) list.forEach(function (o) {
       if (!o.num) return;
-      var col = cols[o.team] || "#F5D370";
-      paint.tag(cx, pl.x + o.box[0] * kx, pl.y + o.box[1] * ky, pl.x + o.box[2] * kx, "#" + o.num, col, o.a);
+      var nm = look.names && opts.name ? opts.name(o.num, o.team) : null;
+      paint.tag(cx, X(o.box[0]), Y(o.box[1]), X(o.box[2]), "#" + o.num + (nm ? " " + nm : ""), colOf(o), o.a);
     });
     cx.restore();
     if (opts.badge) paint.badge(cx, pl.x + 8, pl.y + 8, opts.live);
@@ -226,7 +270,7 @@
       // (the worker answers with the frame's size and send time echoed back)
       function loop() {
         if (stopped) return;
-        drawAll(cv, sm, clock(), o.place, { badge: o.badge !== false, live: true, colors: o.colors });
+        drawAll(cv, sm, clock(), o.place, { badge: o.badge !== false, live: true, colors: o.colors, name: o.name, look: o.look });
         if (!busy) grab();
         raf = requestAnimationFrame(loop);
       }
@@ -261,7 +305,7 @@
       if (stopped) return;
       var t = video.currentTime;
       feed(t);
-      drawAll(cv, sm, t, o.place, { colors: d.colors, badge: o.badge, live: false });
+      drawAll(cv, sm, t, o.place, { colors: d.colors, badge: o.badge, live: false, name: o.name, look: o.look });
       raf = requestAnimationFrame(loop);
     }
     video.addEventListener("seeked", function () { sm.reset(); at = 0; last = -1; });
@@ -278,5 +322,5 @@
     };
   }
 
-  window.BATrack = { live: live, replay: replay, engine: engine, paint: paint, Smoother: Smoother, placeOf: placeOf, draw: drawAll };
+  window.BATrack = { live: live, replay: replay, engine: engine, paint: paint, Smoother: Smoother, placeOf: placeOf, draw: drawAll, look: LOOK, setLook: setLook };
 })();

@@ -23,7 +23,7 @@
 
   function engineJs() {
     if (window.BATrack) return Promise.resolve(window.BATrack);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=2"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=3"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
   }
   function worker() { return engineJs().then(function (T) { return T.engine({ wide: true, fps: 10 }); }); }
 
@@ -62,11 +62,44 @@
     cv.style.display = r.width > 40 && r.bottom > 0 && r.top < innerHeight ? "block" : "none";
     return { w: r.width, h: r.height, dpr: dpr };
   }
-  function start(el, onStop) {
+  // ------------------------------------------------------------ the names: both teams' rosters (number -> last name)
+  // A jersey number on only one of the two rosters names him straight away, and tells which colour that team wears; a
+  // number on both rosters is named once the colours are known.
+  function rosters(info) {
+    if (!info || !info.home || !info.away) return Promise.resolve(null);
+    var season = (function () { var d = new Date(), y = d.getFullYear() - (d.getMonth() < 8 ? 1 : 0); return y + "-" + String((y + 1) % 100).padStart(2, "0"); })();
+    return fetch(new URL("data/dash/static.json", document.baseURI).href).then(function (r) { return r.json(); }).then(function (st) {
+      var idOf = {}; (st.teams || []).forEach(function (t) { idOf[t.abbreviation] = t.id; });
+      return Promise.all([info.home, info.away].map(function (tri) {
+        if (!idOf[tri]) return {};
+        return fetch("/nba/stats/commonteamroster?LeagueID=00&Season=" + season + "&TeamID=" + idOf[tri]).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          var set = j && j.resultSets && j.resultSets[0], out = {};
+          if (!set) return out;
+          var h = set.headers, iN = h.indexOf("NUM"), iP = h.indexOf("PLAYER");
+          set.rowSet.forEach(function (row) { var n = String(row[iN] || "").trim(), nm = String(row[iP] || "").trim().split(" "); if (n) out[n] = nm.slice(1).join(" ").toUpperCase() || nm[0].toUpperCase(); });
+          return out;
+        }).catch(function () { return {}; });
+      }));
+    }).then(function (r) { return r; }).catch(function () { return null; });
+  }
+  function namer(R) {
+    var vote = { A: [0, 0], B: [0, 0] };                   // votes: tracker colour A/B -> roster 0 (home) / 1 (away)
+    return function (num, team) {
+      if (!R) return null;
+      var n = String(num), a = R[0][n], b = R[1][n];
+      if (a && !b) { if (vote[team]) vote[team][0]++; return a; }
+      if (b && !a) { if (vote[team]) vote[team][1]++; return b; }
+      if (a && b && vote[team]) { var v = vote[team]; if (v[0] > v[1] + 2) return a; if (v[1] > v[0] + 2) return b; }
+      return null;
+    };
+  }
+
+  function start(el, onStop, info) {
     stop("restart");
     if (!supported()) return Promise.reject(new Error("Tracking a highlight works in Chrome or Edge on a computer."));
     var s = { el: el, objs: [], onStop: onStop, busy: false, colors: null };
     S = s;
+    s.names = rosters(info).then(function (R) { s.name = R ? namer(R) : null; });
     return Promise.all([capture(el), worker()]).then(function (r) {
       if (S !== s) { r[0].stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       s.stream = r[0].stream; s.how = r[0].how; s.w = r[1]; s.target = r[0].target;
@@ -106,7 +139,7 @@
     };
     var place = function () { var g = placeOver(s.cv, target); return { x: 0, y: 0, w: g.w, h: g.h }; };
     // (the two teams in gold and silver: a broadcast's light and its floor make a jersey's own colour unreliable to read)
-    return T.live({ video: s.video, canvas: s.cv, crop: s.how === "none" ? crop : null, place: place, wide: true, fps: 10, badge: true, colors: { A: "#F5D370", B: "#DDE3EA" } })
+    return T.live({ video: s.video, canvas: s.cv, crop: s.how === "none" ? crop : null, place: place, wide: true, fps: 10, badge: true, colors: { A: "#F5D370", B: "#DDE3EA" }, name: function (n, t) { return s.name ? s.name(n, t) : null; } })
       .then(function (L) { if (S !== s) { if (L) L.stop(); return; } s.live = L; (function keep() { if (S !== s) return; placeOver(s.cv, target); s.raf = requestAnimationFrame(keep); })(); });
   }
   function stop(reason) {
@@ -118,6 +151,6 @@
     if (s.cv) s.cv.remove();
     if (s.onStop && reason !== "restart") try { s.onStop(reason); } catch (e) {}
   }
-  window.BAHLTrack = { supported: supported, start: start, stop: stop, on: function () { return !!S; },
+  window.BAHLTrack = { look: function () { return window.BATrack ? window.BATrack.look : null; }, engine: engineJs, supported: supported, start: start, stop: stop, on: function () { return !!S; },
     state: function () { return S ? Object.assign({ how: S.how }, S.live ? S.live.stats() : {}) : null; } };
 })();
