@@ -288,7 +288,7 @@
     stopView();
     var c = team && team.color_primary && /^#[0-9a-f]{6}$/i.test(team.color_primary) ? team.color_primary.toUpperCase() : "#FFFFFF";
     job = { src: "link", meta: { court: team && /college|ncaa/i.test(team.level || "") ? "ncaa" : team && /pro/i.test(team.level || "") ? "nba" : "hs", fps: 8, fixed: false,
-      ourColor: c, oppColor: c === "#FFFFFF" ? "#1F3A93" : "#FFFFFF", kind: "game", date: new Date().toISOString().slice(0, 10), mode: "play" } };
+      ourColor: c, oppColor: c === "#FFFFFF" ? "#1F3A93" : "#FFFFFF", kind: "game", date: new Date().toISOString().slice(0, 10), mode: "fast" } };
     filmStep();
   }
   function filmStep() {
@@ -538,9 +538,13 @@
     return navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30, displaySurface: "browser" }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude" }).then(function (stream) {
       job.stream = stream;
       var track = stream.getVideoTracks()[0], box = document.querySelector(".fr-host .fr-yt");
-      var crop = window.CropTarget && track.cropTo ? CropTarget.fromElement(box).then(function (ct) { return track.cropTo(ct); }).then(function () { job.cropped = true; }).catch(function () {}) : Promise.resolve();
+      // (the player's own box, captured on its own where the browser gives it -- it has to stand on its own for that -- else
+      // the whole tab, the player cut out of it in grab())
+      box.style.isolation = "isolate"; box.style.transformStyle = "flat"; job.cropped = false;
+      var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = stream;
+      var came = function (ms) { return new Promise(function (res) { var n = 0; setTimeout(function () { res(n > 0); }, ms); (function nx() { v.requestVideoFrameCallback(function () { if (++n >= 2) res(true); else nx(); }); })(); }); };
+      var crop = window.RestrictionTarget && track.restrictTo ? RestrictionTarget.fromElement(box).then(function (rt) { return track.restrictTo(rt); }).then(function () { v.play().catch(function () {}); return came(1800); }).then(function (ok) { if (ok) job.cropped = true; else return track.restrictTo(null); }).catch(function () {}) : Promise.resolve();
       return crop.then(function () {
-        var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = stream;
         job.capVideo = v;
         track.addEventListener("ended", function () { job.stream = null; if (job.running) job.stopReason = "The capture was stopped."; });
         return v.play();
@@ -579,6 +583,16 @@
     return createImageBitmap(v, sx, sy, sw, sh, { resizeWidth: job.W, resizeHeight: job.H, resizeQuality: "medium" });
   }
 
+  // the court from the spots clicked: the camera that would see them there (film-find.js) -- so spots along one line, or one a
+  // little off, still give the court -- else, for a picture no camera model fits, the plain flat mapping
+  function courtFrom(pairs, w, h, lens) {
+    if (pairs.length < 4) return null; var F = window.BAFilmFind, k = F ? F.W / w : 1, sv = null, add = lens && F ? [lens, w / 2, h / 2, w / 2, 1] : [];
+    if (add.length) pairs = pairs.map(function (p) { return { img: F.unbend(lens, w / 2, h / 2, w / 2, p.img[0], p.img[1]), court: p.court }; });
+    if (F) { try { sv = F.solve(pairs.map(function (p) { return [[p.img[0] * k, p.img[1] * k], p.court]; }), F.W, Math.round(h * k)); } catch (e) { sv = null; } }
+    if (sv && sv.err < 14) { var I = F.inv(F.homog(sv.v, F.W, Math.round(h * k))); if (I) return [I[0] * k, I[1] * k, I[2], I[3] * k, I[4] * k, I[5], I[6] * k, I[7] * k, I[8]].concat(add); }
+    var H = null; try { H = FA.homography(pairs.map(function (p) { return p.img; }), pairs.map(function (p) { return p.court; })); } catch (e2) {} return H && FA.inv3(H) ? H.concat(add) : null;
+  }
+
   // ------------------------------------------------------------------ 2. calibrate
   function calibrate() {
     var w = $(".fr-work"), C = FA.court(job.meta.court);
@@ -592,7 +606,7 @@
       'Just not all on one line. Or move the time bar to a moment with more of the court in view and click the spots there: tip-off stays where you set it.</li>' +
       '<li>Clicked the video first? Fine: then click which dot that was. A wrong one: click its remove button in the list.</li></ol>' +
       '<div class="fr-split"><div><div class="fr-stage click"><div class="cal-src"></div><canvas class="cal-cv"></canvas><div class="fr-tip fr-hidden cal-tip"></div></div>' +
-      '<p class="fr-note cal-who"></p>' +
+      '<p class="fr-note cal-who"></p><p class="fr-note cal-lens"></p>' +
       '<div class="fr-top cal-time"></div><div class="fr-top"><button class="fr-btn cal-find" type="button">Find the court for me</button><span class="fr-note cal-found">For film from up in the stands. It finds the lines itself and stays on them as the camera moves. No dots to click.</span></div></div>' +
       '<div><div class="cal-court"></div><div class="fr-top"><button class="fr-btn small ghost cal-rimL" type="button">Click the left rim</button><button class="fr-btn small ghost cal-rimR" type="button">Click the right rim</button></div>' +
       // the starting five, named by the coach on this frame: the tracker starts knowing who each of them is (stronger
@@ -635,7 +649,7 @@
       if (!frameBm) return;
       cv.width = frameBm.width; cv.height = frameBm.height; cx.drawImage(frameBm, 0, 0);
       var Hc = null, Hi = null;
-      try { Hc = pairs.length >= 4 ? FA.homography(pairs.map(function (p) { return p.img; }), pairs.map(function (p) { return p.court; })) : null; Hi = Hc && FA.inv3(Hc); } catch (e) { Hc = null; }
+      try { Hc = courtFrom(pairs, frameBm.width, frameBm.height, job.calib.lens); Hi = Hc && FA.inv3(Hc); } catch (e) { Hc = null; }
       if (pairs.length >= 4 && !Hi) {                   // (spots that can't all be right: three in a line, or one on the wrong dot)
         $(".cal-err", w).innerHTML = '<span class="fr-warn">These spots don\'t fit together: one is probably on the wrong dot. Remove it (its remove button) and try again.</span>';
         Hc = null;
@@ -760,8 +774,40 @@
     $(".cal-unassign", w).addEventListener("click", function () { job.calib.assignments = []; job.calib.notPlayers = []; assignArmed = false; $(".cal-arm", w).textContent = "Click a player on the video"; $(".cal-assign-status", w).textContent = "Starting five cleared."; draw(); });
     $(".cal-arm", w).addEventListener("click", function () { assignArmed = true; clickRim = -1; $(".cal-arm", w).textContent = "Now click the player's box"; $(".cal-assign-status", w).textContent = "Click inside the detected player's box on the video."; });
     $(".cal-back", w).addEventListener("click", function () { $(".fr-host").classList.add("fr-hidden"); filmStep(); });
+    // the lens: a wide-angle camera's bent floor is measured from the picture itself (film-find.js), once
+    function lensOf(bm) {
+      if (job.calib.lens != null || !window.BAFilmFind) return;
+      try {
+        var lw2 = 960, lh = Math.round(bm.height * 960 / bm.width), c2 = document.createElement("canvas"); c2.width = lw2; c2.height = lh; var g2 = c2.getContext("2d", { willReadFrequently: true }); g2.imageSmoothingQuality = "high"; g2.drawImage(bm, 0, 0, lw2, lh);
+        job.calib.lens = window.BAFilmFind.lens(g2.getImageData(0, 0, lw2, lh).data, lw2, lh);
+      } catch (e) { job.calib.lens = 0; }
+      note();
+    }
+    function note() { var a = []; if (job.calib.lens) a.push("Wide-angle lens: its bend is measured and corrected."); if (job.meta.stillSeen) a.push("The camera doesn't move, so the court is held still all film."); $(".cal-lens", w).textContent = a.join(" "); }
+    // does the camera ever move? a few pictures across the film, compared (a file only): a camera on a tripod is tracked as one
+    // whatever was picked on the first step
+    function stands() {
+      if (job.source !== "upload" || !job.file || job.stillAsked) return note(); job.stillAsked = true;
+      var v = document.createElement("video"), url = URL.createObjectURL(job.file), G = [], c2 = document.createElement("canvas"), g2 = c2.getContext("2d", { willReadFrequently: true }), j = job; c2.width = 96; c2.height = 54; v.muted = true; v.preload = "auto"; v.src = url;
+      var at = [0.08, 0.24, 0.4, 0.56, 0.72, 0.88], end = function () { URL.revokeObjectURL(url); v.removeAttribute("src"); v.load(); };
+      v.onloadeddata = function () { v.onloadeddata = null; (function next(i) {
+        if (job !== j) return end();
+        if (i >= at.length) { end(); return judge(); }
+        v.onseeked = function () { g2.drawImage(v, 0, 0, 96, 54); var d = g2.getImageData(0, 0, 96, 54).data, o = []; for (var q = 0; q < d.length; q += 4) o.push((d[q] + d[q + 1] + d[q + 2]) / 3); G.push(o); next(i + 1); };
+        v.currentTime = at[i] * v.duration;
+      })(0); };
+      function judge() {
+        // (the busiest parts of the picture tell: a flat wall looks the same wherever the camera points)
+        var A0 = G[0], ed = A0.map(function (p, i) { return i % 96 && i > 95 ? Math.abs(p - A0[i - 1]) + Math.abs(p - A0[i - 96]) : 0; }), cut = ed.slice().sort(function (a, b) { return b - a; })[Math.floor(ed.length * 0.3)], idx = []; ed.forEach(function (e, i) { if (e >= cut) idx.push(i); });
+        var worst = 1; for (var a = 0; a < G.length; a++) for (var b = a + 1; b < G.length; b++) { var n = 0; idx.forEach(function (i) { if (Math.abs(G[a][i] - G[b][i]) < 14) n++; }); worst = Math.min(worst, n / idx.length); }
+        job.stillScore = worst;
+        if (worst > 0.72) { if (!job.meta.fixed) { job.meta.fixed = true; job.calib.fixed = true; } job.meta.stillSeen = true; }
+        else if (worst < 0.4 && job.meta.fixed) { job.meta.fixed = false; job.calib.fixed = false; }
+        note();
+      }
+    }
     function snap() {
-      return grab().then(function (bm) { frameBm = bm; draw(); probeNow(); }).catch(function (e) { msg.textContent = String(e.message || e); });
+      return grab().then(function (bm) { frameBm = bm; lensOf(bm); draw(); probeNow(); }).catch(function (e) { msg.textContent = String(e.message || e); });
     }
     function calTime() {                               // the frame to calibrate on
       if (job.source === "upload" || job.source === "hls") {
@@ -790,10 +836,11 @@
       $(".cal-shot", w).addEventListener("click", function () { job.calT = job.player.getCurrentTime(); snap(); });
     }
     var ready = job.video || job.player ? Promise.resolve() : loadSource(document.createElement("div"));
-    ready.then(calTime).catch(function (e) { msg.textContent = String(e.message || e); });
+    ready.then(calTime).then(stands).catch(function (e) { msg.textContent = String(e.message || e); });
     function finish(skip) {
       if (!skip && pairs.length < 4 && !rims[0] && !rims[1]) { msg.textContent = "Four court spots at least (or skip)."; return; }
-      var Hc = pairs.length >= 4 ? FA.homography(pairs.map(function (p) { return p.img; }), pairs.map(function (p) { return p.court; })) : null;
+      var Hc = skip ? null : courtFrom(pairs, frameBm.width, frameBm.height, job.calib.lens);
+      if (!skip && pairs.length >= 4 && !Hc) { msg.textContent = "These spots don't fit together: one is probably on the wrong dot."; return; }
       var t = job.source === "upload" || job.source === "hls" ? job.video.currentTime : (job.calT || 0);
       // tracking starts at tip-off (set with its button; else the frame the spots were clicked on). The spots clicked on a
       // later frame: the court is known from that frame on. On an earlier one: a moving camera is tracked from there (the
@@ -805,6 +852,7 @@
         job.calLater = t > job.startT + 0.6;
       }
       job.calib.keyframes = skip ? [] : [{ t: t, H: Hc, rims: rims, pairs: pairs.map(function (p) { return { k: p.k, name: p.name, img: p.img, court: p.court }; }) }];
+      job.calib.follow = !skip && !!Hc && pairs.length >= 4;       // (the camera's place known: the court's lines are followed all film)
       // a fixed camera: only the court's area is tracked (the crowd and the benches are left out)
       if (Hc && job.meta.fixed) {
         var Hi = FA.inv3(Hc), X = C.L / 2 + 3, Y = C.W / 2 + 3;
@@ -864,7 +912,7 @@
     bindSteps(w);
     job.result = null;
     var stage = $(".trk-stage", w), cv = $(".trk-cv", w), cx = cv.getContext("2d");
-    var playing = (job.source === "hls" || job.source === "upload") && job.meta.mode !== "fast";
+    var playing = (job.source === "hls" || job.source === "upload") && job.meta.mode !== "fast", followed = !!(job.calib && (job.calib.auto || job.calib.follow));
     // A Hudl game, watched while it's tracked. The tracker reads the stream (a hidden copy, a little ahead); the video
     // you watch follows about a second behind it, and each picture gets the tracking worked out for that same moment
     // (smoothed between the tracked frames) -- so the rings sit on the players instead of trailing them.
@@ -977,16 +1025,17 @@
     // the models were loaded while calibrating (the same worker): straight to tracking
     (job.pwInit ? job.pwInit.then(function () { return true; }, function () { return false; }) : Promise.resolve(false)).then(function (warm) {
       if (!job.running) return { type: "error" };
-      if (warm && job.pw) worker = job.pw; else { if (job.pw) try { job.pw.terminate(); } catch (e) {} worker = new Worker(BASE + "film-worker.js?v=13"); warm = false; }
+      if (warm && job.pw) worker = job.pw; else { if (job.pw) try { job.pw.terminate(); } catch (e) {} worker = new Worker(BASE + "film-worker.js?v=14"); warm = false; }
       job.pw = null; job.pwInit = null; job.pwProbe = null; job.worker = worker; worker.onmessage = onMsg;
       if (!warm) return ask(initMsg());
       job.backend = job.pwBackend; $(".trk-txt", w).textContent = "Tracking with the " + (job.backend === "webgpu" ? "graphics card (WebGPU)" : "processor (WebAssembly: slower)") + "…";
       return { type: "ready", backend: job.pwBackend };
     }).then(function (r) {
       if (r.type === "error" || !job.running) return;
-      if (job.calib && job.calib.auto) {
-        var asg0 = job.calib.assignments || [];
-        worker.postMessage({ type: "auto", dims: C, fps: job.meta.fps, thumbs: true, nots: job.calib.notPlayers || [],
+      if (followed) {
+        var asg0 = job.calib.assignments || [], kf0 = job.calib.keyframes[0], ours0 = roster.map(function (x) { return String(x.number || ""); }).filter(Boolean);
+        worker.postMessage({ type: "auto", dims: C, fps: job.meta.fps, thumbs: true, nots: job.calib.notPlayers || [], rosters: ours0.length >= 5 ? [ours0, null] : null,
+          fixed: !!job.meta.fixed, seed: kf0 && kf0.pairs && kf0.pairs.length >= 4 ? { t: kf0.t, W: job.W, H: job.H, lens: job.calib.lens || 0, pairs: kf0.pairs.map(function (p) { return { img: p.img, court: p.court }; }) } : null,
           pins: asg0.map(function (a) { return { box: a.box, t: a.t || job.startT || 0, number: a.number, rosterId: a.rosterId, name: a.name }; }) });
         return (job.source === "upload" || job.source === "hls") && !playing ? runFile() : runYouTube();
       }
@@ -1025,7 +1074,7 @@
       else drawLive(cx, res, dispColors(), true);          // (over the frame just painted)
       // the mini court: everyone on the floor right now
       while (miniG.firstChild) miniG.removeChild(miniG.firstChild);
-      if (job.calib.auto) curH = res.H || null; else if (curH && !job.meta.fixed && res.M) { var Mi = FA.inv3([res.M[0], res.M[1], res.M[2], res.M[3], res.M[4], res.M[5], 0, 0, 1]); if (Mi) curH = mul3(curH, Mi); }
+      if (followed) curH = res.H || null; else if (curH && !job.meta.fixed && res.M) { var Mi = FA.inv3([res.M[0], res.M[1], res.M[2], res.M[3], res.M[4], res.M[5], 0, 0, 1]); if (Mi) curH = mul3(curH, Mi); }
       if (curH) (res.P || []).forEach(function (q) {
         var tm = res.show && res.show[q[0]]; if (res.show && !tm) return;
         var c = FA.apply(curH, [(q[1] + q[3]) / 2, q[4]]);
@@ -1058,6 +1107,31 @@
       var v = job.video, fps = job.meta.fps, N = Math.floor(job.duration * fps), i = Math.floor((job.startT || 0) * fps);
       function seek(t) { return new Promise(function (r) { v.onseeked = function () { v.onseeked = null; r(); }; v.currentTime = t; }); }
       var next = seek(i / fps).then(grab);
+      // (followed through the court: the pictures go to the tracker a few ahead, and its detectors share them out)
+      if (followed) return ahead();
+      function ahead() {
+        var out = [], over = false, K = 5, wake = null;
+        worker.onmessage = function (e) {
+          var m = e.data || {}; if (m.type !== "result" && !(m.type === "error" && m.where === "frame")) return onMsg(e);
+          var q = out.shift(); if (!q) return;
+          if (!playing && q.pic) { cx.drawImage(q.pic, 0, 0); q.pic.close(); }
+          job.frames[q.idx] = m.type === "result" ? { t: q.t, P: m.P, B: m.B, M: m.M, cut: m.cut, S: shownIds(m), H: m.H || null, R: m.R || null, U: m.U || null } : { t: q.t, P: [], B: null, M: null };
+          if (m.type === "result") { lastMs = m.ms; show(m, q.t); } progress(q.t); if (wake) { var f = wake; wake = null; f(); }
+        };
+        var room = function () { return new Promise(function (r) { (function chk() { if (out.length < K || !job.running) r(); else { wake = chk; } })(); }); };
+        var empty = function () { return new Promise(function (r) { (function chk() { if (!out.length) r(); else wake = chk; })(); }); };
+        return (function step() {
+          if (!job.running || i >= N) return empty().then(function () { worker.onmessage = onMsg; });
+          return waitWhilePaused().then(function () { return next; }).then(function (bm) {
+            if (cv.width !== job.W) paint(bm); else thumbFrom(bm);
+            var t = i / fps, idx = i; i++;
+            return (document.hidden ? Promise.resolve(null) : createImageBitmap(bm)).then(function (pic) {
+              out.push({ idx: idx, t: t, pic: pic }); worker.postMessage({ type: "frame", bitmap: bm, i: idx, t: t }, [bm]);
+              next = i < N ? seek(i / fps).then(grab) : null; return room();
+            });
+          }).then(step);
+        })();
+      }
       function loop() {
         if (!job.running || i >= N) return Promise.resolve();
         return waitWhilePaused().then(function () { return next; }).then(function (bm) {
@@ -1095,6 +1169,8 @@
               var bm = g.bm, idx = i++; t = g.t;
               paint(bm);
               behind = t - nextT > 1.5 / fps ? behind + 1 : Math.max(0, behind - 1);
+              // (every picture tracked: a video that plays faster than this computer can look is slowed down for it)
+              if (job.meta.mode === "fast" && !job.meta.live && p.setPlaybackRate) { if (behind > 5 && job.rate > 0.25) { job.rate /= 2; p.setPlaybackRate(job.rate); behind = 0; } else if (behind === 0 && job.rate < 1 && lastMs * job.rate * 2.6 < 1000 / fps) { job.rate *= 2; p.setPlaybackRate(job.rate); } }
               nextT = Math.max(nextT + 1 / fps, t + 0.5 / fps);
               // can't keep up: the game keeps playing at normal speed; the tracker skips its extras on this frame (the
               // jersey reading, the poses, the pictures) and takes the newest frame next. The numbers are read
@@ -1102,7 +1178,7 @@
               var lite = behind > 2;
               return ask({ type: "frame", bitmap: bm, i: idx, t: t, lite: lite }, [bm]).then(function (res) {
                 job.frames[idx] = res.type === "result" ? { t: t, P: res.P, B: res.B, M: res.M, cut: res.cut, S: shownIds(res), H: res.H || null, R: res.R || null, U: res.U || null } : { t: t, P: [], B: null, M: null };
-                if (res.type === "result") show(res, t);
+                if (res.type === "result") { lastMs = lastMs * 0.8 + res.ms * 0.2; show(res, t); }
                 progress(t);
                 tick();
               });
@@ -1257,13 +1333,13 @@
   function initMsg() {
     var u = function (f) { return new URL(BASE + f, location.href).href; };
     return { type: "init", ortBase: u("ort/"), models: { det: u("models/yolo11n.onnx"), pose: u("models/yolo11n-pose.onnx"), ocrDet: u("models/ocr-det.onnx"), ocrRec: u("models/ocr-rec.onnx"), num: u("models/jersey-num.onnx"), ball: u("models/ball.onnx"), detSharp: u("models/yolo11s-1024.onnx"),
-      detWide: u("models/yolo11n-wide.onnx"), poseWide: u("models/yolo11n-pose-wide.onnx") }, wide: !(job.W && job.H && job.W / job.H < 1.3), usePose: !!job.meta.pose, fps: job.meta.fps };
+      detWide: u("models/ba-players.onnx"), poseWide: u("models/yolo11n-pose-wide.onnx") }, wide: !(job.W && job.H && job.W / job.H < 1.3), film: true, usePose: !!job.meta.pose, fps: job.meta.fps };
   }
   // 2. Calibrate starts the tracker (its models load while the spots are clicked) and has it look at the frame shown:
   // the players on it, their teams and their numbers
   function probeWorker() {
     if (job.pw || job.imported || !window.Worker) return job.pwInit;
-    var pw = new Worker(BASE + "film-worker.js?v=13"); job.pw = pw;
+    var pw = new Worker(BASE + "film-worker.js?v=14"); job.pw = pw;
     job.pwInit = new Promise(function (res, rej) {
       pw.onmessage = function (e) {
         var m = e.data || {};

@@ -24,9 +24,14 @@
 
   // ------------------------------------------------------------------ the clothes: two teams and the referees
   function Clothes() { this.mem = []; this.c = null; this.at = -99; this.n = 0; }
-  // one person's clothes: the shirt and the shorts (Lab), as a vector the groups are made from
-  function vec(d) { var t = d.torso.lab, p = (d.pants || d.torso).lab; return [t[0] * 0.62, t[1] * 1.25, t[2] * 1.05, p[0] * 0.42, p[1] * 0.75, p[2] * 0.6]; }
-  function vd(a, b) { var s = 0; for (var i = 0; i < 6; i++) { var e = a[i] - b[i]; s += e * e; } return Math.sqrt(s); }
+  // long dark trousers (a referee, a coach): the lower leg is the same dark cloth as the seat. A player's is skin and socks. 0..1
+  function trousers(d) {
+    if (!d.legs || !d.pants) return 0.4; var a = d.pants.lab, b = d.legs.lab; if (a[0] > 46) return 0;
+    var e = dl(a, b, 1); return Math.max(0, Math.min(1, 1.35 - e / 15)) * Math.max(0, Math.min(1, (44 - b[0]) / 12));
+  }
+  // one person's clothes: the shirt and the shorts (Lab) and the trousers, as a vector the groups are made from
+  function vec(d) { var t = d.torso.lab, p = (d.pants || d.torso).lab; return [t[0] * 0.62, t[1] * 1.25, t[2] * 1.05, p[0] * 0.42, p[1] * 0.75, p[2] * 0.6, 13 * trousers(d)]; }
+  function vd(a, b) { var s = 0; for (var i = 0; i < 7; i++) { var e = a[i] - b[i]; s += e * e; } return Math.sqrt(s); }
   Clothes.prototype.add = function (frame, list) { var m = this.mem; list.forEach(function (d) { m.push([frame, vec(d)]); }); if (m.length > 700) m.splice(0, m.length - 700); };
   Clothes.prototype.frames = function () { var s = {}; this.mem.forEach(function (x) { s[x[0]] = 1; }); return Object.keys(s).length; };
   Clothes.prototype.learn = function () {
@@ -40,9 +45,9 @@
         if (tr === 0 && self.c && self.c.length === k) C = self.c.map(function (g) { return g.v.slice(); });
         while (C.length < k) { var far = -1, fd = -1; for (var q = 0; q < 24; q++) { i = Math.floor(rnd() * n); var dm = 1e9; for (j = 0; j < C.length; j++) dm = Math.min(dm, vd(M[i][1], C[j])); if (dm * (0.5 + rnd()) > fd) { fd = dm; far = i; } } C.push(M[far][1].slice()); }
         for (it = 0; it < 9; it++) {
-          var S = C.map(function () { return [0, 0, 0, 0, 0, 0, 0]; });
-          for (i = 0; i < n; i++) { var bj = 0, bd = 1e9; for (j = 0; j < k; j++) { var dd = vd(M[i][1], C[j]); if (dd < bd) { bd = dd; bj = j; } } lab[i] = bj; if (bd < 42) { for (q = 0; q < 6; q++) S[bj][q] += M[i][1][q]; S[bj][6]++; } }
-          C = C.map(function (c, z) { return S[z][6] ? S[z].slice(0, 6).map(function (v) { return v / S[z][6]; }) : c; });
+          var S = C.map(function () { return [0, 0, 0, 0, 0, 0, 0, 0]; });
+          for (i = 0; i < n; i++) { var bj = 0, bd = 1e9; for (j = 0; j < k; j++) { var dd = vd(M[i][1], C[j]); if (dd < bd) { bd = dd; bj = j; } } lab[i] = bj; if (bd < 42) { for (q = 0; q < 7; q++) S[bj][q] += M[i][1][q]; S[bj][7]++; } }
+          C = C.map(function (c, z) { return S[z][7] ? S[z].slice(0, 7).map(function (v) { return v / S[z][7]; }) : c; });
         }
         // how many of each group are on the floor at once
         var by = {}, fr = 0; for (i = 0; i < n; i++) { var f = by[M[i][0]]; if (!f) { f = by[M[i][0]] = new Array(k).fill(0); fr++; } f[lab[i]]++; }
@@ -52,7 +57,9 @@
         var err = 0; for (i = 0; i < n; i++) err += Math.min(45, vd(M[i][1], C[lab[i]]));
         var gap = vd(C[ord[0]], C[ord[1]]), uneven = Math.max(0, mean[ord[0]] - mean[ord[1]] - 1.6);
         // (referees wear black trousers, everywhere: a group in light shorts isn't them)
-        var lite = 0; for (j = 2; j < k; j++) if (mean[ord[j]] > 0.4) lite += Math.max(0, C[ord[j]][3] / 0.42 - 34) * 0.5;
+        var lite = 0; for (j = 2; j < k; j++) if (mean[ord[j]] > 0.4) lite += Math.max(0, C[ord[j]][3] / 0.42 - 34) * 0.5 + Math.max(0, 5 - C[ord[j]][6]) * 0.7;
+        // (and the two teams don't)
+        for (j = 0; j < 2; j++) lite += Math.max(0, C[ord[j]][6] - 7.5) * 1.2;
         var cost = lite + err / n + 9 * over / fr + 5 * uneven + (gap < 26 ? (26 - gap) * 1.2 : 0) + (k - 2) * 2.2;
         if (!best || cost < best.cost) best = { cost: cost, C: C, ord: ord, lab: lab.slice(), mean: mean };
       }
@@ -71,6 +78,7 @@
     var v = vec(d), o = { A: -12, B: -12, ref: -12 };
     this.c.forEach(function (g) { var z = vd(v, g.v) / g.sp; o[g.team] = Math.max(o[g.team], -Math.min(12, 0.5 * z * z)); });
     if (d.pants && d.pants.lab[0] > 44) o.ref -= Math.min(6, (d.pants.lab[0] - 44) * 0.25);
+    if (d.legs && d.pants) { var tr = trousers(d); if (tr < 0.25) o.ref -= 5 * (0.25 - tr) * 4 * 0.6; else if (tr > 0.7) { o.A -= 1.6; o.B -= 1.6; } }
     o.x = -5.5; return o;
   };
 
@@ -102,6 +110,13 @@
     this.learn(d, clothes);
   };
   Man.prototype.learn = function (d, clothes) {
+    // planted on the line itself -- the far sideline's front row, the bench, a cameraman under the basket (ln: 0 .. 1)
+    var onl = d.f[1] < -24.1 || Math.abs(d.f[0]) > 46.4 ? (Math.hypot(this.v[0], this.v[1]) < 5 ? 1 : 0.4) : 0; this.ln = (this.ln == null ? onl : this.ln) + (onl - (this.ln || 0)) * Math.max(0.05, 1 / this.hits);
+    // an official? long dark trousers under a plain grey, black or striped shirt, along the edges of the floor (rs: -1.3 .. 1.3)
+    if (d.clean && d.dk != null && d.torso) {
+      var t = d.torso.lab, col = Math.hypot(t[1], t[2]), e = Math.min(47 - Math.abs(d.f[0]), 25 - Math.abs(d.f[1])) < 4 ? 0.3 : -0.25, q = (col > 17 ? -1 : Math.max(-1, Math.min(1, (d.dk - 0.62) / 0.25))) + e;
+      this.nr = (this.nr || 0) + 1; this.rs = (this.rs || 0) + (q - (this.rs || 0)) / Math.min(22, this.nr);
+    }
     var o = clothes.read(d), w = d.clean ? 1 : 0.1, self = this;
     if (o) ["A", "B", "ref", "x"].forEach(function (k) { self.lp[k] = 0.9 * self.lp[k] + w * Math.max(-6, o[k]); });
     if (d.clean && d.torso) {
@@ -136,7 +151,7 @@
 
   // each box on the floor: his feet in court feet, how sure of that, how tall he is there. Off the court, or no person's size: out
   Ten.prototype.place = function (dets, H, W, Ht) {
-    var ap = function (x, y) { var w = H[6] * x + H[7] * y + H[8]; return [(H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w]; }, C = this.C, out = [], TALL = 6.05;
+    var ap = function (x, y) { return root.BAFilmFind.toFloor(H, x, y); }, C = this.C, out = [], TALL = 6.05;
     var pxft = function (x, y) { var a = ap(x - 6, y), b = ap(x + 6, y); return 12 / Math.max(1e-3, Math.hypot(a[0] - b[0], a[1] - b[1])); };
     dets.forEach(function (d) {
       var b = d.box, x = (b[0] + b[2]) / 2, y = b[3], h = b[3] - b[1], f = ap(x, y), s = pxft(x, y), tall = h / s;
@@ -239,10 +254,10 @@
   Ten.prototype.sort = function (cl) {
     if (!cl.c) return;
     var t = this.t;
-    this.men.forEach(function (m) { if (m.hits < 3) { m.team = null; return; } m.team = m.never ? "ref" : m.kind(); });
+    this.men.forEach(function (m) { if (m.hits < 3) { m.team = null; return; } m.team = m.never ? "ref" : m.kind(); m.off = !m.pinned && !m.numIs && !(m.reads > 3) && ((m.nr >= 5 && m.rs > (m.off ? 0.2 : 0.45)) || (m.hits > 7 && m.ln > (m.off ? 0.4 : 0.62))); if (m.off) m.team = "ref"; });
     ["A", "B"].forEach(function (k) {
       var L = this.men.filter(function (m) { return m.team === k; }); if (L.length <= 5) return;
-      var v = function (m) { return Math.min(40, m.hits) * (t - m.seenT < 0.4 ? 1 : 0.55 * Math.exp(-(t - m.seenT) / 3)) + (m.shown ? 8 : 0) + m.lp[k]; };
+      var v = function (m) { return Math.min(40, m.hits) * (t - m.seenT < 0.4 ? 1 : 0.55 * Math.exp(-(t - m.seenT) / 3)) + (m.shown ? 8 : 0) + m.lp[k] - (m.nr >= 4 ? 26 * Math.max(0, m.rs + 0.15) : 0) + (m.numIs ? 14 : 0); };
       L.sort(function (a, b) { return v(b) - v(a); }).slice(5).forEach(function (m) { if (t - m.seenT > 0.4) { m.seenT = -99; } else { m.team = "x"; } });
     }, this);
     this.men.forEach(function (m) { m.shown = m.team === "A" || m.team === "B"; if (m.shown) m.wasTeam = m.team; });
@@ -253,7 +268,7 @@
   Ten.prototype.read = function (m, nums, none) {
     // (only the numbers on the two rosters are possible answers, and only a clear look counts: a sponsor's patch seen from
     // the front, half a digit past an elbow, are "maybe"s that would add up to a wrong number)
-    var N = m.num, top = null, two = 0, k, ok = this.rosters ? this.rosters[0].concat(this.rosters[1]) : this.allow, sd = this.sideNow && this.sideNow[m.team]; if (sd) ok = sd;
+    var N = m.num, top = null, two = 0, k, ok = this.rosters ? (this.rosters[1] ? this.rosters[0].concat(this.rosters[1]) : null) : this.allow, sd = this.sideNow && this.sideNow[m.team]; if (sd) ok = sd;
     for (k in nums) { if (ok && ok.indexOf(k) < 0) continue; if (!top || nums[k] > nums[top]) { two = top ? nums[top] : 0; top = k; } else if (nums[k] > two) two = nums[k]; }
     if (!top || nums[top] < 0.5 || nums[top] < 2.5 * two) return;
     N[top] = (N[top] || 0) + nums[top] * nums[top] * (nums[top] > 0.8 ? 1.4 : 0.8);
@@ -267,9 +282,9 @@
     ["id", "num", "numIs", "reads", "readAt", "numWas", "look", "nLook", "rosterId", "playerName"].forEach(function (z) { var v = m[z]; m[z] = o[z]; o[z] = v; });
     m.num[top] = (m.num[top] || 0) + m.seg[top]; m.seg = null;
   };
-  Ten.prototype.sides = function () {                        // which roster is which colour (rosters: [[numbers], [numbers]])
+  Ten.prototype.sides = function () {                        // which roster is which colour (rosters: [[numbers], [numbers]], or [[ours], null])
     var R = this.rosters; if (!R) return null;
-    var s = [0, 0]; this.gone.slice(-60).concat(this.men).forEach(function (m) { if (m.team !== "A" && m.team !== "B") return; for (var n in m.num) { var v = Math.min(3, m.num[n]), a = R[0].indexOf(n) >= 0, b = R[1].indexOf(n) >= 0; if (a !== b) { if ((m.team === "A") === a) s[0] += v; else s[1] += v; } } });
+    var s = [0, 0]; this.gone.slice(-60).concat(this.men).forEach(function (m) { if (m.team !== "A" && m.team !== "B") return; for (var n in m.num) { var v = Math.min(3, m.num[n]), a = R[0].indexOf(n) >= 0, b = R[1] ? R[1].indexOf(n) >= 0 : !a; if (a !== b) { if ((m.team === "A") === a) s[0] += v; else s[1] += v; } } });
     this.sideV = this.sideV ? [Math.max(this.sideV[0], s[0]), Math.max(this.sideV[1], s[1])] : s;
     var d = this.sideV[0] - this.sideV[1]; return Math.abs(d) < 1.2 ? null : d > 0 ? { A: R[0], B: R[1] } : { A: R[1], B: R[0] };
   };
@@ -277,7 +292,7 @@
     var out = {}, side = this.sides(), self = this;
     ["A", "B"].forEach(function (k) {
       var L = self.men.filter(function (m) { return m.team === k && m.hits >= 3; }), all = {}, names;
-      var ok = side ? side[k] : self.rosters ? self.rosters[0].concat(self.rosters[1]) : self.allow;
+      var ok = side ? side[k] : self.rosters ? (self.rosters[1] ? self.rosters[0].concat(self.rosters[1]) : null) : self.allow;
       L.forEach(function (m) { for (var n in m.num) if (m.num[n] > 0.25 && (!ok || ok.indexOf(n) >= 0)) all[n] = 1; });
       names = Object.keys(all); if (!L.length) return; if (!names.length) names = ["-"];
       var share = L.map(function (m) { var tot = 0.35; names.forEach(function (n) { tot += m.num[n] || 0; }); return names.map(function (n) { return (m.num[n] || 0) / tot; }); });

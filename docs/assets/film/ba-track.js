@@ -86,19 +86,40 @@
   // ------------------------------------------------------------------ the in-between motion
   // Each player: centre (x, y) and size (w, h), with their speeds; every answer from the tracker pulls the estimate toward
   // what it saw (alpha) and corrects its speed (beta); the frame on screen gets the estimate carried to its own time.
+  function warp(G, x, y) { var w = G[6] * x + G[7] * y + G[8]; return [(G[0] * x + G[1] * y + G[2]) / w, (G[3] * x + G[4] * y + G[5]) / w]; }
+  function mul3(a, b) { var o = []; for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) o.push(a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]); return o; }
+  function inv3(m) {
+    var a = m[4] * m[8] - m[5] * m[7], b = m[5] * m[6] - m[3] * m[8], c = m[3] * m[7] - m[4] * m[6], d = m[0] * a + m[1] * b + m[2] * c; if (!d) return null;
+    return [a / d, (m[2] * m[7] - m[1] * m[8]) / d, (m[1] * m[5] - m[2] * m[4]) / d, b / d, (m[0] * m[8] - m[2] * m[6]) / d, (m[2] * m[3] - m[0] * m[5]) / d, c / d, (m[1] * m[6] - m[0] * m[7]) / d, (m[0] * m[4] - m[1] * m[3]) / d];
+  }
   function Smoother(o) {
     o = o || {};
     this.A = o.alpha || 0.62; this.B = o.beta || 0.22; this.tracks = {}; this.trail = {}; this.colors = {}; this.closeup = 0; this.fw = 1; this.fh = 1; this.lastT = -1; this.gap = 0.1;
   }
-  Smoother.prototype.reset = function () { this.tracks = {}; this.trail = {}; this.closeup = 0; };
+  Smoother.prototype.reset = function () { this.tracks = {}; this.trail = {}; this.closeup = 0; this.cam = null; this.H = null; };
   // one answer: t (seconds, the picture's own time), P [[id, x1, y1, x2, y2, score]], show {id: team}, N {id: number}
   Smoother.prototype.push = function (t, r, fw, fh) {
     var self = this; this.fw = fw || this.fw; this.fh = fh || this.fh;
     if (r.cut || (this.lastT >= 0 && (t < this.lastT - 0.05 || t > this.lastT + 2.5))) this.reset();       // (a cut, a jump back, a long gap)
     if (this.lastT >= 0 && t > this.lastT) this.gap = this.gap * 0.8 + Math.min(1.5, t - this.lastT) * 0.2;   // (how often answers come)
-    this.lastT = t;
+    this.lastDt = this.lastT >= 0 ? t - this.lastT : 0; this.lastT = t;
     // (the trails stay on the floor while the camera pans: every point carried with the camera's own motion)
     if (r.M && r.M.length === 6) { var M = r.M; Object.keys(this.trail).forEach(function (id) { self.trail[id].forEach(function (q) { var x = q[1], y = q[2]; q[1] = M[0] * x + M[1] * y + M[2]; q[2] = M[3] * x + M[4] * y + M[5]; }); }); }
+    // the camera's own move since the last answer, taken out of every man's: what's left is his running, and the camera's speed
+    // carries all the rings together to the picture on screen
+    var step = this.lastDt, G = null, H0 = this.H; this.H = r.H && r.H.length === 9 ? r.H : null;
+    if (step > 0.01 && step < 1) {
+      if (this.H && H0) { var I = inv3(this.H); if (I) G = mul3(I, H0); }
+      if (!G && r.M && r.M.length === 6) G = [r.M[0], r.M[1], r.M[2], r.M[3], r.M[4], r.M[5], 0, 0, 1];
+    }
+    if (G) {
+      Object.keys(this.tracks).forEach(function (id) {
+        var k = self.tracks[id], f = warp(G, k.x, k.y + k.h / 2), s = Math.abs(warp(G, k.x + 10, k.y + k.h / 2)[0] - warp(G, k.x - 10, k.y + k.h / 2)[0]) / 20;
+        if (!(s > 0.7 && s < 1.4)) s = 1; k.w *= s; k.h *= s; k.x = f[0]; k.y = f[1] - k.h / 2;
+      });
+      var c = [[0.2, 0.55], [0.8, 0.55], [0.5, 0.9]].map(function (q) { var x = q[0] * self.fw, y = q[1] * self.fh, z = warp(G, x, y); return [(z[0] - x) / step, (z[1] - y) / step]; });
+      this.cam = this.cam ? this.cam.map(function (o, i) { return [o[0] + 0.6 * (c[i][0] - o[0]), o[1] + 0.6 * (c[i][1] - o[1])]; }) : c;
+    } else this.cam = null;
     if (r.colors) ["A", "B"].forEach(function (k) { if (r.colors[k] && !self.colors[k + "lock"]) { self.colors[k] = r.colors[k]; } });
     var show = Object.assign({}, r.T || {}, r.show || {}), N = r.N || {}, heights = [];      // (placed in the ten, or followed and on a team)
     (r.P || []).forEach(function (p) {
@@ -138,7 +159,11 @@
       var k = self.tracks[id]; if (k.seen < 2) return;
       var hold = Math.max(0.55, self.gap * 2.6), since = t - k.last; if (since > hold) return;
       var dt = Math.max(-0.25, Math.min(Math.max(0.35, self.gap * 1.2), t - k.t));
-      var x = k.x + k.vx * dt, y = k.y + k.vy * dt, w = Math.max(4, k.w + k.vw * dt), h = Math.max(8, k.h + k.vh * dt);
+      var cv = [0, 0], C = self.cam;
+      // (the camera's speed at his spot; a pan can stop at any moment, so never carried far)
+      if (C) { var ux = (k.x / self.fw - 0.2) / 0.6, uy = ((k.y + k.h / 2) / self.fh - 0.55) / 0.35; cv = [0, 1].map(function (q) { var l = C[0][q] + (C[1][q] - C[0][q]) * ux; return l + (C[2][q] - (C[0][q] + C[1][q]) / 2) * uy; }); }
+      var cd = dt > 0 ? Math.min(dt, 0.3) : dt;
+      var x = k.x + k.vx * dt + cv[0] * cd, y = k.y + k.vy * dt + cv[1] * cd, w = Math.max(4, k.w + k.vw * dt), h = Math.max(8, k.h + k.vh * dt);
       var fadeAt = hold * 0.6, a = Math.min(1, (k.seen - 1) / 2) * (since > fadeAt ? Math.max(0, 1 - (since - fadeAt) / (hold - fadeAt)) : 1);
       if (a <= 0.02) return;
       out.push({ id: id, box: [x - w / 2, y - h / 2, x + w / 2, y + h / 2], team: k.team, num: k.num, a: a });
@@ -218,15 +243,16 @@
   function engine(o) {
     if (shared) return shared;
     shared = new Promise(function (res, rej) {
-      var w = new Worker(BASE + "film-worker.js?v=13");
+      var w = new Worker(BASE + "film-worker.js?v=14");
       var to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 90000);
+      w.onerror = function () { clearTimeout(to); rej(new Error("The tracker couldn't load.")); };
       w.onmessage = function (e) {
         var m = e.data || {};
         if (m.type === "status" && o && o.onStatus) o.onStatus(m.text);
         if (m.type === "ready") { clearTimeout(to); w.onmessage = null; res({ w: w, backend: m.backend }); }
         else if (m.type === "error") { clearTimeout(to); rej(new Error(m.text || "The tracker couldn't load.")); }
       };
-      w.postMessage({ type: "init", ortBase: BASE + "ort/", models: { det: BASE + "models/yolo11n.onnx", detWide: BASE + "models/yolo11n-wide.onnx", num: BASE + "models/jersey-num.onnx", ball: BASE + "models/ball.onnx", detSharp: BASE + "models/yolo11s-1024.onnx" },
+      w.postMessage({ type: "init", ortBase: BASE + "ort/", models: { det: BASE + "models/yolo11n.onnx", detWide: BASE + "models/ba-players.onnx", num: BASE + "models/jersey-num.onnx", ball: BASE + "models/ball.onnx", detSharp: BASE + "models/yolo11s-1024.onnx" },
         wide: !o || o.wide !== false, usePose: false, fps: (o && o.fps) || 10 });
     });
     shared.catch(function () { shared = null; });
@@ -234,27 +260,43 @@
   }
 
   // ------------------------------------------------------------------ live: a playing video
+  // (a tracker of its own, made for keeping up: film-worker.js's live path, its detectors in workers beside it)
+  var liveP = null;
+  function liveEngine(o) {
+    if (liveP) return liveP;
+    liveP = new Promise(function (res, rej) {
+      var w = new Worker(BASE + "film-worker.js?v=14"), to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 120000);
+      w.onerror = function () { clearTimeout(to); rej(new Error("The tracker couldn't load.")); };
+      w.onmessage = function (e) {
+        var m = e.data || {};
+        if (m.type === "status" && o && o.onStatus) o.onStatus(m.text);
+        if (m.type === "ready") { clearTimeout(to); w.onmessage = null; res({ w: w, backend: m.backend, model: m.model, ms: m.ms }); }
+        else if (m.type === "error") { clearTimeout(to); w.terminate(); rej(new Error(m.text || "The tracker couldn't load.")); }
+      };
+      w.postMessage({ type: "initlive", ortBase: BASE + "ort/", backend: o && o.backend, fps: (o && o.fps) || 10, models: { sharp: BASE + "models/yolo11s-1024.onnx", wide: BASE + "models/ba-players.onnx", num: BASE + "models/jersey-num.onnx" } });
+    });
+    liveP.catch(function () { liveP = null; });
+    return liveP;
+  }
   function live(o) {
-    var video = o.video, cv = o.canvas, sm = new Smoother(), stopped = false, busy = false, i = 0, raf = 0, vfc = 0, st = { sent: 0, got: 0, ms: 0, backend: "" };
+    var video = o.video, cv = o.canvas, sm = new Smoother(), stopped = false, busy = false, pc = null, px = null, i = 0, raf = 0, vfc = 0, st = { sent: 0, got: 0, ms: 0, backend: "" };
     var stream = !!video.srcObject;
-    function clock() { return stream ? performance.now() / 1000 : video.currentTime; }
-    return engine(o).then(function (E) {
+    // (a shared picture reaches this page a moment after it was on screen: its own time, where the browser gives it)
+    var shot = null, usedN = -1, shotN = 0, timed = stream && !o.clock && !!video.requestVideoFrameCallback;
+    function clock() { if (o.clock) return o.clock(); return stream ? performance.now() / 1000 : video.currentTime; }
+    return liveEngine(o).then(function (E) {
       if (stopped) return null;
-      st.backend = E.backend;
-      E.w.postMessage({ type: "reset", fps: o.fps || 10, auto: o.auto !== false, rosters: o.rosters || null });
+      st.backend = E.backend; st.model = E.model;
+      E.w.postMessage({ type: "reset", fps: o.fps || 10, auto: true, live: true, rosters: o.rosters || null });
       if (o.later) o.later.then(function (R) { if (R && !stopped) E.w.postMessage({ type: "rosters", nums: R }); });
       E.w.onmessage = function (e) {
         var m = e.data || {};
         if (m.type === "error" && m.where === "frame") { busy = false; return; }
         if (m.type !== "result" || stopped) return;
         busy = false; st.got++; st.ms = st.ms ? st.ms * 0.8 + (performance.now() - m.sent0) * 0.2 : (performance.now() - (m.sent0 || performance.now()));
-        // (not the game camera for a moment: nobody's ring stays up. A video whose court it can't find -- an odd angle, a
-        // small or blurry picture -- goes back to following the players in the picture, so it still gets its rings)
-        if (m.court !== undefined) {
-          st.cn = (st.cn || 0) + 1; if (m.court) st.cf = (st.cf || 0) + 1; st.lost = m.court ? 0 : (st.lost || 0) + 1;
-          if (st.lost >= 3) sm.reset();
-          if (st.cn >= 30 && st.cf / st.cn < 0.45 && !st.classic) { st.classic = true; E.w.postMessage({ type: "reset", fps: o.fps || 10, auto: false }); sm.reset(); }
-        }
+        m.at = timed ? m.t * 1000 : m.sent0;
+        // (not the game camera for a moment: nobody's ring stays up)
+        st.lost = m.court ? 0 : (st.lost || 0) + 1; st.court = !!m.court; st.last = m; if (st.lost >= 3) sm.reset();
         sm.push(m.t, m, m.fw, m.fh);
         if (o.onResult) try { o.onResult(m); } catch (er) {}
         grab();                                                     // (the next picture, straight away)
@@ -262,19 +304,27 @@
       function grab() {
         if (stopped || busy || document.hidden) return;
         if (!stream && (video.paused || video.ended)) return;
+        if (o.clock && o.clock() === st.lastC) return; st.lastC = o.clock ? o.clock() : 0;
         if (!video.videoWidth) return;
+        if (timed && (shotN === usedN || shot == null)) return;                // (nothing new to look at)
         var c = o.crop ? o.crop() : null;
         if (o.crop && !c) return;
         var sx = c ? c[0] : 0, sy = c ? c[1] : 0, sw = c ? c[2] : video.videoWidth, sh = c ? c[3] : video.videoHeight;
         if (sw < 40 || sh < 40) return;
         // (small enough to be quick, big enough for the numbers on the jerseys)
-        var outW = Math.round(Math.min(sw, 1280)), outH = Math.round(sh * outW / sw), t = clock();
+        // (only part of the player in view -- scrolled half off the page: the part is put back where it belongs in the whole
+        // picture, so the camera is still worked out right)
+        var part = o.part ? o.part() : null, t = timed ? shot : clock(), outW, outH, get; usedN = shotN;
         busy = true; st.sent++;
-        createImageBitmap(video, sx, sy, sw, sh, { resizeWidth: outW, resizeHeight: outH, resizeQuality: "medium" }).then(function (bm) {
+        if (part) {
+          outW = Math.round(Math.min(sw / part[2], 1280)); outH = Math.round(outW * part[4]);
+          if (!pc || pc.width !== outW || pc.height !== outH) { pc = new OffscreenCanvas(outW, outH); px = pc.getContext("2d"); }
+          px.fillStyle = "#000"; px.fillRect(0, 0, outW, outH); px.drawImage(video, sx, sy, sw, sh, part[0] * outW, part[1] * outH, part[2] * outW, part[3] * outH);
+          get = createImageBitmap(pc);
+        } else { outW = Math.round(Math.min(sw, 1280)); outH = Math.round(sh * outW / sw); get = createImageBitmap(video, sx, sy, sw, sh, { resizeWidth: outW, resizeHeight: outH, resizeQuality: "medium" }); }
+        get.then(function (bm) {
           if (stopped) { bm.close(); busy = false; return; }
-          // (behind: the slow extras wait, so it keeps up)
-          var lite = st.ms > 260;
-          E.w.postMessage({ type: "frame", bitmap: bm, i: i++, t: t, lite: lite, live: true, fw: outW, fh: outH, sent0: performance.now() }, [bm]);
+          E.w.postMessage({ type: "frame", bitmap: bm, i: i++, t: t, fw: outW, fh: outH, sent0: performance.now() }, [bm]);
         }).catch(function () { busy = false; });
       }
       // (the worker answers with the frame's size and send time echoed back)
@@ -289,10 +339,18 @@
         var onv = function () { if (stopped) return; if (!busy) grab(); vfc = video.requestVideoFrameCallback(onv); };
         vfc = video.requestVideoFrameCallback(onv);
       }
+      if (timed) {
+        var onf = function (now, md) {
+          if (stopped) return; var n = performance.now(), ct = md && md.captureTime, was = shot;
+          shot = (ct && n - ct > 0 && n - ct < 600 ? ct : n - 60) / 1000; if (was != null && shot <= was) shot = was + 0.001; shotN++;
+          if (!busy) grab(); vfc = video.requestVideoFrameCallback(onf);
+        };
+        vfc = video.requestVideoFrameCallback(onf);
+      }
       if (video.addEventListener) video.addEventListener("seeked", function () { sm.reset(); });
       return {
         stop: function () { stopped = true; cancelAnimationFrame(raf); if (vfc && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(vfc); var g = cv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); },
-        stats: function () { return { sent: st.sent, answered: st.got, ms: Math.round(st.ms), backend: st.backend, players: sm.at(clock()).length, closeup: sm.closeup >= 2 }; }
+        stats: function () { return { sent: st.sent, answered: st.got, ms: Math.round(st.ms), backend: st.backend, model: st.model, court: !!st.court, every: st.last ? st.last.every : 0, dets: st.last ? st.last.dets : 0, det: st.last ? st.last.det : 0, fast: st.last ? st.last.fast : 0, players: sm.at(clock()).length, closeup: sm.closeup >= 2 }; }
       };
     });
   }
@@ -312,6 +370,14 @@
         sm.push(f[0], { P: f[1], show: f[2], N: f[3], cut: f[4] }, d.fw, d.fh);
       }
     }
+    // everything is known already, so between two answers each man is simply where he was going: no guess, no trailing
+    var guess = sm.at.bind(sm);
+    sm.at = function (t) {
+      var out = guess(t), a = d.frames[at - 1], b = d.frames[at]; if (!a || !b || b[4] || b[0] - a[0] > 0.8 || b[0] <= a[0]) return out;
+      var u = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))), A = {}, B = {}; a[1].forEach(function (p) { A[p[0]] = p; }); b[1].forEach(function (p) { B[p[0]] = p; });
+      out.forEach(function (o) { var p = A[o.id], q = B[o.id]; if (p && q && Math.abs(p[1] - q[1]) < 0.2 * d.fw) { var h = o.box[3] - o.box[1], w = o.box[2] - o.box[0], x = (p[1] + p[3] + (q[1] + q[3] - p[1] - p[3]) * u) / 2, y = p[4] + (q[4] - p[4]) * u; o.box = [x - w / 2, y - h, x + w / 2, y]; } });
+      return out;
+    };
     function loop() {
       if (stopped) return;
       var t = video.currentTime;
@@ -333,5 +399,5 @@
     };
   }
 
-  window.BATrack = { live: live, replay: replay, engine: engine, paint: paint, Smoother: Smoother, placeOf: placeOf, draw: drawAll, look: LOOK, setLook: setLook };
+  window.BATrack = { live: live, replay: replay, engine: engine, liveEngine: liveEngine, paint: paint, Smoother: Smoother, placeOf: placeOf, draw: drawAll, look: LOOK, setLook: setLook };
 })();

@@ -25,7 +25,7 @@
       '<p class="bab-n">Worked out from the picture alone, so check a stat before you quote it. The official box score is in the live windows.</p>';
     host.appendChild(el);
     var cv = el.querySelector("canvas"), cx = cv.getContext("2d"), frames = [], info = {}, R = null, closed = false, last = 0, col = { A: "#F5D370", B: "#DDE3EA" }, floor = null, shown = null;
-    var ready = script("film-track.js?v=5", function () { return !!window.BAFilmTrack; }).then(function () { return script("film-analytics.js?v=9", function () { return !!window.BAFilmAnalytics; }); });
+    var ready = script("film-track.js?v=5", function () { return !!window.BAFilmTrack; }).then(function () { return script("film-analytics.js?v=10", function () { return !!window.BAFilmAnalytics; }); });
     // (the league's own plays in this video, when its index is known: o.official -> [{ s, e, who, team, text, shot }])
     var off = []; if (o.official) Promise.resolve(o.official).then(function (L) { off = L || []; if (off.length && !closed) { el.querySelector(".bab-n").textContent = "Points and shooting are the NBA's own, for the plays tracked in this video. Where everyone stands, passes, sets and schemes are worked out from the picture."; analyse(); } });
     function fold(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b/g, "").replace(/[^a-z]/g, ""); }

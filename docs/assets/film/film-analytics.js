@@ -107,10 +107,19 @@
     if (!isFinite(D) || Math.abs(D) < 1e-9) return null;
     var r = [A / D, -(b * i - c * h) / D, (b * f - c * e) / D, B / D, (a * i - c * g) / D, -(a * f - c * d) / D, C / D, -(a * h - b * g) / D, (a * e - b * d) / D];
     for (var k = 0; k < 9; k++) r[k] /= cs[(k / 3) | 0];
+    if (m.length > 9) r.push(m[9], m[10], m[11], m[12], -m[13]);
     return r;
   }
   function normalize(H) { var s = H[8] || 1; return H.map(function (v) { return v / s; }); }
-  function apply(H, p) { var w = H[6] * p[0] + H[7] * p[1] + H[8]; return [(H[0] * p[0] + H[1] * p[1] + H[2]) / w, (H[3] * p[0] + H[4] * p[1] + H[5]) / w]; }
+  // (a wide lens rides along after the nine numbers -- film-find.js: [l, cx, cy, R, 1] picture -> floor, -1 floor -> picture)
+  function apply(H, p) {
+    if (H.length > 9 && H[9]) {
+      var F = root.BAFilmFind; if (H[13] > 0) return flat(H, F.unbend(H[9], H[10], H[11], H[12], p[0], p[1]));
+      var q = flat(H, p); return F.bend(H[9], H[10], H[11], H[12], q[0], q[1]);
+    }
+    return flat(H, p);
+  }
+  function flat(H, p) { var w = H[6] * p[0] + H[7] * p[1] + H[8]; return [(H[0] * p[0] + H[1] * p[1] + H[2]) / w, (H[3] * p[0] + H[4] * p[1] + H[5]) / w]; }
   function aff3(A) { return [A[0], A[1], A[2], A[3], A[4], A[5], 0, 0, 1]; }
   function reproj(H, src, dst) {               // the calibration's error, in feet
     var e = 0; src.forEach(function (p, i) { var q = apply(H, p); e += Math.hypot(q[0] - dst[i][0], q[1] - dst[i][1]); });

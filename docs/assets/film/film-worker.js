@@ -14,7 +14,7 @@
    for each player's joints (feet on the floor, a shooting motion). */
 /* global ort, BAFilmTrack */
 "use strict";
-self.importScripts("film-track.js?v=5", "film-find.js?v=1", "film-ten.js?v=1");
+self.importScripts("film-track.js?v=5", "film-find.js?v=2", "film-ten.js?v=2");
 
 var SW = 640, SH = 640;                          // the models' input size (640 x 384 for widescreen film: no bars to look at)
 var det = null, pose = null, backend = "", tracker = null, balls = null, usePose = false;
@@ -72,6 +72,12 @@ async function init(m) {
       var sharp = m.models.detSharp && (tries[i] === "webgpu" || m.forceSharp);
       SW = sharp ? 1024 : baseW; SH = sharp ? 576 : baseH;
       det = await ort.InferenceSession.create(sharp ? m.models.detSharp : baseDet, { executionProviders: [tries[i]], graphOptimizationLevel: "all" });
+      // (a graphics card too weak for the sharp one: the light one, or a game would take all night)
+      if (sharp && !m.forceSharp) {
+        var zz = function () { return det.run({ images: new ort.Tensor("float32", new Float32Array(3 * SW * SH), [1, 3, SH, SW]) }).then(function (o) { var q = o[det.outputNames[0]]; return q.getData ? q.getData() : q.data; }); };
+        await zz(); await zz(); var tz = performance.now(); await zz(); await zz();
+        if ((performance.now() - tz) / 2 > 140) { SW = baseW; SH = baseH; try { await det.release(); } catch (e2) {} det = await ort.InferenceSession.create(baseDet, { executionProviders: [tries[i]], graphOptimizationLevel: "all" }); }
+      }
       if (m.usePose && m.models.pose) pose = await ort.InferenceSession.create(m.models.pose, { executionProviders: [tries[i]], graphOptimizationLevel: "all" });
       backend = tries[i];
       break;
@@ -89,6 +95,7 @@ async function init(m) {
       ocrCv = new OffscreenCanvas(OD, OD); ocrCx = ocrCv.getContext("2d", { willReadFrequently: true });
     } catch (e) { ocrDet = ocrRec = null; }
   }
+  if (m.film) filmPool({ ortBase: m.ortBase, models: { sharp: m.models.detSharp, wide: m.models.detWide } }, backend === "webgpu" ? 1 : Math.max(1, Math.min(4, ((navigator && navigator.hardwareConcurrency) || 4) - 1)));
   if (m.models.num) {
     try { numNet = await ort.InferenceSession.create(m.models.num, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }); } catch (e) { numNet = null; }
   }
@@ -466,9 +473,23 @@ async function frame(m) {
 //   the people and the ball (YOLO11) -> the camera's motion -> the court, held to its painted lines -> the ten and the
 //   referees on it -> the numbers. No court in the picture (a close-up, a replay from the floor, a commercial): nobody.
 var auto = null;                                       // { find, ten, last } while on
+// The Film Room tracks every picture of a film, as fast as the computer can: the pictures sent ahead are looked at by more
+// than one detector at once (film-det.js), each answer waited for and used in its turn.
+var FILM = { pool: [], wait: [] };
+function filmPool(m, n) { for (var i = 0; i < n; i++) startDet(Object.assign({}, m, { film: true }), backend === "webgpu" ? "webgpu" : "wasm").then(function (o) { if (!o) return; if (o.SW !== SW || o.SH !== SH) { o.w.terminate(); return; } o.w.onmessage = function (e) { var r = e.data || {}, j = o.busy; o.busy = null; if (j) j(r); feedFilm(); }; FILM.pool.push(o); feedFilm(); }); }
+function feedFilm() { while (FILM.wait.length) { var o = FILM.pool.filter(function (q) { return !q.busy; })[0]; if (!o) return; var j = FILM.wait.shift(); o.busy = j.done; o.w.postMessage({ type: "run", id: 0, x: j.x }, [j.x.buffer]); } }
+function lookAhead(m) {
+  var bm = m.bitmap, lb = letterbox(bm), W = bm.width, H = bm.height; m.lb = lb;
+  m.found = new Promise(function (res) { FILM.wait.push({ x: toFloats(lb.img), done: function (r) {
+    if (!r.people) return res(null);
+    var un = function (q) { return { box: [Math.max(0, (q[0] - lb.ox) / lb.k), Math.max(0, (q[1] - lb.oy) / lb.k), Math.min(W, (q[2] - lb.ox) / lb.k), Math.min(H, (q[3] - lb.oy) / lb.k)], score: q[4] }; }, ok = function (p) { return p.box[2] - p.box[0] > 2 && p.box[3] - p.box[1] > 2; };
+    res({ people: r.people.map(un).filter(ok), ball: r.balls.map(un).filter(ok) });
+  } }); feedFilm(); });
+}
 function autoStart(m) {
+  self._seed = m.seed || null; self._still = !!m.fixed; var lens = (m.seed && m.seed.lens) || 0;
   auto = { find: new BAFilmFind.Finder(m.dims), ten: new BAFilmTen.Ten({ fps: m.fps || fps, court: m.dims || { L: 94, W: 50 } }), lost: 99, shot: 0, turn: 0 };
-  auto.ten.rosters = m.rosters || null; auto.pins = (m.pins || []).slice(); auto.nots = (m.nots || []).slice(); auto.thumbs = !!m.thumbs;
+  auto.lens = lens; auto.ten.rosters = m.rosters || null; auto.pins = (m.pins || []).slice(); auto.nots = (m.nots || []).slice(); auto.thumbs = !!m.thumbs;
 }
 var findCv = null, findCx = null;
 function findLines(bm, people, topOf) {
@@ -476,7 +497,14 @@ function findLines(bm, people, topOf) {
   if (!findCv || findCv.height !== h) { findCv = new OffscreenCanvas(w, h); findCx = findCv.getContext("2d", { willReadFrequently: true }); findCx.imageSmoothingQuality = "high"; }
   var top = topOf ? topOf.top(h) : 0;
   findCx.drawImage(bm, 0, 0, w, h);
-  return BAFilmFind.lines(findCx.getImageData(0, 0, w, h).data, h, people.filter(function (p) { return p.score > 0.3; }).map(function (p) { return p.box.map(function (v) { return v * k; }); }), top);
+  var px = findCx.getImageData(0, 0, w, h).data, who = people.filter(function (p) { return p.score > 0.3; }).map(function (p) { return p.box.map(function (v) { return v * k; }); });
+  // (a wide lens: the picture unbent first, so the floor's lines are straight again)
+  var l = auto && auto.lens; if (l) {
+    if (!auto.unb || auto.unb.h !== h) { var m = new Int32Array(w * h); for (var y = 0, i = 0; y < h; y++) for (var x = 0; x < w; x++, i++) { var q = BAFilmFind.bend(l, w / 2, h / 2, w / 2, x, y), a = Math.round(q[0]), b = Math.round(q[1]); m[i] = a >= 0 && b >= 0 && a < w && b < h ? b * w + a : -1; } auto.unb = { h: h, m: m }; }
+    var M = auto.unb.m, o = new Uint8ClampedArray(px.length); for (var z = 0, j = 0; z < M.length; z++, j += 4) { var s = M[z] * 4; if (s >= 0) { o[j] = px[s]; o[j + 1] = px[s + 1]; o[j + 2] = px[s + 2]; } o[j + 3] = 255; }
+    px = o; who = who.map(function (r) { var c = [[r[0], r[1]], [r[2], r[1]], [r[0], r[3]], [r[2], r[3]]].map(function (p) { return BAFilmFind.unbend(l, w / 2, h / 2, w / 2, p[0], p[1]); }), X = c.map(function (p) { return p[0]; }), Y = c.map(function (p) { return p[1]; }); return [Math.min.apply(null, X), Math.min.apply(null, Y), Math.max.apply(null, X), Math.max.apply(null, Y)]; });
+  }
+  return BAFilmFind.lines(px, h, who, top);
 }
 // the cloth's own colour in a part of someone's box: the colour most of it is -- skin (a bare arm across the chest) and
 // the floor showing past him hardly count, so a man turned sideways still reads as his jersey
@@ -520,7 +548,7 @@ function ballLook(lb, q, Hp, A) {
   for (var yy = Y - r; yy <= Y + r; yy++) for (var xx = X - r; xx <= X + r; xx++) { if (xx < 0 || yy < 0 || xx >= SW || yy >= SH) continue; var o = (yy * SW + xx) * 4; c[0] += d[o]; c[1] += d[o + 1]; c[2] += d[o + 2]; n++; }
   if (!n) return 0; var L = lab(c.map(function (v) { return v / n; })), warm = L[1] + 0.8 * L[2];
   var s = q.score * (warm > 24 ? 1.35 : warm > 14 ? 1 : warm > 6 ? 0.55 : 0.22);
-  var w = Hp[6] * x + Hp[7] * y + Hp[8], key = Math.round((Hp[0] * x + Hp[1] * y + Hp[2]) / w / 1.5) + "," + Math.round((Hp[3] * x + Hp[4] * y + Hp[5]) / w / 1.5), M = A.marks || (A.marks = {});
+  var fl = BAFilmFind.toFloor(Hp, x, y), key = Math.round(fl[0] / 1.5) + "," + Math.round(fl[1] / 1.5), M = A.marks || (A.marks = {});
   M[key] = (M[key] || 0) + 1; if (M[key] > 6) s *= 0.15;
   return s;
 }
@@ -552,35 +580,210 @@ async function ballCloser(bm, A, at, W, H) {
   return f.ball.map(function (q) { return { box: [q.box[0] + x0, q.box[1] + y0, q.box[2] + x0, q.box[3] + y0], score: q.score }; });
 }
 function onlyTeams(T) { var o = {}; for (var k in T) if (T[k] !== "ref") o[k] = T[k]; return o; }
+// ------------------------------------------------------------------ live: keeping up with a playing video, on any computer
+// Finding the players is slow; following the camera isn't. So here every picture gets its camera and its court (a few
+// thousandths of a second), and the players are found beside it, by detectors in workers of their own (film-det.js: one on
+// the graphics card, or a few on the processor, taking turns). Each answer belongs to the moment its picture was taken:
+// it's placed on the court there, then every man is carried to the present by his own speed and drawn through the
+// present's court -- so a ring stays on its spot of floor while the camera turns, however slow the detector is.
+var LV = null, dets = [];
+function startDet(m, use) {
+  return new Promise(function (res) {
+    var w = new Worker("film-det.js?v=1"), o = { w: w, busy: null };
+    var to = setTimeout(function () { w.terminate(); res(null); }, 60000);
+    w.onerror = function () { clearTimeout(to); res(null); };
+    w.onmessage = function (e) {
+      var r = e.data || {};
+      if (r.type === "ready") { clearTimeout(to); o.backend = r.backend; o.model = r.model; o.ms = r.ms; o.SW = r.SW; o.SH = r.SH; res(o); }
+      else if (r.type === "failed") { clearTimeout(to); w.terminate(); res(null); }
+      else if (r.type === "found") { var sn = o.busy; o.busy = null; if (sn && r.people) o.ms = Math.round(0.8 * o.ms + 0.2 * r.ms); chain = chain.then(function () { return liveFound(sn, r).catch(function (er) { try { sn.bm.close(); } catch (e2) {} post({ type: "note", text: String(er && er.message || er) }); }); }); }
+    };
+    w.postMessage({ type: "init", ortBase: m.ortBase, models: m.models, use: use, film: m.film ? (SW === 1024 ? "sharp" : "light") : null });
+  });
+}
+async function initLive(m) {
+  fps = m.fps || 10;
+  post({ type: "status", text: "Loading the player detector…" });
+  var gpu = null, cpu = null;
+  if (self.navigator && navigator.gpu && m.backend !== "wasm") gpu = await startDet(m, "webgpu");
+  var cores = (self.navigator && navigator.hardwareConcurrency) || 4;
+  if (!gpu || gpu.ms > 220) {
+    cpu = await startDet(m, "wasm");
+    // (the processor beats a weak graphics card -- and leaves it to the video)
+    if (gpu && cpu && cpu.ms / Math.max(1, Math.min(3, cores - 2)) < gpu.ms) { gpu.w.terminate(); gpu = null; } else if (gpu && cpu) { cpu.w.terminate(); cpu = null; }
+  }
+  if (!gpu && !cpu) throw new Error("The player detector couldn't start in this browser.");
+  dets = [gpu || cpu]; SW = dets[0].SW; SH = dets[0].SH; backend = dets[0].backend;
+  cv = new OffscreenCanvas(SW, SH); cx = cv.getContext("2d", { willReadFrequently: true });
+  tracker = new BAFilmTrack.Tracker({ fps: fps }); balls = new BAFilmTrack.BallTracker(fps);
+  post({ type: "ready", backend: backend, model: dets[0].model, ms: dets[0].ms, live: true });
+  if (backend === "wasm") for (var i = 1, n = Math.max(1, Math.min(3, cores - 2)); i < n; i++) startDet(m, "wasm").then(function (o) { if (o) dets.push(o); });
+  // (the jersey-number reader: small, on this worker, loaded behind)
+  chain = chain.then(async function () {
+    try { self.importScripts(m.ortBase + "ort.webgpu.min.js"); ort.env.wasm.wasmPaths = m.ortBase; ort.env.logLevel = "error"; ort.env.wasm.numThreads = 1; if (m.models.num) numNet = await ort.InferenceSession.create(m.models.num, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }); } catch (e) { numNet = null; }
+  });
+}
+function liveReset() { LV = { epoch: 0, people: [], snaps: [], detT: null, seq: 0, every: 0.2, n: 0, lookT: 0 }; }
+function through(M, b) { return [M[0] * b[0] + M[1] * b[1] + M[2], M[3] * b[0] + M[4] * b[1] + M[5], M[0] * b[2] + M[1] * b[3] + M[2], M[3] * b[2] + M[4] * b[3] + M[5]]; }
+function after(A, B) { return [A[0] * B[0] + A[1] * B[3], A[0] * B[1] + A[1] * B[4], A[0] * B[2] + A[1] * B[5] + A[2], A[3] * B[0] + A[4] * B[3], A[3] * B[1] + A[4] * B[4], A[3] * B[2] + A[4] * B[5] + A[5]]; }   // B first, then A
+// a big change in the picture: a cut, or the same shot panned hard? When the court is still there, further along, it's the
+// same shot: nobody's identity is lost, and how the picture moved comes from the two views of the court
+function sameShot(A, bm, people, dt, k) {
+  var f = A.find, v0 = f.v || A.vGood; if (!v0 || !(dt < 0.9)) return null;
+  var L = findLines(bm, people, null), g = f.chase(L, dt, v0); if (!g) return null;
+  var h = Math.round(bm.height * k), H0 = BAFilmFind.homog(v0, BAFilmFind.W, h), H1 = BAFilmFind.homog(g.v, BAFilmFind.W, h), I0 = BAFilmFind.inv(H0); if (!I0) return null;
+  var to = function (x, y) { var w = I0[6] * x + I0[7] * y + I0[8], X = (I0[0] * x + I0[1] * y + I0[2]) / w, Y = (I0[3] * x + I0[4] * y + I0[5]) / w, z = H1[6] * X + H1[7] * Y + H1[8]; return [(H1[0] * X + H1[1] * Y + H1[2]) / z, (H1[3] * X + H1[4] * Y + H1[5]) / z]; };
+  var cx0 = BAFilmFind.W / 2, cy0 = h * 0.6, p = to(cx0, cy0), px = to(cx0 + 40, cy0), py = to(cx0, cy0 + 40), a = (px[0] - p[0]) / 40, b = (py[0] - p[0]) / 40, d = (px[1] - p[1]) / 40, e = (py[1] - p[1]) / 40;
+  f.v = g.v; f.s = g.s; f.bad = 0; f.tries = 0; A.lost = 0;
+  return [a, b, (p[0] - a * cx0 - b * cy0) / k, d, e, (p[1] - d * cx0 - e * cy0) / k];
+}
+function swing(A, dt) { var f = A.find, v = f.v; if (!v) return; if (A.vGood && dt > 0 && dt < 0.9) f.vel = [(v[0] - A.vGood[0]) / dt, (v[1] - A.vGood[1]) / dt, Math.log(v[2] / A.vGood[2]) / dt]; else f.vel = null; A.vGood = v.slice(); }
+async function liveFrame(m) {
+  var bm = m.bitmap, W = bm.width, H = bm.height, t0 = performance.now(), A = auto, k = BAFilmFind.W / W;
+  var gray = grayOf(bm), motion = cameraMotion(gray, { prev: LV.people }, W), was = prevGray, cut = false;
+  if (motion && motion.cut) motion = null;
+  var diff = changed(was, gray, motion, gray.w / W);
+  if (was && diff > (motion ? 34 : 24)) { cut = true; motion = null; }
+  prevGray = gray; frameNo++; LV.n++;
+  var dt = lastT != null ? m.t - lastT : 0; lastT = m.t; if (dt > 2.5 || dt < 0) { cut = true; A.vGood = null; }
+  var panned = null; if ((cut || (A.lost && A.lost < 9)) && A.vGood) { panned = sameShot(A, bm, LV.people, dt * (1 + A.lost), k); if (panned) { cut = false; motion = panned; } }
+  if (cut) { LV.people = []; LV.peopleT = null; LV.epoch++; }
+  if (motion) { LV.people.forEach(function (p) { p.box = through(motion, p.box); }); LV.snaps.forEach(function (s) { s.M = after(motion, s.M); }); }
+  var pf = m.pad ? function (p) { return p; } : null; void pf;
+  var got = A.find.step(findLines(bm, LV.people.concat(m.hide || []), cut ? null : A.find), cut, motion && !panned ? [motion[0], motion[1], motion[2] * k, motion[3], motion[4], motion[5] * k] : null);
+  var Hp = null, jump = false;
+  if (got) {
+    if (cut || A.lost > 6 || (A.lost && A.v && Math.hypot(A.find.v[0] - A.v[0], A.find.v[1] - A.v[1]) > 14)) { jump = true; A.ten.cut(); balls = new BAFilmTrack.BallTracker(fps); A.shot++; LV.detT = null; if (!cut) { LV.epoch++; } }
+    A.lost = 0; A.v = A.find.v.slice(); swing(A, dt);
+    var I = BAFilmFind.inv(got.H); Hp = I && [I[0] * k, I[1] * k, I[2], I[3] * k, I[4] * k, I[5], I[6] * k, I[7] * k, I[8]];
+  } else { A.lost++; if (A.lost === 3) { A.ten.cut(); LV.detT = null; LV.epoch++; } }
+  var t1 = performance.now(), kept = false;
+  // (no court yet: where the people are is still worth knowing -- their edges aren't the floor's lines -- now and then)
+  if (Hp || (LV.peopleT == null || m.t - LV.peopleT > 0.7 || m.t < LV.peopleT)) {
+    var free = dets.filter(function (d) { return !d.busy; })[0];
+    // (a few detectors take turns: evenly spaced, not all on the same moment)
+    var gap = dets.length > 1 ? 0.6 * dets[0].ms / 1000 / dets.length : 0;
+    if (free && !(LV.sentT != null && m.t - LV.sentT < gap && m.t >= LV.sentT)) {
+      var lb = letterbox(bm), sn = { bm: bm, W: W, H: H, lb: lb, Hp: Hp, t: m.t, epoch: LV.epoch, M: [1, 0, 0, 0, 1, 0], v: Hp ? A.find.v.slice() : null, lite: m.lite }, x = toFloats(lb.img);
+      free.busy = sn; LV.snaps.push(sn); LV.sentT = m.t; kept = true; free.w.postMessage({ type: "run", id: ++LV.seq, x: x }, [x.buffer]);
+    }
+  }
+  if (!kept) bm.close();
+  livePost(m, W, H, k, Hp, got, motion, cut || jump, diff, t0, t1);
+}
+function toFloats(img) { var d = img.data, n = SW * SH, f = new Float32Array(3 * n), q = 1 / 255; for (var i = 0, j = 0; i < n; i++, j += 4) { f[i] = d[j] * q; f[n + i] = d[j + 1] * q; f[2 * n + i] = d[j + 2] * q; } return f; }
+// a detector's answer: the men placed on the court at the moment of its picture
+async function liveFound(sn, r) {
+  LV.snaps = LV.snaps.filter(function (s) { return s !== sn; });
+  if (!auto || !r.people || sn.epoch !== LV.epoch || (LV.detT != null && sn.t <= LV.detT)) { sn.bm.close(); return; }
+  if (!sn.Hp) {
+    var lb0 = sn.lb, q0 = function (q) { return through(sn.M, [(q[0] - lb0.ox) / lb0.k, (q[1] - lb0.oy) / lb0.k, (q[2] - lb0.ox) / lb0.k, (q[3] - lb0.oy) / lb0.k]); };
+    if (!LV.peopleT) auto.find.tries = 0;           // (now that they're known: look for the court again straight away)
+    LV.people = r.people.filter(function (q) { return q[4] > 0.3; }).map(function (q) { return { box: q0(q), score: q[4] }; }); LV.peopleT = sn.t; sn.bm.close(); return;
+  }
+  var A = auto, lb = sn.lb, W = sn.W, H = sn.H, k = BAFilmFind.W / W, t = performance.now();
+  var un = function (q) { return [Math.max(0, (q[0] - lb.ox) / lb.k), Math.max(0, (q[1] - lb.oy) / lb.k), Math.min(W, (q[2] - lb.ox) / lb.k), Math.min(H, (q[3] - lb.oy) / lb.k)]; };
+  var people = r.people.map(function (q) { return { box: un(q), score: q[4] }; }).filter(function (p) { return p.box[2] - p.box[0] > 2 && p.box[3] - p.box[1] > 2; });
+  floorColor(lb.img, lb, people);
+  // (only those near the floor are worth describing)
+  var Hp = sn.Hp, feet = function (p) { var x = (p.box[0] + p.box[2]) / 2, y = p.box[3], w = Hp[6] * x + Hp[7] * y + Hp[8]; return [(Hp[0] * x + Hp[1] * y + Hp[2]) / w, (Hp[3] * x + Hp[4] * y + Hp[5]) / w]; };
+  people.forEach(function (p) {
+    p.emb = null; var f = feet(p); if (Math.abs(f[0]) > 56 || Math.abs(f[1]) > 36) return;
+    var d = describe(lb.img, lb, p); p.torso = cloth(lb.img, lb, p.box, 0.17, 0.5) || d.torso; p.head = d.head; p.legs = d.legs; p.pants = cloth(lb.img, lb, p.box, 0.52, 0.7) || d.pants; p.dk = darkLegs(lb.img, lb, p.box, p.pants);
+  });
+  var dt = LV.detT == null ? 1 / fps : sn.t - LV.detT; LV.detT = sn.t; if (dt < 1.5) LV.every = 0.8 * LV.every + 0.2 * dt;
+  var men = A.ten.update(people, Hp, dt, W, H);
+  LV.people = people.filter(function (p) { return p.score > 0.3; }).map(function (p) { return { box: through(sn.M, p.box), score: p.score }; });
+  // the ball
+  var fh = Math.round(H * k), at = function (X, Y, Z) { var q = BAFilmFind.point(sn.v, BAFilmFind.W, fh, X, Y, Z); return q && [q[0] / k, q[1] / k, q[2] / k]; };
+  var CD = A.find.C, mid = at(sn.v[0], sn.v[1], 4), far = at(Math.max(-40, Math.min(40, sn.v[0])), -CD.W / 2, 20), ppf = mid ? mid[2] : 10;
+  var bl = (r.balls || []).map(function (q) { return { box: un(q), score: q[4] }; }); bl.forEach(function (q) { q.score = ballLook(lb, q, Hp, A); });
+  bl = bl.filter(function (q) { if (q.score <= 0.05) return false; var d = Math.max(q.box[2] - q.box[0], q.box[3] - q.box[1]); return d > 0.36 * ppf && d < 2 * ppf && (!far || q.box[3] > far[1]); });
+  LV.ball = balls.update(bl, null, dt); if (LV.ball) { LV.ball.t = sn.t; LV.ball.M = sn.M; }
+  // the numbers: whoever stands clear and big enough, the ones known least first
+  if (numNet && t - LV.lookT > 90) {
+    LV.lookT = t;
+    var big = men.filter(function (q) { return (q.team === "A" || q.team === "B") && q.det.clean && q.det.score > 0.5 && q.box[3] - q.box[1] >= Math.max(34, H * 0.06); });
+    big.sort(function (a, c) { return (a.readAt || 0) + (a.numIs ? 12 : 0) - (c.readAt || 0) - (c.numIs ? 12 : 0); });
+    big = big.slice(0, 5);
+    if (big.length) try { var R = await netRead(sn.bm, big.map(function (q) { return q.box; })); R.forEach(function (q, z) { big[z].readAt = frameNo; if (q && q[2]) A.ten.read(big[z], q[2], 0); }); } catch (e) {}
+  }
+  A.ten.numbers();
+  if (!teamColor.A || LV.seq % 5 === 0) {
+    var sum = { A: [0, 0, 0, 0], B: [0, 0, 0, 0] };
+    men.forEach(function (q) { var s = sum[q.team]; if (!s || !q.det.clean) return; var c = torsoColor(lb.img, lb, q.box); if (c) { s[0] += c[0]; s[1] += c[1]; s[2] += c[2]; s[3]++; } });
+    ["A", "B"].forEach(function (z) { var s = sum[z], o = teamRGB[z]; if (!s[3]) return; var c = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]; teamRGB[z] = o ? [0.8 * o[0] + 0.2 * c[0], 0.8 * o[1] + 0.2 * c[1], 0.8 * o[2] + 0.2 * c[2]] : c; teamColor[z] = vivid(teamRGB[z]); });
+  }
+  A.ten.sideNow = A.ten.sides ? A.ten.sides() : null;
+  sn.bm.close(); LV.lag = Math.round(performance.now() - t); LV.ran = (LV.ran || 0) + 1;
+}
+function livePost(m, W, H, k, Hp, got, motion, cut, diff, t0, t1) {
+  var A = auto, P = [], T = {}, N = {}, F = {}, nm, rims = null, b = null;
+  if (Hp && LV.detT != null) {
+    var G = got.H, pic = function (X, Y) { var w = G[6] * X + G[7] * Y + G[8]; return [(G[0] * X + G[1] * Y + G[2]) / w / k, (G[3] * X + G[4] * Y + G[5]) / w / k]; };
+    var ahead = Math.max(0, Math.min(0.7, m.t - LV.detT)), ten = A.ten, need = LV.every > 0.22 ? 2 : 3, keep = Math.max(0.3, 1.6 * LV.every);
+    // (missed by the last look or two: carried on -- unless someone of his kind was seen right there, who is him)
+    var fresh = ten.men.filter(function (q) { return q.last === ten.frame && q.hits >= need; });
+    ten.men.forEach(function (q) {
+      if (q.hits < need || ten.t - q.seenT > keep) return;
+      if (q.last !== ten.frame && fresh.some(function (o) { return (o.team === q.team || !q.team || !o.team || q.team === "x" || o.team === "x") && Math.hypot(o.p[0] - q.p[0], o.p[1] - q.p[1]) < 4; })) return;
+      var u = ahead * Math.exp(-ahead * 0.8), X = q.p[0] + q.v[0] * u, Y = q.p[1] + q.v[1] * u, f = pic(X, Y), a = pic(X - 1.5, Y), c = pic(X + 1.5, Y), s = Math.hypot(a[0] - c[0], a[1] - c[1]) / 3;
+      // (his size: in feet, as last seen, at the zoom and the distance of now)
+      if (q.pxAt !== q.last) { q.pxAt = q.last; q.ftH = q.det.pxft ? q.size[1] / q.det.pxft : 6.3; q.ftW = q.det.pxft ? q.size[0] / q.det.pxft : 2.6; q.tallS = q.tallS ? q.tallS + 0.2 * (q.ftH - q.tallS) : q.ftH; }
+      var h = Math.max(4, Math.min(9, q.tallS)) * s, w = Math.max(1.6, Math.min(5.5, q.ftW)) * s, id = SLOT0 + q.id;
+      if (!(h > 6) || f[0] < -w || f[0] > W + w || f[1] < 0 || f[1] - h > H) return;
+      P.push([id, Math.round(f[0] - w / 2), Math.round(f[1] - h), Math.round(f[0] + w / 2), Math.round(f[1]), Math.round(q.score * 100)]);
+      // (the teams aren't told apart in the first moment: on the floor all the same, "?")
+      T[id] = q.team === "A" || q.team === "B" ? q.team : !ten.clothes.c && Math.abs(q.p[0]) < 47.5 && Math.abs(q.p[1]) < 25.5 ? "?" : "ref";
+      if (T[id] !== "ref") { F[id] = [Math.round(X * 10) / 10, Math.round(Y * 10) / 10]; if (q.numIs && T[id] !== "?") N[id] = q.numIs; }
+    });
+    var CD = A.find.C, fh = Math.round(H * k);
+    rims = [-1, 1].map(function (sd) { var q = BAFilmFind.point(A.find.v, BAFilmFind.W, fh, sd * (CD.L / 2 - CD.rimIn), 0, 10); return q && q[0] / k > -60 && q[0] / k < W + 60 && q[1] / k > -60 ? [Math.round(q[0] / k * 10) / 10, Math.round(q[1] / k * 10) / 10, Math.round(7.5 * q[2] / k) / 10] : null; });
+    var B = LV.ball; if (B && m.t - B.t < 0.35) { var z = through(B.M, [B.x, B.y, B.x, B.y]); b = [Math.round(z[0]), Math.round(z[1]), Math.round(B.r), B.seen ? 1 : 0, Math.round(B.score * 100)]; }
+  }
+  var side = A.ten.sideNow;
+  post({ type: "result", live: true, i: m.i, t: m.t, fw: W, fh: H, sent0: m.sent0, T: T, P: P, show: onlyTeams(T), N: N, F: F, R: rims, U: null, H: Hp ? Hp.map(function (v) { return +v.toPrecision(7); }) : null, colors: teamColor,
+    home: side && A.ten.rosters ? (side.A === A.ten.rosters[0] ? "A" : "B") : null, B: b,
+    M: motion ? motion.map(function (v, q) { return q === 2 || q === 5 ? Math.round(v * 100) / 100 : Math.round(v * 1e5) / 1e5; }) : null, cut: cut || (!Hp && A.lost === 1), court: Hp ? Math.round(got.s * 100) : 0, shot: A.shot,
+    ms: Math.round(performance.now() - t0), fast: Math.round(t1 - t0), det: dets[0] ? dets[0].ms : 0, dets: dets.length, every: Math.round(LV.every * 1000), ran: LV.ran || 0 });
+}
 async function autoFrame(m) {
-  var bm = m.bitmap, W = bm.width, H = bm.height, t0 = performance.now(), lb = letterbox(bm), A = auto;
-  var out = await det.run({ images: toTensor(lb.img) }), found = decode(out[det.outputNames[0]], lb, W, H, "det"), tDet = performance.now() - t0;
+  var bm = m.bitmap, W = bm.width, H = bm.height, t0 = performance.now(), lb = m.lb || letterbox(bm), A = auto;
+  var found = m.found ? await m.found : null, tDet;
+  if (!found) { var out = await det.run({ images: toTensor(lb.img) }); found = decode(out[det.outputNames[0]], lb, W, H, "det"); }
+  tDet = performance.now() - t0;
   var gray = grayOf(bm), motion = cameraMotion(gray, { prev: lastPeople }, W), was = prevGray, cut = false;
   if (motion && motion.cut) motion = null;
   var diff = changed(was, gray, motion, gray.w / W);
   if (was && diff > (motion ? 34 : 24)) { cut = true; motion = null; }
   prevGray = gray; lastPeople = found.people;
   var dt = lastT != null && m.t != null ? m.t - lastT : 0; lastT = m.t; frameNo++;
-  if (dt > 1.6 || dt < 0) cut = true;
+  if (dt > 1.6 || dt < 0) { cut = true; A.vGood = null; }
+  var panned = null; if (!self._seed && !A.find.still && (cut || (A.lost && A.lost < 9)) && A.vGood) { panned = sameShot(A, bm, found.people, dt * (1 + A.lost), BAFilmFind.W / W); if (panned) { cut = false; motion = panned; } }
   floorColor(lb.img, lb, found.people);
   // the court
   var k = BAFilmFind.W / W, v0 = A.find.v && A.find.v.slice();
-  var got = A.find.step(findLines(bm, found.people, cut ? null : A.find), cut, motion ? [motion[0], motion[1], motion[2] * k, motion[3], motion[4], motion[5] * k] : null);
+  // (the coach's clicks: the camera's place, known from the first picture; held to from the one he clicked on)
+  var LL = findLines(bm, found.people, cut || self._seed ? null : A.find), sd = self._seed;
+  if (sd && !A.cam) { A.cam = BAFilmFind.solve(sd.pairs.map(function (p) { var q = A.lens ? BAFilmFind.unbend(A.lens, sd.W / 2, sd.H / 2, sd.W / 2, p.img[0], p.img[1]) : p.img; return [[q[0] * BAFilmFind.W / sd.W, q[1] * BAFilmFind.W / sd.W], p.court]; }), BAFilmFind.W, LL.h); if (A.cam) { A.find.prior = { back: A.cam.v[3], up: A.cam.v[4], side: A.cam.v[5], sd: 5 }; A.find.trust = true; A.find.locked = true; A.find.GOOD = 0.42; } else self._seed = null; }
+  if (sd && A.cam && (m.t >= sd.t - 0.6 / fps || self._still)) { A.find.place(A.cam.v, LL, self._still); A.placed = A.find.s; self._seed = null; motion = null; }
+  var got = A.find.step(LL, cut, motion && !panned ? [motion[0], motion[1], motion[2] * k, motion[3], motion[4], motion[5] * k] : null);
   var P = [], T = {}, N = {}, F = {}, Hp = null, b = null, jump = false, rims = null, U = null;
   if (got) {
     // (found again after being lost, looking somewhere else: another shot)
     if (cut || A.lost > 6 || (A.lost && A.v && Math.hypot(A.find.v[0] - A.v[0], A.find.v[1] - A.v[1]) > 14)) { jump = true; A.ten.cut(); balls = new BAFilmTrack.BallTracker(fps); A.shot++; }
-    A.lost = 0; A.v = A.find.v.slice();
+    A.lost = 0; A.v = A.find.v.slice(); swing(A, dt);
     var I = BAFilmFind.inv(got.H); Hp = I && [I[0] * k, I[1] * k, I[2], I[3] * k, I[4] * k, I[5], I[6] * k, I[7] * k, I[8]];
+    if (Hp && A.lens) Hp.push(A.lens, W / 2, H / 2, W / 2, 1);
   } else A.lost++;
   if (Hp) {
     court = null;
     found.people.forEach(function (p) {
-      p.emb = null; var d = describe(lb.img, lb, p); p.torso = cloth(lb.img, lb, p.box, 0.17, 0.5) || d.torso; p.head = d.head; p.legs = d.legs; p.pants = cloth(lb.img, lb, p.box, 0.52, 0.7) || d.pants;
+      p.emb = null; var d = describe(lb.img, lb, p); p.torso = cloth(lb.img, lb, p.box, 0.17, 0.5) || d.torso; p.head = d.head; p.legs = d.legs; p.pants = cloth(lb.img, lb, p.box, 0.52, 0.7) || d.pants; p.dk = darkLegs(lb.img, lb, p.box, p.pants);
     });
     var men = A.ten.update(found.people, Hp, jump ? 1 / fps : dt, W, H);
     // the ball: about its real size for where it is, and over the court (not a logo, a head or a light in the stands)
-    var vv = A.find.v, fh = Math.round(H * k), at = function (X, Y, Z) { var q = BAFilmFind.point(vv, BAFilmFind.W, fh, X, Y, Z); return q && [q[0] / k, q[1] / k, q[2] / k]; };
+    var vv = A.find.v, fh = Math.round(H * k), at = function (X, Y, Z) { var q = BAFilmFind.point(vv, BAFilmFind.W, fh, X, Y, Z); if (!q) return q; var z = A.lens ? BAFilmFind.bend(A.lens, W / 2, H / 2, W / 2, q[0] / k, q[1] / k) : [q[0] / k, q[1] / k]; return [z[0], z[1], q[2] / k]; };
     var CD = A.find.C, mid = at(vv[0], vv[1], 4), far = at(Math.max(-40, Math.min(40, vv[0])), -CD.W / 2, 20), ppf = mid ? mid[2] : 10;
     // (live, under a playing video: the ball finder every third picture and no second look, so the page never lags)
     if (ballNet && (backend === "webgpu" || m.look2) && !m.lite && (!m.live || frameNo % 3 === 0)) try {
@@ -1083,6 +1286,20 @@ function ftPerPx(t) {                                 // feet per pixel across t
   var ap = function (px, py) { var w = H[6] * px + H[7] * py + H[8]; return [(H[0] * px + H[1] * py + H[2]) / w, (H[3] * px + H[4] * py + H[5]) / w]; };
   var a = ap(x - 10, y), c = ap(x + 10, y);
   return Math.hypot(c[0] - a[0], c[1] - a[1]) / 20;
+}
+// how much of his lower legs is the same dark cloth as his seat: a referee's trousers nearly all of it, a player's shorts
+// end at the knee (skin, socks). null: too small to tell, or light shorts (0)
+function darkLegs(img, lb, b, pants) {
+  if (!pants) return null; if (pants.lab[0] > 34) return 0;
+  var bw = b[2] - b[0], bh = b[3] - b[1], d = img.data, F = floor, n = 0, k = 0;
+  var X1 = Math.max(0, Math.round((b[0] + bw * 0.22) * lb.k + lb.ox)), X2 = Math.min(SW, Math.round((b[0] + bw * 0.78) * lb.k + lb.ox)), Y1 = Math.max(0, Math.round((b[1] + bh * 0.72) * lb.k + lb.oy)), Y2 = Math.min(SH, Math.round((b[1] + bh * 0.92) * lb.k + lb.oy));
+  if (Y2 - Y1 < 3 || X2 - X1 < 3) return null;
+  // row by row: the darkest run across it is the leg (the floor shows between and beside)
+  for (var y = Y1; y < Y2; y++) {
+    var L = []; for (var x = X1; x < X2; x++) { var o = (y * SW + x) * 4, r = d[o], g = d[o + 1], bl = d[o + 2]; if (F && Math.abs(r - F[0]) + Math.abs(g - F[1]) + Math.abs(bl - F[2]) < 70) continue; L.push(0.3 * r + 0.59 * g + 0.11 * bl); }
+    if (L.length < 2) continue; L.sort(function (p, q) { return p - q; }); var m = L[Math.floor(L.length * 0.3)]; n++; if (m < 46) k++;
+  }
+  return n < 3 ? null : k / n;
 }
 function describe(img, lb, t) {
   var b = t.box;
@@ -1595,7 +1812,9 @@ async function finish() {
 var chain = Promise.resolve();
 self.onmessage = function (e) {
   var m = e.data || {};
+  if (m.type === "frame" && auto && !LV && FILM.pool.length) try { lookAhead(m); } catch (er) { m.found = m.lb = null; }
   chain = chain.then(function () {
+    if (m.type === "initlive") return initLive(m).catch(function (err) { post({ type: "error", where: "init", text: String(err && err.message || err) }); });
     if (m.type === "init") return init(m).catch(function (err) { post({ type: "error", where: "init", text: String(err && err.message || err) }); });
     if (m.type === "roi") { roi = m.poly || null; return; }
     if (m.type === "court") {
@@ -1611,10 +1830,10 @@ self.onmessage = function (e) {
     if (m.type === "dbg") { self.BA_DBG = true; if (m.ocr) self.BA_OCRDBG = []; return; }
     if (m.type === "auto") { if (m.on === false) auto = null; else autoStart(m); return; }
     if (m.type === "rosters") { if (auto) auto.ten.rosters = m.nums || null; return; }
-    if (m.type === "frame") return (auto ? autoFrame(m) : frame(m)).catch(function (err) { post({ type: "error", where: "frame", i: m.i, text: String(err && err.message || err) }); try { m.bitmap.close(); } catch (e2) {} });
+    if (m.type === "frame") return (LV && auto ? liveFrame(m) : auto ? autoFrame(m) : frame(m)).catch(function (err) { post({ type: "error", where: "frame", i: m.i, text: String(err && err.message || err) }); try { m.bitmap.close(); } catch (e2) {} });
     if (m.type === "findcourt") return findCourt(m).catch(function (err) { post({ type: "courtfound", H: null, error: String(err && err.message || err) }); });
     if (m.type === "finish") return finish();
     if (m.type === "reset") { tracker = new BAFilmTrack.Tracker({ fps: m.fps || fps }); balls = new BAFilmTrack.BallTracker(m.fps || fps); prevGray = null; thumbs = {}; frameNo = 0;
-      ourSlotTeam = null; nums = {}; colorOf = {}; teamNow = {}; teamColor = {}; lastTeams = 0; lastT = null; floor = null; teamCenters = {}; lockId = {}; lockNum = {}; lockSeen = {}; slots = []; boundTo = {}; teamRGB = {}; courtAt = null; hist = { frames: [], reads: [], swaps: [] }; lookOf = {}; teamLab = {}; teamSpread = {}; manualSeeds = null; seed = null; notSeeds = []; notPlayer = {}; notPlayerAt = []; if (m.auto) autoStart(m); else auto = null; return; }
+      ourSlotTeam = null; nums = {}; colorOf = {}; teamNow = {}; teamColor = {}; lastTeams = 0; lastT = null; floor = null; teamCenters = {}; lockId = {}; lockNum = {}; lockSeen = {}; slots = []; boundTo = {}; teamRGB = {}; courtAt = null; hist = { frames: [], reads: [], swaps: [] }; lookOf = {}; teamLab = {}; teamSpread = {}; manualSeeds = null; seed = null; notSeeds = []; notPlayer = {}; notPlayerAt = []; LV = null; if (m.live) liveReset(); if (m.auto) autoStart(m); else auto = null; return; }
   });
 };

@@ -204,19 +204,55 @@
   Finder.prototype.GOOD = 0.5; Finder.prototype.KEEP = 0.4;
   Finder.prototype.reset = function () { this.v = null; this.s = 0; this.bad = 0; this.ok = 0; this.tries = 0; this.usual = 0; };
   Finder.prototype.forget = function () { this.reset(); this.prior = null; this.cams = []; };
+  // The coach clicked a few spots of the court on one picture: the camera that sees them there. Every gym's camera stands
+  // somewhere else (a corner, a balcony, behind a basket), so its place comes from the clicks alone; from then on the lines
+  // are followed from that place, all game. pairs: [[x, y] in this picture's pixels (W wide), [X, Y] feet]. -> { v, err }
+  function solve(pairs, w, h) {
+    var res = function (v) { var H = homog(v, w, h), o = []; pairs.forEach(function (p) { var X = p[1][0], Y = p[1][1], z = H[6] * X + H[7] * Y + H[8]; if (!(z > 1)) { o.push(400, 400); return; } o.push((H[0] * X + H[1] * Y + H[2]) / z - p[0][0], (H[3] * X + H[4] * Y + H[5]) / z - p[0][1]); });
+      o.push((v[4] - 18) * 0.05, v[6] * 60, Math.max(0, 5 - v[4]) * 20, Math.max(0, v[4] - 70) * 2, Math.max(0, Math.hypot(v[3], v[5]) - 170)); return o; };
+    var sq = function (r) { return r.reduce(function (s, q) { return s + q * q; }, 0); }, best = null, mx = 0, my = 0; pairs.forEach(function (p) { mx += p[1][0] / pairs.length; my += p[1][1] / pairs.length; });
+    [[45, 0], [75, 0], [110, 0], [45, 35], [45, -35], [-45, 0], [-80, 0], [0, 70], [0, -70], [40, 60], [40, -60], [-40, 60], [-40, -60]].forEach(function (c) { [35, 70].forEach(function (sp) {
+      var v = [mx, my, sp, c[0], 16, c[1], 0], e = res(v), E = sq(e), lam = 1e-2, D = [0.05, 0.05, 0.1, 0.1, 0.1, 0.1, 1e-4];
+      for (var it = 0; it < 60; it++) {
+        var J = D.map(function (d, j) { var x = v.slice(); x[j] += d; return res(x).map(function (q, i) { return (q - e[i]) / d; }); }), A = [], b = [], i, j, k;
+        for (i = 0; i < 7; i++) { A.push([]); for (j = 0; j < 7; j++) { var s2 = 0; for (k = 0; k < e.length; k++) s2 += J[i][k] * J[j][k]; A[i].push(s2); } var g = 0; for (k = 0; k < e.length; k++) g += J[i][k] * e[k]; b.push(-g); }
+        var M = A.map(function (row, q) { var o = row.slice(); o[q] += lam * (row[q] + 1e-9); o.push(b[q]); return o; }), bad = false;
+        for (i = 0; i < 7 && !bad; i++) { var pv = i; for (j = i + 1; j < 7; j++) if (Math.abs(M[j][i]) > Math.abs(M[pv][i])) pv = j; if (Math.abs(M[pv][i]) < 1e-14) { bad = true; break; } var t = M[i]; M[i] = M[pv]; M[pv] = t; for (j = 0; j < 7; j++) if (j !== i) { var f = M[j][i] / M[i][i]; for (k = i; k < 8; k++) M[j][k] -= f * M[i][k]; } }
+        if (bad) break; var x2 = v.map(function (q, z) { return q + M[z][7] / M[z][z]; }); if (x2[4] < 3) x2[4] = 3; if (x2[2] < 6) x2[2] = 6;
+        var e2 = res(x2), E2 = sq(e2); if (E2 < E) { var gain = E - E2; v = x2; e = e2; E = E2; lam *= 0.35; if (gain < 1e-6) break; } else { lam *= 5; if (lam > 1e8) break; }
+      }
+      if (isFinite(E) && (!best || E < best.E)) best = { v: v, E: E };
+    }); });
+    if (!best) return null; var ee = res(best.v).slice(0, pairs.length * 2); return { v: best.v, err: Math.sqrt(sq(ee) / pairs.length) };
+  }
+  // hold on to a camera that was shown (clicked), even where the gym's lines are faint: its place is known for good
+  Finder.prototype.place = function (v, L, fixed) {
+    this.prior = { back: v[3], up: v[4], side: v[5], sd: 5 }; this.trust = true; this.fixed = !!fixed;
+    var r = L ? refine(this.P, v, L, this.prior, true) : { v: v, s: 0 }, s0 = L ? score(this.P, homog(v, L.w, L.h), L, false, 1) : 0;
+    if (r.s < s0 + 0.02) r = { v: v, s: s0 };
+    this.v = r.v; this.s = r.s; this.bad = 0; this.tries = 0; this.usual = Math.max(0.2, r.s); this.prior = { back: r.v[3], up: r.v[4], side: r.v[5], sd: 3 }; this.locked = true;
+    if (this.fixed) this.still = r.v.slice();
+    return r;
+  };
   // where the court's far side is in the picture: nothing above it needs looking at
   Finder.prototype.top = function (h) { if (!this.v || this.s < 0.5) return 0; var H = homog(this.v, W, h), Y = -this.C.W / 2, m = h; for (var x = -this.C.L / 2; x <= this.C.L / 2; x += 8) { var z = H[6] * x + H[7] * Y + H[8], u = (H[0] * x + H[1] * Y + H[2]) / z, v = (H[3] * x + H[4] * Y + H[5]) / z; if (z > 1 && u > -20 && u < W + 20) m = Math.min(m, v); } return Math.max(0, m - 34); };
   // L: lines() of this frame. motion: the picture's own motion since the last (an affine in this picture's pixels) or null.
   // -> { H: floor feet -> picture (W x h pixels), s } or null
   Finder.prototype.step = function (L, cut, moved) {
-    if (cut) this.reset();
+    if (this.still) { this.s = score(this.P, homog(this.still, L.w, L.h), L, false, 1); this.v = this.still; return { H: homog(this.still, L.w, L.h), s: Math.max(0.5, this.s) }; }   // (a camera on a tripod: it never moves)
+    if (cut && !this.trust) this.reset();
     if (this.v) {
       var from = moved ? this.shift(moved, L) : this.v, r = refine(this.P, from, L, this.prior, false), usual = this.usual || 0.6;
       // (sitting on the lines less well than it has been: a fast pan got ahead of it -- a wider look, then a fresh one)
       if (r.s < 0.86 * usual) { var r2 = refine(this.P, from, L, this.prior, true); if (r2.s > r.s) r = r2; }
       if (r.s < 0.74 * usual) { var g2 = search(this.P, L, this.prior, from).best; if (g2 && g2.s > r.s + 0.03) r = g2; }
       if (r.s >= this.KEEP) { this.v = r.v; this.s = r.s; this.bad = 0; this.ok++; this.usual = this.usual ? 0.94 * this.usual + 0.06 * r.s : r.s; this.learn(); return { H: homog(r.v, L.w, L.h), s: r.s }; }
-      if (++this.bad <= 3) { this.s = r.s; this.v = from; return { H: homog(from, L.w, L.h), s: r.s, weak: true }; }
+      // (a camera the coach placed: carried by the picture's own motion over the faint stretches, and looked for again from its place)
+      if (this.trust) {
+        this.bad++; if (r.s < 0.6 * usual && this.bad % 6 === 5) { var g3 = search(this.P, L, this.prior).best; if (g3 && g3.s > r.s + 0.08 && g3.s > 0.75 * usual) { this.v = g3.v; this.s = g3.s; this.bad = 0; return { H: homog(g3.v, L.w, L.h), s: g3.s }; } }
+        this.v = r.s > 0.7 * usual ? r.v : from; this.s = r.s; if (r.s > 0.8 * usual) this.usual = 0.97 * usual + 0.03 * r.s;
+        if (this.bad < 90) return { H: homog(this.v, L.w, L.h), s: Math.max(0.41, r.s), weak: true };
+      } else if (++this.bad <= 3) { this.s = r.s; this.v = from; return { H: homog(from, L.w, L.h), s: r.s, weak: true }; }
       this.reset(); return null;
     }
     // (nothing found a few times running -- a commercial, a close-up: look again only now and then)
@@ -228,6 +264,13 @@
     this.v = b.v; this.s = b.s; this.bad = 0; this.tries = 0;
     return { H: homog(b.v, L.w, L.h), s: b.s };
   };
+  // the picture changed all at once: a cut, or only a fast swing of the camera? The court looked for where the swing was
+  // taking it, and around. -> { v, s } when it's there (no cut), else null
+  Finder.prototype.chase = function (L, dt, from) {
+    var v = (from || this.v); if (!v) return null; var w = this.vel || [0, 0, 0], q = v.slice(), k = Math.min(0.5, dt || 0.1); q[0] += w[0] * k; q[1] += w[1] * k; q[2] *= Math.exp(w[2] * k);
+    var g = search(this.P, L, this.prior || { back: v[3], up: v[4], side: v[5], sd: 4 }, q).best; if (g && g.s >= Math.max(0.47, 0.72 * (this.usual || 0.6))) return g;
+    g = search(this.P, L, this.prior || { back: v[3], up: v[4], side: v[5], sd: 4 }, v).best; return g && g.s >= Math.max(0.47, 0.72 * (this.usual || 0.6)) ? g : null;
+  };
   // the picture moved: the same view, looking where the middle of the picture now is
   Finder.prototype.shift = function (M, L) {
     var H = homog(this.v, L.w, L.h), I = inv(H), v = this.v.slice(), det = M[0] * M[4] - M[1] * M[3]; if (!I || !(det > 0.2)) return v;
@@ -237,6 +280,7 @@
     return v;
   };
   Finder.prototype.learn = function () {                  // the camera's place in the building: the middle of what's been found
+    if (this.locked) return;
     if (this.ok < 3 || this.s < 0.4) return;
     this.cams.push([this.v[3], this.v[4], this.v[5]]); if (this.cams.length > 60) this.cams.shift();
     if (this.cams.length < 8) return;
@@ -247,5 +291,52 @@
     var a = m[0], b = m[1], c = m[2], d = m[3], e = m[4], f = m[5], g = m[6], h = m[7], i = m[8], A = e * i - f * h, B = -(d * i - f * g), Q = d * h - e * g, det = a * A + b * B + c * Q;
     return det ? [A / det, -(b * i - c * h) / det, (b * f - c * e) / det, B / det, (a * i - c * g) / det, -(a * f - c * d) / det, Q / det, -(a * h - b * g) / det, (a * e - b * d) / det] : null;
   }
-  root.BAFilmFind = { Finder: Finder, lines: lines, model: model, homog: homog, score: score, search: search, refine: refine, inv: inv, point: point, W: W };
+  // ------------------------------------------------------------------ the lens
+  // A wide-angle camera (an action camera on a tripod, a gym's own camera) bends the floor's straight lines. One number l
+  // says how much; straight = c + (p - c)(1 + l) / (1 + l r2), r2 = (|p - c| / R)^2, R half the picture's width: the sides stay
+  // where they are, the rest is unbent around them. A mapping with a lens carries it after its nine numbers: [l, cx, cy, R, 1].
+  function unbend(l, cx, cy, R, x, y) { var a = (x - cx) / R, b = (y - cy) / R, s = (1 + l) / (1 + l * (a * a + b * b)); return [cx + a * s * R, cy + b * s * R]; }
+  function bend(l, cx, cy, R, x, y) {
+    var a = (x - cx) / R / (1 + l), b = (y - cy) / R / (1 + l), u = Math.hypot(a, b); if (u < 1e-6 || !l) return [x, y];
+    var q = 1 - 4 * l * u * u, d = (1 - Math.sqrt(Math.max(0, q))) / (2 * l * u); return [cx + a / u * d * R, cy + b / u * d * R];
+  }
+  function toFloor(H, x, y) { if (H.length > 9) { var q = unbend(H[9], H[10], H[11], H[12], x, y); x = q[0]; y = q[1]; } var w = H[6] * x + H[7] * y + H[8]; return [(H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w]; }
+  // how bent: every long, smooth edge in the picture (the floor's lines, beams, walls) is followed; the lens that makes most of
+  // them straight is the one. d: RGBA, w x h. -> l (0: an ordinary lens)
+  function lens(d, w, h) {
+    var n = w * h, g = new Float32Array(n), t = new Float32Array(n), i, x, y;
+    for (i = 0; i < n; i++) g[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+    for (var ps = 0; ps < 2; ps++) {
+      for (y = 0; y < h; y++) for (x = 1, i = y * w + 1; x < w - 1; x++, i++) t[i] = (g[i - 1] + 2 * g[i] + g[i + 1]) / 4;
+      for (y = 1; y < h - 1; y++) for (x = 1, i = y * w + 1; x < w - 1; x++, i++) g[i] = (t[i - w] + 2 * t[i] + t[i + w]) / 4;
+    }
+    var gx = new Float32Array(n), gy = new Float32Array(n), m = new Float32Array(n), on = new Uint8Array(n), seeds = [];
+    for (y = 3; y < h - 3; y++) for (x = 3, i = y * w + 3; x < w - 3; x++, i++) { gx[i] = (2 * (g[i + 1] - g[i - 1]) + g[i + 1 - w] - g[i - 1 - w] + g[i + 1 + w] - g[i - 1 + w]) / 8; gy[i] = (2 * (g[i + w] - g[i - w]) + g[i + w - 1] - g[i - w - 1] + g[i + w + 1] - g[i - w + 1]) / 8; m[i] = Math.hypot(gx[i], gy[i]); }
+    for (y = 4; y < h - 4; y++) for (x = 4, i = y * w + 4; x < w - 4; x++, i++) {
+      if (m[i] < 3) continue; var hz = Math.abs(gx[i]) > Math.abs(gy[i]), sg = gx[i] * gy[i] > 0 ? 1 : -1, r = Math.min(Math.abs(gx[i]), Math.abs(gy[i])) / Math.max(Math.abs(gx[i]), Math.abs(gy[i]));
+      var o1 = r > 0.41 ? 1 + sg * w : hz ? 1 : w; if (m[i] >= m[i - o1] && m[i] > m[i + o1]) { on[i] = 1; if (m[i] > 7) seeds.push(i); }
+    }
+    seeds.sort(function (a, b) { return m[b] - m[a]; });
+    var walk = function (i0, s) {
+      var out = [], x = i0 % w, y = (i0 / w) | 0, dx = -gy[i0] / m[i0] * s, dy = gx[i0] / m[i0] * s;
+      for (;;) {
+        var hit = -1, st, k, o; for (st = 1; st < 4 && hit < 0; st++) for (k = 0; k < 3; k++) { o = k === 2 ? -1 : k; var qx = Math.round(x + dx * st - dy * o), qy = Math.round(y + dy * st + dx * o); if (qx < 4 || qy < 4 || qx >= w - 4 || qy >= h - 4) continue; if (on[qy * w + qx] === 1) { hit = qy * w + qx; break; } }
+        if (hit < 0) return out; var tx = -gy[hit] / m[hit], ty = gx[hit] / m[hit], c = tx * dx + ty * dy; if (c < 0) { tx = -tx; ty = -ty; c = -c; } if (c < 0.9) return out;
+        dx = 0.8 * dx + 0.2 * tx; dy = 0.8 * dy + 0.2 * ty; var L = Math.hypot(dx, dy); dx /= L; dy /= L; on[hit] = 2; x = hit % w; y = (hit / w) | 0; out.push([x, y]);
+      }
+    };
+    var C = [], need = 0.115 * w;
+    seeds.forEach(function (s) { if (on[s] !== 1) return; on[s] = 2; var a = walk(s, 1), b = walk(s, -1); if (a.length + b.length + 1 < need) return; C.push(b.reverse().concat([[s % w, (s / w) | 0]], a).filter(function (q, z) { return z % 3 === 0; })); });
+    if (C.length < 6) return 0;
+    var cost = function (l) {
+      var S = 0, W0 = 0; C.forEach(function (c) {
+        var N = c.length, mx = 0, my = 0, a = 0, b = 0, e = 0, P = c.map(function (p) { var q = unbend(l, w / 2, h / 2, w / 2, p[0], p[1]); mx += q[0] / N; my += q[1] / N; return q; });
+        P.forEach(function (q) { var u = q[0] - mx, v = q[1] - my; a += u * u; b += u * v; e += v * v; });
+        var tr = a + e, dt = Math.sqrt(Math.max(0, (a - e) * (a - e) + 4 * b * b)), lo = Math.max(0, (tr - dt) / 2), hi = (tr + dt) / 2, len = Math.sqrt(12 * hi / N), r = Math.sqrt(lo / N) / len * 250; S += N * Math.min(1, r * r); W0 += N;
+      }); return S / W0;
+    };
+    var c0 = cost(0), best = 0, bc = c0; for (var l = -0.6; l < 0; l += 0.025) { var q = cost(l); if (q < bc) { bc = q; best = l; } }
+    return best < -0.07 && bc < 0.8 * c0 ? Math.round(best * 1000) / 1000 : 0;
+  }
+  root.BAFilmFind = { lens: lens, bend: bend, unbend: unbend, toFloor: toFloor, solve: solve, Finder: Finder, lines: lines, model: model, homog: homog, score: score, search: search, refine: refine, inv: inv, point: point, W: W };
 })(typeof self !== "undefined" ? self : globalThis);

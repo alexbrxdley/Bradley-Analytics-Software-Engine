@@ -218,7 +218,7 @@
   // the ten and the ball; the frame stays with him (his number, once it's read), else with the ball, gliding
   function frameIt(F, draw, who, g, prog) {
     var wide = draw.plays.filter(function (p) { var c = F.cuts[p.slot]; return c && !(p.box[2] / p.box[3] > 1) && c.v.videoWidth / c.v.videoHeight > 1; }); if (!wide.length || !window.Worker || !window.OffscreenCanvas) return Promise.resolve();
-    return script("/assets/film/ba-track.js?v=6", function () { return !!window.BATrack; }).then(function () { return within(window.BATrack.engine({ wide: true, fps: 5 }), 60000, null); }).then(function (E) {
+    return script("/assets/film/ba-track.js?v=7", function () { return !!window.BATrack; }).then(function () { return within(window.BATrack.engine({ wide: true, fps: 5 }), 60000, null); }).then(function (E) {
       if (!E) return; var i = 0, num = who.num, n = 0, tot = wide.reduce(function (s, p) { return s + Math.ceil(p.dur * 5) + 1; }, 0);
       var one = function (msg, tr) { return new Promise(function (res) { E.w.onmessage = function (e) { var m = e.data || {}; if (m.type === "result" || m.type === "error") res(m); }; E.w.postMessage(msg, tr || []); setTimeout(function () { res({}); }, 6000); }); };
       return wide.reduce(function (pr, p) {
@@ -245,10 +245,13 @@
   // the picture for time t ready in its video element (the reel is drawn frame by frame: nothing has to play in time)
   function ready(F, draw, t) { if (!F) return null; var p = null; draw.plays.forEach(function (q) { if (t >= q.at - 0.21 && t < q.at + q.dur + 0.01) p = q; }); var c = p && F.cuts[p.slot]; if (!c || c.at == null) return null; return seek(c.v, Math.min(c.e - 0.03, c.at + Math.max(0, t - p.at))); }
   // the reel's sound: each play's own, faded in and out; quiet under the charts
-  function soundtrack(F, draw) {
-    if (!F || !F.audio || !F.audio.some(Boolean)) return Promise.resolve(null); var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext, ac = new AC(2, Math.ceil(draw.total * 44100), 44100), n = 0;
-    draw.plays.forEach(function (p) { var c = F.cuts[p.slot], b = c && F.audio[c.el]; if (!b || c.at == null) return; var s = ac.createBufferSource(), v = ac.createGain(), full = p.box[2] > 700 ? 1 : 0.45, tail = p.box[2] > 700 ? 1.6 : 0.2, d = Math.min(p.dur + tail, b.duration - c.at); s.buffer = b; s.connect(v); v.connect(ac.destination); v.gain.setValueAtTime(0, p.at); v.gain.linearRampToValueAtTime(full, p.at + 0.12); v.gain.setValueAtTime(full, p.at + p.dur - 0.05); v.gain.linearRampToValueAtTime(0, p.at + d); s.start(p.at, Math.max(0, c.at), d); n++; });
-    return n ? ac.startRendering().catch(function () { return null; }) : Promise.resolve(null);
+  // the highlights' own sound where they play (their file's), over the reel's own beat (reel-music.js)
+  function soundtrack(F, draw, beat) {
+    var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!AC) return Promise.resolve(null);
+    var ac = new AC(2, Math.ceil(draw.total * 44100), 44100), n = 0, film = !!(F && F.audio && F.audio.some(Boolean));
+    if (film) { draw.plays.forEach(function (p) { var c = F.cuts[p.slot], b = c && F.audio[c.el]; if (!b || c.at == null) return; var s = ac.createBufferSource(), v = ac.createGain(), full = p.box[2] > 700 ? 1 : 0.45, tail = p.box[2] > 700 ? 1.6 : 0.2, d = Math.min(p.dur + tail, b.duration - c.at); s.buffer = b; s.connect(v); v.connect(ac.destination); v.gain.setValueAtTime(0, p.at); v.gain.linearRampToValueAtTime(full, p.at + 0.12); v.gain.setValueAtTime(full, p.at + p.dur - 0.05); v.gain.linearRampToValueAtTime(0, p.at + d); s.start(p.at, Math.max(0, c.at), d); n++; p.heard = true; }); }
+    return (beat === false ? Promise.resolve() : script("/assets/reel-music.js?v=1", function () { return !!window.BAReelMusic; }).then(function () { window.BAReelMusic.make({ total: draw.total, starts: draw.starts, plays: draw.plays }, ac, ac.destination, film); n++; }).catch(function () {}))
+      .then(function () { return n ? ac.startRendering().catch(function () { return null; }) : null; });
   }
 
   // ------------------------------------------------------------ making the video
@@ -346,13 +349,14 @@
       (list.length ? '<div class="rg-list">' + list.map(function (x, i) { return '<button type="button" data-i="' + i + '"><b>' + esc(x.name) + "</b><small>" + esc(x.sub) + "</small></button>"; }).join("") + "</div>"
         : '<p class="rg-note">' + (ix ? "No one has eight different plays in this game's highlights." : "No one in this game has the plays for a full reel yet.") + "</p>") +
       '<label class="rg-clips"><input type="file" accept="video/*" multiple><span>' + (ix ? "<b>Add the highlight video</b> (a file you have the right to use): each play is cut out, framed and put in its place by itself. Or add eight clips of your own, in order." : "<b>Add eight clips</b> (yours to use), in order: the best play, one for over the app, a pass, a basket, another, the clutch play, one from the circle, another.") + " Without film, each play is drawn.</span></label>" +
+      '<label class="rg-mus"><input type="checkbox" class="rg-beat" checked> Add a beat (made here, free to post)</label>' +
       '<p class="rg-note">Listed: everyone with a different play for each of the reel\u2019s eight spots, a pass and a fourth-quarter basket among them' + (ix ? ", all in this game\u2019s highlight video" : "") + ". The ring around the button fills while the reel is made.</p></div>";
     document.body.appendChild(shade);
     var files = [];
     shade.querySelector(".rg-clips input").addEventListener("change", function () { files = Array.prototype.slice.call(this.files || []).slice(0, 8); this.nextElementSibling.textContent = files.length === 1 ? files[0].name + (ix ? " added: his plays will be cut from it." : " added.") : files.length + " clips added, in this order: " + files.map(function (f) { return f.name; }).join(", "); });
     var close = function () { shade.remove(); };
     shade.addEventListener("click", function (e) { if (e.target === shade || e.target.closest(".rg-x")) close(); });
-    shade.querySelectorAll(".rg-list button").forEach(function (x) { x.addEventListener("click", function () { close(); make(btn, g, list[+x.getAttribute("data-i")], files, ix); }); });
+    shade.querySelectorAll(".rg-list button").forEach(function (x) { x.addEventListener("click", function () { close(); make(btn, g, list[+x.getAttribute("data-i")], files, ix, shade.querySelector(".rg-beat").checked); }); });
   }
   function clipEls(files) {
     return Promise.all(files.map(function (f) {
@@ -362,15 +366,15 @@
       });
     }));
   }
-  function make(btn, g, who, files, ix) {
+  function make(btn, g, who, files, ix, beat) {
     var real = ix ? { vid: ix.vid, slots: who.slots.map(function (p) { return p.real; }) } : null;
     busy = true; btn.classList.add("busy"); btn.style.setProperty("--p", "0");
     var set = function (p) { btn.style.setProperty("--p", String(Math.round(p * 100))); };
     var team = g[who.side], opp = g[who.side === "home" ? "away" : "home"], draw = null, F = null;
     set(0.02);
     script("/assets/reel-scenes.js?v=2", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gather(g, who, set), filmFrom(files, who.slots)]); }).then(function (r) {
-      var D = r[0]; F = r[1]; set(0.1); if (F) D.clip = clipper(F); draw = window.BAReelScenes.plan(D); if (!F) return null;
-      cutTo(F, draw); return frameIt(F, draw, D.who, g, function (p) { set(0.1 + 0.2 * p); }).then(function () { return soundtrack(F, draw); });
+      var D = r[0]; F = r[1]; set(0.1); if (F) D.clip = clipper(F); draw = window.BAReelScenes.plan(D); if (!F) return soundtrack(null, draw, beat);
+      cutTo(F, draw); return frameIt(F, draw, D.who, g, function (p) { set(0.1 + 0.2 * p); }).then(function () { return soundtrack(F, draw, beat); });
     }).then(function (snd) {
       var from = F ? 0.3 : 0.1, prog = function (p) { set(from + (1 - from) * p); };
       return encodeFast(draw, prog, F, snd).catch(function (e) { if (window.console) console.warn("reel: recording instead", e); return record(draw, prog, F, snd); });

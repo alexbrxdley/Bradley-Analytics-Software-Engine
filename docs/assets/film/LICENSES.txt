@@ -16,3 +16,10 @@ models/ocr-det.onnx, models/ocr-rec.onnx
 
 models/yolo11n-wide.onnx, models/yolo11n-pose-wide.onnx
   The same Ultralytics YOLO11 models exported at 640 x 384 for widescreen film. License: AGPL-3.0 (Ultralytics).
+
+models/ba-players.onnx
+  Ultralytics YOLO11n fine-tuned here on basketball footage. License: AGPL-3.0 (Ultralytics).
+
+games/blacktop/assets/moves.txt
+  Made from the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), free for all uses. It was created with funding
+  from NSF EIA-0196217.

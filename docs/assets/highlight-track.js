@@ -23,25 +23,26 @@
 
   function engineJs() {
     if (window.BATrack) return Promise.resolve(window.BATrack);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=6"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=7"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
   }
   function worker() { return engineJs().then(function (T) { return T.engine({ wide: true, fps: 10 }); }); }
 
   // ------------------------------------------------------------ the picture: the shared tab, cut to the video
   function capture(el) {
-    var opts = { video: { frameRate: { ideal: 12, max: 15 } }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", monitorTypeSurfaces: "exclude" };
+    var fr0 = el.querySelector("iframe"), tg = (fr0 && fr0.parentElement) || el; tg.style.isolation = "isolate"; tg.style.transformStyle = "flat";
+    var opts = { video: { frameRate: { ideal: 20, max: 24 } }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", monitorTypeSurfaces: "exclude" };
     return navigator.mediaDevices.getDisplayMedia(opts).then(function (stream) {
       var track = stream.getVideoTracks()[0];
       var set = track.getSettings ? track.getSettings() : {};
       if (set.displaySurface && set.displaySurface !== "browser") { stream.getTracks().forEach(function (t) { t.stop(); }); throw new Error("Pick this tab (not a window or the screen) to track the video."); }
-      // the browser keeps only the video's own rectangle: Element Capture (only the video, nothing drawn over it) or Region Capture
-      var target = el.querySelector("iframe") || el;
-      var cut = Promise.resolve("none");
-      if (window.RestrictionTarget && track.restrictTo) cut = RestrictionTarget.fromElement(target).then(function (t) { return track.restrictTo(t); }).then(function () { return "element"; }).catch(function () { return "none"; });
-      return cut.then(function (how) {
-        if (how !== "none" || !(window.CropTarget && track.cropTo)) return how;
-        return CropTarget.fromElement(target).then(function (t) { return track.cropTo(t); }).then(function () { return "region"; }).catch(function () { return "none"; });
-      }).then(function (how) { return { stream: stream, track: track, how: how, target: target }; });
+      // Element Capture: only the player's own box, whole, whatever is drawn over it (the rings aren't in the picture the
+      // tracker sees). The browser gives it only for a box that stands on its own (isolated, flat) -- an iframe never does,
+      // so it's asked of the box around it. Where it isn't there, or stays black, the whole tab is taken and the video is
+      // cut out of it here, which always works.
+      var fr = el.querySelector("iframe"), target = (fr && fr.parentElement) || el;
+      if (!(window.RestrictionTarget && track.restrictTo)) return { stream: stream, track: track, how: "none", target: target };
+      return RestrictionTarget.fromElement(target).then(function (t) { return track.restrictTo(t); }).then(function () { return "element"; }).catch(function () { return "none"; })
+        .then(function (how) { return { stream: stream, track: track, how: how, target: target }; });
     });
   }
 
@@ -112,7 +113,7 @@
       }).catch(function () { return []; });
   }
   function board(info, name) {
-    return new Promise(function (res) { if (window.BABoard) return res(); var sc = document.createElement("script"); sc.src = BASE + "ba-board.js?v=1"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); }).then(function () {
+    return new Promise(function (res) { if (window.BABoard) return res(); var sc = document.createElement("script"); sc.src = BASE + "ba-board.js?v=2"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); }).then(function () {
       var slot = document.querySelector(".ls-yt-slot"), host = slot && slot.parentNode; if (!host || !window.BABoard) return null;
       return window.BABoard.open(host, { name: name, title: info ? info.away + " at " + info.home : "highlights", official: official(info) });
     });
@@ -127,47 +128,30 @@
       if (S !== s) { r[0].stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       s.stream = r[0].stream; s.how = r[0].how; s.w = r[1]; s.target = r[0].target;
       s.video = document.createElement("video"); s.video.muted = true; s.video.playsInline = true; s.video.srcObject = s.stream; s.video.play().catch(function () {});
-      // (Element Capture gives no picture at all when the video's box can't be captured on its own: then Region Capture)
-      return frames(s.video, 1600).then(function (ok) {
-        if (ok || s.how !== "element") return;
-        var tr = r[0].track;
-        return tr.restrictTo(null).then(function () {
-          return window.CropTarget && tr.cropTo ? CropTarget.fromElement(s.target).then(function (t) { return tr.cropTo(t); }).then(function () { s.how = "region"; }) : (s.how = "none");
-        }).catch(function () { s.how = "none"; }).then(function () { return frames(s.video, 1600); });
+      return pictures(s.video, 1800).then(function (ok) {
+        if (ok || s.how !== "element") return ok;
+        return r[0].track.restrictTo(null).catch(function () {}).then(function () { s.how = "none"; return pictures(s.video, 2500); });
+      }).then(function (ok) {
+        if (!ok) throw new Error("The browser didn't hand over the picture. Turn the switch off and on, and pick \u201cThis tab\u201d.");
       }).then(function () { go(s, r); });
     }).catch(function (e) {
       if (S === s) stop("error");
       throw e;
     });
   }
-  function frames(v, ms) {
+  // two pictures really arrived within so long
+  function pictures(v, ms) {
     return new Promise(function (res) {
-      var t0 = performance.now();
-      (function chk() { if (v.videoWidth > 0) return res(true); if (performance.now() - t0 > ms) return res(false); setTimeout(chk, 100); })();
+      var n = 0, over = false, end = function (ok) { if (!over) { over = true; res(ok); } };
+      setTimeout(function () { end(n > 0); }, ms);
+      (function next() { v.requestVideoFrameCallback(function () { if (++n >= 2) end(true); else next(); }); })();
     });
   }
-  function go(s, r) {
-    if (S !== s) return;
-    var el = s.el, target = s.target || el;
-    s.cv = overlay(el);
-    r[0].track.addEventListener("ended", function () { stop("ended"); });
-    var T = window.BATrack;
-    // the picture: the video's own rectangle (captured on its own, or cut out of the whole tab here)
-    var crop = function () {
-      if (el.classList.contains("float")) return null;                  // (the small one in the corner: not tracked)
-      if (s.how !== "none") return null;
-      var v = s.video, b = target.getBoundingClientRect(), kx = v.videoWidth / innerWidth, ky = v.videoHeight / innerHeight;
-      var sx = Math.max(0, b.left * kx), sy = Math.max(0, b.top * ky);
-      return [sx, sy, Math.min(v.videoWidth - sx, b.width * kx), Math.min(v.videoHeight - sy, b.height * ky)];
-    };
-    var place = function () { var g = placeOver(s.cv, target); return { x: 0, y: 0, w: g.w, h: g.h }; };
-    // (the two teams in gold and silver: a broadcast's light and its floor make a jersey's own colour unreliable to read)
-    // (what it finds is kept with the video's own time, and shared: anyone who opens this video later -- a phone too --
-    // sees the players tracked straight away, drawn from it, with no work on their device)
-    var M = window.BAMini; s.vid = M && M.vid && M.vid(); s.rec = []; s.lastUp = performance.now();
-    var record = function (m) {
-      if (!s.vid || !M.playing() || !m.fw || el.classList.contains("float")) return;
-      var tv = M.time() - (performance.now() - (m.sent0 || performance.now())) / 1000, k = 1000 / m.fw, show = Object.assign({}, m.T || {}, m.show || {}), P = [];
+  // what the tracker finds, kept against the video's own clock, for the digital court and to share
+  function keeper(s, time, playing) {
+    return function (m) {
+      if (!s.vid || !playing() || !m.fw) return;
+      var tv = time() - (performance.now() - (m.at || m.sent0 || performance.now())) / 1000, k = 1000 / m.fw, show = Object.assign({}, m.T || {}, m.show || {}), P = [];
       if (!s.fh) s.fh = Math.round(m.fh * k);
       // (ids of this viewing's own: another viewer's stretch of the same video never mixes with it; small enough to be kept)
       if (!s.idBase) s.idBase = 1 + Math.floor(Math.random() * 98);
@@ -183,20 +167,59 @@
       if (s.board) s.board.push({ t: tv, P: P, T: keep, N: N, F: F, B: B, H: H, R: Rm, U: U, cut: !!m.cut });
       if (performance.now() - s.lastUp > 40000) upload(s);
     };
-    return T.live({ video: s.video, canvas: s.cv, crop: s.how === "none" ? crop : null, place: place, wide: true, fps: 10, badge: true, later: s.names, colors: { A: "#F5D370", B: "#DDE3EA" }, name: function (n, t) { return s.name ? s.name(n, t) : null; }, onResult: record })
+  }
+  // tracked while it's indexed (indexer.html, on your own computer): the same tracker over that page's player, kept for everyone
+  // o: { video, crop, target, canvas, clock, playing, vid, info } -> Promise of { stop(), stats() }
+  function along(o) {
+    var s = { vid: o.vid, rec: [], lastUp: performance.now(), info: o.info };
+    s.names = rosters(o.info).then(function (R) { s.name = R ? namer(R) : null; return R && Object.keys(R[0]).length && Object.keys(R[1]).length ? [Object.keys(R[0]), Object.keys(R[1])] : null; });
+    return engineJs().then(function (T) {
+      return T.live({ video: o.video, canvas: o.canvas, crop: o.crop ? function () { return o.playing() ? o.crop() : null; } : null, place: null, fps: 10, badge: false, later: s.names, clock: o.clock, colors: { A: "#F5D370", B: "#DDE3EA" }, name: function (n, t) { return s.name ? s.name(n, t) : null; }, onResult: keeper(s, o.clock, o.playing) });
+    }).then(function (L) { return { stop: function () { upload(s, true); L.stop(); }, stats: function () { return Object.assign({ kept: s.kept || 0 }, L.stats()); } }; });
+  }
+  function go(s, r) {
+    if (S !== s) return;
+    var el = s.el, target = s.target || el;
+    s.cv = overlay(el);
+    r[0].track.addEventListener("ended", function () { stop("ended"); });
+    var T = window.BATrack;
+    // the picture: the video's own rectangle (captured on its own, or cut out of the whole tab here)
+    // what's in view of the player's box, in the page's pixels
+    var inView = function () { var b = target.getBoundingClientRect(), x1 = Math.max(0, b.left), y1 = Math.max(0, b.top), x2 = Math.min(innerWidth, b.right), y2 = Math.min(innerHeight, b.bottom); return { b: b, x1: x1, y1: y1, x2: x2, y2: y2 }; };
+    var crop = function () {
+      if (el.classList.contains("float") || s.how !== "none") return null;            // (the small one in the corner: not tracked)
+      var v = s.video, q = inView(), kx = v.videoWidth / innerWidth, ky = v.videoHeight / innerHeight;
+      if (q.x2 - q.x1 < 60 || q.y2 - q.y1 < 0.45 * q.b.height) return null;
+      return [q.x1 * kx, q.y1 * ky, (q.x2 - q.x1) * kx, (q.y2 - q.y1) * ky];
+    };
+    // the part of the whole picture that is: [x, y, w, h] of it (0..1), and the whole one's height for its width
+    var part = function () {
+      var q = inView(), b = q.b; if (!b.width || !b.height) return null;
+      if (s.how === "none") { if (q.x1 - b.left < 2 && q.y1 - b.top < 2 && b.right - q.x2 < 2 && b.bottom - q.y2 < 2) return null; return [(q.x1 - b.left) / b.width, (q.y1 - b.top) / b.height, (q.x2 - q.x1) / b.width, (q.y2 - q.y1) / b.height, b.height / b.width]; }
+      // (captured on its own, but the browser only gave what's on screen)
+      var v = s.video, want = b.width / b.height, got = v.videoWidth / Math.max(1, v.videoHeight); if (Math.abs(got / want - 1) < 0.03) return null;
+      return [(q.x1 - b.left) / b.width, (q.y1 - b.top) / b.height, (q.x2 - q.x1) / b.width, (q.y2 - q.y1) / b.height, b.height / b.width];
+    };
+    var place = function () { var g = placeOver(s.cv, target); return { x: 0, y: 0, w: g.w, h: g.h }; };
+    // (the two teams in gold and silver: a broadcast's light and its floor make a jersey's own colour unreliable to read)
+    // (what it finds is kept with the video's own time, and shared: anyone who opens this video later -- a phone too --
+    // sees the players tracked straight away, drawn from it, with no work on their device)
+    var M = window.BAMini; s.vid = M && M.vid && M.vid(); s.rec = []; s.lastUp = performance.now();
+    var record = keeper(s, function () { return M.time(); }, function () { return M.playing() && !el.classList.contains("float"); });
+    return T.live({ video: s.video, canvas: s.cv, crop: s.how === "none" ? crop : null, part: part, place: place, wide: true, fps: 10, badge: true, later: s.names, colors: { A: "#F5D370", B: "#DDE3EA" }, name: function (n, t) { return s.name ? s.name(n, t) : null; }, onResult: record })
       .then(function (L) { if (S !== s) { if (L) L.stop(); return; } s.live = L; board(s.info, function (n, t) { return s.name ? s.name(n, t) : null; }).then(function (b) { if (S !== s) { if (b) b.close(); return; } s.board = b; }); (function keep() { if (S !== s) return; placeOver(s.cv, target); s.raf = requestAnimationFrame(keep); })(); });
   }
   // ------------------------------------------------------------ shared tracking (the worker keeps it: worker/src/track.js)
   var got = {};
   function dataFor(vid) {
     if (!vid) return Promise.resolve(null);
-    if (!got[vid]) got[vid] = fetch("/track/" + encodeURIComponent(vid)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { return d && d.frames && d.frames.length > 20 ? d : null; }).catch(function () { return null; });
+    if (!got[vid]) got[vid] = fetch("/track/" + encodeURIComponent(vid)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { return d && d.frames && d.frames.filter(function (q) { return q[1] && q[1].length >= 4; }).length > 40 ? d : null; }).catch(function () { return null; });
     return got[vid];
   }
   function upload(s, last) {
     s.lastUp = performance.now();
     if (!s.vid || s.rec.length < 20) return;
-    var frames = s.rec; s.rec = [];
+    var frames = s.rec; s.rec = []; s.kept = (s.kept || 0) + frames.filter(function (f) { return f[1].length >= 4; }).length;
     // (the home team is always "A" in what's kept, whoever tracked it)
     if (s.home === "B") frames = frames.map(function (f) { var T = {}; Object.keys(f[2]).forEach(function (id) { T[id] = f[2][id] === "A" ? "B" : f[2][id] === "B" ? "A" : f[2][id]; }); f = f.slice(); f[2] = T; return f; });
     var body = JSON.stringify({ fw: 1000, fh: s.fh || 562, frames: frames });
@@ -209,6 +232,8 @@
     if (!d || !dur) return 0;
     var f = d.frames, have = 0;
     for (var i = 1; i < f.length; i++) { var g = f[i][0] - f[i - 1][0]; if (g > 0 && g < 2) have += g; }
+    // (kept with nobody in it: an old recording that never saw the players isn't one)
+    if (f.filter(function (q) { return q[1] && q[1].length >= 4; }).length < 0.25 * f.length) return 0;
     return Math.min(1, have / dur);
   }
   // drawn from the shared tracking, in step with the YouTube player's clock: any device, nothing shared, no lag
@@ -256,7 +281,7 @@
       return start(el, onStop, info).then(function () { return "live"; });
     });
   }
-  window.BAHLTrack = { begin: begin, shared: function (vid) { return dataFor(vid).then(function (d) { return !!d; }); },
+  window.BAHLTrack = { begin: begin, along: along, shared: function (vid) { return dataFor(vid).then(function (d) { return !!d; }); },
     look: function () { return window.BATrack ? window.BATrack.look : null; }, engine: engineJs, supported: supported, start: start, stop: stop,
     state: function () { return R ? { how: "shared", players: R.rp ? R.rp.players() : 0 } : S ? Object.assign({ how: S.how }, S.live ? S.live.stats() : {}) : null; },
     on: function () { return !!S || !!R; } };

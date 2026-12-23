@@ -154,7 +154,8 @@ body.touch #hint{display:none}
 .pc .mate{position:absolute;right:62px;top:12px;padding:2px 8px;border-radius:999px;background:#F5D370;color:#111;font:700 10px Oswald,sans-serif;letter-spacing:1.2px}
 #btns .pass{right:104px;bottom:100px;width:70px;height:70px;font-size:13px;display:none}
 body.teams #btns .pass{display:flex}
-@media (max-width:720px){#cards{grid-template-columns:1fr}.pc .num{font-size:40px}.ctrls{grid-template-columns:1fr}#sb .nm{font-size:12px;max-width:20vw}#sb .abbr{display:none}#hint{display:none}.mega{font-size:52px}}
+@media (max-width:720px){#cards{grid-template-columns:1fr}.pc .num{font-size:40px}.ctrls{grid-template-columns:1fr}#sb .nm{font-size:12px;max-width:20vw}#sb .abbr{display:none}@media (max-width:460px){#sb{max-width:calc(100vw - 16px);left:8px!important;right:62px;transform:none!important;justify-content:space-between}#sb .nm{display:none}#sb .abbr{display:inline}#sbMode{font-size:7px;letter-spacing:.1px;white-space:nowrap}#sb .side{padding:0 9px;gap:6px;flex:1;justify-content:space-between}#sb .mid,#sbMid{padding-inline:7px;min-width:0}}#hint{display:none}.mega{font-size:52px}}
+@media (min-width:900px) and (max-height:860px){.opts{width:min(1080px,96%);grid-template-columns:1fr 1fr;column-gap:36px}.opt{flex-wrap:nowrap}.opt label{letter-spacing:1px;white-space:nowrap}.opt .seg button{padding-inline:11px;white-space:nowrap}}
 @media (max-height:520px){.screen{justify-content:flex-start}#cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
@@ -292,6 +293,8 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
       <div class="opt"><label>After a score</label><div class="seg" data-opt="makeIt"><button data-v="0" class="on">Alternate</button><button data-v="1">Make it, take it</button></div></div>
       <div class="opt"><label>Sound</label><div class="seg" data-opt="sound"><button data-v="1" class="on">On · crowd &amp; announcer</button><button data-v="0">Off</button></div></div>
       <div class="opt"><label>Graphics</label><div class="seg" data-opt="quality"><button data-v="high">High</button><button data-v="medium">Medium</button><button data-v="low">Low</button></div></div>
+      <div class="opt"><label>Time of day</label><div class="seg" data-opt="tod"><button data-v="night">Night</button><button data-v="sunset" class="on">Sunset</button><button data-v="day">Day</button></div></div>
+      <div class="opt"><label>Camera</label><div class="seg" data-opt="cam"><button data-v="close" class="on">Close</button><button data-v="wide">Wide</button></div></div>
     </div>
     <button id="playBtn" class="cta">PLAY</button>
     <div class="ctrls" id="ctrlsTitle"></div>
@@ -1084,10 +1087,12 @@ function paintShoe(main, accent, sole = '#f2f2f0', W = 1024, H = 512) {
 
 async function loadAssets(base, onp) {
   const prog = [0, 0]; const rep = () => onp && onp(prog[0] * 0.08 + prog[1] * 0.92);
-  const [rigBuf, athBuf] = await Promise.all([
+  const [rigBuf, athBuf, movBuf] = await Promise.all([
     fetchWithProgress(base + 'rig.txt?v=2', p => { prog[0] = p; rep(); }),
-    fetchWithProgress(base + 'athlete.txt', p => { prog[1] = p; rep(); })]);
-  return { rig: parseRig(unb64(rigBuf)), raw: parseAthlete(unb64(athBuf)), geoCache: {}, base, pending: {} };
+    fetchWithProgress(base + 'athlete.txt', p => { prog[1] = p; rep(); }),
+    fetchWithProgress(base + 'moves.txt?v=1').catch(() => null)]);
+  const rig = parseRig(unb64(rigBuf)); rig.moves = movBuf ? parseMoves(unb64(movBuf), rig) : null;
+  return { rig, raw: parseAthlete(unb64(athBuf)), geoCache: {}, base, pending: {} };
 }
 // hair, beard and gear meshes live in their own files; fetch the ones two players need before building them
 function partsFor(look) {
@@ -1108,6 +1113,22 @@ function unb64(buf) { // assets ship as base64 text
   return out.buffer;
 }
 
+// Real basketball players' movement (motion capture, assets/moves.txt, made by scripts/blacktop/bake_mocap.py): dribbling
+// forward, back and to each side, defensive slides, spins, feints, a jump shot, a layup -- fitted to this skeleton.
+function parseMoves(buf, rig) {
+  const [hdr, base] = readHeader(buf), nb = hdr.n, out = {};
+  for (const c of hdr.clips) {
+    const nf = c.frames, R = new Int16Array(buf, base + c.rot, nf * nb * 4), H = new Float32Array(buf, base + c.hips, nf * 3), times = new Float32Array(nf), tracks = [];
+    for (let f = 0; f < nf; f++) times[f] = f / hdr.fps;
+    for (let b = 0; b < nb; b++) {
+      const v = new Float32Array(nf * 4); for (let f = 0; f < nf; f++) for (let k = 0; k < 4; k++) v[f * 4 + k] = R[(f * nb + b) * 4 + k] / 32767;
+      tracks.push(new THREE.QuaternionKeyframeTrack(rig.bones[b].name + '.quaternion', times, v));
+    }
+    tracks.push(new THREE.VectorKeyframeTrack('Hips.position', times, new Float32Array(H)));
+    out[c.name] = { clip: new THREE.AnimationClip(c.name, (nf - 1) / hdr.fps, tracks), v: Math.hypot(c.v[0], c.v[1]), dur: (nf - 1) / hdr.fps, fps: hdr.fps };
+  }
+  return out;
+}
 // ============================================================ the 3D athlete: rig + sculpted meshes + procedural animation
 const _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _f = new V3(), _g = new V3();
 const _q1 = new Q4(), _q2 = new Q4(), _q3 = new Q4(), _m1 = new M4(), _m2 = new M4(), _sc = new V3();
@@ -1417,6 +1438,8 @@ class Athlete {
       if (!A.rig.clips[n]) continue;
       const a = this.mixer.clipAction(A.rig.clips[n]); a.play(); a.setEffectiveWeight(n === 'idle' ? 1 : 0); this.act[n] = a;
     }
+    this.mo = {}; this.moW = 0;
+    if (A.rig.moves) for (const n in A.rig.moves) { const m = A.rig.moves[n], a = this.mixer.clipAction(m.clip); a.play(); a.setEffectiveWeight(0); a.time = Math.random() * m.dur; this.mo[n] = { a, v: m.v, dur: m.dur, fps: m.fps, w: 0 }; }
     this.act.idle.time = Math.random() * 8;
     this.runW = 0; this.extraW = 0; this.dribW = 0;
     this.feet = [{ side: 1, pos: new V3(), from: new V3(), t: 1, swing: false, last: 0 }, { side: -1, pos: new V3(), from: new V3(), t: 1, swing: false, last: 0 }];
@@ -1446,7 +1469,29 @@ class Athlete {
     const fwd = sp > 0.1 ? (I.vx * fx + I.vz * fz) / sp : 0;
     const crouch = I.crouch || 0, air = I.y > 0.02 || I.air;
     // ---- clips: run only for open-floor forward running
-    const runT = air || I.noRun ? 0 : ss(2.6, 3.8, sp) * ss(0.6, 0.88, fwd) * (1 - ss(0.25, 0.6, crouch));
+    // ---- the real moves: which ones, by where he's going against where he's facing
+    const MO = this.mo, want = this._want || (this._want = {}); for (const n in MO) want[n] = 0;
+    let moT = 0;
+    if (MO.d_fwd) {
+      const vf = (I.vx * fx + I.vz * fz) / s, vl = (I.vx * lx + I.vz * lz) / s, v = Math.hypot(vf, vl);
+      if (I.play && MO[I.play.name]) { want[I.play.name] = 1; moT = I.play.w ?? 1; }
+      else if (!air && I.gait) {
+        const go = ss(0.25, 0.95, v), f = v > 0.01 ? vf / v : 0, l = v > 0.01 ? vl / v : 0, F = Math.max(0, f) ** 2, Bk = Math.max(0, -f) ** 2, S = l * l, sd = l > 0 ? 'left' : 'right';
+        if (I.gait === 'ball') { const q = ss(2.3, 3.7, v); want.d_low = 1 - go; want.d_fwd = go * F * (1 - q); want.d_run = go * F * q; want.d_back = go * Bk; want['d_' + sd] = go * S; moT = 1; }
+        else if (I.gait === 'def') { const q = ss(2.0, 3.4, v); want.s_low = 1 - go; want['s_' + sd] = go * S; want.d_back = go * Bk; want.d_fwd = go * F * (1 - q); want.jog = go * F * q; moT = 1; }
+        else if (I.gait === 'walk') { const q = ss(2.0, 3.4, v); want.d_fwd = F * (1 - q); want.jog = F * q; want.d_back = Bk; want['d_' + sd] = S; moT = go; }
+      }
+    }
+    this.moW = damp(this.moW, moT, I.play ? 22 : 11, dt);
+    let sumW = 0; for (const n in MO) { MO[n].w = damp(MO[n].w, want[n], I.play ? 24 : 12, dt); sumW += MO[n].w; }
+    const vNow = sp / s, M1 = sumW > 1e-3 ? this.moW : 0;
+    // (one stride for all of them: the feet of two moves being mixed keep step)
+    for (const n in MO) {
+      const m = MO[n]; m.a.setEffectiveWeight(sumW > 1e-3 ? this.moW * m.w / sumW : 0);
+      if (I.play && I.play.name === n) { m.a.timeScale = 0; m.a.time = clamp(I.play.f / m.fps, 0, m.dur - 1e-3); }
+      else m.a.timeScale = m.v > 0.5 ? clamp(vNow / m.v, 0.55, 1.9) : 1;
+    }
+    const runT = air || I.noRun || (M1 > 0.4 && I.gait && I.gait !== 'walk' && !(I.sprint && fwd > 0.8)) ? 0 : ss(2.6, 3.8, sp) * ss(0.6, 0.88, fwd) * (1 - ss(0.25, 0.6, crouch));
     this.runW = damp(this.runW, runT, 9, dt);
     const ex = I.clip && this.act[I.clip] ? I.clip : null;
     this.extraW = damp(this.extraW, ex ? (I.clipW ?? 1) : 0, 6, dt);
@@ -1455,15 +1500,16 @@ class Athlete {
     for (const n of ['agree', 'headShake', 'sneak_pose']) this.act[n].setEffectiveWeight(n === this.curClip ? this.extraW : 0);
     // (with the ball and not sprinting: the dribbling stance -- the hands still go to the ball, below)
     this.dribW = damp(this.dribW, I.dribble && this.act.dribble ? 1 : 0, 8, dt);
-    this.act.run.setEffectiveWeight(this.runW * (1 - this.extraW));
-    if (this.act.dribble) { this.act.dribble.setEffectiveWeight((1 - this.runW) * (1 - this.extraW) * this.dribW); this.act.dribble.timeScale = 1 + 0.25 * ss(0.5, 3, sp / s); }
-    this.act.idle.setEffectiveWeight((1 - this.runW) * (1 - this.extraW) * (1 - this.dribW));
+    const M0 = 1 - this.moW * (1 - this.runW * 0);
+    this.act.run.setEffectiveWeight(this.runW * (1 - this.extraW) * M0);
+    if (this.act.dribble) { this.act.dribble.setEffectiveWeight((1 - this.runW) * (1 - this.extraW) * this.dribW * M0); this.act.dribble.timeScale = 1 + 0.25 * ss(0.5, 3, sp / s); }
+    this.act.idle.setEffectiveWeight((1 - this.runW) * (1 - this.extraW) * (1 - this.dribW) * M0);
     // at real sprint speeds the stride gets longer (bigger leg and arm swing), not just faster
     const ampK = ss(3.6, 7.4, sp / s);
     this.act.run.timeScale = clamp(sp / (4.0 * s * (1 + 0.42 * ampK)), 0.8, 1.7);
     this.mixer.update(dt);
-    if (this.runW > 0.05 && ampK > 0.01) {
-      const w = this.runW;
+    if (this.runW * M0 > 0.05 && ampK > 0.01) {
+      const w = this.runW * M0;
       for (const [n, k] of [['LeftUpLeg', 0.45], ['RightUpLeg', 0.45], ['LeftLeg', 0.35], ['RightLeg', 0.35], ['LeftArm', 0.5], ['RightArm', 0.5], ['LeftForeArm', 0.25], ['RightForeArm', 0.25]]) {
         const bn = this.B[n]; if (!bn) continue;
         _qAmp.copy(this.lrest[n]).invert().multiply(bn.quaternion);
@@ -1475,7 +1521,7 @@ class Athlete {
     this.B.Hips.position.y *= this.hipK;
     this.root.updateMatrixWorld(true);
 
-    const legW = 1 - this.runW;
+    const legW = (1 - this.runW) * M0;      // (the formula feet only fill in where no real move is playing)
     const Hb = this.B.Hips;
     // ---- feet (procedural stepping)
     if (!this.feetInit) { for (const f of this.feet) { this.toWorld(f.side * 0.11, 0, 0, f.pos); f.pos.y = 0; } this.feetInit = true; }
@@ -1489,7 +1535,7 @@ class Athlete {
         for (const f of this.feet) { wp(this.B[(f.side > 0 ? 'Left' : 'Right') + 'Foot'], f.pos); f.pos.y = 0; f.swing = false; f.t = 1; }
         this.wasAir = false; this.land = 0.18;
       }
-      if (this.runW > 0.6) {
+      if (this.runW > 0.6 || this.moW > 0.6) {
         for (const f of this.feet) { wp(this.B[(f.side > 0 ? 'Left' : 'Right') + 'Foot'], f.pos); f.pos.y = 0; f.swing = false; f.t = 1; }
       } else {
         const stepDur = clamp(0.30 - 0.03 * sp / s, 0.15, 0.30);
@@ -1522,7 +1568,7 @@ class Athlete {
     }
     Hb.updateMatrixWorld(true);
     // ---- torso lean / twist
-    const lean = ((I.lean || 0) + 0.42 * crouch) * (1 - 0.55 * this.dribW);      // (the dribble move leans already)
+    const lean = ((I.lean || 0) + 0.42 * crouch) * (1 - 0.55 * this.dribW) * (1 - 0.72 * this.moW);      // (the dribble move leans already)
     const latLean = I.side || 0;
     const LA = this._la || (this._la = new V3()); LA.set(lx, 0, lz);
     for (const [n, kk] of [['Spine', 0.4], ['Spine1', 0.32], ['Spine2', 0.28]]) {
@@ -1863,13 +1909,22 @@ function signTexture(logoImg) {
 // painted haze, uplit stone, searchlights. Everything below is original geometry built from simple solids.
 const DECO = { sky0: 0x050203, sky1: 0x1e0605, sky2: 0x5c150b, hor: 0xc2461d, haze: 0x8a2a12, ink: 0x0a0505 };
 
+// the time of day: one set of shared values the sky, every building and the lights read (day 0: the deco night as it is)
+const TOD = {
+  night: { day: 0 },
+  sunset: { day: 1, sun: [-0.62, 0.26, -0.55], sunC: 0xffa45c, top: 0x27406f, mid: 0x9c6a86, low: 0xffa765, amb: 0x9a86a8, haze: 0xe8956a, cloud: 0xffc9a0, key: 2.5, hemi: [0xd9b7c4, 0x6b4a3a, 1.35], fill: 1.15, spot: 0.16, fog: [0xd98d68, 0.0022], exp: 0.98, bg: 0xd98d68, env: 0.75, win: 0.35 },
+  day: { day: 1, sun: [0.52, 0.74, 0.42], sunC: 0xfff3df, top: 0x2f73c4, mid: 0x74aee6, low: 0xcfe4f4, amb: 0x9fb8d6, haze: 0xbfd6ea, cloud: 0xffffff, key: 3.0, hemi: [0xcfe2ff, 0x8a7a68, 1.5], fill: 0.55, spot: 0.0, fog: [0xc4d9ec, 0.0016], exp: 0.92, bg: 0xbfd6ea, env: 0.9, win: 0.0 }
+};
+const DAYU = { uDay: { value: 0 }, uSun: { value: new V3(0, 1, 0) }, uSunC: { value: new C3(1, 1, 1) }, uTop: { value: new C3() }, uMid: { value: new C3() }, uLow: { value: new C3() }, uAmb: { value: new C3() }, uHz: { value: new C3() }, uCloud: { value: new C3() }, uWinN: { value: 0 } };
+const DAYG = 'uniform float uDay, uWinN; uniform vec3 uSun, uSunC, uTop, uMid, uLow, uAmb, uHz, uCloud;';
+
 function decoSkyMaterial() {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uTime: { value: 0 }, c0: { value: new C3(DECO.sky0) }, c1: { value: new C3(DECO.sky1) }, c2: { value: new C3(DECO.sky2) }, ch: { value: new C3(DECO.hor) },
+    uniforms: { ...DAYU, uTime: { value: 0 }, c0: { value: new C3(DECO.sky0) }, c1: { value: new C3(DECO.sky1) }, c2: { value: new C3(DECO.sky2) }, ch: { value: new C3(DECO.hor) },
       moonDir: { value: new V3(-0.42, 0.40, -0.81).normalize() } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float uTime; uniform vec3 c0, c1, c2, ch, moonDir; varying vec3 vP;
+    fragmentShader: `${DAYG} uniform float uTime; uniform vec3 c0, c1, c2, ch, moonDir; varying vec3 vP;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
       float fbm(vec2 p){ float a = 0.0, w = 0.5; for (int i = 0; i < 5; i++){ a += w * n2(p); p = p * 2.03 + 17.1; w *= 0.5; } return a; }
@@ -1898,6 +1953,12 @@ function decoSkyMaterial() {
         // faint stars only in the black upper sky
         vec2 sq = floor(vec2(az, y) * 420.0); float st = step(0.9982, h(sq)) * smoothstep(0.45, 0.8, y);
         c += st * vec3(1.0, 0.92, 0.85) * 0.6;
+        if (uDay > 0.5) {      // daylight: blue overhead, bright at the horizon, the sun and drifting clouds lit from its side
+          c = mix(uLow, uMid, smoothstep(0.0, 0.22, y)); c = mix(c, uTop, smoothstep(0.18, 0.75, y));
+          float sd = max(dot(d, uSun), 0.0); c += uSunC * (0.35 * pow(sd, 12.0) + 0.5 * pow(sd, 90.0)); c = mix(c, uSunC * 3.0, smoothstep(0.9990, 0.9994, sd));
+          vec2 cq = d.xz / max(y + 0.12, 0.06) * 0.9 + uTime * 0.006; float a1 = fbm(cq * 1.3), a2 = fbm(cq * 1.3 + uSun.xz * 0.12);
+          float cv = smoothstep(0.50, 0.72, a1) * smoothstep(0.02, 0.16, y); c = mix(c, uCloud * (0.78 + 0.9 * clamp(a1 - a2, -0.2, 0.3)), cv * 0.85);
+        }
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -1910,6 +1971,7 @@ function decoMaterial(o = {}) {
   return new THREE.ShaderMaterial({
     fog: false,
     uniforms: {
+      ...DAYU,
       uInk: { value: new C3(o.ink ?? DECO.ink) }, uHaze: { value: new C3(o.haze ?? DECO.haze) }, uFar: { value: o.far ?? 0.3 }, uHazeH: { value: o.hazeH ?? 40 },
       uUp: { value: new C3(o.up ?? 0x000000) }, uUpH: { value: o.upH ?? 10 }, uWin: { value: new THREE.Vector2(...(o.win ?? [3.2, 3.8])) }, uWinS: { value: new THREE.Vector2(...(o.winS ?? [0.28, 0.24])) },
       uWinD: { value: o.winD ?? 0.18 }, uWinK: { value: o.winK ?? 2.2 }, uGlass: { value: o.glass ?? 0 }, uGlassH: { value: o.glassH ?? 240 }, uRim: { value: new C3(o.rim ?? 0xff5a26) }, uSeed: { value: o.seed ?? 0 },
@@ -1918,7 +1980,7 @@ function decoMaterial(o = {}) {
     },
     vertexShader: `varying vec3 vW; varying vec3 vN;
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform vec3 uInk, uHaze, uUp, uRim, uTintA, uTintB, uTintC; uniform float uFar, uHazeH, uUpH, uWinD, uWinK, uGlass, uGlassH, uSeed, uWinY, uBrick; uniform vec2 uWin, uWinS;
+    fragmentShader: `${DAYG} uniform vec3 uInk, uHaze, uUp, uRim, uTintA, uTintB, uTintC; uniform float uFar, uHazeH, uUpH, uWinD, uWinK, uGlass, uGlassH, uSeed, uWinY, uBrick; uniform vec2 uWin, uWinS;
       varying vec3 vW; varying vec3 vN;
       float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
@@ -1931,7 +1993,7 @@ function decoMaterial(o = {}) {
         col += uUp * exp(-max(y, 0.0) / uUpH) * (0.55 + 0.45 * abs(n.z));
         col += uRim * fres * 0.16 * (1.0 - uFar * 0.6);
         if (uBrick > 0.5 && abs(n.y) < 0.6) {   // Back Bay rowhouse fronts: red brick, brownstone or limestone per house
-          vec3 tb = normalize(cross(vec3(0.0, 1.0, 0.0), n)); float u = dot(vW, tb);
+          float u = abs(n.x) > abs(n.z) ? vW.z : vW.x;
           float hr = hh(vec2(floor(u / 6.6), 3.0) + floor(n.xz * 2.0 + 0.5) * 13.0);
           vec3 tint = hr < 0.5 ? uTintA : (hr < 0.86 ? uTintB : uTintC);
           vec2 bq = vec2(u / 0.205 + floor(y / 0.072) * 0.5, y / 0.072), bf = fract(bq), baa = fwidth(bq);
@@ -1940,7 +2002,7 @@ function decoMaterial(o = {}) {
           tint *= 1.0 - (hr < 0.5 ? 0.35 : 0.10) * mortar * bfade;
           tint *= 0.9 + 0.2 * hh(floor(bq) + 0.5) * bfade;
           float pool = exp(-max(y, 0.0) / uUpH) * (0.55 + 0.45 * cos(6.2832 * u / 14.0));
-          col = tint * (0.07 + 1.5 * pool * vec3(1.0, 0.78, 0.5)) + col * 0.45;
+          col = tint * (0.20 + 1.6 * pool * vec3(1.0, 0.78, 0.5)) + col * 0.45;
         }
         if (uGlass > 0.5) {   // glass curtain wall: the red sky slides down it, brightest high up and at grazing angles
           float r = smoothstep(0.05, 1.0, y / uGlassH);
@@ -1951,19 +2013,43 @@ function decoMaterial(o = {}) {
           float mull = max(1.0 - smoothstep(0.0, aa.x * 1.5 + 0.02, 0.5 - mf.x), 1.0 - smoothstep(0.0, aa.y * 1.5 + 0.02, 0.5 - mf.y));
           col *= 1.0 - 0.18 * mull * (1.0 - smoothstep(0.3, 0.7, max(aa.x, aa.y)));
         }
-        if (abs(n.y) < 0.6 && y > uWinY) {
+        if (abs(n.y) < (uWinY > 7.0 ? 0.15 : 0.6) && y > uWinY) {
           vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), n));
-          vec2 q = vec2(dot(vW, t), y) / uWin;
+          vec2 q = vec2(uBrick > 0.5 ? (abs(n.x) > abs(n.z) ? vW.z : vW.x) : dot(vW, t), y) / uWin;
           vec2 cell = floor(q), f = fract(q), aa = fwidth(q);
           vec2 lo = 0.5 - uWinS, hi = 0.5 + uWinS;
           vec2 m = smoothstep(lo - aa, lo + aa, f) * (1.0 - smoothstep(hi - aa, hi + aa, f));
           float inside = m.x * m.y;
-          float r = hh(cell + vec2(uSeed, floor(dot(n.xz, vec2(3.1, 7.7)) * 4.0)));
+          float r = hh(cell + vec2(uSeed, floor(dot(uBrick > 0.5 ? floor(n.xz + 0.5) : n.xz, vec2(3.1, 7.7)) * 4.0)));
           float lit = step(1.0 - uWinD, r);
           float det = 1.0 - smoothstep(0.30, 0.65, max(aa.x, aa.y));
           vec3 wc = mix(vec3(1.0, 0.46, 0.14), vec3(1.0, 0.70, 0.36), hh(cell + 3.7)) * uWinK * (0.45 + 0.7 * hh(cell + 9.1));
           col = mix(col, col * 0.9, inside * (1.0 - lit) * det);
           col = mix(col, wc, inside * lit * mix(0.45, 1.0, det));
+        }
+        if (uDay > 0.5) {      // daylight: real walls (brick, limestone, concrete, glass) in the sun and the sky's light
+          vec3 tg = abs(n.y) < 0.6 ? normalize(cross(vec3(0.0, 1.0, 0.0), n)) : vec3(1.0, 0.0, 0.0); float u = uBrick > 0.5 ? (abs(n.x) > abs(n.z) ? vW.z : vW.x) : dot(vW, tg);
+          float hb = hh(floor(vW.xz / 38.0) + uSeed); vec3 stone = vec3(0.6, 0.56, 0.48);
+          vec3 al = hb < 0.33 ? vec3(0.44, 0.24, 0.17) : hb < 0.62 ? vec3(0.56, 0.49, 0.40) : hb < 0.84 ? vec3(0.42, 0.42, 0.43) : vec3(0.63, 0.58, 0.50);
+          if (uBrick > 0.5) { float hr = hh(vec2(floor(u / 6.6), 3.0) + floor(n.xz * 2.0 + 0.5) * 13.0); al = hr < 0.62 ? mix(vec3(0.36, 0.115, 0.075), vec3(0.42, 0.16, 0.10), hh(vec2(floor(u / 6.6), 9.0))) : hr < 0.90 ? vec3(0.27, 0.165, 0.12) : vec3(0.55, 0.49, 0.41); stone = hr < 0.62 ? vec3(0.50, 0.42, 0.34) : hr < 0.90 ? vec3(0.33, 0.21, 0.155) : vec3(0.66, 0.61, 0.53);
+            vec2 bq = vec2(u / 0.205 + floor(y / 0.072) * 0.5, y / 0.072), ba = fwidth(bq); al *= 1.0 - 0.26 * step(0.86, max(fract(bq.x), fract(bq.y))) * (1.0 - smoothstep(0.2, 0.55, max(ba.x, ba.y))); al *= 0.92 + 0.16 * hh(floor(bq)) * (1.0 - smoothstep(0.2, 0.55, max(ba.x, ba.y))); }
+          if (uBrick > 0.5 && abs(n.y) < 0.6) {      // Back Bay: stone lintels and sills, a string course at each floor, a brownstone base
+            vec2 q = vec2(u, y) / uWin, f = fract(q), aa = fwidth(q); float fd = 1.0 - smoothstep(0.12, 0.4, max(aa.x, aa.y)), wx = smoothstep(uWinS.x + 0.075 + aa.x, uWinS.x + 0.075, abs(f.x - 0.5));
+            float li0 = wx * step(0.5 + uWinS.y, f.y) * step(f.y, 0.5 + uWinS.y + 0.085), si = wx * step(0.5 - uWinS.y - 0.045, f.y) * step(f.y, 0.5 - uWinS.y), co = step(f.y, 0.035) * step(4.0, y);
+            al = mix(al, stone, max(max(li0, si), co * 0.8) * fd * step(uWinY, y)); if (y < 1.7) al = vec3(0.29, 0.19, 0.145) * (0.92 + 0.12 * step(0.9, fract(y / 0.55)));
+          }
+          if (uWinY > 7.0) al = vec3(0.21, 0.215, 0.235) * (0.86 + 0.28 * hh(floor(vec2(u / 0.45 + floor(y / 0.3) * 0.5, y / 0.3))));      // slate mansards
+          else if (n.y > 0.6) al = vec3(0.36, 0.35, 0.34);
+          al *= 0.9 + 0.1 * hh(floor(vec2(u / 3.0, y / 3.7)));
+          vec3 li = uSunC * max(dot(n, uSun), 0.0) * 1.25 + uAmb * (0.62 + 0.38 * n.y) * (0.65 + 0.35 * smoothstep(0.0, 6.0, y));
+          vec3 cd = al * li; vec3 R = reflect(-V, n); vec3 sk = mix(uLow, uMid, smoothstep(0.0, 0.3, R.y)); sk = mix(sk, uTop, smoothstep(0.3, 0.9, R.y)); sk += uSunC * 1.5 * pow(max(dot(R, uSun), 0.0), 60.0);
+          float wi = 0.0;
+          if (abs(n.y) < (uWinY > 7.0 ? 0.15 : 0.6) && y > uWinY && uWinD > 0.0) { vec2 q = vec2(u, y) / uWin, f = fract(q), aa = fwidth(q); vec2 lo = 0.5 - uWinS, hi = 0.5 + uWinS; vec2 m = smoothstep(lo - aa, lo + aa, f) * (1.0 - smoothstep(hi - aa, hi + aa, f)); wi = m.x * m.y * mix(0.55, 1.0, 1.0 - smoothstep(0.3, 0.65, max(aa.x, aa.y)));
+            float on = step(1.0 - uWinD * 1.6, hh(floor(q) + uSeed)) * uWinN; vec3 pane = mix(vec3(0.05, 0.07, 0.09) + sk * (0.22 + 0.5 * fres), vec3(1.5, 0.9, 0.45), on);
+            if (uBrick > 0.5) { vec2 g = abs(f - 0.5); float sash = max(step(uWinS.x - 0.028, g.x), max(step(uWinS.y - 0.018, g.y), max(step(g.x, 0.010), step(g.y, 0.011)))); pane = mix(pane * (f.y > 0.5 ? 1.0 : 0.82), vec3(0.62, 0.60, 0.55) * li, sash * (1.0 - smoothstep(0.02, 0.09, max(aa.x, aa.y))) * 0.9); }
+            cd = mix(cd, pane, wi); }
+          if (uGlass > 0.5) { vec2 mq = vec2(u, y) / vec2(1.6, 4.1), mf = abs(fract(mq) - 0.5), aa = fwidth(mq); float mu = max(1.0 - smoothstep(0.0, aa.x * 1.5 + 0.03, 0.5 - mf.x), 1.0 - smoothstep(0.0, aa.y * 1.5 + 0.03, 0.5 - mf.y)); cd = sk * vec3(0.62, 0.72, 0.80) * (0.72 + 0.28 * fres) * (0.94 + 0.12 * hh(floor(mq))); cd *= 1.0 - 0.3 * mu * (1.0 - smoothstep(0.3, 0.7, max(aa.x, aa.y))); }
+          float ds = length(cameraPosition - vW); col = mix(cd, uHz, 1.0 - exp(-ds / 620.0));
         }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -2196,10 +2282,13 @@ class World {
     const glow = new THREE.Mesh(new THREE.CylinderGeometry(45, 45, 10, 24, 1, true), new THREE.MeshBasicMaterial({ color: new C3(DECO.hor).multiplyScalar(0.32), side: THREE.BackSide })); glow.position.y = 3; es.add(glow);
     this.env = pm.fromScene(es, 0.03).texture; S.environment = this.env; pm.dispose();
     // ---------- lights: warm floods for the players, red city glow from behind for rim light, dim maroon fill
-    S.add(new THREE.HemisphereLight(0x9a8f9c, 0x4a3a30, 0.95));
+    const hemiL = new THREE.HemisphereLight(0x9a8f9c, 0x4a3a30, 0.95); S.add(hemiL);
     const keyL = new THREE.DirectionalLight(0xfff1dc, 0.85); keyL.position.set(6, 13, 18); S.add(keyL);       // (the broadcast side: faces and numbers always read)
     const glowL = new THREE.DirectionalLight(0xff6a34, 1.5); glowL.position.set(-10, 14, -40); S.add(glowL);
     const moonL = new THREE.DirectionalLight(0xffc8a0, 0.25); moonL.position.set(-25, 30, -45); S.add(moonL);
+    // (the sun, for sunset and day: its shadow covers the court)
+    const sunL = new THREE.DirectionalLight(0xffffff, 0); sunL.target.position.set(0, 0, 5); sunL.shadow.camera.left = -13; sunL.shadow.camera.right = 13; sunL.shadow.camera.top = 13; sunL.shadow.camera.bottom = -13; sunL.shadow.camera.near = 1; sunL.shadow.camera.far = 90; sunL.shadow.bias = -0.0004; sunL.shadow.normalBias = 0.025; sunL.shadow.radius = 3; sunL.visible = false; S.add(sunL); S.add(sunL.target);
+    this.L = { hemi: hemiL, key: keyL, glow: glowL, moon: moonL, sun: sunL, renderer };
     this.spots = [];
     const poles = [[-10.5, 0.5], [10.5, 0.5], [-10.5, 11], [10.5, 11]];
     poles.forEach(([x, z], i) => {
@@ -2213,11 +2302,12 @@ class World {
     const gg = new THREE.PlaneGeometry(24, 24, 1, 1); gg.rotateX(-Math.PI / 2); gg.translate(0, 0, 6);
     gg.setAttribute('uv1', gg.attributes.uv.clone());
     const groundMat = new THREE.MeshStandardMaterial({ map: gt.map, roughnessMap: gt.rough, roughness: 1, metalness: 0.0, normalMap: gt.nrm, normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 0.3 });
+    this.groundM = groundMat;
     const ground = new THREE.Mesh(gg, groundMat); ground.receiveShadow = true; S.add(ground);
     // wet street and sidewalks around it (reflects lamps and the red sky)
     const asp = asphaltTextures();
     const outer = groundStrip(-800, -800, 800, 800, -0.01, new THREE.MeshStandardMaterial({ map: asp.map, roughnessMap: asp.rough, roughness: 1, metalness: 0.05, envMapIntensity: 0.35 }), 5);
-    S.add(outer);
+    S.add(outer); outer.traverse(o => { if (o.material) this.outerM = o.material; });
     this.buildStreetEdges(S);
     // (sidewalks, curbs and gardens come with the Marlborough St rows)
     // ---------- hoop
@@ -2313,11 +2403,19 @@ class World {
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, fh, 8), steel); p.position.set(x, fh / 2, z); S.add(p);
     }
     // flood poles with glowing heads
-    const headM = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffeedd, emissiveIntensity: 6 });
+    const headM = this.headM = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffeedd, emissiveIntensity: 6 });
     for (const [x, z] of [[-10.5, 0.5], [10.5, 0.5], [-10.5, 11], [10.5, 11]]) {
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 9.4, 10), steel); p.position.set(x, 4.7, z); p.castShadow = true; S.add(p);
       const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.08), steel); arm.position.set(x * 0.96, 9.35, z); S.add(arm);
       const head = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 0.6), headM); head.position.set(x * 0.92, 9.25, z); S.add(head);
+    }
+    // the corner: Boston's street signs, Marlborough St at Clarendon St
+    const signM = (txt) => { const c = canvas(512, 112), g = c.getContext('2d'); g.fillStyle = '#0d5a3a'; g.fillRect(0, 0, 512, 112); g.strokeStyle = '#f3f3ee'; g.lineWidth = 5; g.strokeRect(7, 7, 498, 98); g.fillStyle = '#f6f6f1'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 58px Oswald, "Arial Narrow", Arial, sans-serif'; const w = g.measureText(txt).width; if (w > 460) { g.save(); g.translate(256, 60); g.scale(460 / w, 1); g.fillText(txt, 0, 0); g.restore(); } else g.fillText(txt, 256, 60); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.28, roughness: 0.5, side: THREE.DoubleSide }); };
+    const m1 = signM('MARLBOROUGH ST'), m2 = signM('CLARENDON ST');
+    for (const sx of [-1, 1]) {
+      const po = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 5.5, 10), steel); po.position.set(sx * 5.2, 2.75, -6.25); S.add(po);
+      const a = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.46), m1); a.position.set(sx * 5.2, 5.28, -6.18); S.add(a);
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.4), m2); b.position.set(sx * 5.2, 4.8, -6.18); b.rotation.y = -sx * 0.45; S.add(b);
     }
     // benches + trash can
     const wood = new THREE.MeshStandardMaterial({ color: 0x2e241c, roughness: 0.8 });
@@ -2416,6 +2514,7 @@ class World {
       const hgt = 9 + rnd() * 4; treeB.put('trunk', new THREE.CylinderGeometry(0.22, 0.38, hgt * 0.6, 6), x, hgt * 0.3, zr + (rnd() - 0.5) * 2);
       for (let k = 0; k < 5; k++) treeB.put('leaf', new THREE.IcosahedronGeometry(2.4 + rnd() * 1.6, 1), x + (rnd() - 0.5) * 5, hgt * 0.72 + rnd() * hgt * 0.35, zr + (rnd() - 0.5) * 5, rnd() * 3, 1, 0.75, 1);
     }
+    this.leafM = mats.leaf; this.trunkM = mats.trunk; this.leafC = mats.leaf.color.getHex(); this.trunkC = mats.trunk.color.getHex();
     for (const m of treeB.meshes({ trunk: mats.trunk, leaf: mats.leaf })) S.add(m);
 
     // aircraft warning lights and the weather beacon on the old Hancock spire
@@ -2447,6 +2546,34 @@ class World {
     // brand sign on a deco rooftop off to the left
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(32, 8), new THREE.MeshBasicMaterial({ map: signTexture(logoImg), fog: false, toneMapped: false, color: new C3(1.5, 1.5, 1.5) }));
     sign.position.set(-160, 47, -282); sign.rotation.y = 0.28; S.add(sign);
+  }
+
+  // night (as built), sunset or day: lights, sky, buildings, haze and reflections together
+  setTime(name) {
+    const T = TOD[name] || TOD.night, L = this.L, S = this.scene, on = T.day > 0; this.tod = T; DAYU.uDay.value = T.day;
+    L.sun.visible = on; L.moon.visible = !on; L.glow.visible = !on; this.beams.forEach(b => { b.piv.visible = !on; });
+    this.spots.forEach((s, i) => { s.intensity = this.Q.lightI * (on ? T.spot : 1); s.visible = s.intensity > 0; s.castShadow = !on && i < this.Q.shadowLights; });
+    if (!on) {
+      L.hemi.color.set(0x9a8f9c); L.hemi.groundColor.set(0x4a3a30); L.hemi.intensity = 0.95; L.key.intensity = 0.85; L.key.color.set(0xfff1dc);
+      S.fog.color.set(0x1a0706); S.fog.density = 0.0062; S.background.set(0x070202); S.environment = this.env; S.environmentIntensity = 1; L.renderer.toneMappingExposure = 1.12;
+    } else {
+      DAYU.uSun.value.set(...T.sun).normalize(); DAYU.uSunC.value.set(T.sunC); for (const [u, k] of [['uTop', 'top'], ['uMid', 'mid'], ['uLow', 'low'], ['uAmb', 'amb'], ['uHz', 'haze'], ['uCloud', 'cloud']]) DAYU[u].value.set(T[k]); DAYU.uWinN.value = T.win;
+      L.sun.color.set(T.sunC); L.sun.intensity = T.key; L.sun.position.copy(DAYU.uSun.value).multiplyScalar(42).add(L.sun.target.position); L.sun.castShadow = true; L.sun.shadow.mapSize.set(this.Q.shadowMap, this.Q.shadowMap);
+      L.hemi.color.set(T.hemi[0]); L.hemi.groundColor.set(T.hemi[1]); L.hemi.intensity = T.hemi[2]; L.key.intensity = T.fill; L.key.color.set(0xffffff);
+      S.fog.color.set(T.fog[0]); S.fog.density = T.fog[1]; S.background.set(T.bg); L.renderer.toneMappingExposure = T.exp;
+      const nm = 'env_' + name; if (!this[nm]) {   // (reflections of this sky)
+        const pm = new THREE.PMREMGenerator(L.renderer), es = new THREE.Scene(), g = new THREE.SphereGeometry(50, 24, 16), P = g.attributes.position, C = new Float32Array(P.count * 3), a = new C3(), lo = new C3(T.low), mi = new C3(T.mid), tp = new C3(T.top), gr = new C3(0x55504a);
+        for (let i = 0; i < P.count; i++) { const y = P.getY(i) / 50; if (y < 0) a.copy(gr); else a.copy(lo).lerp(mi, Math.min(1, y / 0.3)).lerp(tp, clamp((y - 0.3) / 0.6, 0, 1)); C.set([a.r, a.g, a.b], i * 3); }
+        g.setAttribute('color', new THREE.BufferAttribute(C, 3)); es.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true })));
+        const sb = new THREE.Mesh(new THREE.SphereGeometry(4, 12, 8), new THREE.MeshBasicMaterial({ color: new C3(T.sunC).multiplyScalar(14) })); sb.position.copy(DAYU.uSun.value).multiplyScalar(40); es.add(sb);
+        this[nm] = pm.fromScene(es, 0.03).texture; pm.dispose();
+      }
+      S.environment = this[nm]; S.environmentIntensity = T.env;
+    }
+    this.headM.emissiveIntensity = !on ? 6 : name === 'sunset' ? 2.2 : 0;
+    this.groundM.color.setScalar(on ? 1.55 : 1); this.groundM.envMapIntensity = on ? 0.6 : 0.3; this.outerM.color.setScalar(on ? 2.4 : 1);
+    this.leafM.color.set(on ? (name === 'sunset' ? 0x7a5a2c : 0x3d5c2c) : this.leafC); this.trunkM.color.set(on ? 0x5a4634 : this.trunkC);
+    S.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });
   }
 
   // the shot's arc: a comet of small glowing beads behind the ball (gold after a green release)
@@ -3795,7 +3922,9 @@ class Game {
     if (hasBall && (st === 'dribble' || st === 'idle' || st === 'recover')) {
       const live = this.phase === 'live';
       I.crouch = live ? 0.42 + 0.1 * ss(0, 4, sp) : 0.1; I.stance = 0.45; I.stagger = -b.dribSide * 0.6; I.lean = 0.05 + 0.06 * ss(1, 5, sp);
-      I.dribble = live && st === 'dribble' && !b.spin && !b.stepb;
+      I.dribble = live && st === 'dribble' && !b.spin && !b.stepb; if (live) I.gait = 'ball';
+      if (b.spin && live) I.play = { name: b.spin.dir > 0 ? 'spin_l' : 'spin_r', f: 3 + 27 * clamp(b.spin.t, 0, 1), w: 0.95 };
+      else if (b.cross && live && sp > 0.8) I.play = { name: b.cross.to > 0 ? 'feint_l' : 'feint_r', f: 10 + 16 * clamp(b.cross.t, 0, 1), w: 0.8 };
       if (live) {
         const ds = b.cross ? (b.cross.t < 0.5 ? b.cross.from : b.cross.to) : b.dribSide;
         const bp = B.p; const hy = Math.max(bp.y + BALL_R * 0.92, 0.66 * s);
@@ -3817,6 +3946,8 @@ class Game {
     } else if (st === 'shoot') {
       const S = b.shot; const t = b.st; const rel = S.released;
       I.crouch = t < 0.14 ? 0.55 * ss(0, 0.12, t) : 0.0; I.stance = 0.3; I.tuck = 0.1; I.look = RIM.clone();
+      // (a real jump shot: the dip, the rise, the release at the top, the landing)
+      { const u = t / S.tIdeal; if (!rel) b.jf = u < 1 ? 17 + 18 * ss(0, 1, u) * 0.6 + 18 * u * 0.4 : 35 + Math.min(3, (u - 1) * 8); else b.jf = Math.min(62, Math.max(b.jf || 35, 33) + dt * (b.y > 0.03 ? 16 : 34)); I.play = { name: 'jumper', f: b.jf, w: 1 }; }
       I.lean = S.fade ? -0.04 - 0.22 * ss(0.1, 0.5, t) : -0.04;
       const set = !rel;
       if (set) {
@@ -3830,7 +3961,8 @@ class Game {
       const bp = B.p; I.crouch = 0.25; I.look = RIM.clone();
       I.hands = { R: { pos: bp.clone().add(_c.set(0, -0.10, 0)), w: 1 }, L: { pos: bp.clone().addScaledVector(a.dirToWorld(1, 0, 0), 0.115), w: 1 } };
     } else if (st === 'layup' || st === 'dunk') {
-      const F = b.fin; I.look = RIM.clone(); I.crouch = F.jumped ? 0 : 0.3; I.tuck = 0.3; I.kick = F.side;
+      const F = b.fin; { const ln = F.side > 0 ? 'layup_m' : 'layup'; if (!F.jumped) b.lf = Math.min(30, F === b.lF ? (b.lf || 12) + dt * 42 : 12); else b.lf = b.y > 0.02 ? 31 + 11 * clamp((this.time - F.tj) / F.tUp, 0, 1.4) : Math.min(50, (b.lf || 44) + dt * 30); b.lF = F; I.play = { name: ln, f: b.lf, w: F.hang > 0 || F.style === 'btl' || F.style === '360' || F.style === 'windmill' ? 0.25 : 0.95 }; }
+      I.look = RIM.clone(); I.crouch = F.jumped ? 0 : 0.3; I.tuck = 0.3; I.kick = F.side;
       const sd = F.side, key = sd > 0 ? 'L' : 'R', ok = sd > 0 ? 'R' : 'L';
       I.hands = {};
       if (!F.jumped) { I.hands[key] = { pos: B.p.clone().add(_c.set(0, -0.08, 0)), w: 1 }; I.hands[ok] = { pos: B.p.clone().addScaledVector(a.dirToWorld(-sd, 0, 0), 0.12), w: 1 }; }
@@ -3870,13 +4002,13 @@ class Game {
       I.hands[hi] = { pos: W(hi === 'L' ? 0.2 : -0.2, 1.85 - 0.2 * I.crouch, 0.3), w: close * 0.8 };
       if (b.reachT > 0) { b.reachT -= dt; I.hands.R = { pos: B.p.clone(), w: 1 }; I.lean = 0.25; }
       I.look = opp.pos.clone().setY(1.2);
-      I.noRun = dist < 3;
+      I.noRun = dist < 3; I.gait = 'def';
     } else {
-      I.look = B.p.clone(); I.crouch = this.ball.mode === 'free' ? 0.15 : 0.05;
+      I.look = B.p.clone(); I.crouch = this.ball.mode === 'free' ? 0.15 : 0.05; I.gait = 'walk';
     }
     if (b.celebT > 0) this.celebratePose(b, I, dt);
     if (b.sulk > 0) { b.sulk -= dt; if (!b.user && b.sulk > 0.3) { I.clip = 'headShake'; I.clipW = 0.7; } }
-    I.fingers = this.fingerPose(b, st, hasBall);
+    I.sprint = sp > 5.6 * s; I.fingers = this.fingerPose(b, st, hasBall);
     I.sweat = clamp(0.3 + this.time / 300, 0, 0.85);   // (under the lights they glisten from tip-off, like 2K)
     if (b.y <= 0.001 && st !== 'shoot') I.lean = (I.lean || 0) + runLean * (1 - 0.6 * (I.crouch || 0));
     if (b.y <= 0.001 && st !== 'shoot' && st !== 'stumble') {
@@ -4027,6 +4159,10 @@ function crowdMaterial(rig) {
         float t = uTime + iAnim.y * 6.0;
         float h = clamp(uHype * 1.6 - iAnim.y * 0.6, 0.0, 1.0);          // staggered reactions
         vec4 base = poseOf(iAnim.x, t), react = poseOf(uKind, t + iAnim.y * 3.0);
+        // nobody stands like a statue: every few seconds each does something for a moment -- claps, throws his arms out, points
+        float cyc = fract(uTime * (0.055 + 0.03 * iAnim.y) + iAnim.y * 7.31), gk = smoothstep(0.0, 0.06, cyc) * (1.0 - smoothstep(0.16, 0.24, cyc)), pick = fract(floor(uTime * (0.055 + 0.03 * iAnim.y) + iAnim.y * 7.31) * 0.377 + iAnim.y);
+        vec4 ges = pick < 0.42 ? poseOf(3.0, t) : pick < 0.62 ? vec4(0.55, 0.75, 0.55 + 0.2 * sin(t * 4.0), 0.0) : pick < 0.8 ? vec4(-0.55, 0.9, 0.35 + 0.3 * sin(t * 5.0), 0.0) : poseOf(1.0, t);
+        base = mix(base, ges, gk);
         vec4 P = mix(base, react, h);
         float side = p.x >= 0.0 ? 1.0 : -1.0;
         mat3 R; vec3 sh = side > 0.0 ? uShL : uShR, el = side > 0.0 ? uElL : uElR;
@@ -4039,7 +4175,13 @@ function crowdMaterial(rig) {
         mat3 Rh = rY(yaw * aInfo.w); q = Rh * (q - uNeck) + uNeck; nrm = Rh * nrm;
         // weight shift, and bouncing / jumping when the place goes up
         q.y += 0.012 * sin(uTime * 1.3 + iAnim.y * 9.0) + h * (0.03 + iAnim.w * 0.22) * abs(sin(t * 6.5));
-        q.x += 0.01 * sin(uTime * 0.7 + iAnim.y * 5.0) * (1.0 - aInfo.w);
+        // from one foot to the other, the hips and shoulders going with it; leaning in to see; dancing a little to the music
+        float up = smoothstep(0.05, 1.0, p.y), hi = smoothstep(0.95, 1.45, p.y), beat = sin(uTime * 5.2 + iAnim.y * 1.5), sw = sin(uTime * (0.55 + 0.5 * iAnim.y) + iAnim.y * 20.0);
+        float dn = step(0.72, iAnim.y) * (1.0 - h);
+        q.x += 0.055 * sw * up - 0.030 * sw * hi + dn * 0.030 * beat * up;
+        q.y -= 0.018 * abs(sw) * up + dn * 0.022 * (0.5 + 0.5 * beat) * up;
+        q.z += hi * (0.05 + 0.07 * sin(uTime * 0.31 + iAnim.y * 11.0)) + h * hi * 0.05;
+        { float tw = 0.35 * yaw * hi + 0.10 * sw * hi; mat3 Rt = rY(tw); q = Rt * q; nrm = Rt * nrm; }
         return q;
       }`)
       .replace('#include <beginnormal_vertex>', `vec3 objectNormal = vec3(normal); vec3 _crowdP = crowdPose(position, objectNormal);
@@ -4062,7 +4204,7 @@ function crowdMaterial(rig) {
         diffuseColor.rgb = vCol;`);
     m.userData.shader = sh;
   };
-  m.customProgramCacheKey = () => 'crowd-v1';
+  m.customProgramCacheKey = () => 'crowd-v2';
   m.userData.uni = uni;
   return m;
 }
@@ -4099,15 +4241,24 @@ class CrowdMass {
     this.blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false, opacity: 0.8 }), n);
     spots.forEach((sp, i) => { Pp.set(sp[0], 0.013, sp[1]); Qq.identity(); Sc.setScalar(1); this.blob.setMatrixAt(i, M.compose(Pp, Qq, Sc)); });
     this.blob.frustumCulled = false; game.world.scene.add(this.blob);
+    // phones out: a flash here and there, a wall of them on a big play
+    this.fl = []; const fm = new THREE.SpriteMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: bt ? flashTex() : null });
+    for (let i = 0; i < 10; i++) { const q = new THREE.Sprite(fm.clone()); q.visible = false; q.userData.t = 0; game.world.scene.add(q); this.fl.push(q); }
+    this.spots = spots; this.nextFl = 1;
     this.hype = 0; this.kind = 4;
   }
+  flash() { const q = this.fl.find(f => !f.visible); if (!q) return; const sp = this.spots[(Math.random() * this.spots.length) | 0]; q.position.set(sp[0] + Math.sin(sp[2]) * 0.3, 1.45 + Math.random() * 0.35, sp[1] + Math.cos(sp[2]) * 0.3); q.visible = true; q.userData.t = 0.11; q.scale.setScalar(0.5 + Math.random() * 0.5); }
   cue(kind) { this.kind = kind === 'ankles' || kind === 'ooh' ? 5 : kind === 'score' ? 3 : 4; this.hype = kind === 'big' ? 2.6 : 1.9; }
   update(dt, g, t) {
     this.hype = Math.max(0, this.hype - dt);
+    this.nextFl -= dt; if (this.nextFl <= 0) { this.flash(); this.nextFl = this.hype > 0.4 ? 0.05 + Math.random() * 0.1 : 1.2 + Math.random() * 3; }
+    for (const q of this.fl) if (q.visible) { q.userData.t -= dt; q.material.opacity = clamp(q.userData.t / 0.11, 0, 1); if (q.userData.t <= 0) q.visible = false; }
     const u = this.mat.userData.uni; u.uTime.value = t; u.uHype.value = clamp(this.hype, 0, 1); u.uKind.value = this.kind; u.uBall.value.copy(g.ball.p);
   }
-  dispose(scene) { scene.remove(this.mesh); scene.remove(this.blob); }
+  dispose(scene) { scene.remove(this.mesh); scene.remove(this.blob); for (const q of this.fl) scene.remove(q); }
 }
+let _flT = null;
+function flashTex() { if (_flT) return _flT; const c = canvas(64, 64), g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(230,240,255,.8)'); r.addColorStop(1, 'rgba(200,220,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return (_flT = new THREE.CanvasTexture(c)); }
 // ~37 on each sideline and ~37 along the baseline: one row inside the fence, a deeper row on the sidewalk outside it
 function crowdSpots() {
   const S = [], jit = () => (Math.random() - 0.5) * 0.25;
@@ -4366,7 +4517,7 @@ const QUAL = {
   low: () => ({ name: 'low', pr: Math.min(devicePixelRatio || 1, 1.5), shadowLights: 1, shadowMap: 1024, ground: 1024, bloom: false, msaa: 4, lightI: 70, lowChar: false, headTex: 1024 }),
 };
 const store = { get(k, d) { try { const v = localStorage.getItem('bt1v1.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('bt1v1.' + k, JSON.stringify(v)); } catch (e) { } } };
-const OPTS = Object.assign({ difficulty: 'pro', mode: '11', makeIt: '0', quality: IS_TOUCH ? 'medium' : 'high', gm: '1v1', sound: '1' }, store.get('opts', {}));
+const OPTS = Object.assign({ difficulty: 'pro', mode: '11', makeIt: '0', quality: IS_TOUCH ? 'medium' : 'high', gm: '1v1', sound: '1', tod: 'sunset', cam: 'close' }, store.get('opts', {}));
 // the game mode (title screen): 1v1, 2v2, 3v3 -- how many a side
 const gmN = () => ({ '2v2': 2, '3v3': 3 })[OPTS.gm] || 1;
 window.__btSetGM = (gm) => { OPTS.gm = ['1v1', '2v2', '3v3'].includes(gm) ? gm : '1v1'; store.set('opts', OPTS); paintGM(); };
@@ -4420,7 +4571,8 @@ function applyQuality(name) {
   OPTS.quality = name; Q = QUAL[name](); store.set('opts', OPTS);
   renderer.setPixelRatio(Q.pr); renderer.setSize(innerWidth, innerHeight);
   if (composer) { composer.setPixelRatio(Q.pr); composer.setSize(innerWidth, innerHeight); bloomPass.enabled = Q.bloom; aoPass.enabled = !!Q.ao; }
-  if (world) world.spots.forEach((s, i) => { const on = i < Q.shadowLights; if (s.castShadow !== on || (on && s.shadow.mapSize.x !== Q.shadowMap)) { s.castShadow = on; s.shadow.mapSize.set(Q.shadowMap, Q.shadowMap); if (s.shadow.map) { s.shadow.map.dispose(); s.shadow.map = null; } } });
+  if (world) world.Q = Q;
+  if (world) world.spots.forEach((s, i) => { const on = i < Q.shadowLights && !(world.tod && world.tod.day); if (s.castShadow !== on || (on && s.shadow.mapSize.x !== Q.shadowMap)) { s.castShadow = on; s.shadow.mapSize.set(Q.shadowMap, Q.shadowMap); if (s.shadow.map) { s.shadow.map.dispose(); s.shadow.map = null; } } });
 }
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer && composer.setSize(innerWidth, innerHeight); });
 
@@ -4435,7 +4587,7 @@ async function boot() {
   setP(0.82, 'Painting the court…');
   await fontsReady; const logoImg = await logo; LOGO_IMG = logoImg;
   await new Promise(r => setTimeout(r, 30));
-  world = new World(renderer, Q, (await baLogo) || logoImg); window.__world = world;
+  world = new World(renderer, Q, (await baLogo) || logoImg); window.__world = world; world.setTime(OPTS.tod);
   buildComposer();
   setP(1, 'Ready');
   world.ballMesh.position.set(0, 0.12, 8.5);
@@ -4449,7 +4601,7 @@ function setupMenus() {
     const k = seg.dataset.opt;
     seg.querySelectorAll('button').forEach(b => {
       b.classList.toggle('on', b.dataset.v === String(OPTS[k]));
-      b.onclick = () => { sfx.init(); sfx.click(); OPTS[k] = b.dataset.v; store.set('opts', OPTS); seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (k === 'quality') applyQuality(b.dataset.v); if (k === 'sound') sfx.setOn(b.dataset.v !== '0'); };
+      b.onclick = () => { sfx.init(); sfx.click(); OPTS[k] = b.dataset.v; store.set('opts', OPTS); seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (k === 'quality') applyQuality(b.dataset.v); if (k === 'tod' && world) world.setTime(b.dataset.v); if (k === 'sound') sfx.setOn(b.dataset.v !== '0'); };
     });
   });
   $('#playBtn').onclick = () => { sfx.init(); sfx.click(); openDraft(); };
@@ -4616,7 +4768,7 @@ function setPause(v) {
 const camS = { pos: new V3(0, 6.5, 24), look: new V3(0, 1.6, 4), shake: 0 };
 function updateCamera(dt, t) {
   const aspect = innerWidth / innerHeight;
-  const fov = aspect < 0.8 ? 64 : aspect < 1.2 ? 52 : 42;
+  const close = game && mode === 'play' && !intro && OPTS.cam !== 'wide', fov = aspect < 0.8 ? 64 : aspect < 1.2 ? 54 : close ? 48 : 42;
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   let posT, lookT, k = 3;
   if (!game || mode !== 'play') {
@@ -4643,6 +4795,14 @@ function updateCamera(dt, t) {
     const near = Math.max(u.pos.z, c.pos.z, bp.z, 1.5), port = aspect < 0.8;
     lookT = new V3(fx * 0.5, innerHeight < 520 ? 1.75 : 1.55, Math.max(near - 1.4, near * 0.5));
     posT = new V3(lookT.x * 0.6, port ? 5.2 : 2.9, near + (port ? 8.2 : 6.3));
+    if (OPTS.cam !== 'wide') {
+      // close, over the shoulder of the play: the men fill the picture; it draws back as they spread and opens up for a shot
+      const all = g.ballers, x0 = Math.min(bp.x, ...all.map(b => b.pos.x)), x1 = Math.max(bp.x, ...all.map(b => b.pos.x)), wide = Math.min(port ? 2.6 : 2.2, Math.max(0, (x1 - x0) / Math.max(0.6, aspect) - (g.n > 1 ? 2.2 : 1.4))), air = clamp((bp.y - 2.4) / 2.2, 0, 1), deep = clamp((near - 3) / 6, 0, 1);
+      const m = g.n > 1 ? (x0 + x1) / 2 * 0.55 + fx * 0.45 : fx;
+      lookT = new V3(m * 0.78, 1.26 + 0.55 * air + (innerHeight < 520 ? 0.12 : 0), Math.max(near - 1.5, near * 0.55));
+      posT = new V3(m * 0.92 + (u.pos.x - c.pos.x) * 0.1, port ? 3.5 : 2.05 + 0.25 * air + 0.2 * deep, near + (port ? 5.6 : 4.1) + wide * 0.85 + air * 0.9 + (g.n - 1) * 0.4);
+      k = 4;
+    }
     if (g.phase === 'over') { const a = t * 0.25; const w = g.ballers[g.winner * g.n]; lookT = new V3(w.pos.x, 1.4, w.pos.z); posT = new V3(w.pos.x + Math.sin(a) * 5, 2.6, w.pos.z + Math.cos(a) * 5); k = 1.5; }
   }
   // a big moment (a dunk, a block): low beside the rim, turning slowly round it, on the man in the air

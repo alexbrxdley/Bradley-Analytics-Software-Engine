@@ -967,3 +967,4 @@ a.ls-tk::after { display: none !important; }
 .rg-clips{display:block;margin:14px 0 6px;padding:12px;border:1px dashed rgba(212,175,55,.55);border-radius:12px;font-size:13px;line-height:1.45;color:#c9c4b8}
 .rg-clips input{display:block;width:100%;margin-top:10px;color:#a39d90;font-size:12px}
 .rg-clips input::file-selector-button{margin-right:10px;border:1px solid rgba(212,175,55,.6);background:#14120d;color:#f0dfae;border-radius:999px;padding:8px 14px;font:700 12px/1 Inter,Arial,sans-serif;cursor:pointer}
+.rg-mus{display:flex;gap:8px;align-items:center;margin:10px 0 4px;font-size:13px;color:#e4dfd3;cursor:pointer}.rg-mus input{accent-color:#D4AF37;width:16px;height:16px}
