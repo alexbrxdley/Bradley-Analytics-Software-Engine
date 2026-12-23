@@ -45,6 +45,8 @@
         var u = a.getAttribute("data-ba-user") || ((a.getAttribute("href") || "").match(/[?&]u=([^&#]+)/) || [])[1];
         try { u = decodeURIComponent(u || ""); } catch (e) {}
         if (!window.BAVerified.is(u) || !/\S/.test(a.textContent) || a.querySelector("img") && !/@/.test(a.textContent)) return;
+        // (only where the name itself is written -- not on a "View my profile" link, which put the check on its own line)
+        if (String(a.textContent).toLowerCase().indexOf(String(u).toLowerCase()) < 0) return;
         a.insertAdjacentHTML("beforeend", window.BAVerified.html(u));
       });
     }

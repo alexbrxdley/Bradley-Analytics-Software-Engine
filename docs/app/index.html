@@ -33,23 +33,25 @@ layout: null
 <link rel="preload" as="image" href="assets/ba-logo-962-under.webp">
 <link rel="preload" as="image" href="assets/ba-logo-962-ball.webp">
 <link rel="preload" as="image" href="assets/ba-logo-962-letters.webp">
-<link rel="stylesheet" href="assets/live-strip.css?v=45">
+<link rel="stylesheet" href="assets/live-strip.css?v=46">
 <link rel="stylesheet" href="assets/account.css?v=7">
 <link rel="stylesheet" href="assets/community.css?v=1">
-<link rel="stylesheet" href="app/app.css?v=5">
+<link rel="stylesheet" href="app/app.css?v=6">
 <script>
   window.BA_PUSH = { worker: "{{ site.push_worker_url }}", key: "{{ site.push_public_key }}" };
   window.BA_SB = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}", google: "{{ site.google_client_id }}" };
 </script>
 </head>
 <body class="booting">
-  <!-- the opening: the logo builds itself (the disc, the ball, the letters), a shine runs across it, and it opens out -->
+  <!-- the opening: the real logo in metal (app/wallpaper.js BAWall.splash) swings round to face you, a band of light runs
+       across it, and it opens out (without WebGL: the logo builds itself from its layers) -->
   <div class="splash" id="splash" aria-hidden="true">
     <div class="sp-logo">
       <img class="sp-under" src="assets/ba-logo-962-under.webp" alt="">
       <img class="sp-ball" src="assets/ba-logo-962-ball.webp" alt="">
       <img class="sp-letters" src="assets/ba-logo-962-letters.webp" alt="">
       <i class="sp-shine"></i>
+      <canvas class="sp-gl" id="sp-gl"></canvas>
     </div>
     <div class="sp-name">Bradley Analytics</div>
   </div>
@@ -57,7 +59,8 @@ layout: null
   <!-- the wallpaper (app/wallpaper.js): lit by the phone's tilt -->
   <div class="bg" aria-hidden="true"><canvas id="wall"></canvas><div class="bg-shade"></div></div>
 
-  <!-- the top: a round glass button each side, the name in the middle (its menu) -->
+  <!-- the top: a round glass button each side, the name in the middle (its menu), over its own frosted layer -->
+  <div class="top-blur" aria-hidden="true"></div>
   <header class="top">
     <button class="round" type="button" id="top-left" aria-label="New post">
       <svg class="i-plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -162,23 +165,22 @@ layout: null
   <div class="sheet" id="viewer" hidden><div class="sheet-bar"><button class="round sm" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><b class="sheet-t"></b><span></span></div><iframe title="Page" data-plain allow="autoplay; fullscreen; gyroscope; accelerometer"></iframe></div>
   <div class="sheet" id="news" hidden><div class="sheet-bar"><button class="round sm" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button><b>Notifications &amp; articles</b><span></span></div><div class="sheet-body"></div></div>
   <div class="toast" id="toast" hidden></div>
+  <!-- a game's story: its highlights one at a time (tap: next / back, hold: pause, swipe sideways: the next game) -->
   <div class="story" id="story" hidden>
     <div class="story-bars"></div>
-    <div class="story-top"><div class="story-who"></div><button class="story-x" type="button" aria-label="Close">&times;</button></div>
-    <button class="story-prev" type="button" aria-label="Previous game"></button>
-    <button class="story-next" type="button" aria-label="Next game"></button>
-    <div class="story-stage"><div class="story-v"></div></div>
+    <div class="story-top"><div class="story-who"></div><span class="story-n"></span><button class="story-x" type="button" aria-label="Close">&times;</button></div>
+    <div class="story-stage"><div class="story-v"><i class="st-veil"></i><button class="st-snd" type="button" hidden>Tap for sound</button></div></div>
     <div class="story-foot"></div>
   </div>
 
   <script src="assets/games.js?v=11"></script>
   <script src="assets/mini-player.js?v=17"></script>
-  <script src="assets/account.js?v=8" defer></script>
+  <script src="assets/account.js?v=9" defer></script>
   <script src="assets/community.js?v=1" defer></script>
   <script src="assets/alert-rules.js?v=4"></script>
-  <script src="app/wallpaper.js?v=1"></script>
-  <script src="app/widgets.js?v=1"></script>
-  <script src="app/app.js?v=5"></script>
-  <script src="assets/live-strip.js?v=51"></script>
+  <script src="app/wallpaper.js?v=2"></script>
+  <script src="app/widgets.js?v=2"></script>
+  <script src="app/app.js?v=6"></script>
+  <script src="assets/live-strip.js?v=52"></script>
   <script src="assets/reel-generator.js?v=3" defer></script>
 </body></html>

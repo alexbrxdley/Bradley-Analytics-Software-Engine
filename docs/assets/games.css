@@ -512,3 +512,13 @@
   .gtp-end { flex-direction: column; align-items: flex-start; } .gtp-big { width: 120px; height: 88px; }
 }
 @media (prefers-reduced-motion: reduce) { .gtp-c { animation: none; } }
+/* Guess the Player: his seasons, as chips to pick from */
+.gtp-seasons { margin: -6px 0 16px; }
+.gtp-seasons .gtp-k { margin-bottom: 8px; }
+.gtp-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+.gtp-chip { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 9px 13px; border-radius: 12px; cursor: pointer;
+  border: 1px solid #3a352c; background: #0f0e11; color: #ECECEA; font: 500 13px/1.1 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; }
+.gtp-chip b { font-weight: 800; font-size: 14px; } .gtp-chip span { color: #8D877D; font-size: 11.5px; }
+.gtp-chip.on { border-color: transparent; background: linear-gradient(135deg, rgba(245,211,112,.22), rgba(184,134,11,.12)); box-shadow: inset 0 0 0 1.5px #F5D370; }
+.gtp-chip.on span { color: #F5D370; }
+.gtp-chip[disabled] { opacity: .35; cursor: default; }

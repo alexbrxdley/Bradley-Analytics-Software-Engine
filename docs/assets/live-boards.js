@@ -3,6 +3,7 @@
    Players | Teams across the top, then:
    - Players: Leaderboards (the top 10 in a stat; the Bradley 3-Point Shooting Rating first) and Season Averages (every
      player's per-game numbers in one sortable, searchable table).
+   - Players: Award Races (MVP, DPOY, ROY, 6MOY -- assets/award-races.js).
    - Teams: Leaderboards, Season Averages (all 30 teams) and Standings (both conferences, by seed).
    Everything is read straight from ESPN's public NBA feeds in the visitor's browser, and read again every two minutes
    while the window is open, so it follows the night's games.
@@ -90,7 +91,7 @@
           mins: stat(a, "general", "minutes"), pts: stat(a, "offensive", "avgPoints"), reb: stat(a, "general", "avgRebounds"),
           ast: stat(a, "offensive", "avgAssists"), stl: stat(a, "defensive", "avgSteals"), blk: stat(a, "defensive", "avgBlocks"),
           to: stat(a, "offensive", "avgTurnovers"), fgp: stat(a, "offensive", "fieldGoalPct"), tpm: stat(a, "offensive", "avgThreePointFieldGoalsMade"),
-          tpp: stat(a, "offensive", "threePointFieldGoalPct"), ftp: stat(a, "offensive", "freeThrowPct"),
+          tpp: stat(a, "offensive", "threePointFieldGoalPct"), ftp: stat(a, "offensive", "freeThrowPct"), gs: stat(a, "general", "gamesStarted"),
           m3: stat(a, "offensive", "threePointFieldGoalsMade") || 0, x3: stat(a, "offensive", "threePointFieldGoalsAttempted") || 0, b3: null };
       });
       // the Bradley 3-Point Shooting Rating
@@ -198,8 +199,8 @@
   // ------------------------------------------------------------ the window
   var win = box.querySelector(".lbx-win"), openBtn = box.querySelector(".lbx-open"), body = box.querySelector(".lbx-body"),
     seg = box.querySelector(".lbx-seg"), views = box.querySelector(".lbx-views");
-  var state = { who: "players", view: "leaders", pstat: "pointsPerGame", tstat: "pts", psort: { key: "pts", dir: 1 }, tsort: { key: "pts", dir: 1, nameLabel: "Team" }, q: "" };
-  var VIEWS = { players: [["leaders", "Leaderboards"], ["averages", "Season Averages"]],
+  var state = { who: "players", view: "leaders", pstat: "pointsPerGame", tstat: "pts", race: "mvp", psort: { key: "pts", dir: 1 }, tsort: { key: "pts", dir: 1, nameLabel: "Team" }, q: "" };
+  var VIEWS = { players: [["leaders", "Leaderboards"], ["averages", "Season Averages"], ["races", "Award Races"]],
     teams: [["leaders", "Leaderboards"], ["averages", "Season Averages"], ["standings", "Standings"]] };
   var timer = null, drawSeq = 0;
 
@@ -245,6 +246,21 @@
           }).join("") + "</ol>" : msg("No leaders yet.")) + '<div class="lb-note">' + esc((c && c.displayName) || "") + ", qualified players.</div>");
         }).catch(fail);
       }
+    } else if (P && V === "races") {
+      // Award Races (assets/award-races.js): the season's numbers so far, our model's share of each race
+      var R = window.BARaces;
+      if (!R) { done(msg("Loading…")); return; }
+      var idx = window.__baDbIndex || (window.__baDbIndex = getJSON("db/index.json").catch(function () { return null; }));
+      Promise.all([players(), standings(), teams(), idx]).then(function (r) {
+        var races = R.compute(r[0].rows, r[1], r[2], r[3]), cur = races[state.race] && races[state.race].length ? state.race : "mvp";
+        var list = races[cur] || [], name = (R.RACES.filter(function (x) { return x[0] === cur; })[0] || [])[2] || "";
+        done(chips(R.RACES.filter(function (x) { return races[x[0]] && races[x[0]].length; }).map(function (x) { return [x[0], x[1]]; }), cur, false).replace(/data-stat=/g, "data-race=") +
+          (list.length ? '<ol class="lb-list">' + list.map(function (x, i) {
+            var p = x.r;
+            return lbRow(i + 1, p.name, x.line, p.head, p.team, logoOf(p.team), x.share.toFixed(x.share < 10 ? 1 : 0) + "%", x.share / list[0].share);
+          }).join("") + "</ol>" : msg("Not enough games yet.")) +
+          '<div class="lb-note">' + esc(name) + ": each player's share of the race in the Bradley Analytics model, from this season's numbers so far (production, efficiency and team success). Not betting odds.</div>");
+      }).catch(fail);
     } else if (P && V === "averages") {
       players().then(function (d) {
         var q = state.q.trim().toLowerCase();
@@ -313,6 +329,8 @@
     state.view = b.getAttribute("data-view"); body.innerHTML = ""; drawTabs(); draw();
   });
   body.addEventListener("click", function (e) {
+    var rc = e.target.closest(".lb-tab[data-race]");
+    if (rc) { state.race = rc.getAttribute("data-race"); draw(); return; }
     var c = e.target.closest(".lb-tab[data-stat]");
     if (c) { if (state.who === "players") state.pstat = c.getAttribute("data-stat"); else state.tstat = c.getAttribute("data-stat"); draw(); return; }
     var th = e.target.closest("th[data-key]");

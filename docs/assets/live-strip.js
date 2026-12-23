@@ -3454,7 +3454,7 @@
       if (APP && g && (g.live || g.final)) {
         if (hlOpenFor === "none:" + g.id) return;
         hlOpenFor = "none:" + g.id; hlBox.hidden = false;
-        hlBox.innerHTML = '<div class="ls-yt-row"><button type="button" class="ls-yt-btn off" disabled>' + YT_ICON + "HIGHLIGHTS<small>" + (g.live ? "after the game" : "coming soon") + "</small></button></div>";
+        hlBox.innerHTML = '<div class="ls-yt-row"><button type="button" class="ls-yt-btn off" disabled>' + YT_ICON + "HIGHLIGHTS</button></div>";   // (greyed out, not tappable, until they're up)
         if (window.BAReel) hlBox.querySelector(".ls-yt-row").appendChild(window.BAReel.button(fullGame, { pill: true, app: true }));
         return;
       }
@@ -3473,6 +3473,14 @@
     function play() {
       hlOpenFor = g.id + ":" + v.id;
       if (APP) {                                                 // (the app: the pills stay; the video plays under them)
+        // (the tracking switch: its name inline before it, the line centred; tracking a YouTube video needs a computer)
+        var tl = document.createElement("div"); tl.className = "ls-yt-tools app";
+        tl.innerHTML = '<b class="ls-track-k">BRADLEY VIDEO TRACKING SOFTWARE</b><label class="ls-track-sw off" aria-label="Track the players"><input type="checkbox"><i></i></label><small class="ls-track-msg"></small>';
+        hlBox.appendChild(tl);
+        tl.querySelector("input").addEventListener("change", function () {
+          this.checked = false; var m = tl.querySelector(".ls-track-msg");
+          m.textContent = "Tracking the highlights works in Chrome or Edge on a computer"; clearTimeout(m._t); m._t = setTimeout(function () { m.textContent = ""; }, 4000);
+        });
         var slot = document.createElement("div"); slot.className = "ls-yt-slot"; slot.innerHTML = '<span class="ls-yt-away">Playing in the corner</span>';
         hlBox.appendChild(slot);
         if (window.BAMini) window.BAMini.open({ vid: v.id, blocked: v.blocked, allowed: v.allowed, alts: v.alts || [], title: hlTitle(g), anchor: slot,
@@ -3481,8 +3489,8 @@
       }
       // (above the video: the switch that tracks the players on it -- assets/highlight-track.js)
       var T = window.BAHLTrack, can = T && T.supported();
-      hlBox.innerHTML = '<div class="ls-yt-tools"><label class="ls-track-sw' + (can ? "" : " off") + '" title="' + (can ? "Track the players in the video (asks to share this tab)" : "Works in Chrome or Edge on a computer") + '">' +
-        '<input type="checkbox"' + (can ? "" : " disabled") + '><i></i><span>Track the players</span></label><small class="ls-track-msg"></small></div>' +
+      hlBox.innerHTML = '<div class="ls-yt-tools"><b class="ls-track-k">BRADLEY VIDEO TRACKING SOFTWARE</b><label class="ls-track-sw' + (can ? "" : " off") + '" aria-label="Track the players" title="' + (can ? "Track the players in the video (asks to share this tab)" : "Works in Chrome or Edge on a computer") + '">' +
+        '<input type="checkbox"' + (can ? "" : " disabled") + '><i></i></label><small class="ls-track-msg"></small></div>' +
         '<div class="ls-yt-slot"><span class="ls-yt-away">Playing in the corner</span></div>';
       var sw = hlBox.querySelector(".ls-track-sw input"), msgEl = hlBox.querySelector(".ls-track-msg");
       if (sw && can) sw.addEventListener("change", function () {

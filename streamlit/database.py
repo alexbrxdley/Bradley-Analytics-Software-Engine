@@ -479,7 +479,7 @@ def _line_chart(labels, series, height=230, fmt="{:.1f}", y0=None, bars=None, ma
             runs.append([i, i])
     cw = (W - L - R) / n
     # each run's bracket reaches from the first title season's edge to the last one's, with a trophy over every title
-    # season inside it; its label is the longest one that fits ("NBA CHAMPIONS", "8 STRAIGHT", "x2") and labels never
+    # season inside it; its label is the longest one that fits ("BACK TO BACK", "3 PEAT", "8 STRAIGHT", "x2"; one title: "NBA CHAMPIONS") and labels never
     # run into each other (a short run between two long ones just keeps its trophies)
     taken = []
     for a_, b_ in runs:
@@ -491,7 +491,9 @@ def _line_chart(labels, series, height=230, fmt="{:.1f}", y0=None, bars=None, ma
             for i in range(a_, b_ + 1):
                 g.append(_icon("champ", x(i), yb + 15, 0.62 if cw < 12 else 0.8))
         wdt = x1 - x0
-        opts = [("NBA CHAMPIONS", 10.0, 7.0)] + ([(f"{k} STRAIGHT", 9.5, 6.4), (f"{k}× CHAMPS", 9.0, 6.0), (f"×{k}", 9.5, 6.4)] if k > 1 else [("CHAMPS", 8.5, 5.8)])
+        # (a run of titles reads BACK TO BACK, 3 PEAT, then 4 STRAIGHT, 5 STRAIGHT...; one title, NBA CHAMPIONS)
+        run = "BACK TO BACK" if k == 2 else "3 PEAT" if k == 3 else f"{k} STRAIGHT"
+        opts = ([(run, 9.5, 6.4), (f"{k}× CHAMPS", 9.0, 6.0), (f"×{k}", 9.5, 6.4)] if k > 1 else [("NBA CHAMPIONS", 10.0, 7.0), ("CHAMPS", 8.5, 5.8)])
         for txt, fs, cpx in opts:
             tw = len(txt) * cpx
             if tw <= max(wdt + 26, 18) or txt.startswith("×"):

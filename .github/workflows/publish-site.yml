@@ -98,6 +98,8 @@ jobs:
           else
             echo "No database yet: run Actions > Database first. (The Database page still opens; its stats fill in once it's saved.)"
           fi
+          # (a sitemap either way: without the Database yet, the website's own pages)
+          python scripts/make_site_sitemap.py _site
       - uses: actions/setup-node@v4
         with:
           node-version: 20

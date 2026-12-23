@@ -12,18 +12,31 @@
   // ------------------------------------------------------------ settings (kept on the phone)
   function get(k, d) { try { var v = localStorage.getItem("baapp:" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function put(k, v) { try { localStorage.setItem("baapp:" + k, JSON.stringify(v)); } catch (e) {} }
-  var ACCENTS = [["Gold", "#F5D370", "#B8860B"], ["Silver", "#F2F4F7", "#8E959E"], ["Rose gold", "#F6C6B0", "#B9725A"], ["Emerald", "#7EE2B0", "#1E8F5C"],
-                 ["Royal", "#9CC2FF", "#2F5FD0"], ["Crimson", "#FF9A8F", "#C0262C"], ["Purple", "#D5B4FF", "#6F3FC7"]];
-  var S = { accent: get("accent", 0), wall: get("wall", "logo"), tilt: get("tilt", true), hap: get("hap", true), splash: get("splash", true),
+  // the accent: gradient gold, holographic silver, or any colour from the wheel ("wheel", with S.accHex)
+  var ACCENTS = [["Gold", "#F5D370", "#B8860B"], ["Holographic silver", "#F2F4F7", "#8E959E"]];
+  var S = { accent: get("accent", 0), accHex: get("accHex", "#4FA3FF"), wall: get("wall", "logo"), tilt: get("tilt", true), hap: get("hap", true), splash: get("splash", true),
             alerts: get("alerts", true), bubble: get("bubble", true),
             teams: get("teams", []), name: get("name", ""), widgets: get("widgets", ["live", "next", "form", "cooking", "hl", "race", "points", "daily"]), noauto: get("noauto", false) };
   (function () { var i = S.widgets.indexOf("news"); if (i >= 0) { S.widgets.splice(i, 1, "injuries", "wire"); put("widgets", S.widgets); } })();   // (the first draft's "news")
-  if (get("floor", null) && !get("wall", null)) S.wall = get("floor") === "walnut" ? "walnut" : get("floor") === "plain" ? "plain" : "logo";   // (the first draft's setting)
+  if (get("floor", null) && !get("wall", null)) S.wall = get("floor") === "walnut" ? "parquet" : get("floor") === "plain" ? "plain" : "logo";   // (the first draft's setting)
+  if (S.wall === "walnut" || S.wall === "carbon") { S.wall = "parquet"; put("wall", S.wall); }                // (wallpapers since taken out)
+  (function () {                                            // (the earlier accents: their colour moves to the wheel)
+    var OLD = { 2: "#F6C6B0", 3: "#7EE2B0", 4: "#9CC2FF", 5: "#FF9A8F", 6: "#D5B4FF" };
+    if (typeof S.accent === "number" && S.accent > 1) { S.accHex = OLD[S.accent] || S.accHex; S.accent = "wheel"; put("accent", S.accent); put("accHex", S.accHex); }
+    if (S.accent !== "wheel" && !ACCENTS[S.accent]) S.accent = 0;
+  })();
   function hexRgb(h) { var n = parseInt(String(h).slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; }
+  function shade(h, k) { var c = hexRgb(h); return "#" + c.map(function (v) { return ("0" + Math.round(v * k * 255).toString(16)).slice(-2); }).join(""); }
+  function accentPair() {
+    if (S.accent === "wheel") return [S.accHex, shade(S.accHex, 0.55)];
+    var a = ACCENTS[S.accent] || ACCENTS[0]; return [a[1], a[2]];
+  }
   function applyAccent() {
-    var a = ACCENTS[S.accent] || ACCENTS[0], r = document.documentElement.style;
-    r.setProperty("--acc1", a[1]); r.setProperty("--acc2", a[2]); r.setProperty("--acc", a[1]);
-    if (wall) wall.accent(hexRgb(a[1]));
+    var a = accentPair(), r = document.documentElement.style;
+    r.setProperty("--acc1", a[0]); r.setProperty("--acc2", a[1]); r.setProperty("--acc", a[0]);
+    document.documentElement.classList.toggle("acc-holo", S.accent === 1);
+    document.documentElement.classList.toggle("acc-wheel", S.accent === "wheel");
+    if (wall) wall.accent(hexRgb(a[0]));
   }
   function toast(t) { var e = $("#toast"); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { e.hidden = true; }, 2200); }
   function hap() {
@@ -38,16 +51,23 @@
     var sp = $("#splash");
     if (!S.splash || sessionStorage.getItem("baapp:opened")) { sp.classList.add("skip"); }
     try { sessionStorage.setItem("baapp:opened", "1"); } catch (e) {}
-    setTimeout(function () { sp.remove(); document.body.classList.remove("booting"); }, sp.classList.contains("skip") ? 0 : 2000);
+    var gl = false;
+    if (!sp.classList.contains("skip") && window.BAWall && BAWall.splash) {
+      // (the real logo, in metal: without WebGL the layers build it as before)
+      gl = BAWall.splash($("#sp-gl"), { fail: function () { sp.classList.remove("gl"); $(".sp-logo", sp).classList.remove("gl"); } });
+      if (gl) { sp.classList.add("gl"); $(".sp-logo", sp).classList.add("gl"); }
+    }
+    setTimeout(function () { sp.remove(); document.body.classList.remove("booting"); }, sp.classList.contains("skip") ? 0 : gl ? 2400 : 2000);
   })();
 
   // ------------------------------------------------------------ the wallpaper, and the tilt
-  var wall = window.BAWall ? window.BAWall.start($("#wall"), { kind: S.wall, accent: hexRgb((ACCENTS[S.accent] || ACCENTS[0])[1]) }) : null;
+  var wall = window.BAWall ? window.BAWall.start($("#wall"), { kind: S.wall, accent: hexRgb(accentPair()[0]) }) : null;
   applyAccent();
   var T = { tx: 0, ty: 0, x: 0, y: 0, b0: null, css: [9, 9] };
   function clamp(v) { return Math.max(-1, Math.min(1, v)); }
   function onOrient(e) {
     if (!S.tilt || e.beta == null) return;
+    T.last = performance.now();
     if (T.b0 == null) T.b0 = e.beta;
     T.b0 += (e.beta - T.b0) * 0.006;                       // (however the phone is held counts as level, and it follows a new hold)
     T.tx = clamp((e.gamma || 0) / 24); T.ty = clamp((e.beta - T.b0) / 24);
@@ -73,6 +93,20 @@
     return DeviceOrientationEvent.requestPermission().then(function (r) { if (r === "granted") { listen(); put("motionOK", true); return true; } return false; }).catch(function () { return false; });
   }
   if (!needsAsk()) listen();
+  // (the tilt sometimes stops — back from the background, or the first ask came too early — and only came back when the
+  // setting was switched off and on: now coming back to the app, or any tap while no tilt is coming in, starts it again)
+  function revive(force) {
+    if (!S.tilt) return;
+    if (!force && performance.now() - (T.last || 0) < 1500) return;
+    T.b0 = null;
+    if (needsAsk()) { if (get("motionOK", false)) askMotion(); return; }
+    if (listening) { removeEventListener("deviceorientation", onOrient); listening = false; }
+    listen();
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { T.b0 = null; revive(true); } });
+  addEventListener("pageshow", function () { revive(true); });
+  addEventListener("click", function () { revive(false); }, true);
+  addEventListener("touchend", function () { revive(false); }, true);
   function motionPrompt() {                                // iPhones ask before an app may read the tilt: one tap
     if (!S.tilt || !needsAsk()) return;
     if (get("motionOK", false)) {
@@ -232,11 +266,11 @@
   }
   function drawMenu() {
     var m = $("#brand-menu"), ROLE = { coach: "Coach", player: "Player", parent: "Family", admin: "League admin" };
-    m.innerHTML = '<button class="mi" type="button" role="menuitemradio" data-home="home" aria-checked="' + (homeMode === "home") + '"><span class="ic"><img src="assets/footer-icon.png" alt=""></span><span class="tx">Bradley Analytics<small>Live games, highlights, the Database</small></span></button>' +
+    m.innerHTML = '<button class="mi" type="button" role="menuitemradio" data-home="home" aria-checked="' + (homeMode === "home") + '"><span class="ic lg"><img src="assets/footer-icon.png" alt=""></span><span class="tx">Bradley Analytics<small>Live games, highlights, the Database</small></span></button>' +
       '<button class="mi" type="button" role="menuitemradio" data-home="mine" aria-checked="' + (homeMode === "mine") + '"><span class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="4.5" rx="1.8"/><rect x="13" y="10.5" width="7" height="9.5" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/></svg></span><span class="tx">Personal Dashboard<small>Your teams and players, your way</small></span></button>' +
       (myTeams.length ? '<div class="sep"></div><div class="mk">Your teams</div>' + myTeams.map(function (x) {
         var t = x.teams;
-        return '<button class="mi" type="button" data-team="' + esc(t.id) + '"><span class="ic" style="background:' + esc(t.color_primary || "#333") + '">' +
+        return '<button class="mi" type="button" data-team="' + esc(t.id) + '"><span class="ic' + (t.logo_url ? ' lg"' : '" style="background:' + esc(t.color_primary || "#333") + '"') + '>' +
           (t.logo_url ? '<img src="' + esc(t.logo_url) + '" alt="">' : "<b style='font-size:11px;color:#fff'>" + esc((t.short_name || t.name || "").slice(0, 3)) + "</b>") + '</span><span class="tx">' + esc(t.name) + "<small>" + esc(ROLE[x.role] || x.role || "") + "</small></span></button>";
       }).join("") : "") +
       '<div class="sep"></div><button class="mi" type="button" data-create><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="tx">Create / Join<small>A team, a league or your own profile</small></span></button>';
@@ -382,7 +416,7 @@
     var box = el.querySelector(".mg-pills");
     if (!(g.live || g.final)) { box.innerHTML = ""; return; }
     box.innerHTML = v && v.id ? '<button type="button" class="ls-yt-btn">' + YT + "HIGHLIGHTS</button>"
-      : '<button type="button" class="ls-yt-btn off" disabled>' + YT + "HIGHLIGHTS<small>" + (g.live ? "after the game" : "coming soon") + "</small></button>";
+      : '<button type="button" class="ls-yt-btn off" disabled>' + YT + "HIGHLIGHTS</button>";   // (greyed out until they're up)
     var reel = function () { if (!window.BAReel) return; box.appendChild(window.BAReel.button(function () {
       return L.full(g.id).catch(function () { return g; }); }, { pill: true, app: true })); };
     if (window.BAReel) reel(); else addEventListener("load", reel);
@@ -452,7 +486,7 @@
     if (key === storyKey) return;
     storyKey = key;
     var html = stories.map(function (s, i) {
-      return '<button class="sty' + (seen[s.v.id] ? " seen" : "") + '" type="button" data-story="' + i + '">' + cover(s.a, s.h, s.g && s.g.away.logo, s.g && s.g.home.logo) + '<i class="yt"></i></span></span><b>' + esc(s.a + " @ " + s.h) + "</b></button>";
+      return '<button class="sty' + (seen[s.v.id] ? " seen" : "") + '" type="button" data-story="' + i + '">' + cover(s.a, s.h, s.g && s.g.away.logo, s.g && s.g.home.logo) + '</span></span><b>' + esc(s.a + " @ " + s.h) + "</b></button>";
     }).concat(later.map(function (g) {
       return '<button class="sty later" type="button" data-jump-g="' + g.id + '">' + cover(g.away.tri, g.home.tri, g.away.logo, g.home.logo) + "</span></span><b>" + esc(g.live ? "Live" : timeOf(g)) + "</b></button>";
     })).join("");
@@ -462,35 +496,122 @@
     var s = e.target.closest("[data-story]"); if (s) { openStory(+s.getAttribute("data-story")); return; }
     var j = e.target.closest("[data-jump-g]"); if (j && L) { L.select(j.getAttribute("data-jump-g")); var ls = $("#live-strip"); scrollTo({ top: ls.getBoundingClientRect().top + scrollY - 90, behavior: "smooth" }); }
   });
-  var storyAt = -1;
+  // ---- a game's story, as on Instagram: each highlight on its own (the game's video, a highlight at a time), the picture
+  //      zoomed to 3:4. Tap the right side: the next highlight; the left: back one; hold: pause; swipe sideways: the next
+  //      or the last game; swipe down: close. The bars at the top are this game's highlights.
+  //      (YouTube doesn't say where each play starts, so a highlight is ten seconds of the video, played straight on)
+  var storyAt = -1, SEG = 10;
+  var ST = { f: null, vid: null, q: [], t: 0, at: 0, dur: 0, state: -1, muted: false, started: false, held: false, hi: null };
+  var IOS_WEB = /iPhone|iPad|iPod/.test(navigator.userAgent) && !(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+  function ytCmd(func, args) { try { ST.f.contentWindow.postMessage(JSON.stringify({ event: "command", func: func, args: args || [] }), "*"); } catch (e) {} }
+  function ytSrc(vid) {
+    return "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(vid) + "?autoplay=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&modestbranding=1&playsinline=1&enablejsapi=1" +
+      (IOS_WEB ? "&mute=1" : "") + "&origin=" + encodeURIComponent(location.origin);
+  }
+  function storyTime() { return ST.t + (ST.state === 1 && !ST.held ? (performance.now() - ST.at) / 1000 : 0); }
+  function segs() { return ST.dur ? Math.max(1, Math.ceil((ST.dur - 0.5) / SEG)) : 1; }
+  function storyLoad(vid) {
+    var box = $("#story .story-v");
+    ST.vid = vid; ST.t = 0; ST.at = performance.now(); ST.dur = 0; ST.state = -1; ST.started = false; ST.muted = IOS_WEB;
+    box.classList.remove("live");
+    if (!ST.f) {
+      ST.f = document.createElement("iframe"); ST.f.title = "Highlights";
+      ST.f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture");
+      ST.f.addEventListener("load", function () {                // (ask the player to report its time, until it does)
+        var n = 0, me = ST.vid; (function hello() { if (ST.vid !== me || ST.state !== -1 || ++n > 20 || !ST.f) return;
+          try { ST.f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: "story", channel: "widget" }), "*"); } catch (e) {}
+          setTimeout(hello, 400); })();
+      });
+      box.insertBefore(ST.f, box.firstChild);
+    }
+    ST.f.src = ytSrc(vid);
+    $("#story .st-snd").hidden = !ST.muted;
+  }
+  addEventListener("message", function (e) {
+    if (!ST.f || storyAt < 0 || !/youtube/.test(e.origin) || e.source !== ST.f.contentWindow) return;
+    var d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch (er) { return; }
+    if (!d) return;
+    if (d.event === "onError") { if (ST.q.length) storyLoad(ST.q.shift()); else openStory(storyAt + 1); return; }
+    var inf = d.info || {};
+    if (d.event === "onStateChange" && typeof d.info === "number") inf = { playerState: d.info };
+    if (typeof inf.duration === "number" && inf.duration > 0) ST.dur = inf.duration;
+    if (typeof inf.currentTime === "number") { ST.t = inf.currentTime; ST.at = performance.now(); }
+    if (typeof inf.muted === "boolean") { ST.muted = inf.muted; $("#story .st-snd").hidden = !ST.muted; }
+    if (typeof inf.playerState === "number") {
+      ST.state = inf.playerState;
+      if (ST.state === 1 && !ST.started) { ST.started = true; $("#story .story-v").classList.add("live"); }
+      if (ST.state === 0) openStory(storyAt + 1);                // (the game's video is over: the next game)
+      if (ST.state === 2 && !ST.held && ST.started) ytCmd("playVideo");
+    }
+  });
+  function storyBars() {
+    if (storyAt < 0) return;
+    var n = segs(), bars = $("#story .story-bars");
+    if (bars.children.length !== n) bars.innerHTML = new Array(n + 1).join("<i><b></b></i>");
+    var t = storyTime(), k = Math.min(n - 1, Math.floor(t / SEG)), len = ST.dur ? Math.min(SEG, ST.dur - k * SEG) : SEG;
+    for (var j = 0; j < n; j++) bars.children[j].firstChild.style.transform = "scaleX(" + (j < k ? 1 : j > k ? 0 : Math.max(0, Math.min(1, (t - k * SEG) / len)).toFixed(3)) + ")";
+    requestAnimationFrame(storyBars);
+  }
+  function storyStep(d) {                                    // the next highlight (+1), or back one (-1)
+    if (storyAt < 0) return;
+    var t = storyTime(), k = Math.floor(t / SEG), n = segs();
+    if (d > 0) { if (!ST.dur || k + 1 >= n) { openStory(storyAt + 1); return; } t = (k + 1) * SEG; }
+    else if (t - k * SEG > 2) t = k * SEG;
+    else if (k > 0) t = (k - 1) * SEG;
+    else { if (storyAt > 0) { openStory(storyAt - 1); return; } t = 0; }
+    ytCmd("seekTo", [t, true]); ytCmd("playVideo"); ST.t = t; ST.at = performance.now(); hap();
+  }
   function openStory(i) {
     if (i < 0 || i >= stories.length) { closeStory(); return; }
+    var first = storyAt < 0;
     storyAt = i;
     var s = stories[i], v = s.v, g = s.g, box = $("#story");
     box.hidden = false; document.body.classList.add("story-on");
-    box.querySelector(".story-bars").innerHTML = stories.map(function (x, k) { return "<i class='" + (k < i ? "done" : k === i ? "now" : "") + "'></i>"; }).join("");
     var score = g && (g.final || g.live) ? " " + g.away.score + "-" + g.home.score : "";
     var d = String(v.day || "").replace(/^(\d{4})(\d{2})(\d{2})$/, "$2/$3").replace(/^0/, "");
     box.querySelector(".story-who").innerHTML = '<img alt="" src="' + esc(B.logo(s.a)) + '"><span>' + esc(s.a + " @ " + s.h + score) + " <small>" + esc(d) + '</small></span><img alt="" src="' + esc(B.logo(s.h)) + '">';
     box.querySelector(".story-foot").innerHTML = g ? '<button class="chip" type="button" data-to-game="' + g.id + '">See the game windows</button>' : "";
+    box.querySelector(".story-n").textContent = stories.length > 1 ? (i + 1) + " / " + stories.length : "";
     var seen = get("seen", {}); seen[v.id] = 1; put("seen", seen);
-    if (window.BAMini) window.BAMini.open({ vid: v.id, blocked: v.blocked, allowed: v.allowed, alts: v.alts || [], title: s.a + " @ " + s.h + " Highlights",
-      anchor: box.querySelector(".story-v"), autoplay: true, onClose: function () {} });
+    if (window.BAMini && BAMini.vid()) BAMini.close();
+    ST.q = (v.alts || []).map(function (a) { return a && a.id; }).filter(Boolean);
+    $("#story .story-bars").innerHTML = "";
+    storyLoad(v.id);
+    if (first) requestAnimationFrame(storyBars);
   }
-  function closeStory() { $("#story").hidden = true; document.body.classList.remove("story-on"); storyAt = -1; if (window.BAMini) window.BAMini.close(); storyKey = ""; drawStories(); }
+  function closeStory() {
+    $("#story").hidden = true; document.body.classList.remove("story-on"); storyAt = -1;
+    if (ST.f) { ST.f.remove(); ST.f = null; } ST.vid = null;
+    storyKey = ""; drawStories();
+  }
   $("#story .story-x").addEventListener("click", closeStory);
-  $("#story .story-prev").addEventListener("click", function () { openStory(Math.max(0, storyAt - 1)); });
-  $("#story .story-next").addEventListener("click", function () { openStory(storyAt + 1); });
+  $("#story .st-snd").addEventListener("click", function (e) { e.stopPropagation(); ytCmd("unMute"); ytCmd("playVideo"); ST.muted = false; this.hidden = true; });
+  (function gestures() {                                     // tap, hold, swipe -- as on Instagram
+    var el = $("#story"), x0 = null, y0 = 0, t0 = 0, hold = null;
+    el.addEventListener("pointerdown", function (e) {
+      if (e.target.closest("button, a")) return;
+      x0 = e.clientX; y0 = e.clientY; t0 = Date.now();
+      hold = setTimeout(function () { ST.held = true; ST.t = storyTime(); ytCmd("pauseVideo"); el.classList.add("held"); }, 230);
+    });
+    function up(e, cancel) {
+      if (x0 == null) return;
+      clearTimeout(hold);
+      var dx = e.clientX - x0, dy = e.clientY - y0, wasHeld = ST.held; x0 = null;
+      if (wasHeld) { ST.held = false; ST.at = performance.now(); ytCmd("playVideo"); el.classList.remove("held"); }
+      if (cancel) return;
+      if (dy > 110 && Math.abs(dy) > Math.abs(dx)) { closeStory(); return; }
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) { openStory(dx < 0 ? storyAt + 1 : Math.max(0, storyAt - 1)); return; }
+      if (wasHeld || Math.abs(dx) > 12 || Math.abs(dy) > 12) return;
+      storyStep(e.clientX < innerWidth * 0.33 ? -1 : 1);
+    }
+    el.addEventListener("pointerup", function (e) { up(e, false); });
+    el.addEventListener("pointercancel", function (e) { up(e, true); });
+  })();
   $("#story").addEventListener("click", function (e) {
     var b = e.target.closest("[data-to-game]"); if (!b) return;
     closeStory(); if (L) L.select(b.getAttribute("data-to-game"));
     setTimeout(function () { var ls = $("#live-strip"); scrollTo({ top: ls.getBoundingClientRect().top + scrollY - 90, behavior: "smooth" }); }, 60);
   });
-  (function swipeDown() {                                    // a swipe down closes it, as on Instagram
-    var y0 = null, el = $("#story");
-    el.addEventListener("touchstart", function (e) { y0 = e.touches[0].clientY; }, { passive: true });
-    el.addEventListener("touchend", function (e) { if (y0 != null && e.changedTouches[0].clientY - y0 > 110) closeStory(); y0 = null; }, { passive: true });
-  })();
 
   // ---- the Database search: types and deletes LeBron James, Michael Jordan, Boston Celtics until tapped; a player
   //      opens his page in the Database, a team its page
@@ -607,8 +728,6 @@
   var WALL_SW = {
     logo: "radial-gradient(60% 40% at 50% 46%, #2a2a2e, #050505 75%)",
     parquet: "repeating-linear-gradient(90deg, #111 0 9px, #1c1c1c 9px 10px), #111",
-    walnut: "repeating-linear-gradient(90deg, #2a1b10 0 9px, #3a2716 9px 10px), #2a1b10",
-    carbon: "repeating-linear-gradient(45deg, #0b0b0c 0 4px, #1b1b1e 4px 8px), #0b0b0c",
     titanium: "repeating-linear-gradient(0deg, #2a2c30 0 1px, #34363b 1px 3px), #2a2c30",
     honeycomb: "radial-gradient(circle at 50% 50%, #1d1d20 40%, #0a0a0b 42%) 0 0 / 12px 12px, #0a0a0b",
     plain: "radial-gradient(70% 50% at 50% 40%, #18181a, #030303)"
@@ -619,7 +738,10 @@
       return '<button type="button" data-wall="' + k[0] + '" class="' + (S.wall === k[0] ? "on" : "") + '"><span class="sw" style="background:' + WALL_SW[k[0]] + '">' +
         (k[0] === "logo" ? '<img src="assets/footer-icon.png" alt="" style="width:60%;margin:58% auto 0;display:block;filter:grayscale(1) brightness(.5) contrast(1.4)">' : "") + "</span>" + esc(k[1]) + "</button>";
     }).join("");
-    $("#set-acc").innerHTML = ACCENTS.map(function (a, i) { return '<button type="button" data-acc="' + i + '" title="' + a[0] + '" class="' + (S.accent === i ? "on" : "") + '" style="background:linear-gradient(135deg,' + a[1] + "," + a[2] + ')"></button>'; }).join("");
+    $("#set-acc").innerHTML =
+      '<button type="button" data-acc="0" title="Gold" aria-label="Gold" class="acc-gold' + (S.accent === 0 ? " on" : "") + '"></button>' +
+      '<button type="button" data-acc="1" title="Holographic silver" aria-label="Holographic silver" class="acc-holo' + (S.accent === 1 ? " on" : "") + '"></button>' +
+      '<button type="button" data-acc="wheel" title="Pick a colour" aria-label="Pick a colour" class="acc-wh' + (S.accent === "wheel" ? " on" : "") + '"><i style="background:' + esc(S.accHex) + '"></i></button>';
     $("#set-tilt").setAttribute("aria-pressed", S.tilt); $("#set-hap").setAttribute("aria-pressed", S.hap); $("#set-splash").setAttribute("aria-pressed", S.splash);
     $("#set-alerts").setAttribute("aria-pressed", S.alerts); $("#set-bubble").setAttribute("aria-pressed", S.bubble);
     var p = R ? alertPrefs() : { types: {} };
@@ -639,7 +761,78 @@
     b.setAttribute("aria-pressed", on); hap();
   });
   $("#set-wall").addEventListener("click", function (e) { var b = e.target.closest("[data-wall]"); if (!b) return; S.wall = b.getAttribute("data-wall"); put("wall", S.wall); if (wall) wall.set(S.wall); drawSettings(); hap(); });
-  $("#set-acc").addEventListener("click", function (e) { var b = e.target.closest("[data-acc]"); if (!b) return; S.accent = +b.getAttribute("data-acc"); put("accent", S.accent); applyAccent(); drawSettings(); hap(); });
+  $("#set-acc").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-acc]"); if (!b) return;
+    var k = b.getAttribute("data-acc"); hap();
+    if (k === "wheel") { accPicker(); return; }
+    S.accent = +k; put("accent", S.accent); applyAccent(); drawSettings();
+  });
+  // the colour wheel: drag round it (or type / paste a hex code); the brightness under it
+  function hsv(h, s, v) {
+    var f = function (n) { var k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+    return [f(5), f(3), f(1)];
+  }
+  function toHex(c) { return "#" + c.map(function (v) { return ("0" + Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16)).slice(-2); }).join("").toUpperCase(); }
+  function toHsv(hex) {
+    var c = hexRgb(hex), mx = Math.max.apply(null, c), mn = Math.min.apply(null, c), d = mx - mn, h = 0;
+    if (d) h = mx === c[0] ? ((c[1] - c[2]) / d) % 6 : mx === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4;
+    return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx];
+  }
+  function accPicker() {
+    var prev = { accent: S.accent, hex: S.accHex };
+    var box = document.createElement("div"); box.className = "accpick"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Pick an accent colour");
+    box.innerHTML = '<div class="ap-card glass"><div class="ap-wrap"><canvas class="ap-wheel" width="480" height="480"></canvas><i class="ap-dot"></i></div>' +
+      '<input class="ap-light" type="range" min="20" max="100" aria-label="Brightness">' +
+      '<div class="ap-row"><span class="ap-sw"></span><input class="ap-hex" maxlength="7" spellcheck="false" autocapitalize="off" autocomplete="off" inputmode="text" aria-label="Hex code" placeholder="#RRGGBB">' +
+      '<button class="btn ap-done" type="button">Done</button></div><button class="ap-x" type="button" aria-label="Cancel">Cancel</button></div>';
+    document.body.appendChild(box);
+    var cv = $(".ap-wheel", box), x = cv.getContext("2d"), dot = $(".ap-dot", box), li = $(".ap-light", box), hx = $(".ap-hex", box), sw = $(".ap-sw", box);
+    var H = toHsv(S.accHex);
+    function paint() {                                       // (the wheel at the brightness chosen)
+      var W = cv.width, R = W / 2, im = x.createImageData(W, W), d = im.data;
+      for (var y = 0; y < W; y++) for (var i = 0; i < W; i++) {
+        var dx = i - R + 0.5, dy = y - R + 0.5, r = Math.sqrt(dx * dx + dy * dy) / R, o = (y * W + i) * 4;
+        if (r > 1) continue;
+        var c = hsv((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, r, H[2]);
+        d[o] = c[0] * 255; d[o + 1] = c[1] * 255; d[o + 2] = c[2] * 255; d[o + 3] = r > 0.995 ? (1 - r) / 0.005 * 255 : 255;
+      }
+      x.putImageData(im, 0, 0);
+    }
+    function show(fromHex) {
+      var hex = toHex(hsv(H[0], H[1], H[2])); if (fromHex) hex = fromHex;
+      var a = H[0] * Math.PI / 180;
+      dot.style.left = (50 + Math.cos(a) * H[1] * 50) + "%"; dot.style.top = (50 + Math.sin(a) * H[1] * 50) + "%"; dot.style.background = hex;
+      sw.style.background = hex; if (document.activeElement !== hx) hx.value = hex; li.value = Math.round(H[2] * 100);
+      S.accent = "wheel"; S.accHex = hex; applyAccent();
+    }
+    function pick(e) {
+      var b = cv.getBoundingClientRect(), dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2;
+      H[0] = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360; H[1] = Math.min(1, Math.sqrt(dx * dx + dy * dy) / (b.width / 2));
+      if (H[2] < 0.2) H[2] = 1; show();
+    }
+    var down = false;
+    cv.addEventListener("pointerdown", function (e) { down = true; try { cv.setPointerCapture(e.pointerId); } catch (er) {} pick(e); e.preventDefault(); });
+    cv.addEventListener("pointermove", function (e) { if (down) pick(e); });
+    cv.addEventListener("pointerup", function () { down = false; hap(); });
+    cv.addEventListener("pointercancel", function () { down = false; });
+    li.addEventListener("input", function () { H[2] = li.value / 100; paint(); show(); });
+    hx.addEventListener("input", function () {
+      var v = hx.value.trim().replace(/^#?/, "#");
+      if (/^#[0-9a-f]{3}$/i.test(v)) v = "#" + v.slice(1).split("").map(function (c) { return c + c; }).join("");
+      if (!/^#[0-9a-f]{6}$/i.test(v)) return;
+      H = toHsv(v); paint(); show(v.toUpperCase());
+    });
+    function close(keep) {
+      if (!keep) { S.accent = prev.accent; S.accHex = prev.hex; applyAccent(); }
+      else { put("accent", S.accent); put("accHex", S.accHex); }
+      box.classList.remove("on"); setTimeout(function () { box.remove(); }, 260); drawSettings();
+    }
+    $(".ap-done", box).addEventListener("click", function () { hap(); close(true); });
+    $(".ap-x", box).addEventListener("click", function () { close(false); });
+    box.addEventListener("click", function (e) { if (e.target === box) close(true); });
+    paint(); show(S.accHex.toUpperCase());
+    requestAnimationFrame(function () { box.classList.add("on"); });
+  }
   $("#set-tilt").addEventListener("click", function () { S.tilt = !S.tilt; put("tilt", S.tilt); this.setAttribute("aria-pressed", S.tilt); if (S.tilt && needsAsk()) askMotion(); hap(); });
   $("#set-hap").addEventListener("click", function () { S.hap = !S.hap; put("hap", S.hap); this.setAttribute("aria-pressed", S.hap); hap(); });
   $("#set-splash").addEventListener("click", function () { S.splash = !S.splash; put("splash", S.splash); this.setAttribute("aria-pressed", S.splash); hap(); });
@@ -691,10 +884,25 @@
     requestAnimationFrame(function () { el.classList.add("on"); });
     var gone = false, done = function () { if (gone) return; gone = true; el.classList.remove("on"); setTimeout(function () { el.remove(); AL.showing = false; nextBanner(); }, 350); };
     var t = setTimeout(done, m.card ? 7000 : 5200);
-    el.addEventListener("click", function () { clearTimeout(t); done(); openAlert(m.url, m.kind); });
-    var y0 = null;
-    el.addEventListener("touchstart", function (e) { y0 = e.touches[0].clientY; }, { passive: true });
-    el.addEventListener("touchend", function (e) { if (y0 != null && e.changedTouches[0].clientY - y0 < -25) { clearTimeout(t); done(); } y0 = null; }, { passive: true });
+    // (it follows your finger: up and away to dismiss it, let go short of that and it settles back)
+    var y0 = null, dy = 0, t0 = 0, moved = false;
+    el.addEventListener("pointerdown", function (e) {
+      y0 = e.clientY; dy = 0; t0 = Date.now(); moved = false; clearTimeout(t); el.style.transition = "none";
+      try { el.setPointerCapture(e.pointerId); } catch (er) {}
+    });
+    el.addEventListener("pointermove", function (e) {
+      if (y0 == null) return;
+      dy = e.clientY - y0; if (Math.abs(dy) > 6) moved = true;
+      el.style.transform = "translateY(" + (dy < 0 ? dy : dy * 0.22) + "px)";
+    });
+    function release() {
+      if (y0 == null) return; y0 = null; el.style.transition = "";
+      var flick = dy < -24 && -dy / Math.max(1, Date.now() - t0) > 0.35;      // (a quick flick up is enough)
+      el.style.transform = "";
+      if (dy < -38 || flick) done(); else t = setTimeout(done, 3500);
+    }
+    el.addEventListener("pointerup", release); el.addEventListener("pointercancel", release);
+    el.addEventListener("click", function () { if (moved) { moved = false; return; } clearTimeout(t); done(); openAlert(m.url, m.kind); });
   }
   // an alert tapped (a banner, the bell, or a notification on the phone): the game's windows, or its highlights
   function openAlert(url, kind) {

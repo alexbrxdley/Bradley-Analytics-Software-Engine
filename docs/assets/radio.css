@@ -103,9 +103,10 @@
 .brx-needle { position: absolute; left: 50%; top: 4%; bottom: 4%; width: .45cqw; min-width: 2px; margin-left: -.22cqw; border-radius: 2px; background: #c3141b;
   box-shadow: 0 0 .8cqw rgba(195,20,27,.7); pointer-events: none; z-index: 2; }
 /* the stations: every game of the day going by on the dial, round and round (it waits while you point at it) */
-.brx-stations { position: absolute; left: 1.5%; right: 1.5%; bottom: 6%; height: 34%; overflow: hidden;
+/* (the strip covers the whole dial face, so a scroll or a swipe anywhere on the dial turns it; the stations sit along its foot) */
+.brx-stations { position: absolute; left: 1.5%; right: 1.5%; top: 0; bottom: 0; overflow: hidden;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
-.brx-track { display: flex; gap: 3.2cqw; width: max-content; height: 100%; align-items: center; }
+.brx-track { display: flex; gap: 3.2cqw; width: max-content; height: 100%; align-items: flex-end; padding-bottom: 1.45cqw; box-sizing: border-box; }
 /* the dial is a strip you can scroll (it drifts by itself: assets/radio.js) */
 .brx-stations { overflow-x: auto !important; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; cursor: grab; touch-action: pan-x; }
 .brx-stations::-webkit-scrollbar { display: none; }
@@ -164,7 +165,10 @@
 @keyframes brVu { 0% { transform: rotate(-20deg); } 18% { transform: rotate(16deg); } 30% { transform: rotate(-6deg); } 46% { transform: rotate(28deg); } 62% { transform: rotate(4deg); }
   78% { transform: rotate(22deg); } 100% { transform: rotate(-20deg); } }
 .br-hint { margin-top: 8px; font: 11px/1.3 Inter, Helvetica Neue, Arial, sans-serif; color: #a59e92; text-align: center; padding: 0 12px; }
-html.br-open { overflow: hidden; }
+/* (the page behind doesn't scroll while the radio is open -- done in assets/radio.js, not by hiding the page's scrollbar,
+   which made the whole page lay itself out again and stutter as the radio opened) */
+.br-stage { overscroll-behavior: contain; touch-action: none; }
+.br-stage .br-list { touch-action: pan-y; } .br-stage .brx-stations { touch-action: pan-x; } .br-stage .brx-vol input { touch-action: pan-x; }
 @media (max-width: 640px) {
   .br-fab { right: 10px; bottom: 10px; width: 84px; height: 58px; }
   .br-row { grid-template-columns: 16px 50px 1fr 26px auto; gap: 6px; font-size: 12.5px; }

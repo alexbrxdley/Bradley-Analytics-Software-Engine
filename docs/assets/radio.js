@@ -382,6 +382,13 @@
       list.addEventListener("pointerleave", function () { hold.over = false; holdNow(); });
       ["wheel", "touchmove", "keydown"].forEach(function (ev) { list.addEventListener(ev, holdNow, { passive: true }); });
       list.addEventListener("scroll", function () { if (performance.now() - hold.auto > 700) holdNow(); }, { passive: true });
+      // the page behind stays put: a wheel anywhere but the list (or the dial) does nothing
+      stage.addEventListener("wheel", function (e) {
+        var l = e.target.closest && e.target.closest(".br-list");
+        if (l && l.scrollHeight > l.clientHeight) return;
+        if (e.target.closest && e.target.closest(".brx-dial")) return;
+        e.preventDefault();
+      }, { passive: false });
       document.body.appendChild(stage);
       document.addEventListener("keydown", function (e) { if (e.key === "Escape" && stage.classList.contains("open")) close(); });
     }
@@ -393,7 +400,9 @@
     stage.classList.add("open");
     document.documentElement.classList.add("br-open");
     listSig = ""; paint();
-    requestAnimationFrame(function () { setTimeout(function () { paintList(); loadStations(); startDial(); follow(true); }, 0); });
+    // (the list of plays and the stations are filled once the radio has finished opening, so the opening stays smooth)
+    setTimeout(function () { loadStations(); startDial(); }, 120);
+    setTimeout(function () { if (stage.classList.contains("open")) { paintList(); follow(true); } }, 480);
   }
   // following the call in the list
   var hold = { over: false, at: 0, auto: 0, t: null };
@@ -462,8 +471,8 @@
     ["pointerdown", "touchstart", "wheel"].forEach(function (ev) { box.addEventListener(ev, function () { hold(); }, { passive: true }); });
     box.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") box._over = true; });
     box.addEventListener("pointerleave", function () { box._over = false; hold(1200); });
-    // (a mouse wheel turns the dial sideways)
-    box.addEventListener("wheel", function (e) { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { box.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+    // (a mouse wheel turns the dial sideways, anywhere on the dial)
+    box.addEventListener("wheel", function (e) { hold(); if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { box.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
     // (a drag with the mouse moves it too)
     var drag = null;
     box.addEventListener("pointerdown", function (e) { if (e.pointerType === "mouse") drag = { x: e.clientX, l: box.scrollLeft, moved: false }; });

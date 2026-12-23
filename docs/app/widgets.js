@@ -126,7 +126,7 @@
         fs.forEach(function (f) { if (!f) return; (f.players || []).forEach(function (p) { ps.push({ p: p, g: f, t: f[p.team] }); }); });
         ps.sort(function (x, y) { return y.p.pts - x.p.pts; });
         b.innerHTML = ps.slice(0, 5).map(function (x, i) {
-          return '<div class="wg-pl"><span class="n">' + (i + 1) + '</span><img alt="" src="' + e(x.p.img || logo(x.t)) + '"><div><b>' + e(x.p.short || x.p.name) + "</b><small>" + e(x.t ? x.t.tri : "") + (x.g.live ? " &middot; live" : "") + "</small></div><span class=\"v\">" + x.p.pts + "<small>PTS</small></span>" +
+          return '<div class="wg-pl"><span class="n">' + (i + 1) + '</span><img alt="" src="' + e(x.p.img || logo(x.t)) + '"' + (x.p.img ? "" : ' class="lg"') + '><div><b>' + e(x.p.short || x.p.name) + "</b><small>" + e(x.t ? x.t.tri : "") + (x.g.live ? " &middot; live" : "") + "</small></div><span class=\"v\">" + x.p.pts + "<small>PTS</small></span>" +
             '<span class="ln">' + x.p.reb + " REB &middot; " + x.p.ast + " AST</span></div>";
         }).join("") || '<p class="wg-note">No box scores yet.</p>';
       });
@@ -271,7 +271,7 @@
     return getJSON("data/news.json", 600e3).then(function (d) {
       var mineT = X.S.teams, list = (d[key] || []).filter(function (x) { return !mineT.length || mineT.indexOf(ab(x.team)) >= 0; }).slice(0, 8);
       b.innerHTML = list.length ? list.map(function (x) {
-        return '<div class="wg-news"><img alt="" src="' + e(x.img || X.B.logo(ab(x.team))) + '"><div><b>' + e(key === "injuries" ? x.name + " · " + x.status : x.name || x.team) + "</b><small>" + e(key === "injuries" ? x.note || "" : x.desc || "") + "</small></div></div>";
+        return '<div class="wg-news"><img alt=""' + (x.img && key === "injuries" ? ' class="face"' : "") + ' src="' + e(x.img || X.B.logo(ab(x.team))) + '"><div><b>' + e(key === "injuries" ? x.name + " · " + x.status : x.name || x.team) + "</b><small>" + e(key === "injuries" ? x.note || "" : x.desc || "") + "</small></div></div>";
       }).join("") : '<p class="wg-note">' + (key === "injuries" ? "No injuries listed for your teams." : "No moves for your teams lately.") + "</p>";
     }).catch(function () { b.innerHTML = '<p class="wg-note">Couldn&rsquo;t load the news.</p>'; });
   }

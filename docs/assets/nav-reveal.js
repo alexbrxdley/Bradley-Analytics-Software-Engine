@@ -98,8 +98,13 @@
     var nb = nav.getBoundingClientRect();
     return { nav: nb, list: items().map(function (e) { var r = e.getBoundingClientRect(); return [e, r.left - nb.left, r.top - nb.top]; }) };
   }
-  function glide(before, ms) {
-    if (!before || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+  // Each item is put back where it was (a translate) the moment the bar's layout changes, then slides home with exactly
+  // the bar's own timing -- the same length and curve as the bar's resize -- so the pages, the bell and the picture move
+  // together with the glass, starting at once, both ways.
+  var IN_MS = 700, IN_EASE = "cubic-bezier(.22, 1, .36, 1)", OUT_MS = 550, OUT_EASE = "cubic-bezier(.65, 0, .35, 1)";
+  function reduced() { return window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  function place(before) {
+    if (!before || reduced()) return [];
     var nb = nav.getBoundingClientRect(), moved = [];
     before.list.forEach(function (it) {
       var e = it[0]; if (!e.isConnected) return;
@@ -109,18 +114,22 @@
       e.style.transition = "none"; e.style.translate = dx.toFixed(1) + "px " + dy.toFixed(1) + "px";
       moved.push(e);
     });
-    if (!moved.length) return;
-    void nav.offsetWidth;
-    requestAnimationFrame(function () {
-      moved.forEach(function (e) { e.style.transition = "translate " + ms + "ms cubic-bezier(.22, 1, .36, 1)"; e.style.translate = "0px 0px"; });
-      setTimeout(function () { moved.forEach(function (e) { e.style.transition = ""; e.style.translate = ""; }); }, ms + 60);
-    });
+    return moved;
   }
+  function run(moved, ms, ease, to) {
+    moved.forEach(function (e) { e.style.transition = "translate " + ms + "ms " + ease; e.style.translate = to ? to.get(e) || "0px 0px" : "0px 0px"; });
+  }
+  function clear(list) { list.forEach(function (e) { e.style.transition = "none"; e.style.translate = ""; }); requestAnimationFrame(function () { list.forEach(function (e) { e.style.transition = ""; }); }); }
+  function rel() { var nb = nav.getBoundingClientRect(), m = new Map(); items().forEach(function (e) { var r = e.getBoundingClientRect(); m.set(e, [r.left - nb.left, r.top - nb.top]); }); return m; }
 
+  var outMoved = [];
   function setGlass(on) {
     if (on === glass && !leaving) return;
     if (on) {
-      if (leaving) { clearTimeout(leaving); leaving = null; nav.classList.remove("nav-glass-out"); if (glass) return; }
+      if (leaving) {                                     // (scrolled back down while it was leaving: stay the pill)
+        clearTimeout(leaving); leaving = null; nav.classList.remove("nav-glass-out"); clear(outMoved); outMoved = [];
+        if (glass) return;
+      }
       glass = true;
       if (!ph) { ph = document.createElement("div"); ph.className = "nav-glass-ph"; nav.parentNode.insertBefore(ph, nav.nextSibling); }
       ph.style.height = nav.offsetHeight + "px"; ph.classList.add("on");
@@ -129,19 +138,39 @@
       nav.classList.add("nav-glass", "nav-glass-start");
       var sz = fit();
       nav.classList.toggle("nav-lens", lens(sz.w, sz.h));
-      glide(before, 520);
-      requestAnimationFrame(function () { requestAnimationFrame(function () { nav.classList.remove("nav-glass-start"); }); });
+      var moved = place(before);
+      void nav.offsetWidth;
+      requestAnimationFrame(function () {
+        nav.classList.remove("nav-glass-start");         // the bar starts to shrink into the pill...
+        run(moved, IN_MS, IN_EASE);                      // ...and what's in it moves with it, on the same curve
+        setTimeout(function () { clear(moved); }, IN_MS + 60);
+      });
     } else {
       if (!glass || leaving) return;
-      // backwards: the pill stretches back out into the rectangle, then the bar goes back into the page
+      // backwards: the pill stretches back out into the rectangle while everything in it slides to where it sits in the
+      // rectangle, together; at the end the bar goes back into the page with everything already in place
+      var lensOn = nav.classList.contains("nav-lens"), target = null, stretched = null;
+      if (!reduced()) {
+        nav.classList.remove("nav-glass", "nav-lens"); target = rel();                  // (where each goes: the rectangle)
+        nav.classList.add("nav-glass"); if (lensOn) nav.classList.add("nav-lens");
+        nav.style.transition = "none"; nav.classList.add("nav-glass-out"); stretched = rel();   // (the pill stretched out)
+        nav.classList.remove("nav-glass-out"); void nav.offsetWidth; nav.style.transition = "";
+      }
       nav.classList.add("nav-glass-out");
+      outMoved = [];
+      if (target) {
+        var to = new Map();
+        target.forEach(function (p, e) { var q = stretched.get(e); if (!q) return; var dx = p[0] - q[0], dy = p[1] - q[1]; if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return; if (Math.abs(dx) > 900 || Math.abs(dy) > 300) return; to.set(e, dx.toFixed(1) + "px " + dy.toFixed(1) + "px"); outMoved.push(e); });
+        outMoved.forEach(function (e) { e.style.transition = "none"; e.style.translate = "0px 0px"; });
+        void nav.offsetWidth;
+        run(outMoved, OUT_MS, OUT_EASE, to);
+      }
       leaving = setTimeout(function () {
         leaving = null; glass = false;
-        var before = snap();
         nav.classList.remove("nav-glass", "nav-glass-out", "nav-glass-start", "nav-lens");
         if (ph) ph.classList.remove("on");
-        glide(before, 420);
-      }, 560);
+        clear(outMoved); outMoved = [];
+      }, OUT_MS + 10);
     }
   }
 

@@ -9,8 +9,6 @@
                background, with a soft shadow that moves away from the light; flat until tilted, then the bevels catch the
                light and the faces sheen over in gold and silver
      parquet   black parquet: squares of five lacquered planks, silver seams
-     walnut    the same floor in walnut
-     carbon    woven carbon fibre
      titanium  brushed titanium
      honeycomb a raised metal honeycomb
      plain     the gradient black alone
@@ -19,8 +17,7 @@
    x and y run -1..1 (left/right, toward/away). Returns null where WebGL isn't available (the page keeps its CSS gradient). */
 (function () {
   "use strict";
-  var KINDS = [["logo", "3D logo"], ["parquet", "Black parquet"], ["walnut", "Walnut parquet"], ["carbon", "Carbon fibre"],
-               ["titanium", "Brushed titanium"], ["honeycomb", "Honeycomb"], ["plain", "Plain"]];
+  var KINDS = [["logo", "3D logo"], ["parquet", "Black parquet"], ["titanium", "Brushed titanium"], ["honeycomb", "Honeycomb"], ["plain", "Plain"]];
   // material: albedo comes from the texture; metal (0-1), shine (specular exponent), tile (css px per texture repeat)
   var MAT = {
     logo: { metal: 0.62, shine: 46, env: 1.0 },
@@ -267,6 +264,7 @@
       dirty = true;
     }
     function draw() {
+      if (Math.abs(canvas.clientHeight * dpr - canvas.height) > 2 || Math.abs(canvas.clientWidth * dpr - canvas.width) > 2) resize();
       var W = canvas.width, H = canvas.height, m = MAT[kind] || MAT.plain;
       gl.viewport(0, 0, W, H);
       gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uTilt, tx, ty); gl.uniform1f(U.uDpr, dpr);
@@ -284,6 +282,10 @@
     }
     resize(); set(kind); requestAnimationFrame(loop);
     addEventListener("resize", resize);
+    // (the phone's own bars come and go without a resize event: the drawing always matches the canvas's real size,
+    // or the logo is stretched)
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+    addEventListener("orientationchange", function () { setTimeout(resize, 300); });
     canvas.addEventListener("webglcontextlost", function (e) { e.preventDefault(); });
     canvas.addEventListener("webglcontextrestored", function () { cache = {}; set(kind); });
     return {
@@ -295,5 +297,80 @@
       redraw: function () { dirty = true; }
     };
   }
-  window.BAWall = { start: start, kinds: KINDS };
+  // ------------------------------------------------------------ the opening: the real logo, in metal
+  // The app's logo in its own colours (assets/icon-512.png) on the same 3D badge as the wallpaper (its bevels from the
+  // logo's layers): it swings round to face you and grows, and a band of light runs across the metal.
+  // BAWall.splash(canvas) -> false where WebGL isn't available (the page shows the plain logo instead).
+  var SFS = [
+    "precision highp float;",
+    "varying vec2 v;",
+    "uniform vec2 uRes; uniform sampler2D uN; uniform sampler2D uA; uniform float uAng; uniform float uScale; uniform float uSweep;",
+    "void main(){",
+    "  vec2 px = vec2(v.x, 1.0 - v.y) * uRes;",
+    "  float s = min(uRes.x, uRes.y) * 0.68 * uScale;",          // (the canvas is larger than the logo: room for the swing)
+    "  vec2 p = (px - uRes * 0.5) / s;",
+    "  float d = 2.4, ca = cos(uAng), sa = sin(uAng), den = d * ca - p.x * sa;",
+    "  float x = p.x * d / den, y = p.y * (d + x * sa) / d;",
+    "  vec2 q = vec2(x, y) + 0.5;",
+    "  vec3 col = vec3(0.0); float a = 0.0;",
+    "  if (den > 0.0 && q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) {",
+    "    vec4 N = texture2D(uN, q); vec4 A = texture2D(uA, q); a = A.a;",
+    "    vec3 n = normalize(N.xyz * 2.0 - 1.0);",
+    "    n = vec3(n.x * ca + n.z * sa, n.y, -n.x * sa + n.z * ca);",          // (the logo's turn turns its surface too)
+    "    vec3 L = normalize(vec3(-0.9 + uSweep * 1.8, 0.5, 0.75)), H = normalize(L + vec3(0.0, 0.0, 1.0));",
+    "    float diff = max(dot(n, L), 0.0), spec = pow(max(dot(n, H), 0.0), 50.0);",
+    "    vec3 R = reflect(vec3(0.0, 0.0, -1.0), n);",
+    "    float band = exp(-pow((R.x * 0.85 + R.y * 0.45 + (p.x + p.y) * 0.9 - (uSweep * 3.2 - 1.6)) * 2.6, 2.0));",
+    "    float edge = clamp((1.0 - n.z) * 3.0, 0.0, 1.0);",
+    "    vec3 alb = A.rgb;",
+    "    col = alb * (0.55 + 0.6 * diff) + spec * mix(vec3(1.0), alb + 0.25, 0.5) * 0.8 + band * (0.35 + 0.65 * edge) * mix(vec3(1.0, 0.97, 0.9), alb + 0.35, 0.45) * 0.75;",
+    "  }",
+    "  gl_FragColor = vec4(col * a, a);",
+    "}"].join("\n");
+  function splash(canvas, opts) {
+    opts = opts || {};
+    var gl = null;
+    try { gl = canvas.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true }); } catch (e) {}
+    if (!gl) return false;
+    function sh(type, src) { var x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }
+    var pr = gl.createProgram();
+    try { gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, SFS)); } catch (e) { return false; }
+    gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return false;
+    gl.useProgram(pr);
+    var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    var U = {}; ["uRes", "uN", "uA", "uAng", "uScale", "uSweep"].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+    gl.uniform1i(U.uN, 0); gl.uniform1i(U.uA, 1);
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(canvas.clientWidth * dpr); canvas.height = Math.round(canvas.clientHeight * dpr);
+    var base = opts.base || "/";
+    Promise.all([logoTex(base), loadImg(base + "assets/icon-512.png")]).then(function (r) {
+      var t = r[0], S = t.w, c = document.createElement("canvas"); c.width = c.height = S;
+      var x = c.getContext("2d"); x.drawImage(r[1], 10, 10, 491, 491, 0, 0, S, S);   // (the icon has a small margin; the layers don't)
+      var col = x.getImageData(0, 0, S, S).data;
+      [[gl.TEXTURE0, t.n], [gl.TEXTURE1, col]].forEach(function (p) {
+        var tex = gl.createTexture(); gl.activeTexture(p[0]); gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, p[1] instanceof Uint8Array ? p[1] : new Uint8Array(p[1].buffer));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      });
+      var t0 = performance.now();
+      var easeBack = function (k) { var c1 = 1.4, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
+      (function frame(now) {
+        var s = (now - t0) / 1000, k = Math.min(1, s / 0.95);
+        gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform2f(U.uRes, canvas.width, canvas.height);
+        gl.uniform1f(U.uAng, 1.25 * (1 - easeBack(k)));
+        gl.uniform1f(U.uScale, 0.7 + 0.3 * easeBack(k));
+        gl.uniform1f(U.uSweep, Math.max(0, Math.min(1, (s - 0.45) / 0.9)));
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        canvas.classList.add("on");
+        if (s < 1.6) requestAnimationFrame(frame);
+      })(t0);
+    }).catch(function () { if (opts.fail) opts.fail(); });
+    return true;
+  }
+
+  window.BAWall = { start: start, kinds: KINDS, splash: splash };
 })();

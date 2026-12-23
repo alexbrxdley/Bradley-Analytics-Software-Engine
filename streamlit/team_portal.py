@@ -1046,8 +1046,9 @@ def calendar_page(st, team):
     icon = ('<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" '
             'height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>')
     weeks = 2 if _IN_WINDOW else 6           # My Team: this week and next (no scrolling); the Calendar page: the month
-    components.html(CALENDAR.replace("__EVENTS__", json.dumps(ev)).replace("__NAME__", json.dumps(team["name"])).replace("__ICON__", icon)
-                    .replace("__WEEKS__", str(weeks)), height=300 if weeks == 2 else 720)
+    # (as tall as the calendar itself: no empty space under it)
+    st.iframe(CALENDAR.replace("__EVENTS__", json.dumps(ev)).replace("__NAME__", json.dumps(team["name"])).replace("__ICON__", icon)
+              .replace("__WEEKS__", str(weeks)), height="content")
 
 
 CALENDAR = """<style>
@@ -1263,7 +1264,7 @@ def _shot_tracker(st, team, frames):
     _flash(st)
     st.caption("Tap the court where each shot was taken. Pick the shooter first; tap Made or Missed to switch. Shots are saved to "
                "the team as shot locations, so Search by Player's shot charts and heat maps can use them.")
-    components.html(SHOT_TRACKER.replace("__ROSTER__", json.dumps(player_names(frames))), height=780)
+    st.iframe(SHOT_TRACKER.replace("__ROSTER__", json.dumps(player_names(frames))), height="content")   # (as tall as the tracker: no empty space)
 
 
 def _lineup_tracker(st, team, frames):
@@ -1280,7 +1281,7 @@ def _lineup_tracker(st, team, frames):
     _flash(st)
     st.caption("Pick the five on the floor, start the clock, and tap the points as they're scored. Tap a player on the floor "
                "and then one on the bench to sub. Every five-man group's minutes and +/- are saved for the Lineup Network.")
-    components.html(LINEUP_TRACKER.replace("__ROSTER__", json.dumps(player_names(frames))), height=760)
+    st.iframe(LINEUP_TRACKER.replace("__ROSTER__", json.dumps(player_names(frames))), height="content")   # (as tall as the tracker: no empty space under "End & save lineups")
 
 
 def _flash(st):

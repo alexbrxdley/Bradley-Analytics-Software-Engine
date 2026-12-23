@@ -105,8 +105,10 @@
       '<button type="button" data-m="practice" class="' + (mode === "practice" ? "on" : "") + '">Practice</button></div>' +
       '<div class="gtp-count"><b>' + guesses.length + "</b> / " + MAX + " guesses</div></div>";
     var input = done ? "" : '<div class="gtp-ask"><div class="gtp-search"><input class="gtp-q" type="text" placeholder="Type a player…" autocomplete="off" spellcheck="false" aria-label="A player">' +
-      '<div class="gtp-sugg" hidden></div></div><select class="gtp-season" disabled aria-label="His season"><option>Season</option></select>' +
-      '<button type="button" class="gm-btn gtp-go" disabled>Guess</button></div>';
+      '<div class="gtp-sugg" hidden></div></div>' +
+      '<button type="button" class="gm-btn gtp-go" disabled>Guess</button></div>' +
+      // (after a player: every season of his, as chips -- his team and his points that year on each -- pick the one to guess)
+      '<div class="gtp-seasons" hidden><div class="gtp-k">Pick his season</div><div class="gtp-chips" role="listbox" aria-label="His seasons"></div></div>';
     var end = "";
     if (done) {
       end = '<div class="gtp-end ' + (won ? "won" : "lost") + '"><img class="gtp-big" alt="" src="' + esc(B.nbaFace(ANS.pid)) + '" onerror="this.style.visibility=\'hidden\'">' +
@@ -127,10 +129,11 @@
     var again = root.querySelector(".gtp-again"); if (again) again.addEventListener("click", function () { start("practice"); });
     var pr = root.querySelector(".gtp-practice"); if (pr) pr.addEventListener("click", function () { start("practice"); });
     var q = root.querySelector(".gtp-q"); if (!q) return;
-    var sug = root.querySelector(".gtp-sugg"), sel = root.querySelector(".gtp-season"), go = root.querySelector(".gtp-go"), hi = -1, list = [];
+    var sug = root.querySelector(".gtp-sugg"), seasonsBox = root.querySelector(".gtp-seasons"), chipsBox = root.querySelector(".gtp-chips"), go = root.querySelector(".gtp-go"), hi = -1, list = [];
+    var sel = { value: "" };
     function show() {
       var t = B.fold(q.value).trim();
-      chosen = null; sel.disabled = true; go.disabled = true; sel.innerHTML = "<option>Season</option>";
+      chosen = null; go.disabled = true; sel.value = ""; seasonsBox.hidden = true; chipsBox.innerHTML = "";
       if (t.length < 2) { sug.hidden = true; return; }
       list = D.players.filter(function (p) { return p.fold.indexOf(t) >= 0; }).sort(function (a, b) {
         var as = a.fold.indexOf(t) === 0 || a.fold.indexOf(" " + t) >= 0 ? 0 : 1, bs = b.fold.indexOf(t) === 0 || b.fold.indexOf(" " + t) >= 0 ? 0 : 1;
@@ -146,9 +149,21 @@
     function choose(p) {
       chosen = p; q.value = p.name; sug.hidden = true;
       var used = {}; guesses.forEach(function (g) { used[g.key] = 1; });
-      sel.innerHTML = p.seasons.slice().reverse().map(function (s) { return '<option value="' + esc(s.key) + '"' + (used[s.key] ? " disabled" : "") + ">" + esc(s.season) + " · " + esc(s.team) + "</option>"; }).join("");
-      sel.disabled = false; go.disabled = false; sel.focus();
+      var ss = p.seasons.slice().reverse(), first = ss.filter(function (s) { return !used[s.key]; })[0];
+      chipsBox.innerHTML = ss.map(function (s) {
+        return '<button type="button" role="option" class="gtp-chip' + (first && s.key === first.key ? " on" : "") + '" data-k="' + esc(s.key) + '"' + (used[s.key] ? " disabled" : "") + ">" +
+          "<b>" + esc(s.season) + "</b><span>" + esc(s.team) + " &middot; " + (+s.pts).toFixed(1) + " PPG</span></button>";
+      }).join("");
+      sel.value = first ? first.key : "";
+      seasonsBox.hidden = false; go.disabled = !first;
+      var on = chipsBox.querySelector(".gtp-chip.on"); if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
+    chipsBox.addEventListener("click", function (e) {
+      var c = e.target.closest(".gtp-chip:not([disabled])"); if (!c) return;
+      if (c.classList.contains("on")) { go.click(); return; }                  // (tapping the picked one again: guess it)
+      chipsBox.querySelectorAll(".gtp-chip").forEach(function (x) { x.classList.toggle("on", x === c); });
+      sel.value = c.getAttribute("data-k"); go.disabled = false;
+    });
     q.addEventListener("input", show);
     q.addEventListener("keydown", function (e) {
       if (sug.hidden) return;
@@ -158,7 +173,6 @@
       else if (e.key === "Escape") sug.hidden = true;
     });
     sug.addEventListener("click", function (e) { var b = e.target.closest("button[data-i]"); if (b) choose(list[+b.getAttribute("data-i")]); });
-    sel.addEventListener("keydown", function (e) { if (e.key === "Enter") go.click(); });
     go.addEventListener("click", function () {
       if (!chosen) return;
       var g = D.rows.filter(function (r) { return r.key === sel.value; })[0];
