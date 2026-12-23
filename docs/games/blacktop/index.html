@@ -79,6 +79,29 @@ body.ingame #hud{display:block}
 #sbMode{font:500 9.5px Inter;letter-spacing:1.5px;color:var(--mute);margin-top:3px;white-space:nowrap}
 #poss{position:absolute;top:calc(70px + env(safe-area-inset-top, 0px));left:50%;transform:translateX(-50%);font:600 11px Oswald;letter-spacing:3px;padding:3px 10px;border-radius:2px}
 #poss.off{background:var(--gold);color:var(--ink)}#poss.def{background:#2a2a2e;color:var(--paper)}
+/* Takeover: each team's meter under the scoreboard -- full: TAKEOVER (the button lights up), on: the team's men glow */
+#toBar{position:absolute;top:calc(64px + env(safe-area-inset-top, 0px));left:50%;transform:translateX(-50%);width:min(640px,94vw);display:flex;justify-content:space-between;pointer-events:none}
+#toBar .to{position:relative;width:38%;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:visible}
+#toBar .to i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:3px;background:linear-gradient(90deg,#8a6508,#F5D370 60%,#FFF0B8);box-shadow:0 0 8px rgba(245,211,112,.5);transition:width .25s}
+#toBar .to.R i{left:auto;right:0;background:linear-gradient(270deg,#5d1010,#ff5a3c 60%,#ffd0a0)}
+#toBar .to b{position:absolute;top:8px;font:700 10px Oswald;letter-spacing:2px;color:var(--gold2);opacity:0;transition:opacity .2s}
+#toBar .to.L b{left:0}#toBar .to.R b{right:0;color:#ff8a6a}
+#toBar .to.ready b,#toBar .to.on b{opacity:1}
+#toBar .to.ready i{animation:toPulse .8s ease-in-out infinite alternate}
+#toBar .to.on i{background:linear-gradient(90deg,#fff,#FFF0B8,#F5D370);box-shadow:0 0 16px rgba(255,240,184,.9)}
+@keyframes toPulse{to{filter:brightness(1.6);box-shadow:0 0 16px rgba(245,211,112,.95)}}
+/* over the players: you (a gold arrow and your name), and in 2v2 / 3v3 who a pass would go to */
+#tags{position:absolute;inset:0;pointer-events:none}
+#tags .tg{position:absolute;left:0;top:0;transform:translate(-50%,-100%);font:700 11px Oswald;letter-spacing:1.5px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9);white-space:nowrap;text-align:center}
+#tags .tg.me{color:var(--gold2)}#tags .tg.me::after{content:"";display:block;margin:2px auto 0;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid var(--gold2);filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+#tags .tg.rcv{padding:3px 7px;border-radius:999px;background:rgba(10,10,12,.7);border:1.5px solid var(--gold2);color:var(--gold2)}
+#tags .tg.mate{opacity:.6}
+/* a green release, a big dunk, a takeover: the screen flashes */
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,240,184,0) 40%,rgba(245,211,112,.55));transition:opacity .5s}
+#flash.on{opacity:1;transition:none}
+#flash.red{background:radial-gradient(ellipse at center,rgba(255,90,60,0) 40%,rgba(255,90,60,.5))}
+#btns .skill{right:178px;bottom:12px;width:58px;height:58px;font-size:10px;border-color:rgba(245,211,112,.5);opacity:.45}
+#btns .skill.ready{opacity:1;background:linear-gradient(135deg,#8a6508,#F5D370 45%,#FFF0B8 55%,#B8860B 86%);color:#111;animation:toPulse .8s ease-in-out infinite alternate}
 #takeback{position:absolute;top:calc(96px + env(safe-area-inset-top, 0px));left:50%;transform:translateX(-50%);font:600 13px Oswald;letter-spacing:2px;padding:5px 12px;border:1px solid #ff8a3d;color:#ffb27a;background:rgba(40,16,6,.7);border-radius:2px;opacity:0;transition:opacity .2s}
 #takeback.show{opacity:1}
 #banner{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%) scale(.8);font:700 clamp(36px,7vw,78px)/1 Oswald,Impact,sans-serif;letter-spacing:2px;opacity:0;transition:opacity .18s,transform .25s cubic-bezier(.2,1.4,.4,1);text-shadow:0 6px 30px rgba(0,0,0,.6);white-space:nowrap}
@@ -228,6 +251,9 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
       <div id="sbR" class="side r"><span class="sc">0</span><span class="nm"></span><span class="abbr"></span><span class="chip"></span></div>
     </div>
     <div id="poss" class="off">YOUR BALL</div>
+    <div id="toBar"><div class="to L"><i></i><b>TAKEOVER</b></div><div class="to R"><i></i><b>TAKEOVER</b></div></div>
+    <div id="tags"></div>
+    <div id="flash"></div>
     <div id="takeback">TAKE IT BACK · CLEAR THE ARC</div>
     <div id="banner"></div>
     <div id="feedback"></div>
@@ -244,6 +270,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
       <button data-btn="move" class="b">MOVE<small>+ direction</small></button>
       <button data-btn="sprint" class="b sm">SPRINT</button>
       <button data-btn="pass" class="b pass">PASS<small>+ direction</small></button>
+      <button data-btn="skill" class="b skill">TAKE<br>OVER</button>
     </div>
   </div>
 </div>
@@ -2285,6 +2312,19 @@ class World {
     sign.position.set(-160, 47, -282); sign.rotation.y = 0.28; S.add(sign);
   }
 
+  // the shot's arc: a comet of small glowing beads behind the ball (gold after a green release)
+  drawTrail(pts, green, a) {
+    if (!this.trailMesh) {
+      const g = new THREE.SphereGeometry(0.07, 10, 8);
+      this.trailMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+      this.trailMesh = new THREE.InstancedMesh(g, this.trailMat, 28); this.trailMesh.frustumCulled = false; this.trailMesh.renderOrder = 3; this.scene.add(this.trailMesh);
+      this._tm = new THREE.Matrix4();
+    }
+    const M = this.trailMesh, n = pts.length; M.count = n;
+    this.trailMat.color.set(green ? 0xFFD45A : 0xdfe6ff); this.trailMat.opacity = 0.75 * a;
+    for (let i = 0; i < n; i++) { const k = (i + 1) / n; this._tm.makeScale(k, k, k).setPosition(pts[i]); M.setMatrixAt(i, this._tm); }
+    M.instanceMatrix.needsUpdate = true; M.visible = n > 1 && a > 0.01;
+  }
   update(dt, t, ball) {
     // net: settle, swish wave and push away from the ball
     this.netWave *= Math.exp(-dt * 3.2); this.netSwish = Math.max(0, this.netSwish - dt * 2.2);
@@ -2457,6 +2497,8 @@ class Game {
     this.score = [0, 0]; this.offense = 0; this.phase = 'intro'; this.pt = 0; this.time = 0;
     this.shotClock = 12; this.takeBack = false; this.cleared = true;
     this.shot = null; this.slow = 1; this.shake = 0;
+    this.to = [{ m: 0, on: 0 }, { m: 0, on: 0 }];       // each team's Takeover: the meter (0..1) and the seconds left while it's on
+    this.cine = null;                                   // a big moment: slow motion and the low camera on it
     this.msgQ = [];
   }
   // teams of n: [your star, your teammates..., their star, their teammates...]; each man guards the one in his spot
@@ -2511,6 +2553,29 @@ class Game {
     return this._o && this._o.tm === this.offense ? this._o : this.ballers[this.offense * this.n];
   }
   get D() { return this.O.other; }
+
+
+  // ---------------------------------------------------------------- Takeover (2K's Takeover, Dunk City's skills)
+  // big plays fill a team's meter; full, it's TAKEOVER: for 10 seconds that team shoots with a wider green window and a
+  // better touch, drives quicker, breaks ankles more, and its men glow. The other team fills theirs and lights it too.
+  hot(b) { return this.to[b.tm].on > 0; }
+  feed(tm, k) {
+    const T = this.to[tm]; if (T.on > 0) return;
+    const was = T.m; T.m = clamp(T.m + k, 0, 1);
+    if (was < 1 && T.m >= 1) { this.hud.banner(tm === 0 ? 'TAKEOVER READY' : 'THEY CAN TAKE OVER', tm === 0 ? 'gold' : 'warn', 1.2); this.sfx.green(); }
+  }
+  takeover(tm) {
+    const T = this.to[tm]; if (T.m < 1 || T.on > 0) return;
+    T.on = 10; T.m = 1;
+    this.hud.banner(tm === 0 ? 'TAKEOVER!' : (TEAMS[this.ballers[tm * this.n].p.team].name.toUpperCase() + ' TAKEOVER'), tm === 0 ? 'gold' : 'warn', 1.6);
+    this.hud.flash(tm === 0 ? 'gold' : 'red'); this.sfx.crowd(1); this.react('big'); this.shake = 0.2;
+  }
+  // a big moment: the game slows, the camera drops low beside it, then everything comes back to speed
+  moment(b, kind) { if (this.cine) return; this.cine = { t: 0, dur: kind === 'block' ? 0.9 : 1.5, who: b, kind, side: b.pos.x >= 0 ? 1 : -1 }; }
+  timeK() {
+    const c = this.cine; if (!c) return 1;
+    const u = c.t / c.dur; return u < 0.12 ? lerp(1, 0.3, u / 0.12) : u > 0.82 ? lerp(0.3, 1, (u - 0.82) / 0.18) : 0.3;
+  }
 
   // ---------------------------------------------------------------- flow
   startCheck(offIdx) {
@@ -2583,7 +2648,8 @@ class Game {
     return clamp(c, 0, 1);
   }
   contestLabel(c) { return c < 0.12 ? 'WIDE OPEN' : c < 0.32 ? 'OPEN' : c < 0.58 ? 'LIGHTLY CONTESTED' : c < 0.82 ? 'HEAVILY CONTESTED' : 'SMOTHERED'; }
-  shotBase(b, kind, dist) {
+  shotBase(b, kind, dist) { return Math.min(0.97, this.shotBase0(b, kind, dist) + (this.hot(b) ? 0.12 : 0)); }
+  shotBase0(b, kind, dist) {
     const r = b.r;
     if (kind === 'dunk') return 0.80 + 0.17 * r01(r.dunk);
     if (kind === 'layup') return 0.46 + 0.40 * r01(r.lay);
@@ -2596,6 +2662,7 @@ class Game {
     let w = (0.032 + 0.10 * r01(rt)) * (1 - 0.45 * contest);
     if (kind === 'three' && dist > 8.2) w *= 0.75;
     if (b.user) w *= this.opts.difficulty === 'rookie' ? 1.5 : this.opts.difficulty === 'hof' ? 0.8 : 1;
+    if (this.hot(b)) w *= 1.6;
     return w;
   }
   judge(err, w) { // err = release - ideal (fraction of meter)
@@ -2610,6 +2677,13 @@ class Game {
   // ---------------------------------------------------------------- update
   update(dt, input) {
     this.time += dt; this.pt += dt;
+    if (this.cine) { this.cine.t += dt / Math.max(0.3, this.timeK()); if (this.cine.t >= this.cine.dur) this.cine = null; }   // (counted in real seconds)
+    for (let tm = 0; tm < 2; tm++) { const T = this.to[tm]; if (T.on > 0) { T.on -= dt; T.m = Math.max(0, T.on / 10); if (T.on <= 0) { T.on = 0; T.m = 0; this.hud.banner(tm === 0 ? 'TAKEOVER OVER' : 'THEIR TAKEOVER IS OVER', 'sub', 0.9); } } }
+    if (this.phase === 'live') {
+      if (input && input.skill) this.takeover(0);
+      // (the computer lights its own at a good moment: on offense, a few seconds into it)
+      if (this.to[1].m >= 1 && this.offense === 1 && this.pt > 1.5 && Math.random() < dt * 0.6) this.takeover(1);
+    }
     const [U, C] = this.ballers;
     for (const b of this.ballers) { b.cool = Math.max(0, b.cool - dt); b.offBalance = Math.max(0, b.offBalance - dt); b.stumble = Math.max(0, b.stumble - dt); b.st += dt; }
     if (this.phase === 'check') this.updateCheck(dt);
@@ -2640,7 +2714,20 @@ class Game {
     if (this.mass) this.mass.update(dt, this, this.time);
     this.ball.sync();
     // rings + shadows
-    this.ballers.forEach((b, i) => { const r = this.pRings[i]; r.position.x = b.pos.x; r.position.z = b.pos.z; r.scale.setScalar(b.s); r.visible = this.phase !== 'intro'; });
+    this.ballers.forEach((b, i) => {
+      const r = this.pRings[i]; r.position.x = b.pos.x; r.position.z = b.pos.z; r.visible = this.phase !== 'intro';
+      // (on Takeover: the ring burns -- gold for you, red for them -- and breathes)
+      if (this.hot(b)) { const k = 1.15 + 0.12 * Math.sin(this.time * 9 + i); r.scale.setScalar(b.s * k); r.material.color.set(b.tm === 0 ? '#FFD45A' : '#ff5a3c'); r.material.opacity = 0.95; r.hotRing = true; }
+      else { r.scale.setScalar(b.s); if (r.hotRing) { r.hotRing = false; this.paintRings(); } }
+    });
+    // the shot's arc, drawn behind the ball while it flies (gold after a green release)
+    if (this.trail) {
+      const T = this.trail; T.t += dt;
+      if (this.ball.mode === 'free' && T.t < 2.2 && this.loose && this.loose.from === 'shot') { T.pts.push(this.ball.p.clone()); if (T.pts.length > 28) T.pts.shift(); }
+      else if (T.t > 0.3) T.fade = (T.fade || 0) + dt;
+      this.world.drawTrail(T.pts, T.green, clamp(1 - (T.fade || 0) * 2.5, 0, 1));
+      if ((T.fade || 0) > 0.4) { this.trail = null; this.world.drawTrail([], false, 0); }
+    }
     this.ballers.forEach((b, i) => { const m = this.pBlobs[i]; m.position.x = b.pos.x; m.position.z = b.pos.z; const k = 1.1 * b.s * (1 + b.y * 0.4); m.scale.set(k, 1, k); m.material.opacity = 0.75 / (1 + b.y * 2); });
     const bb = this.ballBlob; bb.position.x = this.ball.p.x; bb.position.z = this.ball.p.z; const kb = 0.35 + this.ball.p.y * 0.12; bb.scale.set(kb, 1, kb); bb.material.opacity = clamp(0.8 - this.ball.p.y * 0.18, 0.1, 0.8);
   }
@@ -2805,7 +2892,7 @@ class Game {
     const off = b === this.O, hasBall = this.ball.holder === b;
     let mx = inp.mx, mz = inp.mz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     const sprint = inp.sprint;
-    let spd = (hasBall ? (sprint ? b.jogSpd * 1.24 : b.jogSpd * 0.84) : (sprint ? b.maxSpd : b.maxSpd * 0.78));
+    let spd = (hasBall ? (sprint ? b.jogSpd * 1.24 : b.jogSpd * 0.84) : (sprint ? b.maxSpd : b.maxSpd * 0.78)) * (this.hot(b) ? 1.08 : 1);
     if (!off) spd = sprint ? b.maxSpd * 0.96 : b.maxSpd * 0.8;
     const ctl = { vx: mx * spd, vz: mz * spd, face: b.yaw };
     if (hasBall && b.state === 'dribble') {
@@ -3004,8 +3091,8 @@ class Game {
     // ankle breaker check
     if (dist < 1.4 && opp.state !== 'stumble' && opp.y <= 0.001) {
       const lat = Math.abs(opp.vel.x) + Math.abs(opp.vel.z);
-      const p = clamp(0.03 + 0.30 * (r01(b.r.hnd) - r01(opp.r.perd)) + 0.06 * Math.min(lat, 3) / 3 + (kind === 'stepback' || kind === 'hesi' ? 0.05 : 0), 0.01, 0.32) * (b.user ? 1.2 : 0.8);
-      if (Math.random() < p) { opp.stumble = 0.9; opp.set('stumble'); this.hud.banner('ANKLES!', 'gold', 1.0); this.sfx.crowd(0.7); this.react('ankles'); }
+      const p = clamp(0.03 + 0.30 * (r01(b.r.hnd) - r01(opp.r.perd)) + 0.06 * Math.min(lat, 3) / 3 + (kind === 'stepback' || kind === 'hesi' ? 0.05 : 0), 0.01, 0.32) * (b.user ? 1.2 : 0.8) * (this.hot(b) ? 1.7 : 1);
+      if (Math.random() < p) { opp.stumble = 0.9; opp.set('stumble'); this.hud.banner('ANKLES!', 'gold', 1.0); this.sfx.crowd(0.7); this.react('ankles'); this.feed(b.tm, 0.2); }
     }
   }
   trySteal(b) {
@@ -3023,7 +3110,7 @@ class Game {
       this.ball.release(this.ball.p.clone(), new V3(dir.x * 2.2 + rand(-0.6, 0.6), 1.6, dir.z * 2.2 + rand(-0.6, 0.6)), new V3(4, 0, 0));
       this.ball.holder = null; this.ball.lastTouch = b; this.loose = { from: 'steal', by: b };
       h.set('idle'); h.stats.to++;
-      this.hud.banner('STOLEN!', b.user ? 'gold' : 'warn', 1.1); this.sfx.crowd(0.6); this.react('ooh'); this.sfx.slap();
+      this.hud.banner('STOLEN!', b.user ? 'gold' : 'warn', 1.1); this.sfx.crowd(0.6); this.react('ooh'); this.sfx.slap(); this.feed(b.tm, 0.22);
     } else { b.offBalance = 0.45; }
   }
   jump(b, kind) {
@@ -3082,7 +3169,8 @@ class Game {
     b.stats.fga++; if (S.kind === 'three') b.stats.tpa++;
     if (b.user || true) this.hud.shotFeedback(b, J, this.contestLabel(c), P, b.user);
     this.hud.meterEnd(J.grade, m, S.w);
-    if (J.grade === 'green' && b.user) this.sfx.green();
+    if (J.grade === 'green' && b.user) { this.sfx.green(); this.hud.flash('gold'); }
+    this.trail = { pts: [], green: J.grade === 'green', t: 0 };
   }
   pointsFor(kind) { const two3 = this.opts.scoring === '2s3s'; return kind === 'three' ? (two3 ? 3 : 2) : (two3 ? 2 : 1); }
   launch(b, make, angle) {
@@ -3109,6 +3197,7 @@ class Game {
     b.stats.fga++;
     this.shot = null; this.hud.meterEnd('bad');
     this.hud.banner('BLOCKED!', d.user ? 'gold' : 'warn', 1.2); this.react('big'); this.sfx.slap(); this.sfx.crowd(1.0); this.shake = 0.25;
+    this.feed(d.tm, 0.3); this.moment(d, 'block');
   }
   beginFinish(b, sprintHeld) {
     if (this.takeBack && !this.cleared) { if (b.user) this.hud.banner('TAKE IT BACK', 'warn', 0.9); return; }
@@ -3192,6 +3281,7 @@ class Game {
         F.jumped = true; const flashy = F.style === 'windmill' || F.style === '360' || F.style === 'btl' || F.style === 'reverse';
         const h = st === 'dunk' ? Math.max(b.jumpH, RIM.y + 0.25 - b.hm * 1.33) + (flashy ? 0.2 : 0.05) : b.jumpH * 0.85;
         b.vy = Math.sqrt(2 * G * Math.max(0.3, h)); b.y = 0.001; F.tj = this.time; F.tUp = Math.max(0.18, (b.vy - 0.6) / G);
+        if (st === 'dunk' && (flashy || this.hot(b) || Math.random() < 0.45)) this.moment(b, 'dunk');
         const tAir = 2 * b.vy / G; const hv = Math.min(remain / (tAir * 0.55), 5);
         b.vel.set(F.rd.x * hv, 0, F.rd.z * hv); tvx = b.vel.x; tvz = b.vel.z;
         this.sfx.squeak(0.5);
@@ -3303,7 +3393,7 @@ class Game {
       if (pass.oop && b.y > 0.25) {                                  // caught in the air: the slam
         const rd = b.rimDir(new V3());
         b.set('dunk'); b.fin = { kind: 'dunk', rd, t0: this.time, side: b.pos.x > 0 ? 1 : -1, launched: false, from: b.pos.clone(), hang: 0, style: 'two', jumped: true, tj: this.time - 0.3, tUp: 0.3, oop: true };
-        b.stats.fga++; this._o = b; this.hud.banner('ALLEY-OOP!', b.tm === 0 ? 'gold' : 'warn', 1.0); this.react('big');
+        b.stats.fga++; this._o = b; this.hud.banner('ALLEY-OOP!', b.tm === 0 ? 'gold' : 'warn', 1.0); this.react('big'); this.moment(b, 'dunk');
         if (b.vy > 0.6) b.vy = 0.55;                                 // (at the top: it goes down now)
         return;
       }
@@ -3318,7 +3408,8 @@ class Game {
   onScore() {
     const s = this.shot; if (!s || s.scored) return;
     s.scored = true; const b = s.by;
-    const LP = this.lastPass; if (LP && LP.by !== b && LP.by.tm === b.tm && this.time - LP.t < 5) { LP.by.stats.ast = (LP.by.stats.ast || 0) + 1; } this.lastPass = null;
+    const LP = this.lastPass; if (LP && LP.by !== b && LP.by.tm === b.tm && this.time - LP.t < 5) { LP.by.stats.ast = (LP.by.stats.ast || 0) + 1; this.feed(b.tm, 0.1); } this.lastPass = null;
+    this.feed(b.tm, s.oop ? 0.45 : s.kind === 'dunk' ? 0.3 : s.kind === 'three' ? 0.28 : s.grade === 'green' ? 0.26 : 0.18);
     b.stats.fgm++; if (s.kind === 'three') b.stats.tpm++; if (s.kind === 'dunk') b.stats.dunks++;
     const over = this.scoreFor(b, s.pts);
     this.hud.banner(s.oop ? 'ALLEY-OOP SLAM!' : s.kind === 'dunk' ? 'SLAM!' : s.kind === 'three' && s.pts >= 2 ? (s.pts === 3 ? 'THREE!' : 'FROM DEEP · +2') : '+' + s.pts, b.user ? 'gold' : 'sub', 1.1); this.react(s.kind === 'dunk' || s.pts >= 2 ? 'big' : 'score');
@@ -3784,7 +3875,7 @@ class Input {
   constructor() {
     this.k = {}; this.edge = {}; this.joy = { x: 0, y: 0, id: null }; this.tb = {}; this.enabled = true;
     const map = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-      ShiftLeft: 'sprint', ShiftRight: 'sprint', Space: 'shoot', KeyJ: 'move', KeyK: 'stepback', KeyL: 'spin', KeyP: 'pause', Escape: 'pause', KeyE: 'move', KeyQ: 'spin', KeyF: 'pass', KeyI: 'pass' };
+      ShiftLeft: 'sprint', ShiftRight: 'sprint', Space: 'shoot', KeyJ: 'move', KeyK: 'stepback', KeyL: 'spin', KeyP: 'pause', Escape: 'pause', KeyE: 'move', KeyQ: 'spin', KeyF: 'pass', KeyI: 'pass', KeyT: 'skill', KeyR: 'skill' };
     addEventListener('keydown', e => { const a = map[e.code]; if (!a) return; if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (!this.k[a]) this.edge[a] = true; this.k[a] = true; });
     addEventListener('keyup', e => { const a = map[e.code]; if (!a) return; this.k[a] = false; });
     addEventListener('blur', () => { this.k = {}; });
@@ -3815,15 +3906,16 @@ class Input {
     let mx = (k.right ? 1 : 0) - (k.left ? 1 : 0) + this.joy.x, mz = (k.down ? 1 : 0) - (k.up ? 1 : 0) + this.joy.y;
     const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     const joyFull = Math.hypot(this.joy.x, this.joy.y) > 0.92;
-    const s = { mx, mz, sprint: !!(k.sprint || t.sprint || joyFull), shootHeld: !!(k.shoot || t.shoot), shootDown: !!this.edge.shoot, move: !!this.edge.move, cross: !!this.edge.move, stepback: !!this.edge.stepback, spin: !!this.edge.spin, pause: !!this.edge.pause, pass: !!this.edge.pass };
+    const s = { mx, mz, sprint: !!(k.sprint || t.sprint || joyFull), shootHeld: !!(k.shoot || t.shoot), shootDown: !!this.edge.shoot, move: !!this.edge.move, cross: !!this.edge.move, stepback: !!this.edge.stepback, spin: !!this.edge.spin, pause: !!this.edge.pause, pass: !!this.edge.pass, skill: !!this.edge.skill };
     this.edge = {};
-    if (!this.enabled) { s.mx = s.mz = 0; s.shootDown = s.cross = s.move = s.stepback = s.spin = s.pass = false; }
+    if (!this.enabled) { s.mx = s.mz = 0; s.shootDown = s.cross = s.move = s.stepback = s.spin = s.pass = s.skill = false; }
     return s;
   }
 }
 
 // ============================================================ HUD
 const $ = (s, r = document) => r.querySelector(s);
+const _tagV = new V3();
 class HUD {
   constructor() {
     this.el = $('#hud'); this.ban = $('#banner'); this.fb = $('#feedback'); this.meter = $('#meter'); this.fill = $('#meterfill'); this.win = $('#meterwin');
@@ -3844,6 +3936,34 @@ class HUD {
     this.setScore(g.score);
   }
   setScore(s) { $('#sbL .sc').textContent = s[0]; $('#sbR .sc').textContent = s[1]; }
+  flash(kind) { const f = $('#flash'); f.className = 'on' + (kind === 'red' ? ' red' : ''); clearTimeout(this._fl); this._fl = setTimeout(() => { f.className = kind === 'red' ? 'red' : ''; }, 120); }
+  // the Takeover meters, and the name over you (and who your pass would go to)
+  teamBits(g, cam, inp) {
+    ['L', 'R'].forEach((k, tm) => {
+      const T = g.to[tm], el = $('#toBar .to.' + k); el.querySelector('i').style.width = Math.round(T.m * 100) + '%';
+      el.classList.toggle('ready', T.m >= 1 && T.on <= 0); el.classList.toggle('on', T.on > 0);
+    });
+    const sk = $('[data-btn=skill]'); if (sk) sk.classList.toggle('ready', g.to[0].m >= 1 && g.to[0].on <= 0);
+    const box = $('#tags'), u = g.userB, show = (g.phase === 'live' || g.phase === 'check') && !g.cine;
+    cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    if (!this.tagEls) this.tagEls = new Map();
+    const want = [];
+    if (show && u) want.push([u, 'me', u.p.name.split(' ').slice(-1)[0].toUpperCase()]);
+    if (show && g.n > 1 && u && g.ball.holder === u && g.ball.mode === 'held') {
+      const r = g.pickReceiver(u, inp ? inp.mx : 0, inp ? inp.mz : 0);
+      for (const m of g.mates(u)) want.push([m, m === r ? 'rcv' : 'mate', m === r ? (IS_TOUCH ? 'PASS' : 'F · PASS') : m.p.name.split(' ').slice(-1)[0].toUpperCase()]);
+    } else if (show && g.n > 1 && u) for (const m of g.mates(u)) want.push([m, 'mate', m.p.name.split(' ').slice(-1)[0].toUpperCase()]);
+    const seen = new Set();
+    for (const [b, cls, txt] of want) {
+      let el = this.tagEls.get(b); if (!el) { el = document.createElement('div'); box.appendChild(el); this.tagEls.set(b, el); }
+      seen.add(b);
+      const p = b.ath.headPos().add(_tagV.set(0, 0.42, 0)).project(cam);
+      if (p.z > 1) { el.style.display = 'none'; continue; }
+      el.style.display = ''; el.className = 'tg ' + cls; if (el._t !== txt) { el.textContent = txt; el._t = txt; }
+      el.style.transform = `translate(${((p.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-p.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+    }
+    for (const [b, el] of this.tagEls) if (!seen.has(b)) el.style.display = 'none';
+  }
   banner(text, style = 'sub', dur = 1.2) {
     this.ban.textContent = text; this.ban.className = 'show ' + style; this.banT = dur;
   }
@@ -3885,6 +4005,7 @@ class HUD {
         : '<kbd>WASD</kbd> slide · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> ' + (ctx === 'def' ? 'contest / block' : 'jump / rebound') + ' · <kbd>J</kbd> steal · <kbd>P</kbd> pause';
     }
     $('#poss').className = g.offense === 0 ? 'off' : 'def';
+    this.teamBits(g, cam, this.lastInp);
     // meter follows the shooter's head
     const b = this.meterB;
     if ((this.meterOn || this.meterFade > 0) && b) {
@@ -3946,8 +4067,8 @@ input.bindTouch($('#touch'));
 let world, composer, bloomPass, aoPass, A, game = null, paused = false, mode = 'loading', intro = null, t0 = performance.now() / 1000;
 
 const CTRL_HTML = IS_TOUCH ?
-  `<div><b>OFFENSE</b>Left stick move (push all the way to sprint) · hold <kbd>SHOOT</kbd>, release at the top of the meter · tap = pump fake · near the rim = layup / dunk · <kbd>MOVE</kbd> + stick direction = dribble move (side: crossover · back-side: behind the back · straight back: step-back · forward: hesi · forward-side: spin · no direction: between the legs)</div><div><b>DEFENSE</b>Stick to slide · <kbd>CONTEST</kbd> / <kbd>JUMP</kbd> block, contest, rebound · <kbd>STEAL</kbd> reach in · <kbd>SPRINT</kbd> toggles sprint</div><div><b>2V2 · 3V3</b><kbd>PASS</kbd> (+ stick toward a teammate) passes; a teammate cutting to the rim is open for a layup · you always play the man with the ball, and on defense the man guarding it</div>` :
-  `<div><b>OFFENSE</b><kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint<br>Hold <kbd>Space</kbd>, release at the top of the jump (the green band)<br>Tap <kbd>Space</kbd> = pump fake · at the rim <kbd>Space</kbd> = layup, <kbd>Shift</kbd>+<kbd>Space</kbd> = dunk<br><kbd>J</kbd> + direction = dribble move: side = crossover, back-side = behind the back, back = step-back, forward = hesi, forward-side = spin, none = between the legs · <kbd>K</kbd> step-back · <kbd>L</kbd> spin</div><div><b>DEFENSE</b><kbd>WASD</kbd> slide · <kbd>Shift</kbd> sprint<br><kbd>Space</kbd> contest / block / rebound jump<br><kbd>J</kbd> steal (gamble: miss and you're off balance)<br><kbd>P</kbd> or <kbd>Esc</kbd> pause</div><div><b>2V2 · 3V3</b><kbd>F</kbd> pass (+ direction: to that teammate; none: the most open man) · teammates space the floor and cut to the rim when their man looks away · you always play the man with the ball, and on defense the man guarding it</div>`;
+  `<div><b>OFFENSE</b>Left stick move (push all the way to sprint) · hold <kbd>SHOOT</kbd>, release at the top of the meter · tap = pump fake · near the rim = layup / dunk · <kbd>MOVE</kbd> + stick direction = dribble move (side: crossover · back-side: behind the back · straight back: step-back · forward: hesi · forward-side: spin · no direction: between the legs)</div><div><b>DEFENSE</b>Stick to slide · <kbd>CONTEST</kbd> / <kbd>JUMP</kbd> block, contest, rebound · <kbd>STEAL</kbd> reach in · <kbd>SPRINT</kbd> toggles sprint</div><div><b>2V2 · 3V3</b><kbd>PASS</kbd> (+ stick toward a teammate) passes; a teammate cutting to the rim is open for a layup · you always play the man with the ball, and on defense the man guarding it</div><div><b>TAKEOVER</b>Big plays fill the gold bar under the score. Full: tap <kbd>TAKEOVER</kbd> -- for 10 seconds your team shoots with a wider green window, drives quicker and breaks more ankles. The other team has one too.</div>` :
+  `<div><b>OFFENSE</b><kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint<br>Hold <kbd>Space</kbd>, release at the top of the jump (the green band)<br>Tap <kbd>Space</kbd> = pump fake · at the rim <kbd>Space</kbd> = layup, <kbd>Shift</kbd>+<kbd>Space</kbd> = dunk<br><kbd>J</kbd> + direction = dribble move: side = crossover, back-side = behind the back, back = step-back, forward = hesi, forward-side = spin, none = between the legs · <kbd>K</kbd> step-back · <kbd>L</kbd> spin</div><div><b>DEFENSE</b><kbd>WASD</kbd> slide · <kbd>Shift</kbd> sprint<br><kbd>Space</kbd> contest / block / rebound jump<br><kbd>J</kbd> steal (gamble: miss and you're off balance)<br><kbd>P</kbd> or <kbd>Esc</kbd> pause</div><div><b>2V2 · 3V3</b><kbd>F</kbd> pass (+ direction: to that teammate; none: the most open man) · teammates space the floor and cut to the rim when their man looks away · you always play the man with the ball, and on defense the man guarding it</div><div><b>TAKEOVER</b>Big plays (buckets, dunks, assists, blocks, steals, ankles) fill the gold bar under the score. Full: press <kbd>T</kbd> -- for 10 seconds your team shoots with a wider green window, drives quicker and breaks more ankles. The other team has one too.</div>`;
 $('#ctrlsTitle').innerHTML = CTRL_HTML; $('#ctrlsPause').innerHTML = CTRL_HTML;
 $('#hint').innerHTML = '<kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> shoot / contest · <kbd>J</kbd> cross / steal · <kbd>K</kbd> step-back · <kbd>L</kbd> spin · <kbd>P</kbd> pause';
 
@@ -4181,6 +4302,14 @@ function updateCamera(dt, t) {
     posT = new V3(lookT.x * 0.6, port ? 6.0 : 3.5, near + (port ? 9.5 : 7.8));
     if (g.phase === 'over') { const a = t * 0.25; const w = g.ballers[g.winner * g.n]; lookT = new V3(w.pos.x, 1.4, w.pos.z); posT = new V3(w.pos.x + Math.sin(a) * 5, 2.6, w.pos.z + Math.cos(a) * 5); k = 1.5; }
   }
+  // a big moment (a dunk, a block): low beside the rim, turning slowly round it, on the man in the air
+  if (game && game.cine && mode === 'play' && !intro) {
+    const c = game.cine, w = c.who, u = c.t / c.dur, h = w.ath.headPos();
+    const ang = c.side * (0.9 + u * 0.55), R = 3.6 - u * 0.5;
+    posT = new V3(RIM.x + Math.sin(ang) * R, 1.05 + u * 0.4, RIM.z + 1.2 + Math.cos(ang) * R);
+    lookT = new V3(lerp(h.x, RIM.x, 0.35), lerp(h.y, RIM.y, 0.45), lerp(h.z, RIM.z, 0.35));
+    k = u < 0.05 ? 40 : 6;
+  }
   if (window.__cam) { posT = new V3(...window.__cam[0]); lookT = new V3(...window.__cam[1]); k = 99; }
   camS.pos.lerp(posT, 1 - Math.exp(-k * dt)); camS.look.lerp(lookT, 1 - Math.exp(-k * 1.3 * dt));
   camera.position.copy(camS.pos);
@@ -4207,10 +4336,12 @@ function frame(now) {
         if (intro.t >= 6.0 && !intro.l3) { intro.l3 = 1; $('#lower').classList.remove('show'); }
         if (intro.t >= 6.6) { intro = null; input.enabled = true; game.startCheck(game.offense); }
       }
-      game.update(dt, inp);
+      hud.lastInp = inp;
+      game.update(dt * game.timeK(), inp);
     }
   }
-  if (!window.__freeze) world.update(dt, t, game ? game.ball.p : null);
+  const wdt = game && mode === 'play' && !paused ? dt * game.timeK() : dt;
+  if (!window.__freeze) world.update(wdt, t, game ? game.ball.p : null);
   updateCamera(window.__freeze ? 1 : dt, t);
   hud.update(dt, mode === 'play' ? game : null, camera);
   composer.render(dt);
@@ -4230,7 +4361,7 @@ function setScale() { const pr = Q.pr * perf.scale; renderer.setPixelRatio(pr); 
 requestAnimationFrame(frame);
 boot().catch(e => { console.error(e); $('#loadtxt').textContent = 'Could not start: ' + e.message; });
 window.__renderer = renderer; window.__bt = { get game() { return game; }, startGame, introT: (v) => { if (intro) intro.t = v; }, PLAYERS, TEAMS, input, camera, setMode: (m) => (mode = m),
-  sim(sec, inpFn, dt = 1 / 60) { const log = []; let t = 0; while (t < sec) { const i = Object.assign({ mx: 0, mz: 0, sprint: false, shootHeld: false, shootDown: false, cross: false, stepback: false, spin: false, pause: false, pass: false }, inpFn ? inpFn(t, game) : {}); game.update(dt, i); world.update(dt, t, game.ball.p); t += dt; if (hud.ban.textContent && hud.banT > 0 && log[log.length - 1] !== hud.ban.textContent) log.push(hud.ban.textContent); } return { log, score: game.score, phase: game.phase, off: game.offense, st: game.ballers.map(b => b.state + ' ' + b.pos.x.toFixed(1) + ',' + b.pos.z.toFixed(1)), stats: game.ballers.map(b => b.stats) }; } };
+  sim(sec, inpFn, dt = 1 / 60) { const log = []; let t = 0; while (t < sec) { const i = Object.assign({ mx: 0, mz: 0, sprint: false, shootHeld: false, shootDown: false, cross: false, stepback: false, spin: false, pause: false, pass: false, skill: false }, inpFn ? inpFn(t, game) : {}); game.update(dt, i); world.update(dt, t, game.ball.p); t += dt; if (hud.ban.textContent && hud.banT > 0 && log[log.length - 1] !== hud.ban.textContent) log.push(hud.ban.textContent); } return { log, score: game.score, phase: game.phase, off: game.offense, st: game.ballers.map(b => b.state + ' ' + b.pos.x.toFixed(1) + ',' + b.pos.z.toFixed(1)), stats: game.ballers.map(b => b.stats) }; } };
 
 </script>
 
