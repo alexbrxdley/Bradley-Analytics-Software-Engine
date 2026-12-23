@@ -169,7 +169,9 @@
     }
     box.style.position = ""; box.style.zIndex = "";
     width = Math.max(200, Math.min(width || defW(), innerWidth - 20, 960));
-    var h = width * 9 / 16 + BAR, x = corner.charAt(1) === "l" ? 10 : innerWidth - width - 10, y = corner.charAt(0) === "t" ? 10 : innerHeight - h - 10;
+    // (the app: its corners are inside its own top bar and tab bar -- window.BA_MINI_INSET)
+    var ins = { top: 0, bottom: 0 }; try { if (typeof window.BA_MINI_INSET === "function") ins = window.BA_MINI_INSET() || ins; } catch (e) {}
+    var h = width * 9 / 16 + BAR, x = corner.charAt(1) === "l" ? 10 : innerWidth - width - 10, y = corner.charAt(0) === "t" ? 10 + (ins.top || 0) : innerHeight - h - 10 - (ins.bottom || 0);
     box.classList.remove("dock"); box.classList.add("float");
     box.setAttribute("data-corner", corner);
     box.style.width = width + "px"; box.style.left = x + "px"; box.style.top = y + "px";
@@ -430,8 +432,10 @@
 
   // a video that was playing on the page before this one picks up where it was
   var was = ss(KEY);
-  if (was && was.vid && Date.now() - was.at < 30 * 60e3 && was.playing) {
+  // (never inside a frame -- the app's game windows and its screens share this tab's memory with the app itself)
+  var framed = true; try { framed = window.self !== window.top; } catch (e) {}
+  if (was && was.vid && Date.now() - was.at < 30 * 60e3 && was.playing && !framed) {
     var go = function () { api.open({ vid: was.vid, title: was.title, start: was.t, anchor: null }); };
     if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
-  } else ss(KEY, null);
+  } else if (!framed) ss(KEY, null);
 })();

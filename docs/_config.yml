@@ -9,6 +9,9 @@ behold_feed_id: "Rq8QG61lpJBRky8tKrdd"
 
 # The site's small server (worker/: the shared game leaderboards and live game alerts). It's published together with the
 # pages on Cloudflare (.github/workflows/publish-site.yml), so it answers at the site's own address.
+# Ads: your Google AdSense publisher ID (ca-pub-...), once AdSense has approved the site. Empty = no ads anywhere.
+# Which ads show and where (Auto ads) is set in AdSense itself; ads.txt is written from this ID.
+adsense_client: ""
 push_worker_url: "https://www.bradley-analytics.com"
 push_public_key: "BD3TBooYVC-TW3CrWhCj5HEMQvIYvCjPn95Wf2QVj8qImMzQf0BbWrgUW1aJaDJlMFhtdL8BCr4PYPtMxI-Mz5M"
 

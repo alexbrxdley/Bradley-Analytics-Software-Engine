@@ -13,7 +13,7 @@ layout: null
 <title>Game - Bradley Analytics</title>
 <link rel="stylesheet" href="site.css?v=19">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&text=Bradley%20Radio&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/live-strip.css?v=42">
+<link rel="stylesheet" href="assets/live-strip.css?v=44">
 <style>
   html { color-scheme: dark; }
   html, body { background: transparent !important; margin: 0; padding: 0; overflow: hidden; }
@@ -24,6 +24,13 @@ layout: null
 </style>
 </head>
 <body class="ba-app-embed">
+  <script>
+    // (from the app's MORE LIVE GAMES: nohl=1 -- the app plays this game's highlights itself, above the frame, so the
+    // windows here never change size; noauto=1 -- the Personal Dashboard has the windows' auto-scroll turned off)
+    (function () { var q = location.search;
+      if (/[?&]nohl=1\b/.test(q)) document.write('<style>#live-strip .ls-hl { display: none !important; }<\/style>');
+      if (/[?&]noauto=1\b/.test(q)) document.documentElement.classList.add("ls-noauto"); })();
+  </script>
   <section class="ls" id="live-strip" data-src="data/live/" data-dashboard="/dashboard/lineups/" aria-label="Game windows" hidden>
     <div class="ls-head">
       <span class="ls-head-l"><span class="ls-badge"><i></i><span>Latest games</span></span><span class="ls-daypick"></span><span class="ls-sub"></span></span>
@@ -54,8 +61,10 @@ layout: null
       addEventListener("load", tell);
     })();
   </script>
-  <script src="assets/mini-player.js?v=16" defer></script>
-  <script src="assets/live-strip.js?v=48"></script>
+  <script src="assets/mini-player.js?v=17" defer></script>
+  <script src="assets/live-strip.js?v=50"></script>
+  <script src="assets/highlight-track.js?v=1" defer></script>
+  <script src="assets/reel-generator.js?v=2" defer></script>
   <link rel="stylesheet" href="assets/radio.css?v=5">
   <script src="assets/radio.js?v=5" defer></script>
 </body></html>

@@ -27,3 +27,11 @@ shell itself changes: a new icon, a new native feature, or a new version number.
 Apple turns down apps that are "just a website". Before submitting, the shell should use a few native features:
 push notifications for game alerts and newsletters, haptics, and the tilting floor (already built). The plugins are
 already listed in `package.json`.
+
+## Videos that keep playing after you leave the app
+Inside the app, highlights already keep playing in a small window you can drag to any corner while you move between
+tabs. To keep a video playing after you leave the app (picture in picture over the phone's home screen):
+- **iPhone:** in Xcode, open the app target, go to **Signing & Capabilities**, click **+ Capability**, add
+  **Background Modes**, and tick **Audio, AirPlay, and Picture in Picture**. A video played full screen then shows the
+  phone's own picture-in-picture button.
+- **Android:** this needs a small picture-in-picture plugin. It gets added when the Android store build is set up.

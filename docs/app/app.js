@@ -1,262 +1,414 @@
-/* Bradley Analytics, the app (first draft). Everything here reads the live website and ESPN's public NBA feed, so the
-   app keeps up with the website by itself. Settings, favourite teams and draft community posts are kept on the phone. */
+/* Bradley Analytics, the app -- see index.html. Everything here reads the live website and ESPN's public NBA feed, so the
+   app keeps up with the website by itself. The app's own settings (wallpaper, accent, favourite teams...) stay on the
+   phone; your account is the website's (signing in on the Account tab signs you in everywhere). */
 (function () {
   "use strict";
   var B = window.BAG, $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = B.esc;
-  var SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?limit=100&dates=";
   var TEAM = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/";
   var ALL = Object.keys(B.names).sort(function (a, b) { return B.names[a].localeCompare(B.names[b]); });
+  var IG_URL = "https://www.instagram.com/bradleyanalytics/";
 
   // ------------------------------------------------------------ settings (kept on the phone)
   function get(k, d) { try { var v = localStorage.getItem("baapp:" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function put(k, v) { try { localStorage.setItem("baapp:" + k, JSON.stringify(v)); } catch (e) {} }
   var ACCENTS = [["Gold", "#F5D370", "#B8860B"], ["Silver", "#F2F4F7", "#8E959E"], ["Rose gold", "#F6C6B0", "#B9725A"], ["Emerald", "#7EE2B0", "#1E8F5C"],
                  ["Royal", "#9CC2FF", "#2F5FD0"], ["Crimson", "#FF9A8F", "#C0262C"], ["Purple", "#D5B4FF", "#6F3FC7"]];
-  var FLOORS = [["black", "Black parquet"], ["walnut", "Walnut"], ["plain", "Plain"]];
-  var S = { accent: get("accent", 0), floor: get("floor", "black"), tilt: get("tilt", true), teams: get("teams", []), name: get("name", ""),
-            widgets: get("widgets", ["today", "hubs", "news"]) };
+  var S = { accent: get("accent", 0), wall: get("wall", "logo"), tilt: get("tilt", true), hap: get("hap", true), splash: get("splash", true),
+            teams: get("teams", []), name: get("name", ""), widgets: get("widgets", ["today", "hubs", "news"]), noauto: get("noauto", false) };
+  if (get("floor", null) && !get("wall", null)) S.wall = get("floor") === "walnut" ? "walnut" : get("floor") === "plain" ? "plain" : "logo";   // (the first draft's setting)
+  function hexRgb(h) { var n = parseInt(String(h).slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; }
   function applyAccent() {
     var a = ACCENTS[S.accent] || ACCENTS[0], r = document.documentElement.style;
     r.setProperty("--acc1", a[1]); r.setProperty("--acc2", a[2]); r.setProperty("--acc", a[1]);
-    var m = $('meta[name="theme-color"]'); if (m) m.content = "#0a0a0a";
+    if (wall) wall.accent(hexRgb(a[1]));
   }
-  applyAccent();
   function toast(t) { var e = $("#toast"); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { e.hidden = true; }, 2200); }
+  function hap() {
+    if (!S.hap) return;
+    try { var H = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Haptics; if (H) { H.impact({ style: "LIGHT" }); return; } } catch (e) {}
+    if (navigator.vibrate) try { navigator.vibrate(6); } catch (e) {}
+  }
+  document.documentElement.classList.toggle("ls-noauto", !!S.noauto);
 
-  // ------------------------------------------------------------ the floor: black parquet with silver seams that catch
-  // the light as the phone tilts (and the whole floor leans a little with it)
-  var Floor = (function () {
-    var host = $(".bg"), cv = document.createElement("canvas"), cx = cv.getContext("2d");
-    host.insertBefore(cv, host.firstChild);
-    var base, mV, mH, scratch, W, H, dpr, tx = 0, ty = 0, gx = 0, gy = 0, dirty = true, b0 = null;
-    var PAL = {
-      black: { tones: ["#141414", "#181818", "#111111", "#1b1b1b", "#161616"], seam: "rgba(120,124,132,.30)", shine: [236, 240, 248], grain: "rgba(255,255,255,.025)" },
-      walnut: { tones: ["#21160f", "#271a11", "#1c130c", "#2b1d13", "#241810"], seam: "rgba(150,120,80,.28)", shine: [255, 228, 170], grain: "rgba(255,220,180,.03)" }
-    };
-    function mk(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
-    function build() {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      W = Math.ceil(innerWidth * 1.18 * dpr); H = Math.ceil(innerHeight * 1.18 * dpr);
-      cv.width = W; cv.height = H;
-      base = mk(W, H); mV = mk(W, H); mH = mk(W, H); scratch = mk(W, H);
-      var p = PAL[S.floor] || PAL.black, g = base.getContext("2d"), v = mV.getContext("2d"), h = mH.getContext("2d");
-      if (S.floor === "plain") { g.fillStyle = "#0b0b0b"; g.fillRect(0, 0, W, H); dirty = true; return; }
-      // squares of five planks, each square turned against its neighbours (the same floor as Today's Play)
-      var sq = Math.round(76 * dpr), pl = sq / 5, rnd = seeded(7);
-      v.strokeStyle = h.strokeStyle = "#fff"; v.lineWidth = h.lineWidth = Math.max(1, dpr * 0.9);
-      for (var y = 0, r = 0; y < H + sq; y += sq, r++) for (var x = 0, c = 0; x < W + sq; x += sq, c++) {
-        var turned = (r + c) % 2 === 1;
-        for (var k = 0; k < 5; k++) {
-          var bx = turned ? x : x + k * pl, by = turned ? y + k * pl : y, bw = turned ? sq : pl, bh = turned ? pl : sq;
-          g.fillStyle = p.tones[(k + r * 2 + c) % 5]; g.fillRect(bx, by, bw, bh);
-          // a little wood grain along each plank
-          g.strokeStyle = p.grain; g.lineWidth = dpr * 0.6;
-          for (var n = 0; n < 3; n++) {
-            g.beginPath();
-            if (turned) { var yy = by + (n + 0.5 + rnd() * 0.4) * bh / 3.4; g.moveTo(bx, yy); g.bezierCurveTo(bx + bw * .3, yy + rnd() * 2 - 1, bx + bw * .7, yy + rnd() * 2 - 1, bx + bw, yy); }
-            else { var xx = bx + (n + 0.5 + rnd() * 0.4) * bw / 3.4; g.moveTo(xx, by); g.bezierCurveTo(xx + rnd() * 2 - 1, by + bh * .3, xx + rnd() * 2 - 1, by + bh * .7, xx, by + bh); }
-            g.stroke();
-          }
-          // the seams: plank edges run with the planks, square edges both ways
-          if (turned) { h.beginPath(); h.moveTo(bx, by); h.lineTo(bx + bw, by); h.stroke(); }
-          else { v.beginPath(); v.moveTo(bx, by); v.lineTo(bx, by + bh); v.stroke(); }
-        }
-        if (turned) { v.beginPath(); v.moveTo(x, y); v.lineTo(x, y + sq); v.stroke(); }
-        else { h.beginPath(); h.moveTo(x, y); h.lineTo(x + sq, y); h.stroke(); }
-      }
-      // dark silver seams everywhere; the shine is added on top as the phone tilts
-      g.save(); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
-      var tint = mk(W, H), t = tint.getContext("2d");
-      t.fillStyle = p.seam; t.fillRect(0, 0, W, H); t.globalCompositeOperation = "destination-in"; t.drawImage(mV, 0, 0); t.drawImage(mH, 0, 0);
-      g.drawImage(tint, 0, 0); g.restore();
-      dirty = true;
-    }
-    function seeded(s) { return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
-    function shine(mask, horiz, pos, strength, col) {
-      var s = scratch.getContext("2d");
-      s.globalCompositeOperation = "source-over"; s.clearRect(0, 0, W, H);
-      var L = horiz ? H : W, c = Math.max(0, Math.min(1, pos)), wid = 0.16;
-      var gr = horiz ? s.createLinearGradient(0, 0, 0, H) : s.createLinearGradient(0, 0, W, 0);
-      var rgb = col.join(",");
-      gr.addColorStop(0, "rgba(" + rgb + ",0)");
-      gr.addColorStop(Math.max(0, c - wid * 2.2), "rgba(" + rgb + ",0)");
-      gr.addColorStop(Math.max(0, c - wid), "rgba(" + rgb + "," + (0.28 * strength) + ")");
-      gr.addColorStop(c, "rgba(" + rgb + "," + (0.95 * strength) + ")");
-      gr.addColorStop(Math.min(1, c + wid), "rgba(" + rgb + "," + (0.28 * strength) + ")");
-      gr.addColorStop(Math.min(1, c + wid * 2.2), "rgba(" + rgb + ",0)");
-      gr.addColorStop(1, "rgba(" + rgb + ",0)");
-      s.fillStyle = gr; s.fillRect(0, 0, W, H);
-      s.globalCompositeOperation = "destination-in"; s.drawImage(mask, 0, 0);
-      cx.drawImage(scratch, 0, 0);
-      void L;
-    }
-    function draw() {
-      cx.globalCompositeOperation = "source-over";
-      cx.drawImage(base, 0, 0);
-      if (S.floor !== "plain") {
-        var col = (PAL[S.floor] || PAL.black).shine;
-        // up-and-down seams catch the light as the phone turns left/right; side-to-side seams as it tips forward/back
-        shine(mV, false, 0.5 + gx * 0.62, 0.55 + 0.45 * Math.min(1, Math.abs(gx) * 1.4), col);
-        shine(mH, true, 0.5 + gy * 0.62, 0.55 + 0.45 * Math.min(1, Math.abs(gy) * 1.4), col);
-      }
-      cv.style.transform = S.tilt ? "rotateX(" + (-gy * 5).toFixed(2) + "deg) rotateY(" + (gx * 5).toFixed(2) + "deg) translate(" + (-gx * 14).toFixed(1) + "px," + (-gy * 14).toFixed(1) + "px)" : "none";
-    }
-    function loop() {
-      var ngx = gx + (tx - gx) * 0.12, ngy = gy + (ty - gy) * 0.12;
-      if (dirty || Math.abs(ngx - gx) > 0.002 || Math.abs(ngy - gy) > 0.002) { gx = ngx; gy = ngy; draw(); dirty = false; }
-      requestAnimationFrame(loop);
-    }
-    function clamp(v) { return Math.max(-1, Math.min(1, v)); }
-    function onOrient(e) {
-      if (!S.tilt || e.beta == null) return;
-      if (b0 == null) b0 = e.beta;                              // however the phone is being held counts as level
-      b0 += (e.beta - b0) * 0.004;                              // (and slowly follows a new way of holding it)
-      tx = clamp((e.gamma || 0) / 28); ty = clamp((e.beta - b0) / 28);
-    }
-    var listening = false;
-    function listen() { if (!listening) { listening = true; addEventListener("deviceorientation", onOrient); } }
-    function needsAsk() { return window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function"; }
-    function ask() {
-      return DeviceOrientationEvent.requestPermission().then(function (r) { if (r === "granted") { listen(); put("motionOK", true); return true; } return false; }).catch(function () { return false; });
-    }
-    // computers: the mouse stands in for tilting
-    addEventListener("mousemove", function (e) { if (!S.tilt || matchMedia("(hover: none)").matches) return; tx = clamp((e.clientX / innerWidth - 0.5) * 2); ty = clamp((e.clientY / innerHeight - 0.5) * 2); });
-    var rt; addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(build, 200); });
-    build(); requestAnimationFrame(loop);
-    if (!needsAsk()) listen();
-    return { rebuild: build, needsAsk: needsAsk, ask: ask, listen: listen, still: function () { tx = ty = 0; dirty = true; } };
+  // ------------------------------------------------------------ the opening
+  (function () {
+    var sp = $("#splash");
+    if (!S.splash || sessionStorage.getItem("baapp:opened")) { sp.classList.add("skip"); }
+    try { sessionStorage.setItem("baapp:opened", "1"); } catch (e) {}
+    setTimeout(function () { sp.remove(); document.body.classList.remove("booting"); }, sp.classList.contains("skip") ? 0 : 2000);
   })();
-  // iPhones ask before an app may read the tilt: one tap, once
-  function motionPrompt() {
-    if (!S.tilt || !Floor.needsAsk()) return;
-    if (get("motionOK", false)) {                                // (already allowed: it still needs a tap each launch)
-      var once = function () { Floor.ask(); removeEventListener("touchend", once, true); };
+
+  // ------------------------------------------------------------ the wallpaper, and the tilt
+  var wall = window.BAWall ? window.BAWall.start($("#wall"), { kind: S.wall, accent: hexRgb((ACCENTS[S.accent] || ACCENTS[0])[1]) }) : null;
+  applyAccent();
+  var T = { tx: 0, ty: 0, x: 0, y: 0, b0: null, css: [9, 9] };
+  function clamp(v) { return Math.max(-1, Math.min(1, v)); }
+  function onOrient(e) {
+    if (!S.tilt || e.beta == null) return;
+    if (T.b0 == null) T.b0 = e.beta;
+    T.b0 += (e.beta - T.b0) * 0.006;                       // (however the phone is held counts as level, and it follows a new hold)
+    T.tx = clamp((e.gamma || 0) / 24); T.ty = clamp((e.beta - T.b0) / 24);
+  }
+  addEventListener("mousemove", function (e) {             // (a computer: the mouse tilts it)
+    if (!S.tilt || (window.matchMedia && matchMedia("(hover: none)").matches)) return;
+    T.tx = clamp((e.clientX / innerWidth - 0.5) * 2); T.ty = clamp((e.clientY / innerHeight - 0.5) * 2);
+  });
+  (function loop() {
+    var tx = S.tilt ? T.tx : 0, ty = S.tilt ? T.ty : 0;
+    T.x += (tx - T.x) * 0.14; T.y += (ty - T.y) * 0.14;
+    if (wall) wall.tilt(T.x, T.y);
+    if (Math.abs(T.x - T.css[0]) > 0.012 || Math.abs(T.y - T.css[1]) > 0.012) {   // (the gold's shine, everywhere)
+      T.css = [T.x, T.y];
+      var r = document.documentElement.style; r.setProperty("--tx", T.x.toFixed(3)); r.setProperty("--ty", T.y.toFixed(3));
+    }
+    requestAnimationFrame(loop);
+  })();
+  var listening = false;
+  function listen() { if (!listening) { listening = true; addEventListener("deviceorientation", onOrient); } }
+  function needsAsk() { return window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function"; }
+  function askMotion() {
+    return DeviceOrientationEvent.requestPermission().then(function (r) { if (r === "granted") { listen(); put("motionOK", true); return true; } return false; }).catch(function () { return false; });
+  }
+  if (!needsAsk()) listen();
+  function motionPrompt() {                                // iPhones ask before an app may read the tilt: one tap
+    if (!S.tilt || !needsAsk()) return;
+    if (get("motionOK", false)) {
+      var once = function () { askMotion(); removeEventListener("touchend", once, true); };
       addEventListener("touchend", once, true); return;
     }
-    var box = document.createElement("div"); box.className = "motion-ask";
-    box.innerHTML = '<span>Let the floor move as you tilt your phone?</span><button class="chip" type="button">Not now</button><button class="btn" type="button">Allow</button>';
+    var box = document.createElement("div"); box.className = "motion-ask glass";
+    box.innerHTML = '<span>Let the wallpaper and the gold move as you tilt your phone?</span><button class="chip" type="button">Not now</button><button class="btn" type="button">Allow</button>';
     document.body.appendChild(box);
-    box.querySelector(".btn").addEventListener("click", function () { Floor.ask().then(function () { box.remove(); }); });
+    box.querySelector(".btn").addEventListener("click", function () { askMotion().then(function () { box.remove(); }); });
     box.querySelector(".chip").addEventListener("click", function () { box.remove(); });
   }
 
-  // ------------------------------------------------------------ pages and the tab bar
-  var current = "home";
-  function go(v) {
-    if (!$("#v-" + v)) return;
-    current = v;
-    $$(".view").forEach(function (s) { s.classList.toggle("on", s.id === "v-" + v); });
-    $$(".tabs button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-go") === v); });
-    $("main").scrollTop = 0;
-    if (v === "mine") drawMine();
-    if (v === "community") drawPosts();
-    if (v === "profile") drawProfile();
-    if (navigator.vibrate) try { navigator.vibrate(5); } catch (e) {}
+  // ------------------------------------------------------------ the footer: the logo | the gold Instagram logo
+  function igIcon(size) {
+    var id = "igg" + Math.random().toString(36).slice(2, 8);
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="' + id + '" x1="0" y1="1" x2="1" y2="0">' +
+      '<stop offset="0" stop-color="#B8860B"/><stop offset=".45" stop-color="#F5D370"/><stop offset=".6" stop-color="#FFF0B8"/><stop offset="1" stop-color="#D4AF37"/></linearGradient></defs>' +
+      '<rect x="2.6" y="2.6" width="18.8" height="18.8" rx="5.4" fill="none" stroke="url(#' + id + ')" stroke-width="2"/><circle cx="12" cy="12" r="4.3" fill="none" stroke="url(#' + id + ')" stroke-width="2"/>' +
+      '<circle cx="17.3" cy="6.7" r="1.25" fill="url(#' + id + ')"/></svg>';
   }
-  document.addEventListener("click", function (e) {
-    var t = e.target.closest("[data-go],[data-open],[data-ext],[data-close]");
-    if (!t) return;
-    if (t.hasAttribute("data-go")) go(t.getAttribute("data-go"));
-    else if (t.hasAttribute("data-open")) openPage(t.getAttribute("data-open"), (t.querySelector("b") || t).textContent);
-    else if (t.hasAttribute("data-ext")) window.open(t.getAttribute("data-ext"), "_blank", "noopener");
-    else if (t.hasAttribute("data-close")) { var sh = t.closest(".sheet"); sh.hidden = true; var f = sh.querySelector("iframe"); if (f) f.src = "about:blank"; }
+  $$(".app-foot").forEach(function (f) {
+    f.innerHTML = '<a href="' + IG_URL + '" data-ext aria-label="@bradleyanalytics on Instagram"><img src="assets/footer-icon.png" alt="Bradley Analytics"></a><i></i>' +
+      '<a href="' + IG_URL + '" data-ext aria-label="@bradleyanalytics on Instagram">' + igIcon(28) + "</a>";
   });
-  // a website page (the games, portfolio...) opened over the app
-  function openPage(url, title) { var v = $("#viewer"); v.querySelector(".sheet-t").textContent = title || ""; v.querySelector("iframe").src = url; v.hidden = false; }
+  function external(u) { window.open(u, "_blank", "noopener"); }
 
-  // ------------------------------------------------------------ today's games: the ticker and a row per game
-  var games = [], gameTimer = null;
-  function etDay() { return B.day().replace(/-/g, ""); }
-  function parse(ev) {
-    var c = (ev.competitions || [])[0] || {}, st = (ev.status || c.status || {}).type || {};
-    var side = function (ha) { var t = (c.competitors || []).filter(function (x) { return x.homeAway === ha; })[0] || {}; var tm = t.team || {};
-      return { tri: tm.abbreviation || "", name: tm.shortDisplayName || tm.displayName || "", logo: tm.logo || B.logo(tm.abbreviation || ""), score: t.score, rec: ((t.records || [])[0] || {}).summary || "" }; };
-    return { id: ev.id, when: ev.date, day: (ev.date || "").slice(0, 10), home: side("home"), away: side("away"), state: st.state, live: st.state === "in", final: st.state === "post",
-             detail: st.shortDetail || st.detail || "", clock: (ev.status || {}).displayClock, period: (ev.status || {}).period };
+  // ------------------------------------------------------------ tabs and screens
+  var current = "home", homeMode = "home", homeY = 0, stacks = {};
+  var ROOT = { db: "/database", games: "/games.html", me: "/account.html" };
+  var ROOTS = { db: /^\/database(\.html)?$/, games: /^\/games(\.html)?$/, me: /^\/account(\.html)?$/ };
+  function go(tab, opts) {
+    opts = opts || {};
+    if (tab === current && !opts.force) {                  // the tab you're on, tapped again: back to its top
+      if (tab === "home") { if (homeMode !== "home") setHome("home"); else scrollTo({ top: 0, behavior: "smooth" }); }
+      else if (stacks[tab] && stacks[tab].length > 1) toRoot(tab);
+      else { var sc = $("#p-" + tab); if (sc && sc.classList.contains("scroll")) sc.scrollTo({ top: 0, behavior: "smooth" }); }
+      return;
+    }
+    if (current === "home") homeY = scrollY;
+    current = tab;
+    $$(".tabs button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-go") === tab); });
+    var home = tab === "home";
+    $("#v-home").classList.toggle("on", home && homeMode === "home");
+    $("#v-mine").classList.toggle("on", home && homeMode === "mine");
+    $$(".pane").forEach(function (p) { p.classList.toggle("on", p.id === "p-" + tab); });
+    document.body.classList.toggle("pane-open", !home);
+    if (home) requestAnimationFrame(function () { scrollTo(0, homeY); });
+    if (tab === "db" || tab === "games") ensureFrame(tab, opts.url);
+    if (tab === "me") { ensureMe(); drawSettings(); }
+    if (tab === "community") drawPosts();
+    if (home && homeMode === "mine") drawMine();
+    updateTopLeft();
+    hap();
   }
-  function loadGames() {
-    return B.getJSON(SB + etDay()).then(function (d) {
-      var list = (d.events || []).map(parse).sort(function (a, b) { return new Date(a.when) - new Date(b.when); });
-      var changed = list.map(function (g) { return g.id; }).join() !== games.map(function (g) { return g.id; }).join();
-      games = list;
-      drawTicker(); if (changed) drawRows(); else updateRows(); drawStories();
-      clearTimeout(gameTimer);
-      gameTimer = setTimeout(loadGames, games.some(function (g) { return g.live; }) ? 10000 : 60000);
-    }).catch(function () { clearTimeout(gameTimer); gameTimer = setTimeout(loadGames, 20000); if (!games.length) $("#games").innerHTML = '<p class="empty">Couldn&rsquo;t reach the scores. Pull down or check your connection.</p>'; });
+  function setHome(mode) {
+    homeMode = mode;
+    if (current !== "home") go("home"); else { $("#v-home").classList.toggle("on", mode === "home"); $("#v-mine").classList.toggle("on", mode === "mine"); scrollTo(0, 0); }
+    if (mode === "mine") drawMine();
+    $("#brand-t").textContent = mode === "mine" ? "Personal Dashboard" : "Bradley Analytics";
   }
-  function timeOf(g) { try { return new Date(g.when).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
-  function status(g) { return g.live ? g.detail : g.final ? "Final" + (g.detail && /OT/.test(g.detail) ? " (" + g.detail.replace(/^Final\/?/, "") + ")" : "") : timeOf(g); }
-  function tickItem(g) {
-    var a = g.away, h = g.home, started = g.live || g.final, aw = +a.score > +h.score;
-    var sc = function (t, win) { return started ? '<span class="s ' + (g.final ? (win ? "win" : "los") : "win") + '">' + esc(t.score) + "</span>" : ""; };
-    return '<button class="tk" type="button" data-g="' + g.id + '"><img alt="" src="' + esc(a.logo) + '">' + esc(a.tri) + sc(a, aw) +
-      (started ? "" : ' <span class="c">at</span> ') + '<img alt="" src="' + esc(h.logo) + '">' + esc(h.tri) + sc(h, !aw) +
-      ' <span class="c' + (g.live ? " live" : "") + '">' + esc(status(g)) + "</span></button>";
-  }
-  function drawTicker() {
-    var tr = $(".tick-track");
-    if (!games.length) { tr.innerHTML = '<span class="tk"><span class="c">No games today</span></span>'; return; }
-    var one = games.map(tickItem).join("");
-    tr.innerHTML = one + one;                                     // (twice, so it loops without a gap)
-    tr.style.setProperty("--tick-s", Math.max(25, games.length * 7) + "s");
-  }
-  $(".tick").addEventListener("click", function (e) {
-    var b = e.target.closest(".tk[data-g]"); if (!b) return;
-    if (current !== "home") go("home");
-    var row = document.getElementById("g-" + b.getAttribute("data-g")); if (!row) return;
-    setTimeout(function () {
-      var m = $("main"); m.scrollTo({ top: row.offsetTop - $(".top").offsetHeight - 4, behavior: "smooth" });
-      row.classList.remove("flash"); void row.offsetWidth; row.classList.add("flash");
-    }, 30);
+  $(".tabs").addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b) go(b.getAttribute("data-go")); });
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-ext],[data-close],[data-full]");
+    if (!t) return;
+    if (t.hasAttribute("data-full")) { openFull(t.getAttribute("data-full"), (t.querySelector("b") || t).textContent); return; }
+    if (t.hasAttribute("data-ext")) { e.preventDefault(); external(t.getAttribute("href") || t.getAttribute("data-ext")); }
+    else { var sh = t.closest(".sheet"); sh.hidden = true; var f = sh.querySelector("iframe"); if (f) f.src = "about:blank"; }
   });
-  function head(g) {
-    var a = g.away, h = g.home, started = g.live || g.final, aw = +a.score > +h.score;
-    return '<div class="t"><img alt="" src="' + esc(a.logo) + '">' + esc(a.tri) + "</div>" + (started ? '<span class="sc' + (g.final && !aw ? " l" : "") + '">' + esc(a.score) + "</span>" : "") +
-      '<span class="at">' + (started ? "–" : "at") + "</span>" + (started ? '<span class="sc' + (g.final && aw ? " l" : "") + '">' + esc(h.score) + "</span>" : "") +
-      '<div class="t">' + esc(h.tri) + '<img alt="" src="' + esc(h.logo) + '"></div><span class="st' + (g.live ? " live" : "") + '">' + esc(status(g)) + "</span>";
+
+  // a screen that is a website page (Database, Games): made the first time it's opened
+  function ensureFrame(tab, url) {
+    var p = $("#p-" + tab), f = p.querySelector(":scope > iframe");
+    if (!f) {
+      p.innerHTML = '<p class="loading">Loading&hellip;</p>';
+      f = document.createElement("iframe");
+      f.setAttribute("data-tab", tab); f.title = tab === "db" ? "Database" : "Games";
+      f.setAttribute("allow", "autoplay; fullscreen; clipboard-write; web-share; gyroscope; accelerometer");
+      f.addEventListener("load", function () { var l = p.querySelector(".loading"); if (l) l.remove(); });
+      f.src = url || ROOT[tab];
+      p.appendChild(f);
+      return f;
+    }
+    if (url) navFrame(tab, url);
+    return f;
   }
-  // Each game's row is the website's own live windows for that game (app-game.html), scrolled sideways. A row is only
-  // loaded when it's near the screen, and let go again when it's far away, so a busy night stays smooth.
-  function drawRows() {
-    var box = $("#games");
-    if (!games.length) { box.innerHTML = '<p class="empty">No NBA games today.</p>'; return; }
-    box.innerHTML = games.map(function (g) {
-      return '<section class="game" id="g-' + g.id + '"><div class="gh">' + head(g) + '</div><div class="gw" data-id="' + g.id + '" data-day="' + esc(B.day()) + '"><div class="ph">Loading the game&hellip;</div></div></section>';
-    }).join("");
-    watchRows(); applyFeed();
+  function frameOf(tab) { return tab === "me" ? $("#me-frame iframe") : $("#p-" + tab + " > iframe"); }
+  var DBPATH = /^\/(players|teams|seasons|draft|leaders|shot-charts)\//;
+  // go to a page in a screen; in the Database, without reloading it (its own Back/Forward handling moves the dashboard)
+  function navFrame(tab, url, replace) {
+    var f = frameOf(tab); if (!f) return;
+    try {
+      var w = f.contentWindow, here = w.location.pathname;
+      if (tab === "db" && w.document.readyState === "complete" && (ROOTS.db.test(here) || DBPATH.test(here + "/"))) {
+        var u = new URL(url, location.origin), db = DBPATH.test(u.pathname + "/") ? u.pathname.replace(/^\//, "") : "";
+        var st = { db: db, page: u.searchParams.get("page") || (db ? "" : "Home") };
+        w.history[replace ? "replaceState" : "pushState"](st, "", url);
+        w.dispatchEvent(new w.PopStateEvent("popstate", { state: st }));
+        return;
+      }
+      if (replace) { w.location.replace(url); return; }
+    } catch (e) {}
+    f.src = url;
   }
-  function applyFeed() {
-    var mine = feed === "mine";
-    games.forEach(function (g) { var r = document.getElementById("g-" + g.id); if (r) r.hidden = mine && S.teams.indexOf(g.home.tri) < 0 && S.teams.indexOf(g.away.tri) < 0; });
-    var none = mine && !games.some(function (g) { return S.teams.indexOf(g.home.tri) >= 0 || S.teams.indexOf(g.away.tri) >= 0; });
-    var n = $("#feed-none"); if (none && !n) { n = document.createElement("p"); n.id = "feed-none"; n.className = "empty"; n.innerHTML = S.teams.length ? "None of your teams play today." : 'Pick your teams in <b>Your dashboard</b> first.'; $("#games").appendChild(n); }
-    else if (!none && n) n.remove();
+  function toRoot(tab) { stacks[tab] = []; navFrame(tab, ROOT[tab]); }
+  // the website pages tell the app where they are (assets/inapp.js): Back shows past a screen's first page
+  function pageChanged(frame, here) {
+    var tab = frame && frame.getAttribute("data-tab"); if (!tab) return;
+    var st = stacks[tab] || (stacks[tab] = []);
+    if (ROOTS[tab] && ROOTS[tab].test(here.split("?")[0]) && !/[?&]page=/.test(here)) st.length = 0;
+    if (st[st.length - 1] === here) {} else if (st[st.length - 2] === here) st.pop(); else st.push(here);
+    updateTopLeft();
   }
-  function updateRows() { games.forEach(function (g) { var r = document.getElementById("g-" + g.id); if (r) r.querySelector(".gh").innerHTML = head(g); }); }
-  var rowIO = null, heights = {};
+  function updateTopLeft() {
+    var b = $("#top-left"), st = stacks[current], back = current !== "home" && current !== "community" && st && st.length > 1;
+    b.classList.toggle("back", !!back);
+    b.setAttribute("aria-label", back ? "Back" : "New post");
+  }
+  $("#top-left").addEventListener("click", function () {
+    if (this.classList.contains("back")) {
+      var st = stacks[current]; if (!st || st.length < 2) return;
+      st.pop(); navFrame(current, st[st.length - 1], true); updateTopLeft(); hap(); return;
+    }
+    go("community"); setTimeout(function () { var t = $("#post-text"); if (t) t.focus(); }, 250);
+  });
+  // a page of the site that opens on its own (Blacktop): full screen over the app
+  function openFull(url, title) {
+    var v = $("#viewer"); v.querySelector(".sheet-t").textContent = (title || "").replace(/\s*\(opens in a new tab\)/i, "");
+    v.querySelector("iframe").src = url; v.hidden = false;
+  }
+  window.BAApp = {
+    insets: function () {
+      var t = $(".top").getBoundingClientRect().height, b = $(".tabs").getBoundingClientRect().height;
+      return { top: Math.round(t + 4), bottom: Math.round(b + 10) };
+    },
+    route: function (tab, url) {
+      $$(".sheet").forEach(function (sh) { if (!sh.hidden) { sh.hidden = true; var f = sh.querySelector("iframe"); if (f) f.src = "about:blank"; } });
+      if (tab === "home") { setHome("home"); return; }
+      if (tab === "db") { if (current === "db") ensureFrame("db", url); else go("db", { url: url }); return; }
+      if (current !== tab) go(tab);
+    },
+    pageChanged: pageChanged, external: external, open: openFull, igIcon: igIcon, toast: toast
+  };
+  window.BA_MINI_INSET = function () { return BAApp.insets(); };   // (the floating highlights player stays between the top bar and the tab bar)
+
+  // ------------------------------------------------------------ the name's menu: Personal Dashboard, your teams, Create / Join
+  var myTeams = [];
+  function loadTeams() {
+    var A = window.BAAccount; if (!A || !A.user || !A.user()) { myTeams = []; return; }
+    A.ready.then(function (c) {
+      return c.from("team_members").select("role, team_id, teams(id, name, short_name, logo_url, color_primary, kind)").eq("user_id", A.user().id);
+    }).then(function (r) { myTeams = ((r && r.data) || []).filter(function (x) { return x.teams; }); }).catch(function () {});
+  }
+  function drawMenu() {
+    var m = $("#brand-menu"), ROLE = { coach: "Coach", player: "Player", parent: "Family", admin: "League admin" };
+    m.innerHTML = '<button class="mi" type="button" role="menuitemradio" data-home="home" aria-checked="' + (homeMode === "home") + '"><span class="ic"><img src="assets/footer-icon.png" alt=""></span><span class="tx">Bradley Analytics<small>Live games, highlights, the Database</small></span></button>' +
+      '<button class="mi" type="button" role="menuitemradio" data-home="mine" aria-checked="' + (homeMode === "mine") + '"><span class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="4.5" rx="1.8"/><rect x="13" y="10.5" width="7" height="9.5" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/></svg></span><span class="tx">Personal Dashboard<small>Your teams and players, your way</small></span></button>' +
+      (myTeams.length ? '<div class="sep"></div><div class="mk">Your teams</div>' + myTeams.map(function (x) {
+        var t = x.teams;
+        return '<button class="mi" type="button" data-team="' + esc(t.id) + '"><span class="ic" style="background:' + esc(t.color_primary || "#333") + '">' +
+          (t.logo_url ? '<img src="' + esc(t.logo_url) + '" alt="">' : "<b style='font-size:11px;color:#fff'>" + esc((t.short_name || t.name || "").slice(0, 3)) + "</b>") + '</span><span class="tx">' + esc(t.name) + "<small>" + esc(ROLE[x.role] || x.role || "") + "</small></span></button>";
+      }).join("") : "") +
+      '<div class="sep"></div><button class="mi" type="button" data-create><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="tx">Create / Join<small>A team, a league or your own profile</small></span></button>';
+  }
+  $("#brand").addEventListener("click", function (e) {
+    e.stopPropagation(); var m = $("#brand-menu"), open = m.hidden;
+    if (open) drawMenu();
+    m.hidden = !open; this.setAttribute("aria-expanded", open); document.documentElement.classList.toggle("app-menu", open); hap();
+  });
+  function closeMenu() { $("#brand-menu").hidden = true; $("#brand").setAttribute("aria-expanded", "false"); document.documentElement.classList.remove("app-menu"); }
+  document.addEventListener("click", function (e) { if (!e.target.closest("#brand-menu")) closeMenu(); });
+  $("#brand-menu").addEventListener("click", function (e) {
+    var b = e.target.closest(".mi"); if (!b) return;
+    closeMenu();
+    if (b.hasAttribute("data-home")) { setHome(b.getAttribute("data-home")); if (current !== "home") go("home"); return; }
+    if (b.hasAttribute("data-team")) { BAApp.route("db", "/database?page=My%20Team&team=" + encodeURIComponent(b.getAttribute("data-team"))); return; }
+    if (b.hasAttribute("data-create")) BAApp.route("db", "/database?page=My%20Team");
+  });
+
+  // ------------------------------------------------------------ your account: the tab's picture
+  var PERSON = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" stroke="#fff" stroke-width="1.8"/><path d="M4.5 20c.9-3.6 3.9-5.6 7.5-5.6s6.6 2 7.5 5.6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  function paintAv() {
+    var A = window.BAAccount, el = $("#tab-av"), u = A && A.user && A.user(), pic = u && A.avatar ? A.avatar(A.profile(), u) : "";
+    el.classList.toggle("pic", !!pic);
+    el.innerHTML = pic ? '<img alt="" src="' + esc(pic) + '" referrerpolicy="no-referrer">' : PERSON;
+  }
+  paintAv();
+  document.addEventListener("DOMContentLoaded", function () {
+    var A = window.BAAccount;
+    if (A && A.onChange) { var lastU = null; A.onChange(function (st) { paintAv(); var id = st && st.user && st.user.id; if (id !== lastU) { lastU = id; loadTeams(); } }); }
+  });
+
+  // ------------------------------------------------------------ Home: the live strip's games (assets/live-strip.js)
+  var L = null;
+  function startLive() {
+    L = window.BALive; if (!L || !L.on) return;
+    L.on(onLive);
+  }
+  document.addEventListener("DOMContentLoaded", startLive);
+  var lastDay = null, lastFeat = "", lastMore = "";
+  function onLive() {
+    $("#home-wait").hidden = true;
+    drawDates(); drawFeat(); drawMore(); drawStories();
+  }
+  setTimeout(function () { var w = $("#home-wait"); if (!w.hidden && $("#live-strip").hidden) w.innerHTML = "Couldn&rsquo;t reach the scores. Check your connection and pull down to try again."; }, 15000);
+
+  // ---- the date bar: every day with games, NOV 21 over FRI; the day shown is lit
+  var MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"], WK = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+  function etToday() { try { return new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }); } catch (e) { return new Date().toISOString().slice(0, 10); } }
+  var datesKey = "";
+  function drawDates() {
+    var days = L.days(), day = L.day(), bar = $("#datebar"), today = etToday();
+    var key = days.join(",") + "|" + today;
+    if (key !== datesKey) {
+      datesKey = key;
+      bar.innerHTML = days.map(function (d) {
+        var p = d.split("-"), dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 12));
+        return '<button type="button" class="db-d' + (d === today ? " today" : "") + '" data-day="' + d + '"><small>' + MON[+p[1] - 1] + " " + (+p[2]) + "</small><b>" + WK[dt.getUTCDay()] + "</b></button>";
+      }).join("");
+      lastDay = null;
+    }
+    if (day !== lastDay) {
+      lastDay = day;
+      $$(".db-d", bar).forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-day") === day); });
+      var on = bar.querySelector(".db-d.on");
+      if (on) bar.scrollTo({ left: on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2, behavior: datesKey && bar._done ? "smooth" : "auto" });
+      bar._done = true;
+    }
+  }
+  $("#datebar").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-day]"); if (!b || !L) return;
+    $$(".db-d", this).forEach(function (x) { x.classList.toggle("on", x === b); });
+    hap(); L.setDay(b.getAttribute("data-day"));
+  });
+
+  // ---- the featured game: the one the windows show
+  function timeOf(g) { try { return new Date(g.when).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } }
+  function statusOf(g) { return g.live ? (g.tick || g.status) : g.final ? (g.status || "Final") : (g.status || timeOf(g)); }
+  function drawFeat() {
+    var g = L.current(), box = $("#feat");
+    if (!g) { box.innerHTML = ""; lastFeat = ""; return; }
+    var a = g.away, h = g.home, started = g.live || g.final, aw = a.score > h.score;
+    var key = [g.id, a.score, h.score, statusOf(g)].join("|");
+    if (key === lastFeat) return;
+    lastFeat = key;
+    var tm = function (t) { return '<div class="tm"><img alt="" src="' + esc(t.logo) + '"><b>' + esc(t.tri) + "</b><small>" + esc(t.record || "") + "</small></div>"; };
+    box.innerHTML = '<div class="fg glass">' + tm(a) + '<div class="mid">' +
+      (started ? '<div class="sc"><span class="' + (g.final && !aw ? "l" : "") + '">' + esc(a.score) + "</span><i>&ndash;</i><span class=\"" + (g.final && aw ? "l" : "") + '">' + esc(h.score) + "</span></div>"
+               : '<div class="tip">' + esc(timeOf(g)) + "</div>") +
+      '<div class="st' + (g.live ? " live" : "") + '">' + esc(statusOf(g)) + "</div></div>" + tm(h) + "</div>";
+  }
+
+  // ---- MORE LIVE GAMES: the day's other games, each with its own windows (app-game.html), opened when reached
+  var moreOpen = false, rowIO = null, farIO = null, heights = {}, rows = {};
+  $("#more-btn").addEventListener("click", function () {
+    moreOpen = !moreOpen; this.setAttribute("aria-expanded", moreOpen); $("#more").hidden = !moreOpen; hap();
+    if (moreOpen) watchRows();
+  });
+  function others() { var cur = L.current(), id = cur && cur.id; return L.games().filter(function (g) { return g.id !== id; }); }
+  function mgHead(g) {
+    var a = g.away, h = g.home, started = g.live || g.final, aw = a.score > h.score;
+    return '<span class="t"><img alt="" src="' + esc(a.logo) + '">' + esc(a.tri) + "</span>" + (started ? '<span class="s' + (g.final && !aw ? " l" : "") + '">' + esc(a.score) + "</span>" : "") +
+      '<span class="at">' + (started ? "&ndash;" : "at") + "</span>" + (started ? '<span class="s' + (g.final && aw ? " l" : "") + '">' + esc(h.score) + "</span>" : "") +
+      '<span class="t">' + esc(h.tri) + '<img alt="" src="' + esc(h.logo) + '"></span><span class="st' + (g.live ? " live" : "") + '">' + esc(statusOf(g)) + "</span>" +
+      '<svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>';
+  }
+  function drawMore() {
+    var list = others(), wrap = $("#more-games"), box = $("#more");
+    wrap.hidden = !list.length; $("#more-n").textContent = list.length || "";
+    var ids = list.map(function (g) { return g.id; }).join(",") + "|" + L.day();
+    if (ids !== lastMore) {
+      lastMore = ids;
+      var keep = {};
+      list.forEach(function (g) {
+        var el = rows[g.id];
+        if (!el) {
+          el = document.createElement("section"); el.className = "mg"; el.id = "mg-" + g.id;
+          el.innerHTML = '<button type="button" class="mg-h glass"></button><div class="mg-pills"></div><div class="mg-slot"></div>' +
+            '<div class="gw" data-id="' + esc(g.id) + '" data-day="' + esc(g.day) + '"><div class="ph">Loading the game&hellip;</div></div>';
+          el.querySelector(".mg-h").addEventListener("click", function () { el.classList.toggle("shut"); hap(); });
+          rows[g.id] = el;
+        }
+        keep[g.id] = 1;
+        box.appendChild(el);                                  // (in the day's order)
+      });
+      Object.keys(rows).forEach(function (id) { if (!keep[id]) { rows[id].remove(); delete rows[id]; } });
+      if (moreOpen) watchRows();
+    }
+    list.forEach(function (g) {
+      var el = rows[g.id]; if (!el) return;
+      var hk = mgHead(g); if (el._hk !== hk) { el._hk = hk; el.querySelector(".mg-h").innerHTML = hk; }
+      pills(el, g);
+    });
+  }
+  // above each finished (or live) game: HIGHLIGHTS (played right here, in the corner when you scroll on) and REEL GENERATOR
+  var YT = '<svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#ff0033"/><path d="M11 5.5v9l8-4.5z" fill="#fff"/></svg>';
+  function pills(el, g) {
+    var v = g.final ? L.highlights(g.id) : null, k = (g.live || g.final ? "s" : "p") + (v && v.id ? v.id : "");
+    if (el._pk === k) return;
+    el._pk = k;
+    var box = el.querySelector(".mg-pills");
+    if (!(g.live || g.final)) { box.innerHTML = ""; return; }
+    box.innerHTML = v && v.id ? '<button type="button" class="ls-yt-btn">' + YT + "HIGHLIGHTS</button>"
+      : '<button type="button" class="ls-yt-btn off" disabled>' + YT + "HIGHLIGHTS<small>" + (g.live ? "after the game" : "coming soon") + "</small></button>";
+    var reel = function () { if (!window.BAReel) return; box.appendChild(window.BAReel.button(function () {
+      return L.full(g.id).catch(function () { return g; }); }, { pill: true, app: true })); };
+    if (window.BAReel) reel(); else addEventListener("load", reel);
+    var hb = box.querySelector(".ls-yt-btn:not(.off)");
+    if (hb) hb.addEventListener("click", function () {
+      var slot = el.querySelector(".mg-slot"); slot.innerHTML = '<div class="hl-anchor" style="aspect-ratio:16/9"></div>';
+      if (window.BAMini) window.BAMini.open({ vid: v.id, blocked: v.blocked, allowed: v.allowed, alts: v.alts || [], title: g.away.tri + " vs " + g.home.tri + " Highlights",
+        anchor: slot.firstChild, onClose: function () { slot.innerHTML = ""; } });
+      hap();
+    });
+  }
+  function frameUrl(w) {
+    return "app-game.html?id=" + encodeURIComponent(w.getAttribute("data-id")) + "&day=" + encodeURIComponent(w.getAttribute("data-day")) + "&nohl=1" + (S.noauto ? "&noauto=1" : "");
+  }
   function watchRows() {
-    if (rowIO) rowIO.disconnect();
-    var m = $("main");
+    if (rowIO) rowIO.disconnect(); if (farIO) farIO.disconnect();
     rowIO = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
         var w = e.target, f = w.querySelector("iframe");
         if (e.isIntersecting && !f) {
-          f = document.createElement("iframe");
-          f.title = "Game windows"; f.loading = "eager"; f.setAttribute("allow", "autoplay; fullscreen; picture-in-picture; encrypted-media; web-share");
-          f.src = "../app-game.html?id=" + encodeURIComponent(w.getAttribute("data-id")) + "&day=" + encodeURIComponent(w.getAttribute("data-day"));
-          w.appendChild(f);
+          f = document.createElement("iframe"); f.title = "Game windows";
+          f.setAttribute("allow", "autoplay; fullscreen; picture-in-picture; encrypted-media; web-share");
+          f.src = frameUrl(w); w.appendChild(f);
         }
       });
-    }, { root: m, rootMargin: "120% 0px 120% 0px" });
-    var far = new IntersectionObserver(function (es) {
+    }, { rootMargin: "120% 0px 120% 0px" });
+    farIO = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
         if (e.isIntersecting) return;
-        var f = e.target.querySelector("iframe");            // far off screen: let it go (it keeps its height)
+        var f = e.target.querySelector("iframe");             // far off screen: let it go (it keeps its height)
         if (f) { e.target.style.minHeight = (heights[e.target.getAttribute("data-id")] || 420) + "px"; f.remove(); }
       });
-    }, { root: m, rootMargin: "400% 0px 400% 0px" });
-    $$(".gw").forEach(function (w) { rowIO.observe(w); far.observe(w); });
+    }, { rootMargin: "400% 0px 400% 0px" });
+    $$("#more .gw").forEach(function (w) { rowIO.observe(w); farIO.observe(w); });
   }
   addEventListener("message", function (e) {
     var d = e.data || {}; if (!d.baGameHeight || !d.id) return;
@@ -265,157 +417,42 @@
     if (w) { w.style.minHeight = d.baGameHeight + "px"; var f = w.querySelector("iframe"); if (f) f.style.height = d.baGameHeight + "px"; var ph = w.querySelector(".ph"); if (ph) ph.remove(); }
   });
 
-  // ------------------------------------------------------------ your dashboard
-  var WIDGETS = { today: "Your teams today", hubs: "Team hubs", news: "Your teams' news", leaders: "League leaders & awards race", standings: "Standings" };
-  var editing = false, hubCache = {};
-  $("#edit-mine").addEventListener("click", function () { editing = !editing; this.textContent = editing ? "Done" : "Edit"; this.classList.toggle("on", editing); drawMine(); });
-  function teamPicker() {
-    return '<div class="w"><h3>Favourite teams <small>tap to add or remove</small></h3><div class="teams-pick">' + ALL.map(function (t) {
-      return '<button type="button" data-team="' + t + '" class="' + (S.teams.indexOf(t) >= 0 ? "on" : "") + '" aria-label="' + esc(B.names[t]) + '"><img alt="" src="' + esc(B.logo(t)) + '"></button>';
-    }).join("") + "</div></div>";
-  }
-  function drawMine() {
-    var box = $("#mine");
-    if (editing || !S.teams.length) {
-      box.innerHTML = teamPicker() + '<div class="w"><h3>On your dashboard</h3>' + Object.keys(WIDGETS).map(function (k) {
-        return '<div class="wedit"><span>' + esc(WIDGETS[k]) + '</span><button class="toggle" type="button" data-w="' + k + '" aria-pressed="' + (S.widgets.indexOf(k) >= 0) + '"><i></i></button></div>';
-      }).join("") + "</div>" + (S.teams.length ? "" : '<p class="note center">Pick your teams to build your dashboard.</p>');
-      return;
-    }
-    box.innerHTML = S.widgets.map(function (k) { return '<div class="w" data-wid="' + k + '"><h3>' + esc(WIDGETS[k]) + "</h3><div class='wb'><p class='note'>Loading&hellip;</p></div></div>"; }).join("");
-    S.widgets.forEach(function (k) { var b = $('[data-wid="' + k + '"] .wb'); if (b) fill(k, b); });
-  }
-  $("#mine").addEventListener("click", function (e) {
-    var t = e.target.closest("[data-team]");
-    if (t) { var k = t.getAttribute("data-team"), i = S.teams.indexOf(k); if (i >= 0) S.teams.splice(i, 1); else S.teams.push(k); put("teams", S.teams); t.classList.toggle("on", i < 0); return; }
-    var w = e.target.closest("[data-w]");
-    if (w) { var id = w.getAttribute("data-w"), j = S.widgets.indexOf(id); if (j >= 0) S.widgets.splice(j, 1); else S.widgets.push(id); put("widgets", S.widgets); w.setAttribute("aria-pressed", j < 0); return; }
-    var g = e.target.closest("[data-jump]");
-    if (g) { go("home"); var row = document.getElementById("g-" + g.getAttribute("data-jump")); if (row) setTimeout(function () { $("main").scrollTo({ top: row.offsetTop - $(".top").offsetHeight - 4, behavior: "smooth" }); }, 50); }
-  });
-  function hub(t) {
-    if (!hubCache[t]) hubCache[t] = B.getJSON(TEAM + t.toLowerCase()).then(function (d) {
-      var tm = d.team || {}, rec = ((tm.record || {}).items || [])[0] || {}, nx = (tm.nextEvent || [])[0] || {};
-      return { rec: rec.summary || "", standing: tm.standingSummary || "", next: nx.shortName || "", when: nx.date || "" };
-    }).catch(function () { return {}; });
-    return hubCache[t];
-  }
-  function fill(k, b) {
-    var mine = S.teams;
-    if (k === "today") {
-      var g = games.filter(function (x) { return mine.indexOf(x.home.tri) >= 0 || mine.indexOf(x.away.tri) >= 0; });
-      b.innerHTML = g.length ? g.map(function (x) { return '<div class="row" data-jump="' + x.id + '"><img alt="" src="' + esc(x.away.logo) + '"><div class="grow"><b>' + esc(x.away.tri + " at " + x.home.tri) + "</b><span>" + esc(status(x)) + (x.live || x.final ? " · " + esc(x.away.score + "-" + x.home.score) : "") + '</span></div><img alt="" src="' + esc(x.home.logo) + '"></div>'; }).join("")
-        : '<p class="note">None of your teams play today.</p>';
-    } else if (k === "hubs") {
-      b.innerHTML = '<div class="hubs">' + mine.map(function (t) { return '<button class="hub" type="button" data-ext="https://bradleyanalytics.streamlit.app/" style="--tc:' + (B.colors[t] || "#D4AF37") + '"><img alt="" src="' + esc(B.logo(t)) + '"><b>' + esc(B.names[t]) + '</b><span data-hub="' + t + '">&hellip;</span></button>'; }).join("") + "</div>";
-      mine.forEach(function (t) { hub(t).then(function (h) { var s = b.querySelector('[data-hub="' + t + '"]'); if (s) s.textContent = [h.rec, h.standing, h.next && "Next: " + h.next].filter(Boolean).join(" · ") || "Team page"; }); });
-    } else if (k === "news") {
-      B.getJSON("../data/news.json").then(function (d) {
-        var tx = (d.transactions || []).filter(function (x) { return mine.indexOf(x.team) >= 0; }).map(function (x) { return { t: x.team, h: x.name, p: x.desc, s: (x.date || "").slice(0, 10) }; });
-        var inj = (d.injuries || []).filter(function (x) { return mine.indexOf(x.team) >= 0; }).map(function (x) { return { t: x.team, h: x.name + " · " + x.status, p: x.note }; });
-        var all = tx.concat(inj).slice(0, 12);
-        b.innerHTML = all.length ? all.map(function (x) { return '<div class="row"><img alt="" src="' + esc(B.logo(x.t)) + '"><div class="grow"><b>' + esc(x.h) + "</b><span>" + esc(x.p || "") + "</span></div></div>"; }).join("") : '<p class="note">No news for your teams right now.</p>';
-      }).catch(function () { b.innerHTML = '<p class="note">Couldn&rsquo;t load the news.</p>'; });
-    } else if (k === "leaders" || k === "standings") {
-      b.innerHTML = '<p class="note">' + (k === "leaders" ? "Points, rebounds, assists and the MVP, Rookie and Defensive Player races" : "Both conferences, with your teams highlighted") + ' &mdash; coming in the next draft.</p><button class="chip" type="button" data-ext="https://bradleyanalytics.streamlit.app/">Open the dashboard</button>';
-    }
-  }
-
-  // ------------------------------------------------------------ community (a draft: posts stay on this phone)
-  function drawPosts() {
-    var posts = get("posts", []);
-    $("#posts").innerHTML = posts.length ? posts.map(function (p, i) {
-      return '<div class="post"><div class="who"><i>' + esc(initials(p.by)) + "</i>" + esc(p.by) + " <small>" + esc(ago(p.t)) + "</small></div><p>" + esc(p.text) + '</p><div class="act"><button type="button" data-like="' + i + '" class="' + (p.liked ? "on" : "") + '">&#9829; ' + (p.likes || 0) + "</button></div></div>";
-    }).join("") : '<p class="empty">No posts yet. Be the first.</p>';
-  }
-  $("#post-go").addEventListener("click", function () {
-    var t = $("#post-text").value.trim(); if (!t) return;
-    var posts = get("posts", []); posts.unshift({ by: S.name || "You", text: t, t: Date.now(), likes: 0 }); put("posts", posts);
-    $("#post-text").value = ""; drawPosts(); toast("Posted");
-  });
-  $("#posts").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-like]"); if (!b) return;
-    var posts = get("posts", []), p = posts[+b.getAttribute("data-like")]; if (!p) return;
-    p.liked = !p.liked; p.likes = Math.max(0, (p.likes || 0) + (p.liked ? 1 : -1)); put("posts", posts); drawPosts();
-  });
-  function initials(n) { return String(n || "BA").split(/\s+/).map(function (x) { return x.charAt(0); }).join("").slice(0, 2).toUpperCase(); }
-  function ago(t) { var m = Math.round((Date.now() - t) / 60000); return m < 1 ? "now" : m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; }
-
-  // ------------------------------------------------------------ profile + settings
-  function drawProfile() {
-    $("#me-name").value = S.name; $("#me-av").textContent = initials(S.name || "BA");
-    $("#me-teams").textContent = S.teams.length ? S.teams.map(function (t) { return B.names[t]; }).join(", ") : "No favourite teams yet";
-    $("#set-bg").innerHTML = FLOORS.map(function (f) { return '<button class="chip' + (S.floor === f[0] ? " on" : "") + '" type="button" data-floor="' + f[0] + '">' + f[1] + "</button>"; }).join("");
-    $("#set-acc").innerHTML = ACCENTS.map(function (a, i) { return '<button type="button" data-acc="' + i + '" title="' + a[0] + '" class="' + (S.accent === i ? "on" : "") + '" style="background:linear-gradient(135deg,' + a[1] + "," + a[2] + ')"></button>'; }).join("");
-    $("#set-tilt").setAttribute("aria-pressed", S.tilt);
-  }
-  $("#me-name").addEventListener("input", function () { S.name = this.value.trim(); put("name", S.name); $("#me-av").textContent = initials(S.name || "BA"); });
-  $("#set-bg").addEventListener("click", function (e) { var b = e.target.closest("[data-floor]"); if (!b) return; S.floor = b.getAttribute("data-floor"); put("floor", S.floor); Floor.rebuild(); drawProfile(); });
-  $("#set-acc").addEventListener("click", function (e) { var b = e.target.closest("[data-acc]"); if (!b) return; S.accent = +b.getAttribute("data-acc"); put("accent", S.accent); applyAccent(); drawProfile(); });
-  $("#set-tilt").addEventListener("click", function () {
-    S.tilt = !S.tilt; put("tilt", S.tilt); this.setAttribute("aria-pressed", S.tilt);
-    if (S.tilt && Floor.needsAsk()) Floor.ask(); if (!S.tilt) Floor.still();
-  });
-
-  // ------------------------------------------------------------ the bell: notifications and articles
-  $("#bell").addEventListener("click", function () {
-    var sh = $("#news"), body = sh.querySelector(".sheet-body"); sh.hidden = false;
-    body.innerHTML = '<p class="note center">Loading&hellip;</p>';
-    B.getJSON("../data/news.json").then(function (d) {
-      var items = (d.transactions || []).map(function (x) { return '<div class="news"><img alt="" src="' + esc(B.logo(x.team)) + '"><div><b>' + esc(x.name) + "</b> <small>" + esc((x.date || "").slice(0, 10)) + "</small><p>" + esc(x.desc) + "</p></div></div>"; });
-      body.innerHTML = '<div class="card"><b>Post-game newsletters</b><p class="note" style="margin:6px 0 0">A short write-up after every game, and the week&rsquo;s best charts. Coming soon: you&rsquo;ll get them here and as notifications.</p></div>' +
-        '<h2 class="h">Latest NBA moves</h2>' + (items.join("") || '<p class="note center">Nothing new.</p>');
-    }).catch(function () { body.innerHTML = '<p class="note center">Couldn&rsquo;t load the news.</p>'; });
-  });
-
-  // ------------------------------------------------------------ the top: the name's menu, the + button
-  var feed = "all";
-  $("#brand").addEventListener("click", function (e) {
-    e.stopPropagation(); var m = $("#brand-menu"), open = m.hidden; m.hidden = !open; this.setAttribute("aria-expanded", open);
-  });
-  document.addEventListener("click", function () { $("#brand-menu").hidden = true; $("#brand").setAttribute("aria-expanded", "false"); });
-  $("#brand-menu").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-feed]"); if (!b) return;
-    feed = b.getAttribute("data-feed");
-    $$("#brand-menu [data-feed]").forEach(function (x) { x.setAttribute("aria-checked", x === b); });
-    if (current !== "home") go("home"); applyFeed(); drawStories();
-  });
-  $("#new-post").addEventListener("click", function () { go("community"); setTimeout(function () { $("#post-text").focus(); }, 80); });
-  function tabAvatar() { $("#tab-av").textContent = initials(S.name || "BA"); }
-  tabAvatar(); $("#me-name").addEventListener("input", tabAvatar);
-
-  // ------------------------------------------------------------ stories: each game's YouTube highlights
-  // Today's finished games with highlights come first, then the latest earlier ones; today's games still to finish sit at
-  // the end, dimmed, with their tip-off time (a tap goes to the game). Watched ones lose their gold ring.
+  // ---- stories: each game's highlights (the away logo top left, the home logo bottom right)
   var HL = {}, stories = [];
   function loadHL() {
-    return fetch("../data/highlights.json?t=" + Math.floor(Date.now() / 300000), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; })
+    return fetch("data/highlights.json?t=" + Math.floor(Date.now() / 300000), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; })
       .then(function (d) { HL = (d && d.games) || {}; drawStories(); }).catch(function () {});
   }
+  function cover(a, h, logoA, logoH) {
+    var ca = (B.colors && B.colors[a]) || "#333", ch = (B.colors && B.colors[h]) || "#333";
+    return '<span class="ring"><span class="in"><span class="half ha" style="--ca:' + esc(ca) + '"><img alt="" src="' + esc(logoA || B.logo(a)) + '"></span>' +
+      '<span class="half hh" style="--ch:' + esc(ch) + '"><img alt="" src="' + esc(logoH || B.logo(h)) + '"></span>';
+  }
+  var storyKey = "";
   function drawStories() {
-    var seen = get("seen", {}), today = {}, list = [];
-    games.forEach(function (g) { today[g.id] = g; });
+    var seen = get("seen", {}), day = {}, list = [], games = L ? L.games() : [];
+    games.forEach(function (g) { day[g.id] = g; });
     Object.keys(HL).forEach(function (id) {
       var v = HL[id]; if (!v || !v.id) return;
-      var g = today[id], t = (v.teams || []), a = g ? g.away.tri : t[0], h = g ? g.home.tri : t[1];
-      if (feed === "mine" && S.teams.indexOf(a) < 0 && S.teams.indexOf(h) < 0) return;
+      var g = day[id], t = (v.teams || []), a = g ? g.away.tri : t[0], h = g ? g.home.tri : t[1];
       list.push({ id: id, v: v, g: g, a: a, h: h, when: v.published || "", today: !!g });
     });
     list.sort(function (x, y) { return (y.today - x.today) || (y.when > x.when ? 1 : y.when < x.when ? -1 : 0); });
     stories = list.slice(0, 24);
-    var later = games.filter(function (g) { return !HL[g.id] && !g.final && (feed !== "mine" || S.teams.indexOf(g.home.tri) >= 0 || S.teams.indexOf(g.away.tri) >= 0); });
+    var later = games.filter(function (g) { return !HL[g.id] && !g.final; });
+    var key = stories.map(function (s) { return s.v.id + (seen[s.v.id] ? 1 : 0); }).join() + "|" + later.map(function (g) { return g.id + (g.live ? "L" : ""); }).join();
+    if (key === storyKey) return;
+    storyKey = key;
     var html = stories.map(function (s, i) {
-      return '<button class="sty' + (seen[s.v.id] ? " seen" : "") + '" type="button" data-story="' + i + '"><span class="ring"><span class="in"><img class="a" alt="" src="' + esc(B.logo(s.a)) + '"><img class="h" alt="" src="' + esc(B.logo(s.h)) + '"><i class="yt"></i></span></span><b>' + esc(s.a + " @ " + s.h) + "</b></button>";
+      return '<button class="sty' + (seen[s.v.id] ? " seen" : "") + '" type="button" data-story="' + i + '">' + cover(s.a, s.h, s.g && s.g.away.logo, s.g && s.g.home.logo) + '<i class="yt"></i></span></span><b>' + esc(s.a + " @ " + s.h) + "</b></button>";
     }).concat(later.map(function (g) {
-      return '<button class="sty later" type="button" data-jump-g="' + g.id + '"><span class="ring"><span class="in"><img class="a" alt="" src="' + esc(g.away.logo) + '"><img class="h" alt="" src="' + esc(g.home.logo) + '"></span></span><b>' + esc(g.live ? "Live" : timeOf(g)) + "</b></button>";
+      return '<button class="sty later" type="button" data-jump-g="' + g.id + '">' + cover(g.away.tri, g.home.tri, g.away.logo, g.home.logo) + "</span></span><b>" + esc(g.live ? "Live" : timeOf(g)) + "</b></button>";
     })).join("");
-    $("#stories").innerHTML = html || "";
-    $("#stories").hidden = !html;
+    $("#stories").innerHTML = html; $("#stories").hidden = !html;
   }
   $("#stories").addEventListener("click", function (e) {
     var s = e.target.closest("[data-story]"); if (s) { openStory(+s.getAttribute("data-story")); return; }
-    var j = e.target.closest("[data-jump-g]"); if (!j) return;
-    var row = document.getElementById("g-" + j.getAttribute("data-jump-g")); if (row) $("main").scrollTo({ top: row.offsetTop - $(".top").offsetHeight - 4, behavior: "smooth" });
+    var j = e.target.closest("[data-jump-g]"); if (j && L) { L.select(j.getAttribute("data-jump-g")); var ls = $("#live-strip"); scrollTo({ top: ls.getBoundingClientRect().top + scrollY - 90, behavior: "smooth" }); }
   });
   var storyAt = -1;
   function openStory(i) {
@@ -432,33 +469,184 @@
     if (window.BAMini) window.BAMini.open({ vid: v.id, blocked: v.blocked, allowed: v.allowed, alts: v.alts || [], title: s.a + " @ " + s.h + " Highlights",
       anchor: box.querySelector(".story-v"), autoplay: true, onClose: function () {} });
   }
-  function closeStory() { $("#story").hidden = true; document.body.classList.remove("story-on"); storyAt = -1; if (window.BAMini) window.BAMini.close(); drawStories(); }
+  function closeStory() { $("#story").hidden = true; document.body.classList.remove("story-on"); storyAt = -1; if (window.BAMini) window.BAMini.close(); storyKey = ""; drawStories(); }
   $("#story .story-x").addEventListener("click", closeStory);
   $("#story .story-prev").addEventListener("click", function () { openStory(Math.max(0, storyAt - 1)); });
   $("#story .story-next").addEventListener("click", function () { openStory(storyAt + 1); });
   $("#story").addEventListener("click", function (e) {
     var b = e.target.closest("[data-to-game]"); if (!b) return;
-    closeStory(); var row = document.getElementById("g-" + b.getAttribute("data-to-game"));
-    if (row) setTimeout(function () { $("main").scrollTo({ top: row.offsetTop - $(".top").offsetHeight - 4, behavior: "smooth" }); }, 60);
+    closeStory(); if (L) L.select(b.getAttribute("data-to-game"));
+    setTimeout(function () { var ls = $("#live-strip"); scrollTo({ top: ls.getBoundingClientRect().top + scrollY - 90, behavior: "smooth" }); }, 60);
   });
-  (function swipeDown() {                                         // a swipe down closes it, as on Instagram
+  (function swipeDown() {                                    // a swipe down closes it, as on Instagram
     var y0 = null, el = $("#story");
     el.addEventListener("touchstart", function (e) { y0 = e.touches[0].clientY; }, { passive: true });
     el.addEventListener("touchend", function (e) { if (y0 != null && e.changedTouches[0].clientY - y0 > 110) closeStory(); y0 = null; }, { passive: true });
   })();
 
-  // ------------------------------------------------------------ the dashboard, under the games (opened when reached)
-  new IntersectionObserver(function (es, o) {
-    if (!es[0].isIntersecting) return; o.disconnect();
-    var f = document.createElement("iframe"); f.title = "Bradley Analytics dashboard"; f.src = "https://bradleyanalytics.streamlit.app/?embed=true";
-    f.setAttribute("allow", "clipboard-write; fullscreen"); $("#dash").appendChild(f);
-    f.addEventListener("load", function () { var ph = $("#dash .ph"); if (ph) ph.remove(); });
-  }, { root: $("main"), rootMargin: "50% 0px" }).observe($("#dash"));
+  // ---- the Database search: types and deletes LeBron James, Michael Jordan, Boston Celtics until tapped; a player
+  //      opens his page in the Database, a team its page
+  (function search() {
+    var q = $("#hs-q"), ph = $("#hs-ph"), sg = $("#hs-sg");
+    var words = ["LeBron James", "Michael Jordan", "Boston Celtics"], wi = 0, ci = 0, del = false, typing = true, tm = null;
+    function tick() {
+      if (!typing) { ph.textContent = ""; return; }
+      var w = words[wi];
+      if (!del) { ci++; ph.textContent = w.slice(0, ci); if (ci >= w.length) { del = true; tm = setTimeout(tick, 1500); return; } tm = setTimeout(tick, 85 + Math.random() * 60); }
+      else { ci--; ph.textContent = w.slice(0, ci); if (ci <= 0) { del = false; wi = (wi + 1) % words.length; tm = setTimeout(tick, 380); return; } tm = setTimeout(tick, 40); }
+    }
+    tick();
+    var idx = null, items = [];
+    function load() { if (idx) return Promise.resolve(idx); return fetch("db/index.json").then(function (r) { return r.json(); }).then(function (d) { idx = d; return d; }).catch(function () { return null; }); }
+    function norm(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+    function show() {
+      var t = norm(q.value.trim());
+      if (!t || !idx) { sg.classList.remove("on"); sg.innerHTML = ""; return; }
+      var teams = (idx.t || []).filter(function (x) { return norm(x[1]).indexOf(t) >= 0 || norm(x[3]) === t; }).slice(0, 3)
+        .map(function (x) { return { k: "TEAM", n: x[1], s: String(x[4]).slice(0, 4) + "-" + String(x[5]).slice(0, 4), p: "teams/" + x[2] }; });
+      var pl = [], ps = idx.p || [];
+      for (var i = 0; i < ps.length && pl.length < 40; i++) { var x = ps[i]; if (!x[6]) continue; var n = norm(x[1]); if (n.indexOf(t) === 0 || n.indexOf(" " + t) >= 0) pl.push(x); }
+      pl.sort(function (a, b) { return (norm(b[1]).indexOf(t) === 0) - (norm(a[1]).indexOf(t) === 0) || (b[5] - a[5]) || (b[4] - b[3]) - (a[4] - a[3]); });
+      items = teams.concat(pl.slice(0, 7).map(function (x) { return { k: "PLAYER", n: x[1], s: x[3] + "-" + x[4], p: "players/" + x[2] }; }));
+      sg.innerHTML = items.map(function (it, i) { return '<button type="button" class="hs-it" data-i="' + i + '"><span class="k">' + it.k + "</span>" + esc(it.n) + "<small>" + esc(it.s) + "</small></button>"; }).join("");
+      sg.classList.toggle("on", items.length > 0); sg.classList.toggle("glass", items.length > 0);
+    }
+    function open(it) { if (!it) return; q.blur(); BAApp.route("db", "/" + it.p); }
+    q.addEventListener("focus", function () { typing = false; clearTimeout(tm); ph.textContent = ""; ph.style.display = "none"; load().then(show); });
+    q.addEventListener("blur", function () { setTimeout(function () { if (!q.value) { typing = true; ph.style.display = ""; ci = 0; del = false; tick(); } sg.classList.remove("on"); }, 200); });
+    q.addEventListener("input", function () { load().then(show); });
+    q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); open(items[0]); } });
+    sg.addEventListener("click", function (e) { var el = e.target.closest(".hs-it"); if (el) open(items[+el.getAttribute("data-i")]); });
+  })();
+
+  // ------------------------------------------------------------ Personal Dashboard
+  var WIDGETS = { today: "Your teams today", hubs: "Team hubs", news: "Your teams' news" };
+  var editing = false, hubCache = {};
+  $("#edit-mine").addEventListener("click", function () { editing = !editing; this.textContent = editing ? "Done" : "Edit"; this.classList.toggle("on", editing); drawMine(); });
+  function teamPicker() {
+    return '<div class="w glass"><h3>Favourite teams <small>tap to add or remove</small></h3><div class="teams-pick">' + ALL.map(function (t) {
+      return '<button type="button" data-team="' + t + '" class="' + (S.teams.indexOf(t) >= 0 ? "on" : "") + '" aria-label="' + esc(B.names[t]) + '"><img alt="" src="' + esc(B.logo(t)) + '"></button>';
+    }).join("") + "</div></div>";
+  }
+  function drawMine() {
+    var box = $("#mine");
+    if (editing || !S.teams.length) {
+      box.innerHTML = teamPicker() + '<div class="w glass"><h3>On your dashboard</h3>' + Object.keys(WIDGETS).map(function (k) {
+        return '<div class="wedit"><span>' + esc(WIDGETS[k]) + '</span><button class="toggle" type="button" data-w="' + k + '" aria-pressed="' + (S.widgets.indexOf(k) >= 0) + '"><i></i></button></div>';
+      }).join("") + '<div class="wedit"><span>Live windows scroll by themselves</span><button class="toggle" type="button" data-noauto aria-pressed="' + !S.noauto + '"><i></i></button></div></div>' +
+        '<p class="note center" style="margin:0 20px">Coming next here: your players, putting the live windows in your own order, and widgets.</p>';
+      return;
+    }
+    box.innerHTML = S.widgets.map(function (k) { return '<div class="w glass" data-wid="' + k + '"><h3>' + esc(WIDGETS[k] || k) + "</h3><div class='wb'><p class='note'>Loading&hellip;</p></div></div>"; }).join("");
+    S.widgets.forEach(function (k) { var b = $('[data-wid="' + k + '"] .wb'); if (b) fill(k, b); });
+  }
+  $("#mine").addEventListener("click", function (e) {
+    var t = e.target.closest("[data-team]");
+    if (t) { var k = t.getAttribute("data-team"), i = S.teams.indexOf(k); if (i >= 0) S.teams.splice(i, 1); else S.teams.push(k); put("teams", S.teams); t.classList.toggle("on", i < 0); hap(); return; }
+    var w = e.target.closest("[data-w]");
+    if (w) { var id = w.getAttribute("data-w"), j = S.widgets.indexOf(id); if (j >= 0) S.widgets.splice(j, 1); else S.widgets.push(id); put("widgets", S.widgets); w.setAttribute("aria-pressed", j < 0); return; }
+    var na = e.target.closest("[data-noauto]");
+    if (na) { S.noauto = !S.noauto; put("noauto", S.noauto); na.setAttribute("aria-pressed", !S.noauto); document.documentElement.classList.toggle("ls-noauto", S.noauto);
+      $$("#more .gw iframe").forEach(function (f) { f.src = frameUrl(f.parentNode); }); return; }
+    var g = e.target.closest("[data-jump]");
+    if (g && L) { setHome("home"); L.select(g.getAttribute("data-jump")); }
+  });
+  function hub(t) {
+    if (!hubCache[t]) hubCache[t] = B.getJSON(TEAM + t.toLowerCase()).then(function (d) {
+      var tm = d.team || {}, rec = ((tm.record || {}).items || [])[0] || {}, nx = (tm.nextEvent || [])[0] || {};
+      return { rec: rec.summary || "", standing: tm.standingSummary || "", next: nx.shortName || "", when: nx.date || "" };
+    }).catch(function () { return {}; });
+    return hubCache[t];
+  }
+  function fill(k, b) {
+    var mine = S.teams, games = L ? L.games() : [];
+    if (k === "today") {
+      var g = games.filter(function (x) { return mine.indexOf(x.home.tri) >= 0 || mine.indexOf(x.away.tri) >= 0; });
+      b.innerHTML = g.length ? g.map(function (x) { return '<div class="row" data-jump="' + x.id + '"><img alt="" src="' + esc(x.away.logo) + '"><div class="grow"><b>' + esc(x.away.tri + " at " + x.home.tri) + "</b><span>" + esc(statusOf(x)) + (x.live || x.final ? " · " + esc(x.away.score + "-" + x.home.score) : "") + '</span></div><img alt="" src="' + esc(x.home.logo) + '"></div>'; }).join("")
+        : '<p class="note">None of your teams play on the day shown.</p>';
+    } else if (k === "hubs") {
+      b.innerHTML = '<div class="hubs">' + mine.map(function (t) { return '<button class="hub" type="button" data-hubteam="' + t + '" style="--tc:' + (B.colors[t] || "#D4AF37") + '"><img alt="" src="' + esc(B.logo(t)) + '"><b>' + esc(B.names[t]) + '</b><span data-hub="' + t + '">&hellip;</span></button>'; }).join("") + "</div>";
+      mine.forEach(function (t) { hub(t).then(function (h) { var s = b.querySelector('[data-hub="' + t + '"]'); if (s) s.textContent = [h.rec, h.standing, h.next && "Next: " + h.next].filter(Boolean).join(" · ") || "Team page"; }); });
+    } else if (k === "news") {
+      B.getJSON("data/news.json").then(function (d) {
+        var tx = (d.transactions || []).filter(function (x) { return mine.indexOf(x.team) >= 0; }).map(function (x) { return { t: x.team, h: x.name, p: x.desc }; });
+        var inj = (d.injuries || []).filter(function (x) { return mine.indexOf(x.team) >= 0; }).map(function (x) { return { t: x.team, h: x.name + " · " + x.status, p: x.note }; });
+        var all = tx.concat(inj).slice(0, 12);
+        b.innerHTML = all.length ? all.map(function (x) { return '<div class="row"><img alt="" src="' + esc(B.logo(x.t)) + '"><div class="grow"><b>' + esc(x.h) + "</b><span>" + esc(x.p || "") + "</span></div></div>"; }).join("") : '<p class="note">No news for your teams right now.</p>';
+      }).catch(function () { b.innerHTML = '<p class="note">Couldn&rsquo;t load the news.</p>'; });
+    }
+  }
+  $("#mine").addEventListener("click", function (e) {           // a team hub: that team's page in the Database
+    var h = e.target.closest("[data-hubteam]"); if (!h) return;
+    var name = B.names[h.getAttribute("data-hubteam")] || ""; BAApp.route("db", "/teams/" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
+  });
+
+  // ------------------------------------------------------------ Community (a draft: posts stay on this phone)
+  function initials(n) { return String(n || "BA").split(/\s+/).map(function (x) { return x.charAt(0); }).join("").slice(0, 2).toUpperCase(); }
+  function ago(t) { var m = Math.round((Date.now() - t) / 60000); return m < 1 ? "now" : m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; }
+  function myName() { var A = window.BAAccount; return (A && A.handle && A.handle()) || S.name || "You"; }
+  function drawPosts() {
+    var posts = get("posts", []);
+    $("#posts").innerHTML = posts.length ? posts.map(function (p, i) {
+      return '<div class="post glass"><div class="who"><i>' + esc(initials(p.by)) + "</i>" + esc(p.by) + " <small>" + esc(ago(p.t)) + "</small></div><p>" + esc(p.text) + '</p><div class="act"><button type="button" data-like="' + i + '" class="' + (p.liked ? "on" : "") + '">&#9829; ' + (p.likes || 0) + "</button></div></div>";
+    }).join("") : '<p class="empty">No posts yet. Be the first.</p>';
+  }
+  $("#post-go").addEventListener("click", function () {
+    var t = $("#post-text").value.trim(); if (!t) return;
+    var posts = get("posts", []); posts.unshift({ by: myName(), text: t, t: Date.now(), likes: 0 }); put("posts", posts);
+    $("#post-text").value = ""; drawPosts(); toast("Posted"); hap();
+  });
+  $("#posts").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-like]"); if (!b) return;
+    var posts = get("posts", []), p = posts[+b.getAttribute("data-like")]; if (!p) return;
+    p.liked = !p.liked; p.likes = Math.max(0, (p.likes || 0) + (p.liked ? 1 : -1)); put("posts", posts); drawPosts(); hap();
+  });
+
+  // ------------------------------------------------------------ Account: the website's Account page, then the app's settings
+  function ensureMe() {
+    var box = $("#me-frame"); if (box.querySelector("iframe")) return;
+    var f = document.createElement("iframe");
+    f.setAttribute("data-fit", ""); f.setAttribute("data-tab", "me"); f.title = "Account";
+    f.setAttribute("allow", "clipboard-write; web-share");
+    f.src = ROOT.me; box.appendChild(f);
+  }
+  var WALL_SW = {
+    logo: "radial-gradient(60% 40% at 50% 46%, #2a2a2e, #050505 75%)",
+    parquet: "repeating-linear-gradient(90deg, #111 0 9px, #1c1c1c 9px 10px), #111",
+    walnut: "repeating-linear-gradient(90deg, #2a1b10 0 9px, #3a2716 9px 10px), #2a1b10",
+    carbon: "repeating-linear-gradient(45deg, #0b0b0c 0 4px, #1b1b1e 4px 8px), #0b0b0c",
+    titanium: "repeating-linear-gradient(0deg, #2a2c30 0 1px, #34363b 1px 3px), #2a2c30",
+    honeycomb: "radial-gradient(circle at 50% 50%, #1d1d20 40%, #0a0a0b 42%) 0 0 / 12px 12px, #0a0a0b",
+    plain: "radial-gradient(70% 50% at 50% 40%, #18181a, #030303)"
+  };
+  function drawSettings() {
+    var kinds = (window.BAWall && window.BAWall.kinds) || [["logo", "3D logo"], ["plain", "Plain"]];
+    $("#set-wall").innerHTML = kinds.map(function (k) {
+      return '<button type="button" data-wall="' + k[0] + '" class="' + (S.wall === k[0] ? "on" : "") + '"><span class="sw" style="background:' + WALL_SW[k[0]] + '">' +
+        (k[0] === "logo" ? '<img src="assets/footer-icon.png" alt="" style="width:60%;margin:58% auto 0;display:block;filter:grayscale(1) brightness(.5) contrast(1.4)">' : "") + "</span>" + esc(k[1]) + "</button>";
+    }).join("");
+    $("#set-acc").innerHTML = ACCENTS.map(function (a, i) { return '<button type="button" data-acc="' + i + '" title="' + a[0] + '" class="' + (S.accent === i ? "on" : "") + '" style="background:linear-gradient(135deg,' + a[1] + "," + a[2] + ')"></button>'; }).join("");
+    $("#set-tilt").setAttribute("aria-pressed", S.tilt); $("#set-hap").setAttribute("aria-pressed", S.hap); $("#set-splash").setAttribute("aria-pressed", S.splash);
+  }
+  $("#set-wall").addEventListener("click", function (e) { var b = e.target.closest("[data-wall]"); if (!b) return; S.wall = b.getAttribute("data-wall"); put("wall", S.wall); if (wall) wall.set(S.wall); drawSettings(); hap(); });
+  $("#set-acc").addEventListener("click", function (e) { var b = e.target.closest("[data-acc]"); if (!b) return; S.accent = +b.getAttribute("data-acc"); put("accent", S.accent); applyAccent(); drawSettings(); hap(); });
+  $("#set-tilt").addEventListener("click", function () { S.tilt = !S.tilt; put("tilt", S.tilt); this.setAttribute("aria-pressed", S.tilt); if (S.tilt && needsAsk()) askMotion(); hap(); });
+  $("#set-hap").addEventListener("click", function () { S.hap = !S.hap; put("hap", S.hap); this.setAttribute("aria-pressed", S.hap); hap(); });
+  $("#set-splash").addEventListener("click", function () { S.splash = !S.splash; put("splash", S.splash); this.setAttribute("aria-pressed", S.splash); hap(); });
+
+  // ------------------------------------------------------------ the bell: notifications and articles
+  $("#bell").addEventListener("click", function () {
+    var sh = $("#news"), body = sh.querySelector(".sheet-body"); sh.hidden = false; hap();
+    body.innerHTML = '<p class="note center">Loading&hellip;</p>';
+    B.getJSON("data/news.json").then(function (d) {
+      var items = (d.transactions || []).map(function (x) { return '<div class="news"><img alt="" src="' + esc(B.logo(x.team)) + '"><div><b>' + esc(x.name) + "</b> <small>" + esc((x.date || "").slice(0, 10)) + "</small><p>" + esc(x.desc) + "</p></div></div>"; });
+      body.innerHTML = '<h2 class="h">Latest NBA moves</h2>' + (items.join("") || '<p class="note center">Nothing new.</p>');
+    }).catch(function () { body.innerHTML = '<p class="note center">Couldn&rsquo;t load the news.</p>'; });
+  });
 
   // ------------------------------------------------------------ start
-  loadGames(); loadHL();
+  loadHL();
   setInterval(function () { if (!document.hidden) loadHL(); }, 5 * 60e3);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) loadGames(); });
   motionPrompt();
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("app/sw.js").catch(function () {});
 })();

@@ -38,6 +38,9 @@
   // from the film up to the moment being watched -- as window.BA_LIVE_FILM.json(url), and every window shows it,
   // "live" while the film plays. Nothing is read from ESPN then (no highlights, no radio: they're the NBA's).
   var FILM = window.BA_LIVE_FILM || null;
+  // The app (app/): the strip is on the app's home page, with the app's own date bar and game card around it. There the
+  // highlights button reads HIGHLIGHTS and the Reel Generator is a pill beside it (both always shown once a game starts).
+  var APP = root.hasAttribute("data-app");
 
   // ------------------------------------------------------------ helpers
   function getJSON(url) {
@@ -3347,7 +3350,10 @@
     badge.querySelector("span").textContent = h.badge;
     if (sub) { sub.textContent = h.sub; sub.style.display = h.sub ? "" : "none"; }
     if (root._hdrDays) root._hdrDays();
+    tell();
   }
+  var subs = [];
+  function tell() { subs.forEach(function (fn) { try { fn(); } catch (e) {} }); }
   function forEachCard(fn) { Array.prototype.forEach.call(root.querySelectorAll(".ls-card"), fn); }
   // a day picked in ALL GAMES: during the season the tape and every window move to that day; during the Finals and
   // the offseason the tape keeps every Finals game and the windows switch to that day's game
@@ -3387,6 +3393,7 @@
     Array.prototype.forEach.call(root.querySelectorAll(".ls-card"), function (card) { if (card._showGame) card._showGame(id); });
     if (root._toStart) root._toStart();                      // the cards start over from the first one
     updateHighlights();
+    tell();
   }
 
   // ------------------------------------------------------------ YouTube game highlights
@@ -3395,17 +3402,20 @@
   // found by a GitHub Action (.github/workflows/highlights.yml) that reads the NBA's YouTube channel every few minutes
   // and saves each game's video in data/highlights.json.
   var HL_URL = "data/highlights.json", hlData = {}, hlOpenFor = null;
+  var YT_ICON = '<svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#ff0033"/><path d="M11 5.5v9l8-4.5z" fill="#fff"/></svg>';
   var hlBox = root.querySelector(".ls-hl");
   function loadHighlights() {
     if (FILM) return Promise.resolve();
     return fetch(HL_URL + "?t=" + Math.floor(Date.now() / 300000), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; })
-      .then(function (d) { hlData = (d && d.games) || d || {}; updateHighlights(); }).catch(function () {});
+      .then(function (d) { hlData = (d && d.games) || d || {}; updateHighlights(); tell(); }).catch(function () {});
   }
   function shownGame() {
     if (!index) return null;
     var id = index.selected || index["default"], list = (index.cardGames || index.games || []);
     return list.filter(function (g) { return g.id === id; })[0] || (index.games || []).filter(function (g) { return g.id === id; })[0] || null;
   }
+  // the shown game with everything read from its play-by-play (players, shots, assists, flow): what the Reel Generator needs
+  function fullGame() { var g = shownGame(); if (!g) return null; return loadGame(g.id).catch(function () { return g; }); }
   function hlTitle(g) {                                       // "BKN vs BOS 10/27 Highlights"
     var d = String(g.day || "").split("-");
     return g.away.tri + " vs " + g.home.tri + (d.length === 3 ? " " + (+d[1]) + "/" + (+d[2]) : "") + " Highlights";
@@ -3413,24 +3423,58 @@
   function updateHighlights() {
     if (!hlBox) return;
     var g = shownGame(), v = g && g.final ? hlData[g.id] : null, M = window.BAMini;
-    if (!v || !v.id) { if (M && hlOpenFor) M.release(); hlBox.hidden = true; hlBox.innerHTML = ""; hlOpenFor = null; return; }
+    if (!v || !v.id) {
+      if (M && hlOpenFor && hlOpenFor.indexOf("none:") !== 0) M.release();
+      // (the app: once a game has started, the row is there, the highlights greyed out until the NBA posts them)
+      if (APP && g && (g.live || g.final)) {
+        if (hlOpenFor === "none:" + g.id) return;
+        hlOpenFor = "none:" + g.id; hlBox.hidden = false;
+        hlBox.innerHTML = '<div class="ls-yt-row"><button type="button" class="ls-yt-btn off" disabled>' + YT_ICON + "HIGHLIGHTS<small>" + (g.live ? "after the game" : "coming soon") + "</small></button></div>";
+        if (window.BAReel) hlBox.querySelector(".ls-yt-row").appendChild(window.BAReel.button(fullGame, { pill: true, app: true }));
+        return;
+      }
+      hlBox.hidden = true; hlBox.innerHTML = ""; hlOpenFor = null; return;
+    }
     var playing = M && (M.has ? M.has(v.id) : M.vid() === v.id);
     if (hlOpenFor === g.id + ":" + v.id && hlBox.querySelector(".ls-yt-slot") && playing) return;   // (already playing this one)
-    if (M && hlOpenFor) M.release();                          // another game's video keeps playing in the corner
-    hlOpenFor = null;
+    if (APP && hlOpenFor === "row:" + g.id + ":" + v.id) return;                                     // (the app: the row is up already)
+    if (M && hlOpenFor && hlOpenFor.indexOf("none:") !== 0 && hlOpenFor.indexOf("row:") !== 0) M.release();   // another game's video keeps playing in the corner
+    hlOpenFor = APP ? "row:" + g.id + ":" + v.id : null;
     hlBox.hidden = false;
-    hlBox.innerHTML = '<button type="button" class="ls-yt-btn" aria-label="Play the YouTube game highlights of ' + esc(g.away.tri + " at " + g.home.tri) + '">' +
-      '<svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#ff0033"/><path d="M11 5.5v9l8-4.5z" fill="#fff"/></svg>YouTube game highlights</button>';
+    // the highlights button, and on its right the Reel Generator (assets/reel-generator.js)
+    hlBox.innerHTML = '<div class="ls-yt-row"><button type="button" class="ls-yt-btn" aria-label="Play the YouTube game highlights of ' + esc(g.away.tri + " at " + g.home.tri) + '">' +
+      YT_ICON + (APP ? "HIGHLIGHTS" : "YouTube game highlights") + "</button></div>";
+    if (window.BAReel && !FILM) hlBox.querySelector(".ls-yt-row").appendChild(window.BAReel.button(fullGame, APP ? { pill: true, app: true } : null));
     function play() {
       hlOpenFor = g.id + ":" + v.id;
-      hlBox.innerHTML = '<div class="ls-yt-slot"><span class="ls-yt-away">Playing in the corner</span></div>';
+      if (APP) {                                                 // (the app: the pills stay; the video plays under them)
+        var slot = document.createElement("div"); slot.className = "ls-yt-slot"; slot.innerHTML = '<span class="ls-yt-away">Playing in the corner</span>';
+        hlBox.appendChild(slot);
+        if (window.BAMini) window.BAMini.open({ vid: v.id, blocked: v.blocked, allowed: v.allowed, alts: v.alts || [], title: hlTitle(g), anchor: slot,
+          onClose: function () { hlOpenFor = null; updateHighlights(); } });
+        return;
+      }
+      // (above the video: the switch that tracks the players on it -- assets/highlight-track.js)
+      var T = window.BAHLTrack, can = T && T.supported();
+      hlBox.innerHTML = '<div class="ls-yt-tools"><label class="ls-track-sw' + (can ? "" : " off") + '" title="' + (can ? "Track the players in the video (asks to share this tab)" : "Works in Chrome or Edge on a computer") + '">' +
+        '<input type="checkbox"' + (can ? "" : " disabled") + '><i></i><span>Track the players</span></label><small class="ls-track-msg"></small></div>' +
+        '<div class="ls-yt-slot"><span class="ls-yt-away">Playing in the corner</span></div>';
+      var sw = hlBox.querySelector(".ls-track-sw input"), msgEl = hlBox.querySelector(".ls-track-msg");
+      if (sw && can) sw.addEventListener("change", function () {
+        if (!sw.checked) { T.stop("off"); msgEl.textContent = ""; return; }
+        var bx = document.querySelector(".bam");
+        if (!bx) { sw.checked = false; return; }
+        msgEl.textContent = "Pick \u201cThis tab\u201d to share, then the players light up…";
+        T.start(bx, function () { sw.checked = false; msgEl.textContent = ""; }).then(function () { msgEl.textContent = "Tracking (only on this computer)"; })
+          .catch(function (e) { sw.checked = false; msgEl.textContent = /denied|NotAllowed/i.test(String(e && (e.name || e.message))) ? "" : (e && e.message) || "Couldn't start tracking."; });
+      });
       var opts = { vid: v.id, blocked: v.blocked, allowed: v.allowed, alts: v.alts || [], title: hlTitle(g),
-                   anchor: hlBox.querySelector(".ls-yt-slot"), onClose: function () { hlOpenFor = null; updateHighlights(); } };
+                   anchor: hlBox.querySelector(".ls-yt-slot"), onClose: function () { if (window.BAHLTrack) window.BAHLTrack.stop("closed"); hlOpenFor = null; updateHighlights(); } };
       if (window.BAMini) window.BAMini.open(opts);
     }
     // (a phone: the player is made now, hidden, so the tap on the button starts it straight away)
     if (M && M.preload && !hlOpenFor) M.preload({ vid: v.id, blocked: v.blocked, allowed: v.allowed, alts: v.alts || [], title: hlTitle(g) });
-    hlBox.querySelector("button").addEventListener("click", play);
+    hlBox.querySelector(".ls-yt-btn").addEventListener("click", play);
     if (playing) play();                                       // (it came along from another page: back in its place)
   }
   setInterval(function () { if (!document.hidden) loadHighlights(); }, 10 * 60e3);
@@ -3445,7 +3489,22 @@
     var has = (index.games || []).some(function (g) { return g.id === id; });
     (has || !day ? Promise.resolve() : setDay(day)).then(function () { selectGame(id); scrollToWindows(); });
   }
-  window.BALive = { show: showGameFromOutside };
+  window.BALive = { show: showGameFromOutside, current: function () { return shownGame(); },
+    // (for the app: its date bar, its game card and MORE LIVE GAMES)
+    on: function (fn) { subs.push(fn); if (index) try { fn(); } catch (e) {} },
+    day: function () { return index ? (index.mode === "season" ? index.day : (shownGame() || {}).day) : null; },
+    days: function () {
+      if (!index) return [];
+      var set = {};
+      (root._dayItems ? root._dayItems().map(function (x) { return x[0]; }) : []).concat(index.days || []).forEach(function (d) { if (d) set[d] = 1; });
+      return Object.keys(set).sort();
+    },
+    setDay: function (d) { return setDay(d).then(function () { forEachCard(function (c) { if (c._dayTo) c._dayTo(d); }); }); },
+    games: function () { return index ? (index.games || []).slice() : []; },
+    header: function () { return headerText(); },
+    select: function (id) { if (index) selectGame(id); },
+    highlights: function (id) { return hlData[id] || null; },
+    full: function (id) { return id ? loadGame(id) : fullGame(); } };
 
   // ------------------------------------------------------------ the tape's motion
   // The tape slides by itself (about 42 px a second) and can be moved sideways by hand: dragged with a mouse, swiped on
@@ -3540,7 +3599,8 @@
     var maxC = -1, frame = 0, pinned = false;
     if (window.ResizeObserver) { var ro = new ResizeObserver(function () { maxC = -1; }); ro.observe(vp); if (vp.firstElementChild) ro.observe(vp.firstElementChild); }
     (function step(now) {
-      if (root.classList.contains("ls-grid") || document.documentElement.classList.contains("br-open")) { requestAnimationFrame(step); return; }     // (full screen: every window at once; the big radio open: the page holds still)
+      if (root.classList.contains("ls-grid") || document.documentElement.classList.contains("br-open")) { requestAnimationFrame(step); return; }
+      if (document.documentElement.classList.contains("ls-noauto")) { pos = vp.scrollLeft; requestAnimationFrame(step); return; }   // (the app's Personal Dashboard: auto-scroll off)     // (full screen: every window at once; the big radio open: the page holds still)
       if (!visible && !holdEnd) { requestAnimationFrame(step); return; }
       if (maxC < 0 || (frame & 63) === 0) maxC = vp.scrollWidth - vp.clientWidth;
       var max = maxC;
