@@ -241,6 +241,29 @@ def season_rows(p, kind="rs"):
     return out
 
 
+# every NBA champion, by the year its season ended (the record book)
+CHAMPIONS = {
+    1947: "Philadelphia Warriors", 1948: "Baltimore Bullets", 1949: "Minneapolis Lakers", 1950: "Minneapolis Lakers",
+    1951: "Rochester Royals", 1952: "Minneapolis Lakers", 1953: "Minneapolis Lakers", 1954: "Minneapolis Lakers",
+    1955: "Syracuse Nationals", 1956: "Philadelphia Warriors", 1957: "Boston Celtics", 1958: "St. Louis Hawks",
+    1959: "Boston Celtics", 1960: "Boston Celtics", 1961: "Boston Celtics", 1962: "Boston Celtics", 1963: "Boston Celtics",
+    1964: "Boston Celtics", 1965: "Boston Celtics", 1966: "Boston Celtics", 1967: "Philadelphia 76ers", 1968: "Boston Celtics",
+    1969: "Boston Celtics", 1970: "New York Knicks", 1971: "Milwaukee Bucks", 1972: "Los Angeles Lakers", 1973: "New York Knicks",
+    1974: "Boston Celtics", 1975: "Golden State Warriors", 1976: "Boston Celtics", 1977: "Portland Trail Blazers",
+    1978: "Washington Bullets", 1979: "Seattle SuperSonics", 1980: "Los Angeles Lakers", 1981: "Boston Celtics",
+    1982: "Los Angeles Lakers", 1983: "Philadelphia 76ers", 1984: "Boston Celtics", 1985: "Los Angeles Lakers",
+    1986: "Boston Celtics", 1987: "Los Angeles Lakers", 1988: "Los Angeles Lakers", 1989: "Detroit Pistons", 1990: "Detroit Pistons",
+    1991: "Chicago Bulls", 1992: "Chicago Bulls", 1993: "Chicago Bulls", 1994: "Houston Rockets", 1995: "Houston Rockets",
+    1996: "Chicago Bulls", 1997: "Chicago Bulls", 1998: "Chicago Bulls", 1999: "San Antonio Spurs", 2000: "Los Angeles Lakers",
+    2001: "Los Angeles Lakers", 2002: "Los Angeles Lakers", 2003: "San Antonio Spurs", 2004: "Detroit Pistons",
+    2005: "San Antonio Spurs", 2006: "Miami Heat", 2007: "San Antonio Spurs", 2008: "Boston Celtics", 2009: "Los Angeles Lakers",
+    2010: "Los Angeles Lakers", 2011: "Dallas Mavericks", 2012: "Miami Heat", 2013: "Miami Heat", 2014: "San Antonio Spurs",
+    2015: "Golden State Warriors", 2016: "Cleveland Cavaliers", 2017: "Golden State Warriors", 2018: "Golden State Warriors",
+    2019: "Toronto Raptors", 2020: "Los Angeles Lakers", 2021: "Milwaukee Bucks", 2022: "Golden State Warriors",
+    2023: "Denver Nuggets", 2024: "Boston Celtics", 2025: "Oklahoma City Thunder",
+}
+
+
 def playoff_results(season):
     """tid -> result text ("Won Finals 4-2 vs DAL"), and the champion's tid."""
     games = season.get("po") or []
@@ -302,13 +325,42 @@ class Pages:
         tpl_path = os.path.join(site, "database.html")
         with open(tpl_path, encoding="utf-8") as f:
             self.tpl = f.read()
+        # (the Database page's own description, address and social card: each page writes its own)
+        hd = self.tpl.index("</head>") if "</head>" in self.tpl else 0
+        self.tpl = re.sub(r'<meta (?:name="description"|property="og:[a-z:_]+"|name="twitter:[a-z:_]+")[^>]*>|<link rel="canonical"[^>]*>', "",
+                          self.tpl[:hd]) + self.tpl[hd:]
         self.count = 0
 
-    def write(self, rel, title, desc, body_html, data):
+    def write(self, rel, title, desc, body_html, data, ld=None, img=None, crumbs=None):
+        """One page. Its title in search results reads "Bradley Analytics | Michael Jordan Stats"; it carries a
+        description, its one address (canonical), a card for when it's shared (Open Graph), and structured data
+        (schema.org: who or what it's about, and where it sits on the site) that search engines read."""
         page = self.tpl
-        page = re.sub(r"<title>.*?</title>", f"<title>{esc(title)} - Bradley Analytics</title>"
-                      f'<meta name="description" content="{esc(desc)}">'
-                      f'<link rel="canonical" href="https://www.bradley-analytics.com/{esc(rel)}">', page, count=1, flags=re.S)
+        url = f"{SITE}/{rel}"
+        full = f"Bradley Analytics | {title}"
+        img = img or f"{SITE}/assets/icon-512.png"
+        graph = [{"@type": "WebPage", "@id": url, "url": url, "name": full, "description": desc,
+                  "isPartOf": {"@type": "WebSite", "name": "Bradley Analytics", "url": SITE + "/"}}]
+        if crumbs:
+            graph.append({"@type": "BreadcrumbList", "itemListElement": [
+                {"@type": "ListItem", "position": i + 1, "name": nm, "item": f"{SITE}/{href}" if href else SITE + "/"}
+                for i, (nm, href) in enumerate(crumbs + [(title, rel)])]})
+        if ld:
+            graph.append(ld)
+        ldj = json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+        head = (f"<title>{esc(full)}</title>"
+                f'<meta name="description" content="{esc(desc)}">'
+                f'<link rel="canonical" href="{esc(url)}">'
+                f'<meta property="og:type" content="website"><meta property="og:site_name" content="Bradley Analytics">'
+                f'<meta property="og:title" content="{esc(full)}"><meta property="og:description" content="{esc(desc)}">'
+                f'<meta property="og:url" content="{esc(url)}"><meta property="og:image" content="{esc(img)}">'
+                f'<meta name="twitter:card" content="summary"><meta name="twitter:title" content="{esc(full)}">'
+                f'<meta name="twitter:description" content="{esc(desc)}"><meta name="twitter:image" content="{esc(img)}">'
+                f'<script type="application/ld+json">{ldj}</script>')
+        page = re.sub(r"<title>.*?</title>", lambda m: head, page, count=1, flags=re.S)
+        if crumbs:
+            nav = " <span>›</span> ".join(f'<a href="/{esc(h)}">{esc(nm)}</a>' if h else f'<a href="/">{esc(nm)}</a>' for nm, h in crumbs)
+            body_html = f'<nav class="db-crumbs" aria-label="Breadcrumb">{nav} <span>›</span> <b>{esc(title)}</b></nav>' + body_html
         blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
         page = page.replace("<!--ba-db-->", body_html + f'<script type="application/json" id="ba-db-data">{blob}</script>', 1)
         path = os.path.join(self.site, rel + ".html")
@@ -316,6 +368,10 @@ class Pages:
         with open(path, "w", encoding="utf-8") as f:
             f.write(page)
         self.count += 1
+
+
+SITE = "https://www.bradley-analytics.com"
+HEADSHOT = "https://cdn.nba.com/headshots/nba/latest/1040x760/{}.png"
 
 
 def table_html(head, rows):
@@ -396,6 +452,7 @@ def build(folder, site):
         json.dump(index, f, ensure_ascii=False, separators=(",", ":"))
 
     # ---- players
+    directory = []
     for pid, p in db.players.items():
         slug = db.pslug(pid)
         if not slug:
@@ -433,20 +490,66 @@ def build(folder, site):
         bits = [b for b in [info.get("pos"), info.get("height"), f"{info.get('weight')} lb" if info.get("weight") else None,
                             f"{p.get('from')}-{p.get('to')}"] if b]
         trs = []
+        recent = [x for x in db.season_list[-2:]]
         for r in season_rows(p).values():
             pg = per_game(r)
-            trs.append([esc(r[SEASON]), esc(r[ABBR]), fmt(r[GP]), fmt(pg.get("MIN")), fmt(pg.get("PTS")), fmt(pg.get("REB")),
+            tl = tslug.get(int(r[TID] or 0))
+            team_cell = f'<a href="/teams/{esc(tl)}/{esc(r[SEASON])}">{esc(r[ABBR])}</a>' if tl and r[ABBR] != "TOT" else esc(r[ABBR])
+            season_cell = f'<a href="/players/{esc(slug)}/{esc(r[SEASON])}">{esc(r[SEASON])}</a>' if r[SEASON] in recent else esc(r[SEASON])
+            trs.append([season_cell, team_cell, fmt(r[GP]), fmt(pg.get("MIN")), fmt(pg.get("PTS")), fmt(pg.get("REB")),
                         fmt(pg.get("AST")), fmt(pg.get("FG%")), fmt(pg.get("3P%")), fmt(pg.get("FT%"))])
         c = career.get(pid, {})
         gp = c.get("GP") or 0
         desc = (f"{p['name']} career stats: {div(c.get('PTS'), gp)} points, {div(c.get('REB'), gp)} rebounds and "
                 f"{div(c.get('AST'), gp)} assists per game over {gp} games ({p.get('from')}-{p.get('to')}).") if gp else \
             f"{p['name']} stats."
-        body = (f"<h1>{esc(p['name'])}</h1><p>{esc(' | '.join(str(b) for b in bits))}</p><p>{esc(desc)}</p>"
-                + table_html(["Season", "Team", "GP", "MIN", "PTS", "REB", "AST", "FG%", "3P%", "FT%"], trs))
-        pages.write(f"players/{slug}", f"{p['name']} Stats", desc, body, data)
+        awards_html = ""
+        if aw:
+            awards_html = "<h2>Awards and honors</h2><ul>" + "".join(f"<li>{esc(a[0])}: {esc(a[1])}{(' (' + esc(a[2]) + ')') if a[2] else ''}</li>" for a in aw[:60]) + "</ul>"
+        body = (f"<h1>{esc(p['name'])} Stats</h1><p>{esc(' | '.join(str(b) for b in bits))}</p><p>{esc(desc)}</p>"
+                + "<h2>Season by season (per game)</h2>"
+                + table_html(["Season", "Team", "GP", "MIN", "PTS", "REB", "AST", "FG%", "3P%", "FT%"], trs) + awards_html
+                + f'<p><a href="/shot-charts/{esc(slug)}">{esc(p["name"])} shot chart</a></p>')
+        img = HEADSHOT.format(pid) if (p.get("to") or 0) >= 1997 else None
+        person = {"@type": "Person", "name": p["name"], "url": f"{SITE}/players/{slug}", "jobTitle": "Basketball player",
+                  "description": desc}
+        if info.get("height"):
+            person["height"] = info["height"]
+        if img:
+            person["image"] = img
+        pages.write(f"players/{slug}", f"{p['name']} Stats", desc, body, data, ld=person, img=img,
+                    crumbs=[("Home", ""), ("Players", "players")])
+        directory.append((p["name"], slug, p.get("from"), p.get("to")))
+        # a page for each of his last two seasons ("Kyrie Irving 2025-26 stats")
+        for s, r in season_rows(p).items():
+            if s not in recent:
+                continue
+            pg = per_game(r)
+            if not pg or not (r[GP] or 0):
+                continue
+            yr = int(s[:4]) + 1
+            tl = tslug.get(int(r[TID] or 0))
+            team_txt = r[ABBR]
+            if (int(r[TID] or 0), s) in db.team_names:
+                team_txt = db.team_names[(int(r[TID] or 0), s)][0]
+            sdesc = (f"{p['name']} {s} stats ({yr} season): {fmt(pg.get('PTS'))} points, {fmt(pg.get('REB'))} rebounds and "
+                     f"{fmt(pg.get('AST'))} assists per game in {r[GP]} games for the {team_txt}, shooting "
+                     f"{fmt(pg.get('FG%'))}% from the field, {fmt(pg.get('3P%'))}% from three and {fmt(pg.get('FT%'))}% at the line.")
+            line = table_html(["Season", "Team", "GP", "MIN", "PTS", "REB", "AST", "STL", "BLK", "FG%", "3P%", "FT%"],
+                              [[esc(s), (f'<a href="/teams/{esc(tl)}/{esc(s)}">{esc(r[ABBR])}</a>' if tl and r[ABBR] != "TOT" else esc(r[ABBR])),
+                                fmt(r[GP]), fmt(pg.get("MIN")), fmt(pg.get("PTS")), fmt(pg.get("REB")), fmt(pg.get("AST")),
+                                fmt(pg.get("STL")), fmt(pg.get("BLK")), fmt(pg.get("FG%")), fmt(pg.get("3P%")), fmt(pg.get("FT%"))]])
+            tot = table_html(["PTS", "REB", "AST", "STL", "BLK", "3PM", "FGM-FGA", "FTM-FTA"],
+                             [[fmt(r[PTS]), fmt(r[REB]), fmt(r[AST]), fmt(r[STL]), fmt(r[BLK]), fmt(r[FG3M]),
+                               f"{fmt(r[FGM])}-{fmt(r[FGA])}", f"{fmt(r[FTM])}-{fmt(r[FTA])}"]])
+            sbody = (f"<h1>{esc(p['name'])} {esc(s)} Stats</h1><p>{esc(sdesc)}</p><h2>Per game</h2>{line}<h2>Totals</h2>{tot}"
+                     f'<p><a href="/players/{esc(slug)}">{esc(p["name"])} career stats</a></p>')
+            sdata = dict(data, season=s)
+            pages.write(f"players/{slug}/{s}", f"{p['name']} {s} Stats", sdesc, sbody, sdata, ld=dict(person), img=img,
+                        crumbs=[("Home", ""), ("Players", "players"), (p["name"], f"players/{slug}")])
 
     # ---- team-seasons and franchises
+    team_dir = []
     roster_of = {}
     for pid, p in db.players.items():
         for kind in ("rs",):
@@ -458,6 +561,15 @@ def build(folder, site):
     for s in db.season_list:
         res, champ = playoff_results(db.seasons[s])
         po_res[s], champs[s] = res, champ
+        # the champion, from the record book where it's known (old seasons' playoff logs are patchy: a missing Finals game
+        # used to hand the title to the wrong team, or to nobody, and broke runs like the Celtics' eight in a row)
+        known = CHAMPIONS.get(int(s[:4]) + 1)
+        if known:
+            names = {tid: nm for (tid, ss), (nm, _ab) in db.team_names.items() if ss == s}
+            tid = next((t for t, nm in names.items() if nm == known), None) or \
+                next((t for t, nm in names.items() if nm.split()[-1] == known.split()[-1] and (known.split()[-1] != "Bullets" or int(s[:4]) > 1960)), None)
+            if tid:
+                champs[s] = tid
 
     standings = {}
     for s in db.season_list:
@@ -559,7 +671,9 @@ def build(folder, site):
             desc = f"{s} {name} roster, schedule and stats: {t['w']}-{t['l']}" + (f", {po_res[s][tid]}" if po_res[s].get(tid) else "") + "."
             body = (f"<h1>{esc(s)} {esc(name)}</h1><p>{esc(desc)}</p>"
                     + table_html(["Player", "GP", "PTS", "REB", "AST"], trs))
-            pages.write(f"teams/{fslug}/{s}", f"{s} {name} Roster and Stats", desc, body, data)
+            pages.write(f"teams/{fslug}/{s}", f"{name} {s} Stats, Roster and Schedule", desc, body, data,
+                        ld={"@type": "SportsTeam", "name": name, "sport": "Basketball", "url": f"{SITE}/teams/{fslug}"},
+                        crumbs=[("Home", ""), ("Teams", "teams"), (fr["name"], f"teams/{fslug}")])
         # the franchise
         tot_w = sum(r[3] for r in rows_fr)
         tot_l = sum(r[4] for r in rows_fr)
@@ -581,7 +695,10 @@ def build(folder, site):
                 f"{data['titles']} championship{'s' if data['titles'] != 1 else ''}.")
         trs = [[f'<a href="/teams/{esc(fslug)}/{esc(r[0])}">{esc(r[0])}</a>', esc(r[1]), f"{r[3]}-{r[4]}", esc(r[5])] for r in rows_fr]
         body = f"<h1>{esc(fr['name'])}</h1><p>{esc(desc)}</p>" + table_html(["Season", "Team", "W-L", "Playoffs"], trs)
-        pages.write(f"teams/{fslug}", f"{fr['name']} Seasons and History", desc, body, data)
+        pages.write(f"teams/{fslug}", f"{fr['name']} Stats, Seasons and History", desc, body, data,
+                    ld={"@type": "SportsTeam", "name": fr["name"], "sport": "Basketball", "url": f"{SITE}/teams/{fslug}"},
+                    crumbs=[("Home", ""), ("Teams", "teams")])
+        team_dir.append((fr["name"], fslug, fr["seasons"][0], fr["seasons"][-1]))
 
     # ---- seasons
     LEAD = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "FG%", "3P%", "FT%", "TS%", "PPS", "MIN"]
@@ -623,7 +740,8 @@ def build(folder, site):
                 + (f". Champion: {data['champ'][1]}" if data["champ"] else "") + (f". MVP: {mvp[3]}" if mvp else "") + ".")
         trs = [[f'<a href="/teams/{esc(r[2])}/{esc(s)}">{esc(r[1])}</a>', f"{r[6]}-{r[7]}", esc(r[4])] for r in standings[s]]
         body = f"<h1>{esc(s)} NBA Season</h1><p>{esc(desc)}</p>" + table_html(["Team", "W-L", "Conference"], trs)
-        pages.write(f"seasons/{s}", f"{s} NBA Season Standings, Leaders and Awards", desc, body, data)
+        pages.write(f"seasons/{s}", f"{s} NBA Season Stats, Standings, Leaders and Awards", desc, body, data,
+                    crumbs=[("Home", ""), ("Seasons", "seasons")])
 
     # ---- drafts
     by_year = {}
@@ -644,7 +762,7 @@ def build(folder, site):
         desc = f"The {y} NBA Draft: every pick" + (f", led by {picks[0][4]}" if picks else "") + ", and how their careers went."
         trs = [[fmt(p[2]), (f'<a href="/players/{esc(p[5])}">{esc(p[4])}</a>' if p[5] else esc(p[4])), esc(p[7]), esc(p[9])] for p in picks]
         body = f"<h1>{esc(y)} NBA Draft</h1><p>{esc(desc)}</p>" + table_html(["Pick", "Player", "Team", "From"], trs)
-        pages.write(f"draft/{y}", f"{y} NBA Draft", desc, body, data)
+        pages.write(f"draft/{y}", f"{y} NBA Draft", desc, body, data, crumbs=[("Home", ""), ("Drafts", "draft")])
 
     # ---- all-time leaders
     lead = {"career": {}, "career_pg": {}, "season": {}, "active": {}}
@@ -677,10 +795,35 @@ def build(folder, site):
                 "best single seasons in points, rebounds, assists, steals, blocks and threes.",
                 "<h1>NBA All-Time Leaders</h1>" + table_html(["#", "Player", "Points"], trs), lead)
 
+    # ---- the directories: every player A to Z, every franchise, every season, every draft (links a search engine
+    # follows to reach each page -- and a reader browsing)
+    groups = {}
+    for nm, sl, fr_, to_ in sorted(directory, key=lambda x: (x[0].split()[-1] if x[0].split() else x[0]).lower()):
+        last = (nm.split()[-1] if nm.split() else nm)[:1].upper()
+        groups.setdefault(last if last.isalpha() else "#", []).append(f'<li><a href="/players/{esc(sl)}">{esc(nm)}</a> <small>{esc(fr_ or "")}-{esc(to_ or "")}</small></li>')
+    letters = sorted(groups)
+    body = ("<h1>NBA Players A to Z</h1><p>Every NBA player's stats, career and season by season: "
+            f"{len(directory)} players from {db.season_list[0]} to {db.season_list[-1]}.</p>"
+            + '<p class="db-az">' + " ".join(f'<a href="#az-{esc(L)}">{esc(L)}</a>' for L in letters) + "</p>"
+            + "".join(f'<h2 id="az-{esc(L)}">{esc(L)}</h2><ul class="db-cols">' + "".join(groups[L]) + "</ul>" for L in letters))
+    pages.write("players", "NBA Player Stats A to Z", f"Stats for every NBA player ({len(directory)}), from {db.season_list[0]} to today.",
+                body, {"kind": "directory", "of": "players"}, crumbs=[("Home", "")])
+    body = ("<h1>NBA Teams</h1><p>Every NBA franchise's stats, every season, roster and schedule.</p><ul class=\"db-cols\">"
+            + "".join(f'<li><a href="/teams/{esc(sl)}">{esc(nm)}</a> <small>{esc(a)} to {esc(b)}</small></li>' for nm, sl, a, b in sorted(team_dir))
+            + "</ul>")
+    pages.write("teams", "NBA Team Stats", "Stats for every NBA franchise: every season, roster and schedule.", body,
+                {"kind": "directory", "of": "teams"}, crumbs=[("Home", "")])
+    body = ("<h1>NBA Seasons</h1><ul class=\"db-cols\">" + "".join(f'<li><a href="/seasons/{esc(x)}">{esc(x)} NBA season</a></li>' for x in reversed(db.season_list)) + "</ul>")
+    pages.write("seasons", "NBA Seasons: Standings, Leaders and Awards", "Every NBA season's standings, team stats, leaders and awards.", body,
+                {"kind": "directory", "of": "seasons"}, crumbs=[("Home", "")])
+    body = ("<h1>NBA Drafts</h1><ul class=\"db-cols\">" + "".join(f'<li><a href="/draft/{esc(x)}">{esc(x)} NBA Draft</a></li>' for x in reversed(years)) + "</ul>")
+    pages.write("draft", "NBA Drafts", "Every NBA draft: every pick and how their careers went.", body,
+                {"kind": "directory", "of": "draft"}, crumbs=[("Home", "")])
+
     # ---- the list of pages for search engines
     with open(os.path.join(site, "db", "sitemap.txt"), "w", encoding="utf-8") as f:
-        for main in ("", "database", "games", "todays-play", "fantasy-draft", "gm-challenge", "guess-the-analytics",
-                     "portfolio", "consulting", "overview", "author"):      # the website's own pages
+        for main in ("", "database", "games", "todays-play", "fantasy-draft", "guess-the-player", "gm-challenge", "guess-the-analytics",
+                     "betting-props", "portfolio", "consulting", "overview", "author", "players", "teams", "seasons", "draft"):      # the website's own pages
             if main == "" or os.path.exists(os.path.join(site, main + ".html")):
                 f.write(f"https://www.bradley-analytics.com/{main}\n")
         for root, _dirs, files in os.walk(site):
@@ -691,6 +834,48 @@ def build(folder, site):
                 if fn.endswith(".html") and (rel != "." or fn == "leaders.html"):
                     path = (fn if rel == "." else f"{rel}/{fn}")[:-5]
                     f.write(f"https://www.bradley-analytics.com/{path.replace(os.sep, '/')}\n")
+    # the same list as XML (what Google Search Console and Bing ask for): sitemap.xml, split into parts of 40,000
+    with open(os.path.join(site, "db", "sitemap.txt"), encoding="utf-8") as f:
+        urls = list(dict.fromkeys(u.strip() for u in f if u.strip()))
+    today = time.strftime("%Y-%m-%d")
+    parts = [urls[i:i + 40000] for i in range(0, len(urls), 40000)] or [[]]
+    for k, part in enumerate(parts):
+        with open(os.path.join(site, "db", f"sitemap-{k + 1}.xml"), "w", encoding="utf-8") as f:
+            f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
+            for u in part:
+                pri = "1.0" if u.rstrip("/") == SITE else "0.8" if re.search(r"/(players|teams)/[^/]+$", u) else "0.6"
+                f.write(f"<url><loc>{html.escape(u)}</loc><lastmod>{today}</lastmod><priority>{pri}</priority></url>\n")
+            f.write("</urlset>\n")
+    with open(os.path.join(site, "sitemap.xml"), "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
+        for k in range(len(parts)):
+            f.write(f"<sitemap><loc>{SITE}/db/sitemap-{k + 1}.xml</loc><lastmod>{today}</lastmod></sitemap>\n")
+        f.write("</sitemapindex>\n")
+    # ---- every player and the position the site shows him at, as a spreadsheet anyone can download
+    # (/data/player-positions.csv): fill in "Your position" and save it into the project as data/player_positions.csv
+    try:
+        import csv as _csv
+        pos_path = os.path.join(site, "data", "positions.json")
+        postab = load(pos_path, {}) or {}
+        def nk(nm):
+            t = unicodedata.normalize("NFKD", str(nm or ""))
+            t = "".join(c for c in t if not unicodedata.combining(c)).lower().replace("-", " ")
+            t = re.sub(r"[^a-z ]", "", t).strip()
+            t = re.sub(r"\s+(jr|sr|ii|iii|iv)$", "", t)
+            return re.sub(r"\s+", " ", t)
+        os.makedirs(os.path.join(site, "data"), exist_ok=True)
+        with open(os.path.join(site, "data", "player-positions.csv"), "w", newline="", encoding="utf-8-sig") as f:
+            w = _csv.writer(f)
+            w.writerow(["Player", "Seasons", "Site position", "Your position"])
+            for pid, p in sorted(db.players.items(), key=lambda kv: (kv[1]["name"].split()[-1].lower() if kv[1]["name"].split() else "", kv[1]["name"].lower())):
+                v = postab.get(nk(p["name"]))
+                if isinstance(v, dict):
+                    v = "; ".join(f"{yr} on: {x}" for yr, x in sorted(v.items()))
+                fr_, to_ = p.get("from"), p.get("to")
+                w.writerow([p["name"], f"{fr_}-{str(int(fr_) + 1)[2:]} to {to_}-{str(int(to_) + 1)[2:]}" if fr_ and to_ else "",
+                            v or (p.get("info") or {}).get("pos") or "", ""])
+    except Exception as e:  # noqa: BLE001 -- (a list for downloading: never worth failing the build over)
+        print("player-positions.csv:", e)
     fantasy_seasons(db, site)
     print(f"{pages.count} Database pages written in {time.time() - t0:.0f}s "
           f"({len(db.players)} players, {len(db.franchises)} teams, {len(db.season_list)} seasons).")

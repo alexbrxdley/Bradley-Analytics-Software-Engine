@@ -252,7 +252,13 @@
         var fit = function () {
           try {
             var d = f.contentDocument; if (!d || !d.documentElement) return;
-            var h = d.documentElement.scrollHeight;
+            // the document's own height -- its body, not the page's scroll height (which never drops below the frame's
+            // current height, so a frame that once grew tall stayed tall: the empty gap under the Film Room)
+            var h = d.documentElement.scrollHeight, b = d.body;
+            if (b) {
+              var cs = d.defaultView.getComputedStyle(b), bh = Math.ceil(b.getBoundingClientRect().bottom + (parseFloat(cs.marginBottom) || 0) + (d.defaultView.pageYOffset || 0));
+              if (bh > 0 && !/vh|%/.test(cs.minHeight) && parseFloat(cs.minHeight || 0) < bh) h = bh;
+            }
             if (h && String(h) + "px" !== f.getAttribute("height")) { f.setAttribute("height", h + "px"); f.style.height = h + "px"; }
           } catch (e) {}
         };

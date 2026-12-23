@@ -105,8 +105,11 @@
 /* the stations: every game of the day going by on the dial, round and round (it waits while you point at it) */
 .brx-stations { position: absolute; left: 1.5%; right: 1.5%; bottom: 6%; height: 34%; overflow: hidden;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
-.brx-track { display: flex; gap: 3.2cqw; width: max-content; height: 100%; align-items: center; animation: brMarq var(--dur, 12s) linear infinite; will-change: transform; }
-.brx-stations:hover .brx-track { animation-play-state: paused; }
+.brx-track { display: flex; gap: 3.2cqw; width: max-content; height: 100%; align-items: center; }
+/* the dial is a strip you can scroll (it drifts by itself: assets/radio.js) */
+.brx-stations { overflow-x: auto !important; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; cursor: grab; touch-action: pan-x; }
+.brx-stations::-webkit-scrollbar { display: none; }
+.brx-stations:active { cursor: grabbing; }
 @keyframes brMarq { from { transform: translateX(0); } to { transform: translateX(calc(-50% - 1.6cqw)); } }
 .brx-stn { position: relative; flex: none; padding: .25cqw .5cqw; border: 0; border-radius: .6cqw; background: none; cursor: pointer;
   font: 800 1.15cqw/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .04em; color: #6a3c0c; white-space: nowrap; transition: color .2s, background .2s; }
@@ -187,3 +190,19 @@ html.br-open { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .br-fab, .br-fab svg, .br-top, .br-bottom, .brx-cone, .brx-vu i { animation: none !important; } }
 html.br-open .br-fab { opacity: 0; pointer-events: none; }
+
+/* the keys' silver icons, and the red dots (on air, live) drawn, not typed */
+.brx-keys i .ba-si { width: 1.75em; height: 1.75em; display: block; margin: 0 auto; filter: drop-shadow(0 1px 0 rgba(255,255,255,.7)); }
+.brx-off i .ba-si { filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.brx-dot { display: inline-block; width: .62em; height: .62em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a80, #e3241b 55%, #9a0f0b); box-shadow: 0 0 6px rgba(255,59,48,.6); vertical-align: .05em; }
+.brx-onair .brx-dot { margin-right: .35em; }
+.brx-lv .brx-dot { width: .8em; height: .8em; }
+/* the play list: rows off screen cost nothing to draw; the older plays behind a button */
+.br-row { content-visibility: auto; contain-intrinsic-size: auto 46px; }
+.br-more { display: block; width: calc(100% - 24px); margin: 10px 12px 14px; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(212,175,55,.35);
+  background: rgba(255,255,255,.04); color: #d9d3c7; font: 600 12.5px/1.2 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; cursor: pointer; }
+.br-more:hover { background: rgba(212,175,55,.1); color: #F5D370; }
+/* the radio in its corner: the shadow is drawn once under it (a shadow filter on a moving picture is redrawn every frame) */
+.br-fab svg, .br-fab:hover svg { filter: none !important; }
+.br-fab::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -4px; height: 12px; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,.55), transparent 70%); z-index: -1; pointer-events: none; }
+.br-fab.paused svg { filter: grayscale(.65) brightness(.8) !important; }

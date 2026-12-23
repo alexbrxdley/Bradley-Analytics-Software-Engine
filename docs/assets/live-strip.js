@@ -1631,8 +1631,9 @@
         if (sit.bonus) extra += '<span class="ls-bonus">BONUS</span>';
       }
       var r = el("div", "ls-team" + (row[3] && g.final ? " win" : ""),
-        '<span class="tri">' + logoImg(row[1], 24) + '<span class="nm" style="color:' + row[2] + '">' + esc(row[1].city ? row[1].name : row[1].tri) +
-        '</span> <span style="color:#8D877D;font-weight:400;font-size:12px">' + esc(row[1].tri) + "</span>" +
+        // (on a phone the name doesn't fit: its abbreviation takes its place, written the same way -- bold, in the team's colour)
+        '<span class="tri">' + logoImg(row[1], 24) + '<span class="nm" style="color:' + row[2] + '"><span class="nm-full">' + esc(row[1].city ? row[1].name : row[1].tri) +
+        '</span><span class="nm-tri">' + esc(row[1].tri) + '</span></span> <span class="nm-sub" style="color:#8D877D;font-weight:400;font-size:12px">' + esc(row[1].tri) + "</span>" +
         (row[1].record ? '<span class="ls-rec">' + esc(row[1].record) + "</span>" : "") + extra + '</span><span class="sc" style="color:' +
         row[2] + '">0</span>');
       body.appendChild(r);
@@ -2845,17 +2846,26 @@
       return;
     }
     var known = card && card._pbpSeen ? card._pbpSeen : null, seen = {};
-    var rows = list.slice(0, 400).map(function (p) {
+    var shown = (card && card._pbpAll) ? 400 : 120;
+    // (each team's logo is set once for the window; the rows only point at it -- 400 rows used to mean 1,200 pictures)
+    wrap.style.setProperty("--lgh", logoSrc(g.home) ? 'url("' + String(logoSrc(g.home)).replace(/"/g, "") + '")' : "none");
+    wrap.style.setProperty("--lga", logoSrc(g.away) ? 'url("' + String(logoSrc(g.away)).replace(/"/g, "") + '")' : "none");
+    var LG = function (side, size) { return '<i class="ls-plg ' + side + '" style="width:' + size + "px;height:" + size + 'px"></i>'; };
+    var rows = list.slice(0, shown).map(function (p) {
       seen[p[0]] = 1;
       var team = p[5] === 0 ? g.home : p[5] === 1 ? g.away : null, col = p[5] === 0 ? sideColor(g, "home") : p[5] === 1 ? sideColor(g, "away") : "#8D877D";
       var fresh = known && !known[p[0]] ? " new" : "";
       // (under the play, the same size as it: the points it was worth, then the score with each team's logo)
       return '<div class="ls-pbp-row' + (p[4] > 0 ? " sc" : "") + fresh + '" style="--tc:' + col + '"><span class="t">' + perName(p[1]) + " " + esc(p[2]) + "</span>" +
-        '<span class="lg">' + (team ? logoImg(team, 16) : "") + '</span><span class="tx"><span class="d">' + esc(p[3]) + '</span><span class="m">' +
-        '<span class="pt' + (p[4] > 0 ? " on" : "") + '">+' + p[4] + '</span><span class="scr">' + logoImg(g.away, 14) + p[7] + " – " + p[6] + logoImg(g.home, 14) + "</span></span></span></div>";
+        '<span class="lg">' + (team ? LG(p[5] === 0 ? "h" : "a", 16) : "") + '</span><span class="tx"><span class="d">' + esc(p[3]) + '</span><span class="m">' +
+        '<span class="pt' + (p[4] > 0 ? " on" : "") + '">+' + p[4] + '</span><span class="scr">' + LG("a", 14) + p[7] + " – " + p[6] + LG("h", 14) + "</span></span></span></div>";
     }).join("");
+    if (list.length > shown) rows += '<button type="button" class="ls-pbp-more">Earlier plays (' + (Math.min(list.length, 400) - shown) + ")</button>";
     wrap.appendChild(el("div", "ls-pbp-head", "<span>Time</span><span></span><span>Play</span>"));   // (each play centred in its row)
-    wrap.appendChild(el("div", "ls-pbp-list", rows));
+    var lst = el("div", "ls-pbp-list", rows);
+    wrap.appendChild(lst);
+    var more = lst.querySelector(".ls-pbp-more");
+    if (more && card) more.addEventListener("click", function (e) { e.stopPropagation(); card._pbpAll = true; body.innerHTML = ""; renderPbp(body, g, sub, card); });
     body.appendChild(wrap);
     if (card) card._pbpSeen = seen;
   }
@@ -3525,10 +3535,17 @@
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(function (es) { visible = es[0].isIntersecting; }, { threshold: 0.2 }).observe(vp);
     }
+    // (the strip's length is measured when it changes, not every frame; whether a picker or a pinned tip is open, every
+    // few frames: reading them each frame forced the whole page to lay itself out 60 times a second)
+    var maxC = -1, frame = 0, pinned = false;
+    if (window.ResizeObserver) { var ro = new ResizeObserver(function () { maxC = -1; }); ro.observe(vp); if (vp.firstElementChild) ro.observe(vp.firstElementChild); }
     (function step(now) {
-      if (root.classList.contains("ls-grid")) { requestAnimationFrame(step); return; }     // (full screen: every window at once)
-      var max = vp.scrollWidth - vp.clientWidth;
-      var pickerOpen = !!(openPicker && vp.contains(openPicker)) || !!vp.querySelector(".ls-tip.pinned, .ls-inspecting");
+      if (root.classList.contains("ls-grid") || document.documentElement.classList.contains("br-open")) { requestAnimationFrame(step); return; }     // (full screen: every window at once; the big radio open: the page holds still)
+      if (!visible && !holdEnd) { requestAnimationFrame(step); return; }
+      if (maxC < 0 || (frame & 63) === 0) maxC = vp.scrollWidth - vp.clientWidth;
+      var max = maxC;
+      if ((frame++ & 7) === 0) pinned = !!vp.querySelector(".ls-tip.pinned, .ls-inspecting");
+      var pickerOpen = !!(openPicker && vp.contains(openPicker)) || pinned;
       if (pickerOpen) hadPicker = true;
       else if (hadPicker) { hadPicker = false; if (!hovering) syncFrom(3000); }
       if (hovering || touching || pickerOpen) pos = vp.scrollLeft;

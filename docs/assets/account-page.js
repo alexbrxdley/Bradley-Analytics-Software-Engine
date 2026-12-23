@@ -6,7 +6,7 @@
   var app = document.getElementById("acct-app");
   if (!app) return;
   var A = window.BAAccount;
-  var GAMES = { "todays-play": "Daily Play", "fantasy-draft": "82-0 Fantasy Draft", "gm-challenge": "GM Daily Challenge", "guess-the-analytics": "Guess the Analytics" };
+  var GAMES = { "todays-play": "Daily Play", "fantasy-draft": "82-0 Fantasy Draft", "gm-challenge": "GM Daily Challenge", "guess-the-analytics": "Analytics Quiz" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function msg(el, text, bad) { if (el) { el.textContent = text; el.classList.add("acct-msg"); el.classList.toggle("bad", !!bad); } }
   var HANDLE = /^[a-z0-9._]{3,20}$/;

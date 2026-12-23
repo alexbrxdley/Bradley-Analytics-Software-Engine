@@ -12,7 +12,29 @@ base: /
 <style>
   .page-content.wide { max-width: none; padding-left: 0; padding-right: 0; padding-top: 0; }
   .db-frame { display: block; width: 100%; height: 900px; border: 0; background: transparent; transition: height .25s ease; }
-  .db-seo { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  /* the page's own stats, written into it when the site is built (what a search engine reads, and anyone scrolling down):
+     shown under the dashboard, in the site's colours */
+  .db-seo { max-width: 1100px; margin: 10px auto 40px; padding: 0 22px; color: #cfc9bf; font: 400 15px/1.6 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; }
+  .db-seo:empty { display: none; }
+  .db-seo h1 { font: 700 26px/1.2 "Playfair Display", Georgia, serif; color: #F5D370; margin: 18px 0 8px; }
+  .db-seo h2 { font: 700 12px/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #D4AF37; margin: 26px 0 10px; }
+  .db-seo p, .page-content .db-seo p { margin: 6px 0; color: #bdb7ad; }
+  .page-content .db-seo h1 { text-align: left; }
+  .db-seo a { color: #ECECEA; text-decoration: none; border-bottom: 1px solid rgba(212,175,55,.35); }
+  .db-seo a:hover { color: #F5D370; }
+  .db-seo table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13.5px; margin: 6px 0 4px; }
+  .db-seo th { text-align: left; font-weight: 700; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #8D877D; border-bottom: 1px solid #2a2823; padding: 8px 10px; }
+  .db-seo td { border-bottom: 1px solid #1d1b1f; padding: 7px 10px; }
+  .db-seo tbody tr:hover td { background: rgba(212,175,55,.05); }
+  .db-seo ul { padding-left: 18px; }
+  .db-seo .db-cols { columns: 4 200px; column-gap: 26px; list-style: none; padding: 0; }
+  .db-seo .db-cols li { break-inside: avoid; padding: 2px 0; }
+  .db-seo small { color: #6f6a62; }
+  .db-seo .db-az a { display: inline-block; min-width: 22px; text-align: center; margin: 2px; border: 1px solid #2a2823; border-radius: 6px; padding: 2px 4px; }
+  .db-seo .db-crumbs { font-size: 12.5px; color: #8D877D; margin-top: 8px; }
+  .db-seo .db-crumbs a { border: 0; color: #a9a39a; }
+  .db-seo .db-crumbs b { color: #ECECEA; font-weight: 600; }
+  @media (max-width: 640px) { .db-seo { padding: 0 14px; font-size: 14px; } .db-seo table { display: block; overflow-x: auto; white-space: nowrap; } }
 </style>
 <iframe class="db-frame" id="db-frame" scrolling="no" title="Bradley Analytics Database" allowtransparency="true"></iframe>
 <noscript><p style="padding:20px;">The Database needs JavaScript.</p></noscript>
@@ -21,12 +43,16 @@ base: /
   (function () {
     var f = document.getElementById('db-frame');
     var KINDS = /^(players|teams|seasons|draft|leaders|shot-charts)(\/|$)/;
+    var BARE = { players: 'Player Stats', teams: 'Team Stats', seasons: 'Team Stats', draft: 'Player Stats' };
     function here() {
       var p = location.pathname.replace(/^\/+|\/+$/g, '').replace(/\.html$/, '').replace(/\/index$/, '');
+      if (BARE[p]) return '';                                  // (a directory: the dashboard opens on its page)
+      p = p.replace(/^(players\/[^\/]+)\/\d{4}-\d{2}$/, '$1');  // (one of a player's seasons: the dashboard shows his page)
       return KINDS.test(p) ? decodeURIComponent(p) : '';
     }
+    var bare = BARE[location.pathname.replace(/^\/+|\/+$/g, '').replace(/\.html$/, '')];
     var shown = here();
-    var page = new URLSearchParams(location.search).get('page');
+    var page = new URLSearchParams(location.search).get('page') || bare;
     function load() {
       // (Home: no section asked for, so the dashboard shows its ready-made Home at once while Python starts)
       f.src = '/dashboard/?embed=true&bg=none' + (shown ? '&db=' + encodeURIComponent(shown) : (page && page !== 'Home' ? '&open=' + encodeURIComponent(page) : ''))
@@ -52,12 +78,13 @@ base: /
         // what the dashboard shows now -> this page's address (a new entry in the history, so Back goes back to it)
         var db = String(d.db || ''), pg = String(d.page || '');
         var url = db ? '/' + db : '/database' + (pg && pg !== 'Home' ? '?page=' + encodeURIComponent(pg) : '');
-        if (url !== location.pathname + location.search) {
+        var stay = (db && location.pathname.indexOf('/' + db + '/') === 0) || (!db && bare && pg === bare && shown === '');
+        if (url !== location.pathname + location.search && !stay) {
           if (shown === db && !db) history.replaceState({ db: db, page: pg }, '', url);
           else history.pushState({ db: db, page: pg }, '', url);
         }
         shown = db;
-        if (d.title) document.title = d.title + ' - Bradley Analytics';
+        if (d.title) document.title = 'Bradley Analytics | ' + d.title;
         else document.title = 'Database - Bradley Analytics Software Engine';
       }
     });

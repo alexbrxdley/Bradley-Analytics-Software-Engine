@@ -853,3 +853,19 @@ a.ls-tk::after { display: none !important; }
 /* the Film Room's windows (a film's own game): no date tape or date list -- just the windows */
 .ls-film .ls-ticker, .ls-film .ls-daypick, .ls-film .ls-full-btn, .ls-film .ls-hl { display: none !important; }
 .ls-film .ls-badge { pointer-events: none; }
+
+/* the Live game window on a phone: the team's abbreviation in place of its name (same bold, same colour, same size) */
+.ls-team .nm-tri { display: none; }
+@media (max-width: 700px) {
+  .ls-team .nm-full, .ls-team .nm-sub { display: none; }
+  .ls-team .nm-tri { display: inline; }
+}
+
+/* Play by play: the team logos (set once per window), the rows off screen not drawn, the earlier plays behind a button */
+.ls-plg { display: inline-block; flex: 0 0 auto; vertical-align: middle; background: center / contain no-repeat; }
+.ls-plg.h { background-image: var(--lgh); }
+.ls-plg.a { background-image: var(--lga); }
+.ls-pbp-row { content-visibility: auto; contain-intrinsic-size: auto 52px; }
+.ls-pbp-more { display: block; width: calc(100% - 16px); margin: 8px; padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(212,175,55,.3);
+  background: rgba(255,255,255,.03); color: #cfc9bf; font: 600 12px/1.2 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; cursor: pointer; }
+.ls-pbp-more:hover { color: #F5D370; background: rgba(212,175,55,.08); }

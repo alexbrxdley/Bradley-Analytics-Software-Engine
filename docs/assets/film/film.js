@@ -20,6 +20,14 @@
   var MAXW = 1920;                                   // frames are tracked at most this wide
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  // small shiny-silver icons (in place of typed symbols: ▶ ❚❚ ✕ could show up as emoji on a phone)
+  var SI_N = 0, SI_D = { play: "M7 5v14l12-7z", pause: "M6 5h4v14H6zM14 5h4v14h-4z", x: "M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z" };
+  function SI(name, size) {
+    var id = "frsi" + (++SI_N), z = size || 14;
+    return '<svg class="ba-si" width="' + z + '" height="' + z + '" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-.15em"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2=".35" y2="1">' +
+      '<stop offset="0" stop-color="#fff"/><stop offset=".38" stop-color="#d9dde2"/><stop offset=".55" stop-color="#9aa1aa"/><stop offset=".8" stop-color="#eef1f4"/><stop offset="1" stop-color="#b9bec5"/></linearGradient></defs>' +
+      '<path fill="url(#' + id + ')" d="' + SI_D[name] + '"/></svg>';
+  }
   function $(s, r) { return (r || app).querySelector(s); }
   function $$(s, r) { return [].slice.call((r || app).querySelectorAll(s)); }
   function h(html) { var d = document.createElement("div"); d.innerHTML = html; return d.firstElementChild; }
@@ -221,13 +229,13 @@
       if (!sessions.length && !links.length) { box.innerHTML = '<div class="fr-empty"><b>No film yet.</b><p>Add a game or a practice below: a YouTube or Hudl link, or a video file.</p></div>'; return; }
       box.innerHTML = "<div class='fr-lib'>" + sessions.map(function (s) {
         var sm = s.summary || {}, sc = sm.score ? (sm.score.A || 0) + "–" + (sm.score.B || 0) : "", th = thumbOf(s);
-        return '<div class="fr-item" data-id="' + esc(s.id) + '" tabindex="0"><div class="im"' + (th ? ' style="background-image:url(' + th + ')"' : "") + '>' + (th ? "" : '<span class="ph">▶</span>') +
+        return '<div class="fr-item" data-id="' + esc(s.id) + '" tabindex="0"><div class="im"' + (th ? ' style="background-image:url(' + th + ')"' : "") + '>' + (th ? "" : '<span class="ph">' + SI("play", 26) + "</span>") +
           "<b>" + esc(s.kind) + "</b>" + (sc ? "<em>" + esc(sc) + "</em>" : "") + (s.duration ? "<i>" + fmtT(s.duration) + "</i>" : "") + "</div><div class='tx'><strong>" + esc(s.title) + "</strong><span>" +
           esc(s.played_on || (s.created_at || "").slice(0, 10)) + (s.opponent ? " · vs " + esc(s.opponent) : "") + (sm.players ? " · " + sm.players.length + " players tracked" : "") +
           (s.status === "processing" ? " · saving…" : "") + "</span></div></div>";
       }).join("") + links.map(function (l) {
         var y = ytId(l.url), th = y ? "https://i.ytimg.com/vi/" + y + "/mqdefault.jpg" : "";
-        return '<a class="fr-item" href="' + esc(l.url) + '" target="_blank" rel="noopener"><div class="im"' + (th ? ' style="background-image:url(' + th + ')"' : "") + ">" + (th ? "" : '<span class="ph">▶</span>') +
+        return '<a class="fr-item" href="' + esc(l.url) + '" target="_blank" rel="noopener"><div class="im"' + (th ? ' style="background-image:url(' + th + ')"' : "") + ">" + (th ? "" : '<span class="ph">' + SI("play", 26) + "</span>") +
           "<b>" + esc(l.kind || "film") + " · link</b></div><div class='tx'><strong>" + esc(l.title) + "</strong><span>" + esc(l.played_on || (l.created_at || "").slice(0, 10)) + (l.note ? " · " + esc(l.note) : "") + "</span></div></a>";
       }).join("") + "</div>";
       $$(".fr-item[data-id]", box).forEach(function (it) {
@@ -582,7 +590,7 @@
       '<li><b>Do at least 4</b>, spread out. Gold lines then appear over the video: when they sit on the court\'s lines, it\'s right, and every player on the floor gets his ring and number (point at one for his card).</li>' +
       '<li><b>Can\'t see a corner?</b> You don\'t need corners. Any 4 dots you can see work: the free-throw line ends, where the lane meets the baseline, the top of the three-point arc, the center circle, the half-court line. ' +
       'Just not all on one line. Or move the time bar to a moment with more of the court in view and click the spots there: tip-off stays where you set it.</li>' +
-      '<li>Clicked the video first? Fine: then click which dot that was. A wrong one: click its ✕ in the list.</li></ol>' +
+      '<li>Clicked the video first? Fine: then click which dot that was. A wrong one: click its remove button in the list.</li></ol>' +
       '<div class="fr-split"><div><div class="fr-stage click"><div class="cal-src"></div><canvas class="cal-cv"></canvas><div class="fr-tip fr-hidden cal-tip"></div></div>' +
       '<p class="fr-note cal-who"></p>' +
       '<div class="fr-top cal-time"></div></div>' +
@@ -628,7 +636,7 @@
       var Hc = null, Hi = null;
       try { Hc = pairs.length >= 4 ? FA.homography(pairs.map(function (p) { return p.img; }), pairs.map(function (p) { return p.court; })) : null; Hi = Hc && FA.inv3(Hc); } catch (e) { Hc = null; }
       if (pairs.length >= 4 && !Hi) {                   // (spots that can't all be right: three in a line, or one on the wrong dot)
-        $(".cal-err", w).innerHTML = '<span class="fr-warn">These spots don\'t fit together: one is probably on the wrong dot. Remove it (✕) and try again.</span>';
+        $(".cal-err", w).innerHTML = '<span class="fr-warn">These spots don\'t fit together: one is probably on the wrong dot. Remove it (its remove button) and try again.</span>';
         Hc = null;
       }
       if (Hc) {                                         // the court's lines drawn over the film: does it line up?
@@ -642,8 +650,8 @@
       drawPeople(Hc);
       pairs.forEach(function (p) { mark(p.img, "#3fae5a"); });
       rims.forEach(function (r) { if (r) mark([r[0], r[1]], "#ff6b5b"); });
-      $(".fr-pairs", w).innerHTML = pairs.map(function (p, i) { return "<li><span>" + esc(p.name) + "</span><button data-i='" + i + "' title='Remove'>✕</button></li>"; }).join("") +
-        rims.map(function (r, i) { return r ? "<li><span>" + (i ? "Right" : "Left") + " rim</span><button data-r='" + i + "' title='Remove'>✕</button></li>" : ""; }).join("");
+      $(".fr-pairs", w).innerHTML = pairs.map(function (p, i) { return "<li><span>" + esc(p.name) + "</span><button data-i='" + i + "' title='Remove' aria-label='Remove'>" + SI("x", 12) + "</button></li>"; }).join("") +
+        rims.map(function (r, i) { return r ? "<li><span>" + (i ? "Right" : "Left") + " rim</span><button data-r='" + i + "' title='Remove' aria-label='Remove'>" + SI("x", 12) + "</button></li>" : ""; }).join("");
       $$(".fr-pairs button", w).forEach(function (b) { b.addEventListener("click", function () {
         if (b.hasAttribute("data-i")) pairs.splice(+b.getAttribute("data-i"), 1); else rims[+b.getAttribute("data-r")] = null;
         draw(); marks();
@@ -1564,7 +1572,7 @@
       // the tracking sits on top of the YouTube player (so pointing at players works there too), with its own controls
       ov.style.pointerEvents = "auto"; stage.classList.add("fr-ytv");
       var ctl = document.createElement("div"); ctl.className = "fr-ctl";
-      ctl.innerHTML = '<button type="button" class="fr-play" aria-label="Play">▶</button><span class="fr-clock">0:00</span><span class="fr-note">Click the film to play or pause · ← → skip 5 s</span>';
+      ctl.innerHTML = '<button type="button" class="fr-play" aria-label="Play">' + SI("play", 16) + '</button><span class="fr-clock">0:00</span><span class="fr-note">Click the film to play or pause · ← → skip 5 s</span>';
       stage.parentNode.insertBefore(ctl, stage.nextSibling);
       $(".fr-play", ctl).addEventListener("click", function () { if (view.toggle) view.toggle(); });
       view.keys = function (e) {
@@ -1577,7 +1585,7 @@
       (function tick() {
         if (!view || !view.alive) { if (view && view.keys) document.removeEventListener("keydown", view.keys); return; }
         var b = $(".fr-play", ctl), c = $(".fr-clock", ctl);
-        if (b && view.playing) { var on = view.playing(); b.textContent = on ? "❚❚" : "▶"; b.setAttribute("aria-label", on ? "Pause" : "Play"); }
+        if (b && view.playing) { var on = view.playing(), want = on ? "pause" : "play"; if (b.getAttribute("data-i") !== want) { b.setAttribute("data-i", want); b.innerHTML = SI(want, 16); } b.setAttribute("aria-label", on ? "Pause" : "Play"); }
         if (c && view.time) c.textContent = fmtT(view.time()) + " / " + fmtT(R.duration || 0);
         setTimeout(tick, 250);
       })();
@@ -1796,7 +1804,7 @@
       var box = document.createElement("div"); box.className = "vw-who";
       box.innerHTML = '<b>Who is he?</b><select class="vw-who-r"><option value="">Pick from your roster…</option>' +
         roster.map(function (r) { return '<option value="' + esc(r.id) + '"' + (String(p.rosterId || "") === String(r.id) ? " selected" : "") + ">" + esc((r.number ? "#" + r.number + " " : "") + r.name) + "</option>"; }).join("") +
-        '</select><span>or #</span><input class="vw-who-n" inputmode="numeric" maxlength="2" value="' + esc(p.num || "") + '"><button type="button" class="fr-btn small vw-who-ok">Set for the whole film</button><button type="button" class="fr-btn small ghost vw-who-ref" title="A referee, a coach, someone off the floor: no ring, no stats">Not a player</button><button type="button" class="vw-who-x" aria-label="Close">✕</button>';
+        '</select><span>or #</span><input class="vw-who-n" inputmode="numeric" maxlength="2" value="' + esc(p.num || "") + '"><button type="button" class="fr-btn small vw-who-ok">Set for the whole film</button><button type="button" class="fr-btn small ghost vw-who-ref" title="A referee, a coach, someone off the floor: no ring, no stats">Not a player</button><button type="button" class="vw-who-x" aria-label="Close">' + SI("x", 12) + '</button>';
       stage.appendChild(box);
       ["pointerdown", "click", "pointermove"].forEach(function (ev) { box.addEventListener(ev, function (e) { e.stopPropagation(); }); });
       $(".vw-who-r", box).addEventListener("change", function (e) { var r = roster.filter(function (x) { return String(x.id) === e.target.value; })[0]; if (r && r.number) $(".vw-who-n", box).value = r.number; });

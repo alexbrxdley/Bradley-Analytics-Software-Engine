@@ -280,6 +280,7 @@ body > #bq-backdrop {
   position: relative;
 }
 
+.brand-trigger { text-decoration: none; }
 .brand-trigger {
   background: none;
   border: none;
@@ -1090,3 +1091,22 @@ html.bq-no-transition *::after {
 @media (max-width: 800px) and (prefers-reduced-motion: reduce) {
   .site-nav .nav-links.nav-open, .site-nav .nav-links.nav-open a { animation: none; }
 }
+
+/* the footer's line of Database directories */
+.footer-db { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 0; margin: 14px auto 0; padding: 0 16px; font: 500 12px/1.4 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .04em; }
+.footer-db a { color: #8D877D; text-decoration: none; padding: 0 12px; border-left: 1px solid #2a2823; }
+.footer-db a:first-child { border-left: 0; }
+.footer-db a:hover { color: #F5D370; }
+
+/* the home page: the Film Room tracking the Celtics, big, under the Book */
+.ba-film-home { max-width: 1180px; margin: 34px auto 10px; padding: 0 20px; }
+.ba-film-frame { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid rgba(212,175,55,.35); background: #000;
+  box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.03) inset; }
+.ba-film-frame video { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; background: #000; }
+.ba-film-cap { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 40px 22px 16px; background: linear-gradient(to top, rgba(0,0,0,.82), rgba(0,0,0,0)); color: #ECECEA; font: 500 14px/1.4 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; }
+.ba-film-cap b { font-weight: 500; flex: 1 1 320px; }
+.ba-film-k { font: 700 11px/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #F5D370; }
+.ba-film-go { flex: 0 0 auto; color: #0d0c10; background: linear-gradient(135deg, #FFF0B8, #F5D370 45%, #B8860B); padding: 9px 16px; border-radius: 999px;
+  font: 700 12.5px/1 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .03em; text-decoration: none; }
+@media (max-width: 640px) { .ba-film-home { padding: 0 10px; margin-top: 22px; } .ba-film-cap { position: static; padding: 12px 14px 14px; background: #0d0c10; font-size: 13px; } }

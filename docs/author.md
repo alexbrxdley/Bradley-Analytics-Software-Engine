@@ -7,7 +7,7 @@ title: Author
 
 Back Bay, Boston, Massachusetts
 
-Master of Science in Business Data Analytics (Candidate 2026)  
+Master of Science in Business Data Analytics (Candidate 2027)  
 University of Massachusetts Amherst
 
 Bachelor of Science in Sport Management (December 2025)  

@@ -90,10 +90,25 @@ CURATED = {
 }
 
 HAND_CSV = os.path.join(REPO, "scripts", "positions_by_hand.csv")
+# every player, with the position the site shows: fill in "Your position" (e.g. SG/SF) to change one (data/player_positions.csv)
+ALL_CSV = os.path.join(REPO, "data", "player_positions.csv")
+SPOT = re.compile(r"(PG|SG|SF|PF|C)(/(PG|SG|SF|PF|C))*")
+
+
+def read_all_csv():
+    """data/player_positions.csv's rows -- saved by Excel as "CSV UTF-8" or as plain "CSV" (Windows' own encoding)."""
+    for enc in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            with open(ALL_CSV, newline="", encoding=enc) as f:
+                return list(csv.DictReader(f))
+        except UnicodeDecodeError:
+            continue
+    return []
 
 
 def hand():
-    """Alex's own answers (scripts/positions_by_hand.csv: Player, ..., Your positions): they win over everything."""
+    """Alex's own answers (scripts/positions_by_hand.csv: Player, ..., Your positions; and data/player_positions.csv:
+    Player, Seasons, Site position, Your position): they win over everything, the second file over the first."""
     out = {}
     if os.path.exists(HAND_CSV):
         with open(HAND_CSV, newline="", encoding="utf-8") as f:
@@ -101,6 +116,11 @@ def hand():
                 # (until he fills a player in, the guess next to it is used)
                 v = (row.get("Your positions") or row.get("My guess") or "").strip().upper().replace(" ", "")
                 if row.get("Player") and re.fullmatch(r"(PG|SG|SF|PF|C)(/(PG|SG|SF|PF|C))*", v or "-"):
+                    out[nkey(row["Player"])] = v
+    if os.path.exists(ALL_CSV):
+        for row in read_all_csv():
+                v = (row.get("Your position") or "").strip().upper().replace(" ", "").replace(",", "/").replace("-", "/")
+                if row.get("Player") and SPOT.fullmatch(v or "-"):
                     out[nkey(row["Player"])] = v
     return out
 
@@ -164,6 +184,54 @@ def main():
     with open(OUT, "w") as f:
         json.dump(dict(sorted(out.items())), f, separators=(",", ":"))
     print(f"{len(out)} players -> {OUT}")
+    if "--csv" in sys.argv:
+        write_csv(out)
+
+
+def write_csv(out):
+    """data/player_positions.csv: every player the site knows (his name, his seasons, the position the site shows) with
+    an empty "Your position" column -- kept as it is for anyone already filled in. Run: python scripts/make_positions.py --csv"""
+    names, span = {}, {}
+    for f in sorted(glob.glob(os.path.join(REPO, "docs", "data", "seasons", "*.json"))):
+        d = json.load(open(f))
+        yr = int(os.path.basename(f)[:4])
+        F = d["fields"]
+        for r in d["players"]:
+            x = dict(zip(F, r))
+            k = nkey(x["name"])
+            names.setdefault(k, x["name"])
+            a, b = span.get(k, (yr, yr))
+            span[k] = (min(a, yr), max(b, yr))
+    for n in CURATED:
+        names.setdefault(nkey(n), n)
+    mine = {}
+    if os.path.exists(ALL_CSV):
+        for row in read_all_csv():
+                if row.get("Player"):
+                    k = nkey(row["Player"])
+                    names.setdefault(k, row["Player"])
+                    if (row.get("Your position") or "").strip():
+                        mine[k] = row["Your position"].strip()
+                    if row.get("Seasons") and k not in span:
+                        span[k] = row["Seasons"]
+    def label(v):
+        if isinstance(v, dict):
+            return "; ".join(f"{yr} on: {p}" for yr, p in sorted(v.items()))
+        return v or ""
+    def nice(k):
+        return " ".join(w.capitalize() for w in k.split())
+    rows = []
+    for k in set(out) | set(names) | set(mine):
+        sp = span.get(k)
+        sn = lambda y: f"{y - 1}-{str(y)[2:]}"
+        seasons = sp if isinstance(sp, str) else (sn(sp[0]) if sp and sp[0] == sp[1] else f"{sn(sp[0])} to {sn(sp[1])}" if sp else "")
+        rows.append([names.get(k) or nice(k), seasons, label(out.get(k)), mine.get(k, "")])
+    rows.sort(key=lambda r: (r[0].split()[-1].lower() if r[0].split() else "", r[0].lower()))
+    with open(ALL_CSV, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f)
+        w.writerow(["Player", "Seasons", "Site position", "Your position"])
+        w.writerows(rows)
+    print(f"{len(rows)} players -> {ALL_CSV}")
 
 
 if __name__ == "__main__":

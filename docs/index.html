@@ -23,7 +23,7 @@
 <title>Bradley Analytics Software Engine</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=18">
+<link rel="stylesheet" href="site.css?v=19">
 {% include head-extra.html %}
 <script>document.documentElement.classList.add('bq-js-ready');</script>
 <style>
@@ -477,6 +477,23 @@
   </section>
   <script src="assets/book.js?v=1" defer></script>
 
+  <!-- The Film Room tracking the Celtics: big, right under the Book (plays by itself, silently, while it's on screen) -->
+  <section class="ba-film-home bq-scroll-fade" aria-label="The Film Room tracking a Celtics game">
+    <div class="ba-film-frame">
+      <video src="assets/film/film-demo.mp4?v=5" poster="assets/film/film-demo.jpg?v=5" muted playsinline loop preload="metadata" aria-label="The Film Room tracking a Celtics game"></video>
+      <div class="ba-film-cap"><span class="ba-film-k">Film Room</span><b>All ten players tracked, live, in their team&rsquo;s colours with their numbers, the ball, and everyone on the digital court.</b>
+        <a class="ba-film-go" href="database.html?page=Film%20Room">Track your own film</a></div>
+    </div>
+  </section>
+  <script>
+    (function () {
+      var v = document.querySelector(".ba-film-home video");
+      if (!v) return;
+      if (!("IntersectionObserver" in window)) { v.play().catch(function () {}); return; }
+      new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.intersectionRatio >= 0.35) v.play().catch(function () {}); else v.pause(); }); }, { threshold: [0, 0.35] }).observe(v);
+    })();
+  </script>
+
   <!-- The @bradleyanalytics Instagram profile and latest posts, right under the video (assets/instagram.js, from the
        Behold feed set in _config.yml as behold_feed_id; a link to the profile until that's set). -->
   <section class="ba-insta-home bq-scroll-fade" aria-label="Bradley Analytics on Instagram">
@@ -488,7 +505,7 @@
        on a phone) shows the device's own video controls: the scrub bar, pause and mute. -->
   <section class="ba-reels bq-scroll-fade" aria-label="Bradley Analytics reels">
     <div class="ba-reel-frame r916"><video src="assets/ba-reel-2.mp4" poster="assets/ba-reel-2.jpg" data-sound playsinline loop preload="metadata"></video>
-      <button type="button" class="ba-reel-snd" hidden>&#128263; Tap for sound</button></div>
+      <button type="button" class="ba-reel-snd" hidden><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><defs><linearGradient id="snd-si" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".38" stop-color="#d9dde2"/><stop offset=".55" stop-color="#9aa1aa"/><stop offset=".8" stop-color="#eef1f4"/><stop offset="1" stop-color="#b9bec5"/></linearGradient></defs><path fill="url(#snd-si)" d="M3 9h4l5-4v14l-5-4H3zM16.3 8.7l1.4-1.4L20 9.6l2.3-2.3 1.4 1.4L21.4 11l2.3 2.3-1.4 1.4L20 12.4l-2.3 2.3-1.4-1.4 2.3-2.3z"/></svg>Tap for sound</button></div>
     <div class="ba-reel-frame r34"><video src="assets/bradley-analytics-reel.mp4" poster="assets/bradley-analytics-reel.jpg" muted playsinline loop preload="metadata"></video></div>
   </section>
   <script>
@@ -520,35 +537,6 @@
     })();
   </script>
 
-  <h2 class="section-heading bq-scroll-fade">Six engines,<br class="bq-mobile-break"> <span class="bq-gold-anim">one dashboard</span></h2>
-
-  <div class="feature-grid">
-    <div class="feature-card bq-feature-card">
-      <h3>Search by Player</h3>
-      <p>Shot charts, heat maps, hex shot charts, passing webs and animated shot charts, plus trend, radar, clutch and scoring-split charts, and league comparisons, for any player and season.</p>
-    </div>
-    <div class="feature-card bq-feature-card">
-      <h3>Search by Team</h3>
-      <p>The same court, advanced and league comparison charts built from everything a team did in a season, including team passing webs and roster box plots.</p>
-    </div>
-    <div class="feature-card bq-feature-card">
-      <h3>Search by Criteria</h3>
-      <p>Search the whole league by stats, lineups, shots from any area you circle on the court, or passing, then see the result as a scatter plot, lineup network, zoomed shot charts, or passing webs.</p>
-    </div>
-    <div class="feature-card bq-feature-card">
-      <h3>On/Off Lineup Network</h3>
-      <p>A team's two-man lineup network, and how its numbers shift with two or three chosen teammates on the floor together versus the season average.</p>
-    </div>
-    <div class="feature-card bq-feature-card">
-      <h3>Front Office</h3>
-      <p>A team's roster, salary cap sheet, trade machine and an in-depth CBA guide, all for the team you pick.</p>
-    </div>
-    <div class="feature-card bq-feature-card">
-      <h3>Coaching</h3>
-      <p>Plan a rotation with player minutes sliders against a 240-minute game, with a playbook, film room and player tendencies on the way.</p>
-    </div>
-  </div>
-
   {% include footer.html %}
 
   <script src="assets/ba-banner.js?v=8"></script>
@@ -572,12 +560,12 @@
       });
     })();
   </script>
-  <script src="assets/live-strip.js?v=47"></script>
+  <script src="assets/live-strip.js?v=48"></script>
   <script src="assets/film/film-live.js?v=1" defer></script>
   <script src="assets/live-boards.js?v=4"></script>
-  <script src="assets/instagram.js?v=5" defer></script>
+  <script src="assets/instagram.js?v=6" defer></script>
   <script src="assets/market-backdrop.js"></script>
-  <script src="assets/scroll-animations.js"></script>
+  <script src="assets/scroll-animations.js?v=2"></script>
 
 </body>
 </html>

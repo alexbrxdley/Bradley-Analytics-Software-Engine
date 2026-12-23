@@ -9,7 +9,7 @@
   if (!app) return;
   var A = window.BAAccount;
   var GAMES = [["todays-play", "Daily Play", "todays-play.html"], ["fantasy-draft", "82-0 Fantasy Draft", "fantasy-draft.html"],
-    ["gm-challenge", "GM Daily Challenge", "gm-challenge.html"], ["guess-the-analytics", "Guess the Analytics", "guess-the-analytics.html"]];
+    ["gm-challenge", "GM Daily Challenge", "gm-challenge.html"], ["guess-the-analytics", "Analytics Quiz", "guess-the-analytics.html"]];
   function gname(g) { for (var i = 0; i < GAMES.length; i++) if (GAMES[i][0] === g) return GAMES[i][1]; return g; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function n(x) { var v = Number(x); return isFinite(v) ? (Math.round(v * 10) / 10).toLocaleString() : "–"; }
@@ -149,7 +149,7 @@
     if (d.scores_hidden) return '<div class="pf3-empty"><b>Game scores are private</b><p class="acct-sub">@' + esc(d.username) + " keeps their game scores to themselves.</p></div>";
     return '<div class="pf3-compare"></div>' +
       '<div class="pf2-kpis">' +
-        kpi(played, "games played") + kpi(d.days_played, "days played") + kpi(d.streak, "day streak" + (d.streak >= 3 ? " 🔥" : "")) + kpi((d.games || []).length, "of 4 games tried") +
+        kpi(played, "games played") + kpi(d.days_played, "days played") + kpi(d.streak, "day streak", d.streak >= 3 ? ' <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-2px"><defs><linearGradient id="flsi" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#c9ced4"/><stop offset=".7" stop-color="#8f969f"/><stop offset="1" stop-color="#e4e7ea"/></linearGradient></defs><path fill="url(#flsi)" d="M12 2c1 3.5 5 5.6 5 10.2A5.1 5.1 0 0 1 12 17.5c-2.9 0-5-2.2-5-5 0-2.4 1.3-3.9 2.6-5.1-.1 1.7.4 3 1.6 3.7C11 8.6 10.9 5.2 12 2zm0 20a7 7 0 0 1-7-7c0-1 .2-1.9.5-2.7.7 3.6 3.3 6.2 6.5 6.2s5.8-2.6 6.5-6.2c.3.8.5 1.7.5 2.7a7 7 0 0 1-7 7z"/></svg>' : "") + kpi((d.games || []).length, "of 4 games tried") +
       "</div>" +
       '<div class="pf2-games">' + GAMES.map(function (G) {
         var g = (d.games || []).filter(function (x) { return x.game === G[0]; })[0];
@@ -200,5 +200,5 @@
         '<p class="acct-note">Friends leaderboards: pick "Friends" on any game\'s leaderboard.</p></div>';
     });
   }
-  function kpi(v, label) { return '<div class="acct-card pf2-kpi"><b>' + n(v || 0) + "</b><span>" + esc(label) + "</span></div>"; }
+  function kpi(v, label, extra) { return '<div class="acct-card pf2-kpi"><b>' + n(v || 0) + "</b><span>" + esc(label) + (extra || "") + "</span></div>"; }
 })();

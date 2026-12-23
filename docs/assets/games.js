@@ -1,4 +1,4 @@
-/* What the four daily games share (Today's Play, GM Daily Challenge, Fantasy Draft, Guess the Analytics): the day, the
+/* What the four daily games share (Today's Play, GM Daily Challenge, Fantasy Draft, Analytics Quiz): the day, the
    NBA data (ESPN's public feeds, the site's ratings and salaries), a seeded random for the day's puzzle, and the
    leaderboards.
 

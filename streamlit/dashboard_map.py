@@ -368,6 +368,9 @@ def _website():
             body = re.sub(r"(?im)^(phone:.*|\(\d{3}\).*)$", "", body)
             site["author"] = _clean(re.sub(r"[#*_\[\]]", " ", re.sub(r"\]\((https?://[^)]+)\)", r" (\1)", body)), 900)
     index = _read(os.path.join(DOCS, "index.html"))
+    # what each sidebar page is for (ai_assistant/sidebar_guide.md: "## Page" then what it does)
+    guide = _read(os.path.join(ROOT, "ai_assistant", "sidebar_guide.md"))
+    site["sidebar_guide"] = [(_clean(h, 60), _clean(re.sub(r"\s+", " ", b), 520)) for h, b in re.findall(r"^## (.+?)\n(.*?)(?=^## |\Z)", guide, re.S | re.M)]
     if index:
         cards = re.findall(r'<div class="feature-card[^"]*">\s*<h3>(.*?)</h3>\s*<p>(.*?)</p>', index, re.S)
         site["home"]["engines"] = [(_clean(h, 60), _clean(p, 240)) for h, p in cards]
@@ -442,7 +445,8 @@ def _build(_key):
 
 
 def _key():
-    paths = [APP, STATS_CONFIG, CRITERIA, os.path.join(DOCS, "index.html"), os.path.join(DOCS, "_includes", "nav.html")]
+    paths = [APP, STATS_CONFIG, CRITERIA, os.path.join(DOCS, "index.html"), os.path.join(DOCS, "_includes", "nav.html"),
+             os.path.join(ROOT, "ai_assistant", "sidebar_guide.md")]
     return tuple(os.path.getmtime(p) if os.path.exists(p) else 0 for p in paths)
 
 
@@ -469,9 +473,10 @@ def outline_text(compact=False):
         lines = [f"Created by {CREATOR}. Website {m['website']['url']} (menu: " +
                  ", ".join(t for t, _h in m["website"]["menu"]) + "); the dashboard is embedded on its home page.",
                  "SIDEBAR, top to bottom [link id]:"]
+        guide = dict(m["website"].get("sidebar_guide") or [])          # (ai_assistant/sidebar_guide.md: what each page is for)
         for p in m["pages"]:
             name, pid = p["name"], slug(p["name"])
-            what = _clean(m["places"].get(pid, {}).get("what", ""), 110)
+            what = _clean(guide.get(name) or m["places"].get(pid, {}).get("what", ""), 300 if guide.get(name) else 110)
             lines.append(f"- {name} [{pid}]" + (f": {what}" if what else ""))
             if p["tabs"]:
                 lines.append("    tabs: " + "; ".join(
@@ -510,10 +515,12 @@ def outline_text(compact=False):
     w = m["website"]
     if w.get("menu"):
         lines.append("WEBSITE " + w["url"] + " menu: " + ", ".join(t for t, _h in w["menu"]) + ".")
-    if w["home"].get("engines"):
-        lines.append("Website home page: live NBA game windows (" + ", ".join(w["home"].get("live_windows", [])[:12]) +
-                     "), the embedded dashboard, and 'Six engines, one dashboard': " +
-                     ", ".join(h for h, _p in w["home"]["engines"]) + ".")
+    if w.get("sidebar_guide"):
+        lines.append("WHAT EACH SIDEBAR PAGE IS FOR:")
+        lines += [f"  {h}: {d}" for h, d in w["sidebar_guide"]]
+    lines.append("Website home page: live NBA game windows (" + ", ".join(w["home"].get("live_windows", [])[:12]) +
+                 "), the embedded dashboard, the Bradley Analytics Book (Google Slides), the Film Room's Celtics tracking video, "
+                 "Instagram and reels.")
     return "\n".join(lines)
 
 

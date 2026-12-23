@@ -8,6 +8,14 @@
 
    Markup: <div class="ba-insta" data-feed="BEHOLD_FEED_ID" data-count="9"></div> */
 (function () {
+  // a post's corner mark (video, several photos): a small shiny-silver icon
+  var IGN = 0;
+  function igIcon(d) {
+    var id = "igsi" + (++IGN);
+    return '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="display:block;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8))">' + 
+      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".38" stop-color="#d9dde2"/>' +
+      '<stop offset=".55" stop-color="#9aa1aa"/><stop offset=".8" stop-color="#eef1f4"/><stop offset="1" stop-color="#b9bec5"/></linearGradient></defs><path fill="url(#' + id + ')" d="' + d + '"/></svg>';
+  }
   "use strict";
   var PROFILE = "https://www.instagram.com/bradleyanalytics/";
   function esc(s) {
@@ -64,7 +72,8 @@
       }
       return '<a class="ig-post" href="' + esc(p.link || PROFILE) + '" target="_blank" rel="noopener" title="' + cap + '">' +
         '<img loading="lazy" src="' + esc(p.img || "") + '" alt="' + cap + '">' +
-        (p.video ? '<span class="ig-kind" aria-label="Video">&#9654;</span>' : p.many ? '<span class="ig-kind" aria-label="Several photos">&#10697;</span>' : "") + "</a>";
+        (p.video ? '<span class="ig-kind" aria-label="Video">' + igIcon("M7 5v14l12-7z") + "</span>" : p.many ? '<span class="ig-kind" aria-label="Several photos">' +
+          igIcon("M8 3h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v11h11V5zM3 8h1v12h12v1a1 1 0 0 1-1 1H4a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1z") + "</span>" : "") + "</a>";
     }).join("");
     box.innerHTML = head + (grid ? '<div class="ig-grid">' + grid + "</div>" : "") +
       '<a class="ig-more" href="' + PROFILE + '" target="_blank" rel="noopener">@bradleyanalytics Instagram</a>';

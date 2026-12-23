@@ -97,10 +97,14 @@ Classes used:
   // -- auto-tagging every paragraph, sub-heading, and list here covers all
   // six content pages at once instead of manually editing each one.
   function autoTagContent() {
+    // (a Database page's written-in stats -- a long table and A-to-Z lists -- stay as they are: no fades)
+    const plain = (el) => !el.closest('.db-seo');
     document.querySelectorAll('.page-content p').forEach((el) => {
+      if (!plain(el)) return;
       el.classList.add('bq-scroll-fade');
     });
     document.querySelectorAll('.page-content h2, .page-content h3').forEach((el) => {
+      if (!plain(el)) return;
       // .bq-scroll-heading uses display:inline-block so the underline
       // matches the text's own width -- applying that directly to the
       // heading element itself was a real, confirmed bug: inline-block
@@ -122,6 +126,7 @@ Classes used:
       el.appendChild(inner);
     });
     document.querySelectorAll('.page-content ul, .page-content ol').forEach((el) => {
+      if (!plain(el)) return;
       el.classList.add('bq-scroll-list');
     });
     document.querySelectorAll('.page-content img').forEach((el) => {

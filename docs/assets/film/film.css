@@ -142,7 +142,7 @@
 /* YouTube film: the tracking layer takes the pointer, so it has its own controls */
 .fr-stage.fr-ytv .fr-ov { cursor: default; }
 .fr-ctl { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; }
-.fr-ctl .fr-play { width: 38px; height: 38px; border-radius: 50%; border: 1px solid #D4AF37; background: linear-gradient(135deg, #F5D370, #D4AF37); color: #111; font: 700 13px/1 Helvetica Neue, Helvetica, Arial, sans-serif; cursor: pointer; }
+.fr-ctl .fr-play { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid #D4AF37; background: linear-gradient(135deg, #2a2b30, #121316); color: #111; font: 700 13px/1 Helvetica Neue, Helvetica, Arial, sans-serif; cursor: pointer; }
 .fr-ctl .fr-clock { font: 600 13px/1 Helvetica Neue, Helvetica, Arial, sans-serif; color: #ECECEA; font-variant-numeric: tabular-nums; }
 .fr-ctl .fr-note { margin-left: auto; }
 @media (max-width: 640px) { .fr-ctl .fr-note { display: none; } }

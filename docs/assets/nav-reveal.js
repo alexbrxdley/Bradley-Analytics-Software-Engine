@@ -85,6 +85,38 @@
     return { w: pill, h: size + pad * 2 };
   }
 
+  // ------------------------------------------------------------ what's in the bar glides to its new place
+  // The bar's pages, bell, picture and menu button don't jump between the rectangle's layout and the pill's: each is
+  // measured (relative to the bar) before the change and after it, put back where it was, and slid to its new spot
+  // (the CSS "translate" property, so it adds to the bar's own scale-in animations instead of replacing them).
+  function items() {
+    var out = [].slice.call(nav.querySelectorAll(".nav-links > a, .nav-links > .divider, .nav-links > span"));
+    [".brand-dropdown", ".ba-bell", ".ba-acct", ".hamburger-btn"].forEach(function (q) { var e = nav.querySelector(q); if (e) out.push(e); });
+    return out.filter(function (e) { return e.offsetParent !== null || getComputedStyle(e).position === "fixed"; });
+  }
+  function snap() {
+    var nb = nav.getBoundingClientRect();
+    return { nav: nb, list: items().map(function (e) { var r = e.getBoundingClientRect(); return [e, r.left - nb.left, r.top - nb.top]; }) };
+  }
+  function glide(before, ms) {
+    if (!before || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+    var nb = nav.getBoundingClientRect(), moved = [];
+    before.list.forEach(function (it) {
+      var e = it[0]; if (!e.isConnected) return;
+      var r = e.getBoundingClientRect(), dx = it[1] - (r.left - nb.left), dy = it[2] - (r.top - nb.top);
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      if (Math.abs(dx) > 900 || Math.abs(dy) > 300) return;            // (a menu opening on a phone: not a move)
+      e.style.transition = "none"; e.style.translate = dx.toFixed(1) + "px " + dy.toFixed(1) + "px";
+      moved.push(e);
+    });
+    if (!moved.length) return;
+    void nav.offsetWidth;
+    requestAnimationFrame(function () {
+      moved.forEach(function (e) { e.style.transition = "translate " + ms + "ms cubic-bezier(.22, 1, .36, 1)"; e.style.translate = "0px 0px"; });
+      setTimeout(function () { moved.forEach(function (e) { e.style.transition = ""; e.style.translate = ""; }); }, ms + 60);
+    });
+  }
+
   function setGlass(on) {
     if (on === glass && !leaving) return;
     if (on) {
@@ -93,9 +125,11 @@
       if (!ph) { ph = document.createElement("div"); ph.className = "nav-glass-ph"; nav.parentNode.insertBefore(ph, nav.nextSibling); }
       ph.style.height = nav.offsetHeight + "px"; ph.classList.add("on");
       nav.style.setProperty("--rect-pad", getComputedStyle(nav).padding);
+      var before = snap();
       nav.classList.add("nav-glass", "nav-glass-start");
       var sz = fit();
       nav.classList.toggle("nav-lens", lens(sz.w, sz.h));
+      glide(before, 520);
       requestAnimationFrame(function () { requestAnimationFrame(function () { nav.classList.remove("nav-glass-start"); }); });
     } else {
       if (!glass || leaving) return;
@@ -103,8 +137,10 @@
       nav.classList.add("nav-glass-out");
       leaving = setTimeout(function () {
         leaving = null; glass = false;
+        var before = snap();
         nav.classList.remove("nav-glass", "nav-glass-out", "nav-glass-start", "nav-lens");
         if (ph) ph.classList.remove("on");
+        glide(before, 420);
       }, 560);
     }
   }

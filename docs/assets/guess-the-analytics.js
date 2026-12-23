@@ -1,4 +1,4 @@
-/* Guess the Analytics: guessing games built on real numbers, each answer revealed with a chart.
+/* Analytics Quiz: guessing games built on real numbers, each answer revealed with a chart.
 
    THE DAILY TEN (the same ten rounds for everyone, on the leaderboard; 10 points a round, the closest-guess round
    scores by how close you are):

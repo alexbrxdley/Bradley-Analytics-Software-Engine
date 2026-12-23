@@ -418,7 +418,8 @@ def _line_chart(labels, series, height=230, fmt="{:.1f}", y0=None, bars=None, ma
     marks = {i: (m if isinstance(m, (list, tuple)) else [m]) for i, m in (marks or {}).items() if 0 <= i < n}
     titles = sorted(i for i, m in marks.items() if "champ" in m)
     icon_rows = max([len([k for k in m if k != "champ"]) for m in marks.values()] + [0])
-    band = (24 if titles else 0) + 15 * min(icon_rows, 3)
+    dense = (760.0 - 58.0) / n < 22            # (a franchise's 80 seasons: trophies under the brackets, so a little more room)
+    band = ((30 if dense else 24) if titles else 0) + 15 * min(icon_rows, 3)
     height = float(height) + band
     W, H, L, R, T, B = 760.0, float(height), 44.0, 14.0, 22.0 + band, 30.0
     vals = [v for _nm, vs, _c, _d in series for v in vs if v is not None] + ([v for v in bars[0] if v is not None] if bars else [])
@@ -439,7 +440,8 @@ def _line_chart(labels, series, height=230, fmt="{:.1f}", y0=None, bars=None, ma
                      f'<text x="{L - 8}" y="{y(v) + 3.5:.1f}" text-anchor="end" font-size="10.5" fill="#8D877D">{esc(fmt.format(v))}</text>')
     step = max(1, math.ceil(n / 12))
     for i, lb in enumerate(labels):
-        if i % step == 0 or i == n - 1:
+        # (every few seasons, and the last one -- the one before it left out when it would run into it)
+        if (i % step == 0 and (step == 1 or n - 1 - i >= step * 0.6)) or i == n - 1:
             parts.append(f'<text x="{x(i):.1f}" y="{H - 9:.1f}" text-anchor="middle" font-size="10.5" fill="#8D877D">{esc(lb)}</text>')
     if bars:
         bw = max(3.0, (W - L - R) / n * 0.6)
@@ -476,15 +478,33 @@ def _line_chart(labels, series, height=230, fmt="{:.1f}", y0=None, bars=None, ma
         else:
             runs.append([i, i])
     cw = (W - L - R) / n
+    # each run's bracket reaches from the first title season's edge to the last one's, with a trophy over every title
+    # season inside it; its label is the longest one that fits ("NBA CHAMPIONS", "8 STRAIGHT", "x2") and labels never
+    # run into each other (a short run between two long ones just keeps its trophies)
+    taken = []
     for a_, b_ in runs:
-        x0, x1, yb = x(a_) - cw * 0.42, x(b_) + cw * 0.42, 22.0
+        k = b_ - a_ + 1
+        x0, x1, yb = (x(a_) - cw * 0.46, x(b_) + cw * 0.46, 24.0) if dense else (x(a_) - cw * 0.42, x(b_) + cw * 0.42, 22.0)
         seasons_ = ", ".join(labels[a_:b_ + 1])
-        parts.append(f'<g class="hv"><path d="M{x0:.1f} {yb + 6:.1f} V{yb:.1f} H{x1:.1f} V{yb + 6:.1f}" fill="none" stroke="{GOLD}" stroke-width="1.6"/>'
-                     f'<text x="{(x0 + x1) / 2:.1f}" y="{yb - 5:.1f}" text-anchor="middle" font-size="{10 if b_ > a_ or cw > 60 else 8.5}" '
-                     f'font-weight="700" fill="{GOLD}" letter-spacing=".06em">{"NBA CHAMPIONS" if b_ > a_ or cw > 60 else "CHAMPS"}</text>'
-                     f'<title>NBA Champions: {esc(seasons_)}</title></g>')
+        g = [f'<path d="M{x0:.1f} {yb + (7 if dense else 6):.1f} V{yb:.1f} H{x1:.1f} V{yb + (7 if dense else 6):.1f}" fill="none" stroke="{GOLD}" stroke-width="1.6" stroke-linejoin="round"/>']
+        if dense:
+            for i in range(a_, b_ + 1):
+                g.append(_icon("champ", x(i), yb + 15, 0.62 if cw < 12 else 0.8))
+        wdt = x1 - x0
+        opts = [("NBA CHAMPIONS", 10.0, 7.0)] + ([(f"{k} STRAIGHT", 9.5, 6.4), (f"{k}× CHAMPS", 9.0, 6.0), (f"×{k}", 9.5, 6.4)] if k > 1 else [("CHAMPS", 8.5, 5.8)])
+        for txt, fs, cpx in opts:
+            tw = len(txt) * cpx
+            if tw <= max(wdt + 26, 18) or txt.startswith("×"):
+                cx = (x0 + x1) / 2
+                lx0, lx1 = cx - tw / 2, cx + tw / 2
+                if any(not (lx1 + 6 < t0 or lx0 - 6 > t1) for t0, t1 in taken):
+                    continue
+                taken.append((lx0, lx1))
+                g.append(f'<text x="{cx:.1f}" y="{yb - 5:.1f}" text-anchor="middle" font-size="{fs}" font-weight="700" fill="{GOLD}" letter-spacing=".06em">{esc(txt)}</text>')
+                break
+        parts.append('<g class="hv">' + "".join(g) + f'<title>NBA Champions: {esc(seasons_)}</title></g>')
     # the other awards: an icon each, stacked over the season they came in
-    y_icons = 22.0 + (24 if titles else 0)
+    y_icons = 22.0 + ((30 if dense else 24) if titles else 0)
     for i, m in marks.items():
         kinds = [k for k in m if k != "champ"][:3]
         for j, k in enumerate(kinds):
@@ -664,8 +684,8 @@ ACCOLADES = [
     (["NBA Finals Most Valuable Player"], "Finals MVP"),
     (["NBA Champion"], "NBA Champ"),
     (["_75"], "75th Anniversary Team"),
-    (["All-NBA|1"], "All-NBA 1st"), (["All-NBA|2"], "All-NBA 2nd"), (["All-NBA|3"], "All-NBA 3rd"), (["All-NBA|"], "All-NBA"),
     (["NBA Defensive Player of the Year"], "DPOY"),
+    (["All-NBA|1"], "All-NBA 1st"), (["All-NBA|2"], "All-NBA 2nd"), (["All-NBA|3"], "All-NBA 3rd"), (["All-NBA|"], "All-NBA"),
     (["NBA All-Star"], "All-Star"),
     (["All-Defensive Team"], "All-Defensive"),
     (["Eastern Conference Finals Most Valuable Player", "Western Conference Finals Most Valuable Player"], "Conf. Finals MVP"),

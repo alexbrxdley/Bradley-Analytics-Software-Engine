@@ -25,6 +25,20 @@
   var plays = [], cur = -1, pos = null, queue = [], talking = false, timer = null, fab = null, stage = null, needTap = false, final = false, voice = null, live = false;
   var synth = window.speechSynthesis;
 
+  // ---------------------------------------------------------------- the keys' icons: shiny silver (no emoji anywhere)
+  var SI_N = 0;
+  var SI_PATHS = {
+    back: "M11 6v12L3 12zM21 6v12l-8-6z", play: "M7 5v14l12-7z", pause: "M6 5h4v14H6zM14 5h4v14h-4z",
+    next: "M3 6v12l8-6zM13 6v12l8-6z", off: "M11 3h2v9h-2zM7.05 5.6l1.42 1.42A6 6 0 1 0 15.53 7l1.42-1.42A8 8 0 1 1 7.05 5.6z"
+  };
+  function silver(name) {
+    var id = "basi" + (++SI_N);
+    return '<svg class="ba-si" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0.35" y2="1">' +
+      // (polished chrome: on the radio's cream keys the silver needs its dark band to read)
+      '<stop offset="0" stop-color="#f7f9fb"/><stop offset=".3" stop-color="#a9b0b8"/><stop offset=".52" stop-color="#3c4148"/><stop offset=".72" stop-color="#8d949c"/>' +
+      '<stop offset="1" stop-color="#4b5057"/></linearGradient></defs><path fill="url(#' + id + ')" stroke="#2a2d31" stroke-width=".6" stroke-linejoin="round" d="' + SI_PATHS[name] + '"/></svg>';
+  }
+
   // ---------------------------------------------------------------- the voice
   function pickVoice() {
     if (!synth) return null;
@@ -337,13 +351,13 @@
         '<div class="br-bottom"><div class="brx"><img class="brx-art" alt="" draggable="false" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(bigSet().replace('<svg class="brx-art" viewBox="0 0 900 420"', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -50 900 470"')) + '">' +
         '<i class="brx-cone-o" aria-hidden="true"></i><i class="brx-glow-o" aria-hidden="true"></i>' +
         '<div class="brx-dial"><div class="brx-needle"></div><div class="brx-stations"></div></div>' +
-        '<div class="brx-lcd"><b class="brx-onair">● ON AIR</b><span class="brx-now"></span><span class="brx-sc"></span></div>' +
+        '<div class="brx-lcd"><b class="brx-onair"><i class="brx-dot"></i>ON AIR</b><span class="brx-now"></span><span class="brx-sc"></span></div>' +
         '<div class="brx-keys">' +
-        '<button type="button" data-act="back" title="The play before"><i>&#9664;&#9664;</i><small>Back</small></button>' +
-        '<button type="button" data-act="pause" title="Pause / play"><i class="brx-pp">&#10074;&#10074;</i><small class="brx-ppl">Pause</small></button>' +
-        '<button type="button" data-act="live" title="The newest play"><i class="brx-lv">&#9679;</i><small>Live</small></button>' +
-        '<button type="button" data-act="tune" title="The next game on the dial"><i>&#9654;&#9654;</i><small>Station</small></button>' +
-        '<button type="button" data-act="off" class="brx-off" title="Turn the radio off"><i>&#9211;</i><small>Off</small></button></div>' +
+        '<button type="button" data-act="back" title="The play before"><i>' + silver("back") + '</i><small>Back</small></button>' +
+        '<button type="button" data-act="pause" title="Pause / play"><i class="brx-pp">' + silver("pause") + '</i><small class="brx-ppl">Pause</small></button>' +
+        '<button type="button" data-act="live" title="The newest play"><i class="brx-lv"><b class="brx-dot"></b></i><small>Live</small></button>' +
+        '<button type="button" data-act="tune" title="The next game on the dial"><i>' + silver("next") + '</i><small>Station</small></button>' +
+        '<button type="button" data-act="off" class="brx-off" title="Turn the radio off"><i>' + silver("off") + '</i><small>Off</small></button></div>' +
         '<label class="brx-vol"><small>Volume</small><input type="range" min="0" max="100" step="1" aria-label="Volume"><b class="brx-volv"></b></label>' +
         '<div class="brx-vu" aria-hidden="true"><span>Signal</span><i></i></div>' +
         '</div><div class="br-hint">Click a game on the dial to tune in · click any play to hear it from there · click outside to close</div></div>';
@@ -371,14 +385,15 @@
       document.body.appendChild(stage);
       document.addEventListener("keydown", function (e) { if (e.key === "Escape" && stage.classList.contains("open")) close(); });
     }
+    clearTimeout(closeT);
     var r = fab ? fab.getBoundingClientRect() : { left: innerWidth - 60, top: innerHeight - 60, width: 0, height: 0 };
     stage.style.setProperty("--fx", (r.left + r.width / 2) + "px");
     stage.style.setProperty("--fy", (r.top + r.height / 2) + "px");
     stage.classList.remove("closing");
     stage.classList.add("open");
     document.documentElement.classList.add("br-open");
-    listSig = ""; paint(); paintList(); loadStations();
-    setTimeout(function () { follow(true); }, 60);
+    listSig = ""; paint();
+    requestAnimationFrame(function () { setTimeout(function () { paintList(); loadStations(); startDial(); follow(true); }, 0); });
   }
   // following the call in the list
   var hold = { over: false, at: 0, auto: 0, t: null };
@@ -433,16 +448,62 @@
         esc((x.away.tri || "") + "·" + (x.home.tri || "")) + "</button>";
     };
     var one = list.map(item).join("");
-    // (twice over, so the strip loops without a seam; its speed the same whatever the number of games)
-    box.innerHTML = '<div class="brx-track" style="--dur:' + Math.max(8, list.length * 3.2) + 's">' + one + one + "</div>";
+    // (twice over, so the strip loops without a seam)
+    box.innerHTML = '<div class="brx-track">' + one + one + "</div>";
+    bindDial(box);
   }
+  // the dial drifts by itself, but it's a real strip: scroll it with a finger, a mouse wheel or a drag to the game you
+  // want; it waits while you're on it and drifts on two seconds after you let go
+  var dialRaf = 0, dialWait = 0, dialPos = -1;
+  function bindDial(box) {
+    if (box._bound) return;
+    box._bound = true;
+    var hold = function (ms) { dialWait = performance.now() + (ms || 2200); dialPos = -1; };
+    ["pointerdown", "touchstart", "wheel"].forEach(function (ev) { box.addEventListener(ev, function () { hold(); }, { passive: true }); });
+    box.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") box._over = true; });
+    box.addEventListener("pointerleave", function () { box._over = false; hold(1200); });
+    // (a mouse wheel turns the dial sideways)
+    box.addEventListener("wheel", function (e) { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { box.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+    // (a drag with the mouse moves it too)
+    var drag = null;
+    box.addEventListener("pointerdown", function (e) { if (e.pointerType === "mouse") drag = { x: e.clientX, l: box.scrollLeft, moved: false }; });
+    window.addEventListener("pointermove", function (e) { if (!drag) return; var dx = e.clientX - drag.x; if (Math.abs(dx) > 4) drag.moved = true; box.scrollLeft = drag.l - dx; });
+    window.addEventListener("pointerup", function () { if (drag && drag.moved) box._dragged = performance.now(); drag = null; hold(); });
+    box.addEventListener("click", function (e) { if (box._dragged && performance.now() - box._dragged < 250) { e.stopPropagation(); e.preventDefault(); } }, true);
+    box.addEventListener("scroll", function () {
+      var half = box.scrollWidth / 2;
+      if (half > box.clientWidth && box.scrollLeft >= half) box.scrollLeft -= half;        // (round and round)
+    }, { passive: true });
+  }
+  function startDial() {
+    if (dialRaf || !stage) return;
+    var step = function (now) {
+      dialRaf = 0;
+      if (!stage || !stage.classList.contains("open")) return;
+      var box = stage.querySelector(".brx-stations");
+      if (box && !box._over && now >= dialWait && box.scrollWidth > box.clientWidth + 4) {
+        if (dialPos < 0 || Math.abs(box.scrollLeft - dialPos) > 3) dialPos = box.scrollLeft;
+        dialPos += 0.45;
+        box.scrollLeft = dialPos;
+      }
+      dialRaf = requestAnimationFrame(step);
+    };
+    dialRaf = requestAnimationFrame(step);
+  }
+  function stopDial() { if (dialRaf) cancelAnimationFrame(dialRaf); dialRaf = 0; }
 
+  var closeT = 0;
   function close() {
-    if (!stage || !stage.classList.contains("open")) return;
+    if (!stage || !stage.classList.contains("open") || stage.classList.contains("closing")) return;
     stage.classList.add("closing");
-    setTimeout(function () { stage.classList.remove("open", "closing"); document.documentElement.classList.remove("br-open"); }, 260);
+    clearTimeout(closeT);
+    closeT = setTimeout(function () {
+      if (!stage.classList.contains("closing")) return;            // (opened again meanwhile: it stays open)
+      stage.classList.remove("open", "closing"); document.documentElement.classList.remove("br-open"); stopDial();
+    }, 260);
   }
   function act(what, node, e) {
+    if (what === "more") { st.all = true; listSig = ""; paintList(); return; }
     audio();
     if (node && node.classList && node.closest(".brx-keys")) { node.classList.remove("hit"); void node.offsetWidth; node.classList.add("hit"); }
     if (what === "tune") { nextStation(); }
@@ -502,7 +563,8 @@
     stage.classList.toggle("talk", talking && !st.paused);
     stage.classList.toggle("paused", !!st.paused);
     var g = st.game || {}, last = plays[plays.length - 1];
-    stage.querySelector(".brx-pp").innerHTML = st.paused ? "&#9654;" : "&#10074;&#10074;";
+    var pp = stage.querySelector(".brx-pp"), want = st.paused ? "play" : "pause";
+    if (pp.getAttribute("data-i") !== want) { pp.setAttribute("data-i", want); pp.innerHTML = silver(want); }
     stage.querySelector(".brx-ppl").textContent = st.paused ? "Play" : "Pause";
     stage.querySelector(".brx-onair").textContent = st.paused ? "❚❚ PAUSED" : needTap ? "TAP TO LISTEN" : live && st.follow ? "● LIVE" : "● ON AIR";
     stage.querySelector(".brx-now").textContent = (g.away && g.home) ? (g.away.tri + " @ " + g.home.tri) + (cur >= 0 && plays[cur] ? " · " + perOf(plays[cur][1]) + " " + plays[cur][2] : "") : "BRADLEY 98.4";
@@ -536,13 +598,15 @@
     listSig = sig;
     var keep = box.scrollTop;
     var top = live || g.live ? '<button type="button" class="br-livepill' + (st.follow ? " on" : "") + '" data-act="live"><i></i>LIVE</button>' : "";
-    var html = [];
-    for (var k = plays.length - 1; k >= 0; k--) {
+    var html = [], upto = Math.max(0, plays.length - (st.all ? plays.length : 250));
+    if (cur >= 0 && cur < upto) upto = Math.max(0, cur - 20);
+    for (var k = plays.length - 1; k >= upto; k--) {
       var p = plays[k], side = p[5] === 0 ? "h" : p[5] === 1 ? "a" : "";
       html.push('<div class="br-row' + (k === cur ? " now" : "") + (p[4] > 0 ? " sc" : "") + '" data-i="' + k + '" role="button" tabindex="0" title="Listen from here">' +
         '<i class="br-lg ' + side + '"></i><span class="t">' + perOf(p[1]) + " " + esc(p[2]) + '</span><span class="x">' + esc(p[3]) + "</span>" +
         '<span class="p">' + (p[4] > 0 ? "+" + p[4] : "") + '</span><span class="s"><i class="br-lg a"></i>' + p[7] + "–" + p[6] + '<i class="br-lg h"></i></span></div>');
     }
+    if (upto > 0) html.push('<button type="button" class="br-more" data-act="more">Earlier plays (' + upto + ")</button>");
     box.innerHTML = "<style>" + logoCss() + "</style>" + top + (html.join("") || '<div class="br-row"><span class="x">Waiting for the first play…</span></div>');
     box.scrollTop = keep;
     nowRow = box.querySelector(".br-row.now");
@@ -569,7 +633,7 @@
     var changed = !st.game || st.game.id !== game.id;
     clearTimeout(timer);
     st.on = true; st.paused = false; st.game = game;
-    if (changed) { st.last = null; plays = []; cur = -1; final = false; listSig = ""; }
+    if (changed) { st.last = null; plays = []; cur = -1; final = false; listSig = ""; st.all = false; }
     st.follow = !!game.live; live = !!game.live;
     pos = changed ? null : st.follow ? Math.max(0, plays.length - 1) : 0;
     save();
@@ -595,6 +659,8 @@
   // a page opened while the radio is on: it's back in its corner and keeps going (a browser may want one tap first)
   function resume() {
     if (!st.on || !st.game) return;
+    // (on a phone it only shows up when it's turned on from a Play by play window -- not on its own on every page)
+    if (window.matchMedia && matchMedia("(max-width: 700px), (pointer: coarse)").matches) { st.on = false; save(); return; }
     ensureFab();
     if (st.paused) { paint(); poll(); return; }
     poll(); paint();

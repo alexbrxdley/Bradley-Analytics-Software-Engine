@@ -22,7 +22,8 @@ def _files():
     keep = []
     for pattern in ("streamlit/*.py", "streamlit/components/**/*", "streamlit/assets/**/*", "streamlit/community_data/**/*",
                     "data/*", "dashboard/py/**/*.py", "assets/banner.png", "assets/toggle_icon.png", "assets/logo.png",
-                    "docs/*.html", "docs/*.md", "docs/CNAME", "docs/data/positions.json", "docs/_includes/nav.html", "docs/assets/live-strip.js"):
+                    "docs/*.html", "docs/*.md", "docs/CNAME", "docs/data/positions.json", "docs/_includes/nav.html", "docs/assets/live-strip.js",
+                    "ai_assistant/*.md"):
         for path in glob.glob(os.path.join(REPO, pattern), recursive=True):
             if os.path.isfile(path) and "__pycache__" not in path:
                 keep.append(os.path.relpath(path, REPO))
