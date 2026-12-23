@@ -100,6 +100,13 @@ body.ingame #hud{display:block}
 #flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,240,184,0) 40%,rgba(245,211,112,.55));transition:opacity .5s}
 #flash.on{opacity:1;transition:none}
 #flash.red{background:radial-gradient(ellipse at center,rgba(255,90,60,0) 40%,rgba(255,90,60,.5))}
+#btns .sig{right:30px;bottom:172px;width:62px;height:62px;padding:0 4px;text-align:center;line-height:1.05;--p:1;border-color:transparent;background:conic-gradient(#F5D370 calc(var(--p)*360deg),rgba(255,255,255,.18) 0) border-box;-webkit-mask:none}
+#btns .sig::before{content:"";position:absolute;inset:3px;border-radius:50%;background:rgba(10,10,12,.82);z-index:-1}
+#btns .sig{isolation:isolate}
+#btns .sig b{font:400 15px/1 'Bebas Neue',Oswald,sans-serif;letter-spacing:1px;color:#F5D370}
+#btns .sig span{font:600 7.5px/1.1 Oswald,sans-serif;letter-spacing:.6px;max-width:54px;overflow:hidden}
+#btns .sig.ready{box-shadow:0 0 16px rgba(245,211,112,.6)}
+#btns .sig:not(.ready){opacity:.6}
 #btns .skill{right:178px;bottom:12px;width:58px;height:58px;font-size:10px;border-color:rgba(245,211,112,.5);opacity:.45}
 #btns .skill.ready{opacity:1;background:linear-gradient(135deg,#8a6508,#F5D370 45%,#FFF0B8 55%,#B8860B 86%);color:#111;animation:toPulse .8s ease-in-out infinite alternate}
 #takeback{position:absolute;top:calc(96px + env(safe-area-inset-top, 0px));left:50%;transform:translateX(-50%);font:600 13px Oswald;letter-spacing:2px;padding:5px 12px;border:1px solid #ff8a3d;color:#ffb27a;background:rgba(40,16,6,.7);border-radius:2px;opacity:0;transition:opacity .2s}
@@ -184,6 +191,80 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
 .bt-modepick button[aria-disabled="true"]{opacity:.55;cursor:default}
 .bt-modepick button i{position:absolute;top:-8px;right:-6px;padding:2px 6px;border-radius:999px;background:#111;border:1px solid rgba(226,178,94,.6);color:#F5D370;font:600 9px Oswald,sans-serif;letter-spacing:1px;font-style:normal}
 .bt-modenote{margin:-6px 0 10px;color:#F5D370}
+
+/* ---- the draft: NBA cards (2K MyTeam / NBA Infinite style) -- a swipeable row of cards on a phone, a grid on a computer */
+#draft{gap:10px}
+#draft > *{flex-shrink:0}
+#teamSlot{padding:10px 14px}
+#teamName{font:400 clamp(30px,6.4vw,60px)/1 'Bebas Neue',Oswald,Impact,sans-serif;letter-spacing:2px}
+#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(920px,100%)}
+.pc{position:relative;display:flex;flex-direction:column;padding:0;border-radius:14px;overflow:hidden;text-align:left;cursor:pointer;color:#fff;
+  background:linear-gradient(165deg,color-mix(in srgb,var(--tb) 88%,#000) 0%,color-mix(in srgb,var(--tb) 42%,#050505) 55%,#0b0b0d 100%);
+  border:1.5px solid rgba(255,255,255,.14);box-shadow:0 14px 34px rgba(0,0,0,.5);min-height:0;transition:transform .15s,box-shadow .15s}
+.pc::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(118deg,rgba(255,255,255,.04) 0 2px,transparent 2px 14px)}
+.pc.on{border-color:#F5D370;box-shadow:0 0 0 2px #E2B25E,0 0 30px rgba(245,211,112,.35),0 14px 34px rgba(0,0,0,.5);transform:translateY(-3px)}
+.pc-art{position:relative;height:170px;flex-shrink:0;overflow:hidden}
+.pc-art::after{content:"";position:absolute;left:0;right:0;bottom:0;height:40%;background:linear-gradient(transparent,rgba(5,5,7,.55))}
+.pc-bgnum{position:absolute;right:-4px;top:-14px;font:400 170px/1 'Bebas Neue',Oswald,sans-serif;color:var(--tt);opacity:.22;letter-spacing:-4px}
+.pc-face{position:absolute;left:50%;bottom:0;transform:translateX(-42%);height:100%;width:auto;z-index:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
+.pc .pclogo{position:absolute;right:10px;bottom:10px;top:auto;width:34px;height:34px;object-fit:contain;z-index:2;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.pc-ovr{position:absolute;left:12px;top:10px;z-index:2;display:flex;flex-direction:column;align-items:center;line-height:.86}
+.pc-ovr b{font:400 50px/.9 'Bebas Neue',Oswald,sans-serif;background:linear-gradient(180deg,#FFF6D6,#F5D370 55%,#B8860B);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))}
+.pc-ovr span{font:600 10px Oswald,sans-serif;letter-spacing:2px;color:#F5D370}
+.pc-pos{position:absolute;left:14px;top:72px;z-index:2;font:400 22px/1 'Bebas Neue',Oswald,sans-serif;letter-spacing:1px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.pc-pos span{display:block;font-size:16px;opacity:.75}
+.pc.t-pink .pc-ovr b{background:linear-gradient(180deg,#fff,#ff9ad5 45%,#9b6bff);-webkit-background-clip:text;background-clip:text}
+.pc.t-silver .pc-ovr b{background:linear-gradient(180deg,#fff,#cfd5dc 55%,#7c838c);-webkit-background-clip:text;background-clip:text}
+.pc.t-bronze .pc-ovr b{background:linear-gradient(180deg,#ffe0c4,#d08a52 55%,#7a4a24);-webkit-background-clip:text;background-clip:text}
+.pc-tag{position:absolute;right:10px;top:10px;z-index:2;padding:3px 9px;border-radius:999px;background:linear-gradient(135deg,#B8860B,#F5D370 50%,#FFF0B8);color:#111;font:700 10px Oswald,sans-serif;letter-spacing:1.4px}
+.pc-name{position:relative;padding:8px 14px 0;line-height:1}
+.pc-name span{display:block;font:600 12px Oswald,sans-serif;letter-spacing:2px;text-transform:uppercase;opacity:.8}
+.pc-name b{display:block;font:400 34px/1 'Bebas Neue',Oswald,sans-serif;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-meta{padding:2px 14px 8px;font:500 10.5px Inter,sans-serif;letter-spacing:.6px;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-bars{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;padding:0 14px 14px}
+.pc-bars .br{display:grid;grid-template-columns:46px 1fr 22px;align-items:center;gap:6px}
+.pc-bars .br span{font:600 9.5px Oswald,sans-serif;letter-spacing:1px;color:rgba(255,255,255,.65)}
+.pc-bars .br i{height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.pc-bars .br i b{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--tt),#F5D370)}
+.pc-bars .br em{font:400 17px/1 'Bebas Neue',Oswald,sans-serif;font-style:normal;text-align:right}
+/* the opponent: a wide VS strip */
+#oppBox{position:relative;align-items:center}
+#oppBox .vs{font:400 34px/1 'Bebas Neue',Oswald,sans-serif;letter-spacing:3px;background:linear-gradient(180deg,#fff,#ff5a3c);-webkit-background-clip:text;background-clip:text;color:transparent}
+#oppCard .pc{cursor:default}
+#oppCard .pc-tag{background:#ff5a3c;color:#fff}
+#oppBox{flex-direction:row;align-items:center;justify-content:center;gap:14px}
+#oppCard{width:min(380px,100%)}
+#oppCard .pc{width:100%;flex-direction:row;align-items:center;border-radius:12px;min-height:84px}
+#oppCard .pc-art{width:96px;height:84px}
+#oppCard .pc-bgnum{font-size:96px;top:-10px}
+#oppCard .pc-face{transform:translateX(-50%)}
+#oppCard .pc-ovr{left:6px;top:4px}#oppCard .pc-ovr b{font-size:30px}#oppCard .pc-ovr span{font-size:8px}
+#oppCard .pc-pos,#oppCard .pclogo,#oppCard .pc-bars,#oppCard .pc-tag{display:none}
+#oppCard .pc-name{align-self:flex-start;padding:12px 10px 0}#oppCard .pc-name b{font-size:26px}
+#oppCard .pc-meta{position:absolute;left:96px;bottom:6px;padding:0 10px;font-size:9.5px;max-width:calc(100% - 100px)}
+#sb .sc,#sbClock{font-family:'Bebas Neue',Oswald,sans-serif !important;letter-spacing:1px}
+@media (max-width:720px){
+  #draft{padding:10px 0 104px;gap:10px}
+  .draftHead{flex-wrap:nowrap;justify-content:center;gap:8px;padding:0 12px}
+  .draftHead .step{display:none}
+  #teamSlot{width:calc(100% - 24px);padding:8px 12px}
+  #teamName{font-size:30px}
+  .kitpick{padding:0 12px;gap:8px}.kitpick > .step{display:none}
+  .kitpick .seg button{padding:7px 10px;font-size:12px}
+  #cards{display:flex;grid-template-columns:none;overflow-x:auto;overflow-y:visible;scroll-snap-type:x mandatory;gap:12px;width:100%;padding:8px 16vw 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #cards::-webkit-scrollbar{display:none}
+  #cards .pc{flex:0 0 68vw;scroll-snap-align:center;opacity:.72;transform:scale(.94)}
+  #cards .pc.on{opacity:1;transform:scale(1)}
+  #cards .pc-art{height:52vw;max-height:250px}
+  #cards .pc-bgnum{font-size:50vw}
+  .draftFoot{flex-direction:column;align-items:stretch;gap:6px;padding:0 12px;width:100%}
+  #oppBox{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;align-items:center;gap:4px 10px;min-width:0;width:100%}
+  #oppBox .vs{grid-row:1 / span 2;font-size:40px}
+  #oppBox #rerollOpp{justify-self:end;padding:6px 12px;font-size:12px}
+  #oppCard{grid-column:2;width:100%}#oppCard .pc{width:100%}
+  #teamSlot{padding-left:62px;padding-right:62px}
+  #tipBtn{width:calc(100% - 32px);max-width:420px}
+}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <div id="app">
@@ -209,6 +290,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
       <div class="opt"><label>Difficulty</label><div class="seg" data-opt="difficulty"><button data-v="rookie">Rookie</button><button data-v="pro" class="on">Pro</button><button data-v="allstar">All-Star</button><button data-v="hof">Hall of Fame</button></div></div>
       <div class="opt"><label>Game</label><div class="seg" data-opt="mode"><button data-v="11" class="on">To 11 · 1s &amp; 2s</button><button data-v="21">To 21 · 2s &amp; 3s</button></div></div>
       <div class="opt"><label>After a score</label><div class="seg" data-opt="makeIt"><button data-v="0" class="on">Alternate</button><button data-v="1">Make it, take it</button></div></div>
+      <div class="opt"><label>Sound</label><div class="seg" data-opt="sound"><button data-v="1" class="on">On · crowd &amp; announcer</button><button data-v="0">Off</button></div></div>
       <div class="opt"><label>Graphics</label><div class="seg" data-opt="quality"><button data-v="high">High</button><button data-v="medium">Medium</button><button data-v="low">Low</button></div></div>
     </div>
     <button id="playBtn" class="cta">PLAY</button>
@@ -222,7 +304,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
     <div id="cards"></div>
     <div id="picker"><div class="pbox"><div class="ptitle" id="pTitle">PICK A TEAM</div><div class="pgrid" id="pGrid"></div><button class="ghost" id="pClose">Cancel</button></div></div>
     <div class="draftFoot">
-      <div id="oppBox"><span class="step">OPPONENT</span><div id="oppCard"></div><button id="rerollOpp" class="ghost">New opponent</button></div>
+      <div id="oppBox"><div class="vs">VS</div><div id="oppCard"></div><button id="rerollOpp" class="ghost">New opponent</button></div>
       <button id="tipBtn" class="cta">TIP OFF</button>
     </div>
     <p class="fine">Ratings: Bradley Analytics player ratings. Numbers, heights and weights: 2026-27 NBA rosters. Likenesses are approximate (build, wingspan, skin tone, face shape, hair, facial hair, gear); uniform lettering and tattoos are stand-in designs, not the teams' or players' own. Base head: "Lee Perry-Smith" scan by <a href="https://www.ir-ltd.net/" target="_blank" rel="noopener">Infinite-Realities</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, sculpted and modified.</p>
@@ -271,6 +353,7 @@ button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
       <button data-btn="sprint" class="b sm">SPRINT</button>
       <button data-btn="pass" class="b pass">PASS<small>+ direction</small></button>
       <button data-btn="skill" class="b skill">TAKE<br>OVER</button>
+      <button data-btn="sig" class="b sig"><b>SIG</b><span>MOVE</span></button>
     </div>
   </div>
 </div>
@@ -458,7 +541,7 @@ function bulkPositions(raw, rig, bulk) {
 // One smooth mapping F is applied to every vertex and every joint, so skinning stays consistent.
 function makeProportion(player, rig) {
   const L = player.look || {}, J = rig.joint;
-  const sh = L.sh || 1, legK = L.leg || 1, headK = (L.head || 1) * 0.9;   // NBA bodies: heads ~1/8 of height
+  const sh = (L.sh || 1) * 1.05, legK = L.leg || 1, headK = (L.head || 1) * 0.9;   // NBA bodies: heads ~1/8 of height, broad shoulders
   const NECK = 0.02;
   const xA = J.LeftArm.x, yHip = J.LeftUpLeg.y, tip = J.LeftHandMiddle4.x + 0.012;
   const H = 1.80 + yHip * (legK - 1) + 0.30 * (headK - 1) + NECK;
@@ -1214,7 +1297,7 @@ class Athlete {
     const bmi = (player.w * 0.4536) / (player.h * 0.0254) ** 2;
     // extra mass on NBA bodies is muscle: chest, back, shoulders and arms carry it; the waist barely changes
     const kb = clamp(1 + (bmi - 24.5) * 0.022, 0.93, 1.14);
-    const bulk = { torso: kb, waist: 1 + (kb - 1) * 0.35, arm: 1 + (kb - 1) * 1.05, leg: 1 + (kb - 1) * 0.8 };
+    const bulk = { torso: kb + 0.02, waist: 1 + (kb - 1) * 0.35 - 0.03, arm: 1 + (kb - 1) * 1.05 + 0.07, leg: 1 + (kb - 1) * 0.8 + 0.03 };   // (pro athletes: V-taper, shoulders and arms, a narrow waist)
     // athlete baseline: lean cheeks, defined cheekbones and jaw, a slightly longer face, then the player's own shape on top
     const face = { fat: -0.85, hw: -0.30, ck: 0.35, fl: 0.22, jw: -0.08, ch: 0.12, lp: -0.15 };
     for (const [k, v] of Object.entries(look.face || {})) face[k] = (face[k] || 0) + v;
@@ -2463,6 +2546,26 @@ class Ball {
 const DIFF = { rookie: { skill: 0.45, react: 0.36 }, pro: { skill: 0.68, react: 0.26 }, allstar: { skill: 0.85, react: 0.19 }, hof: { skill: 1.0, react: 0.13 } };
 const r01 = (x) => clamp((x - 40) / 59, 0, 1);
 
+// ============================================================ signature moves (NBA Infinite: every star has his own move;
+// Dunk City Dynasty: one Ultimate per player on a cooldown) -- the SIG button, or swipe SHOOT on a phone
+const SIG_NAMES = { deep: 'DEEP PULL-UP', stepback: 'STEP-BACK THREE', fade: 'FADEAWAY', euro: 'EURO STEP', rise: 'POSTER RISE', bully: 'BULLY DRIVE', handles: 'ANKLE COMBO', hesi: 'HESI BLOW-BY' };
+const SIG_BY = {
+  'Stephen Curry': ['deep', 'LOGO PULL-UP'], 'Damian Lillard': ['deep', 'DAME TIME'], 'Trae Young': ['deep', 'DEEP PULL-UP'], 'Tyrese Haliburton': ['deep', 'DEEP PULL-UP'], 'LaMelo Ball': ['deep', 'DEEP PULL-UP'], 'Kon Knueppel': ['deep', 'DEEP PULL-UP'],
+  'Luka Dončić': ['stepback', 'LUKA STEP-BACK'], 'James Harden': ['stepback', 'DOUBLE STEP-BACK'], 'Jayson Tatum': ['stepback', 'STEP-BACK THREE'], 'Jamal Murray': ['stepback', 'STEP-BACK THREE'], 'Tyler Herro': ['stepback', 'STEP-BACK THREE'],
+  'Kevin Durant': ['fade', 'SHOULDER FADEAWAY'], 'Devin Booker': ['fade', 'MID-RANGE FADE'], 'Kawhi Leonard': ['fade', 'BABY-HOOK FADE'], 'DeMar DeRozan': ['fade', 'PUMP-FAKE FADE'], 'Nikola Jokić': ['fade', 'SOMBOR SHUFFLE'], 'Jalen Brunson': ['fade', 'PIVOT FADE'], 'Karl-Anthony Towns': ['fade', 'FADEAWAY'],
+  'Giannis Antetokounmpo': ['euro', 'GREEK FREAK EURO'], 'Victor Wembanyama': ['euro', 'ALIEN EURO'], 'Cade Cunningham': ['euro', 'EURO STEP'], 'Jimmy Butler III': ['euro', 'EURO STEP'], 'Paolo Banchero': ['euro', 'EURO STEP'],
+  'Ja Morant': ['rise', 'JA RISE'], 'Anthony Edwards': ['rise', 'ANT POSTER'], 'Zach LaVine': ['rise', 'POSTER RISE'], 'Amen Thompson': ['rise', 'POSTER RISE'], 'Jalen Green': ['rise', 'POSTER RISE'], 'Donovan Mitchell': ['rise', 'SPIDA RISE'], 'Ausar Thompson': ['rise', 'POSTER RISE'], 'Jalen Johnson': ['rise', 'POSTER RISE'],
+  'Zion Williamson': ['bully', 'FREIGHT TRAIN'], 'LeBron James': ['bully', 'KING DRIVE'], 'Joel Embiid': ['bully', 'BULLY DRIVE'], 'Julius Randle': ['bully', 'BULLY DRIVE'], 'Alperen Sengun': ['bully', 'POST SPIN'], 'Domantas Sabonis': ['bully', 'BULLY DRIVE'],
+  'Kyrie Irving': ['handles', 'UNCLE DREW COMBO'], 'Darius Garland': ['handles', 'ANKLE COMBO'], 'Dylan Harper': ['handles', 'ANKLE COMBO'],
+  'Shai Gilgeous-Alexander': ['hesi', 'SHAI HESI'], 'Tyrese Maxey': ['hesi', 'HESI BLOW-BY'], 'Anthony Davis': ['bully', 'FACE-UP DRIVE']
+};
+function sigOf(p) {
+  if (SIG_BY[p.name]) return SIG_BY[p.name];
+  const r = p.r, k = r.tp >= 88 ? 'deep' : r.dunk >= 90 ? 'rise' : r.hnd >= 92 ? 'handles' : p.pos === 'C' ? 'bully' : r.mid >= 85 ? 'fade' : r.tp >= 82 ? 'stepback' : 'euro';
+  return [k, SIG_NAMES[k]];
+}
+const SIG_CD = 9;
+
 class Baller {
   constructor(game, idx, player, team, kit, A, isUser, tm = idx) {
     this.g = game; this.idx = idx; this.tm = tm; this.p = player; this.team = team; this.kit = kit; this.user = isUser;
@@ -2479,6 +2582,7 @@ class Baller {
     this.stats = { pts: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, reb: 0, stl: 0, blk: 0, to: 0, dunks: 0 };
     this.cool = 0; this.offBalance = 0; this.stumble = 0; this.hist = [];
     this.ai = { mode: 'size', t: 0, dur: 1, target: new V3(), side: 1 };
+    this.sig = sigOf(player); this.sigCd = 3; this.streak = 0;
   }
   get s() { return this.ath.s; }
   get other() { return this.g.matchOf(this); }   // his matchup: the man he guards, or who guards him
@@ -2545,6 +2649,16 @@ class Game {
     this.crowd = stars.map((p, i) => { const pick = inside[Math.floor((i + 0.5) / stars.length * inside.length)]; if (!pick) return null; take.add(pick[1]); const s = pick[0]; return new Bystander(this, p, [s[0], s[1], s[2], poses[i % poses.length]], i); }).filter(Boolean);
     if (this.A.crowdGeo && pool.length) this.mass = new CrowdMass(this, pool, spots.filter((s, i) => !take.has(i)));
   }
+  // the play-by-play voice (NBA Infinite has Mark Jones on the call): short lines on the big plays
+  call(kind, b) {
+    const nm = b && b.p ? (b.p.short || b.p.name.split(' ').slice(-1)[0]) : '';
+    const L = { three: ['Bang!', 'From downtown!', 'Splash!', 'Count it!', nm + ' from deep!'], green: ['Wet!', 'Cash!', 'Pure!', 'Nothing but net!'],
+      dunk: ['Oh, what a slam!', 'Throws it down!', 'Boom! Hammer dunk!', nm + ' throws it down!'], oop: ['Alley-oop! Oh my!', 'Lob, slam!'],
+      block: ['Rejected!', 'Get that outta here!', 'Denied by ' + nm + '!'], ankles: ['Oh, he broke his ankles!', 'Ankle breaker!', 'Down goes the defender!'],
+      steal: ['Picked his pocket!', 'Stolen by ' + nm + '!'], takeover: [nm + ' is taking over!', 'Takeover time!'],
+      heat: [nm + ' is heating up!'], fire: [nm + "'s on fire!", "He's on fire!"], win: ["And that's the ballgame!", 'Game over! ' + nm + ' gets the win!'] }[kind];
+    if (L) this.sfx.say(pick(L), kind === 'win' || kind === 'fire' ? 2 : 1);
+  }
   react(kind) { for (const c of this.crowd || []) c.cue(kind); if (this.mass) this.mass.cue(kind); }
   // the man with the ball on offense (or the one who last had it), and the man guarding him
   get O() {
@@ -2569,6 +2683,7 @@ class Game {
     T.on = 10; T.m = 1;
     this.hud.banner(tm === 0 ? 'TAKEOVER!' : (TEAMS[this.ballers[tm * this.n].p.team].name.toUpperCase() + ' TAKEOVER'), tm === 0 ? 'gold' : 'warn', 1.6);
     this.hud.flash(tm === 0 ? 'gold' : 'red'); this.sfx.crowd(1); this.react('big'); this.shake = 0.2;
+    this.call('takeover', this.ball.holder && this.ball.holder.tm === tm ? this.ball.holder : this.ballers[tm * this.n]);
   }
   // a big moment: the game slows, the camera drops low beside it, then everything comes back to speed
   moment(b, kind) { if (this.cine) return; this.cine = { t: 0, dur: kind === 'block' ? 0.9 : 1.5, who: b, kind, side: b.pos.x >= 0 ? 1 : -1 }; }
@@ -2586,7 +2701,7 @@ class Game {
     // teammates spread to the wings (and the corner), each guarded
     const spots = this.spots(), offs = this.ballers.filter(x => x.tm === offIdx && x !== o);
     offs.forEach((m, i) => { const sp = spots[i]; m.pos.set(sp[0], 0, sp[1]); m.yaw = Math.PI; m.spot = i; const g2 = m.other; g2.pos.set(sp[0] * 0.82, 0, sp[1] * 0.82 - 0.2); g2.yaw = Math.atan2(sp[0] - g2.pos.x, sp[1] - g2.pos.z); });
-    for (const b of this.ballers) { b.vel.set(0, 0, 0); b.y = 0; b.vy = 0; b.set('idle'); b.cool = 0; b.offBalance = 0; b.stumble = 0; b.cross = b.spin = b.stepb = b.hesi = null; }
+    for (const b of this.ballers) { b.vel.set(0, 0, 0); b.y = 0; b.vy = 0; b.set('idle'); b.cool = 0; b.offBalance = 0; b.stumble = 0; b.plant = null; b.sigQ = b.burst = b.jab = null; b.cross = b.spin = b.stepb = b.hesi = null; }
     o.yaw = Math.PI; d.yaw = 0;
     this.ball.mode = 'held'; this.ball.holder = o; this.shot = null; this.lastPass = null;
     this.autoSwitch();
@@ -2685,7 +2800,10 @@ class Game {
       if (this.to[1].m >= 1 && this.offense === 1 && this.pt > 1.5 && Math.random() < dt * 0.6) this.takeover(1);
     }
     const [U, C] = this.ballers;
-    for (const b of this.ballers) { b.cool = Math.max(0, b.cool - dt); b.offBalance = Math.max(0, b.offBalance - dt); b.stumble = Math.max(0, b.stumble - dt); b.st += dt; }
+    for (const b of this.ballers) { b.cool = Math.max(0, b.cool - dt); b.offBalance = Math.max(0, b.offBalance - dt); b.stumble = Math.max(0, b.stumble - dt); b.st += dt; b.sigCd = Math.max(0, b.sigCd - dt * (this.hot(b) ? 2 : 1)); }
+    // the crowd builds with the game: a close score late, a Takeover
+    { const to = this.target || 11, top = Math.max(this.score[0], this.score[1]), close = 1 - Math.min(1, Math.abs(this.score[0] - this.score[1]) / 6);
+      this.sfx.hype(this.phase === 'over' ? 0.9 : clamp(0.15 + 0.45 * (top / to) * close + (this.to[0].on > 0 || this.to[1].on > 0 ? 0.3 : 0), 0, 1)); }
     if (this.phase === 'check') this.updateCheck(dt);
     if (this.phase === 'live' || this.phase === 'dead' || this.phase === 'score') {
       for (const b of this.ballers) { b.hist.push([this.time, b.pos.x, b.pos.z]); if (b.hist.length > 90) b.hist.shift(); }
@@ -2696,6 +2814,7 @@ class Game {
       }
       this.autoSwitch();
       for (const b of this.ballers) {
+        if (this.phase === 'live') this.sigTick(b, dt);
         const ctl = b.user ? this.userControl(b, input, dt) : this.n > 1 && !this.primary(b) ? this.offBall(b, dt) : this.cpuControl(b, dt);
         this.physics(b, ctl, dt);
       }
@@ -2895,7 +3014,9 @@ class Game {
     let spd = (hasBall ? (sprint ? b.jogSpd * 1.24 : b.jogSpd * 0.84) : (sprint ? b.maxSpd : b.maxSpd * 0.78)) * (this.hot(b) ? 1.08 : 1);
     if (!off) spd = sprint ? b.maxSpd * 0.96 : b.maxSpd * 0.8;
     const ctl = { vx: mx * spd, vz: mz * spd, face: b.yaw };
-    if (hasBall && b.state === 'dribble') {
+    if (hasBall && inp.swipe) this.swipeMove(b, inp.swipe);
+    if (hasBall && b.state === 'dribble' && inp.sig) this.signature(b);
+    if (hasBall && b.state === 'dribble' && !b.sigQ && !b.burst && !b.jab) {
       // face the rim while dribbling (strafe), face the run when sprinting away
       const rd = b.rimDir(_c); const away = (mx * rd.x + mz * rd.z) < -0.3 && sprint;
       ctl.face = away ? Math.atan2(mx, mz) : Math.atan2(rd.x, rd.z);
@@ -2905,7 +3026,8 @@ class Game {
       else if (inp.stepback) this.dribbleMove(b, 'stepback', mx);
       else if (inp.spin) this.dribbleMove(b, 'spin', mx);
     } else if (b.state === 'shoot' || b.state === 'pumpfake') {
-      if (b.state === 'shoot' && !inp.shootHeld && !b.shot.released) this.releaseShot(b);
+      if (b.state === 'shoot' && b.shot.auto) { if (!b.shot.released && (b.st >= b.shot.cpuRelease || inp.shootDown)) this.releaseShot(b); }
+      else if (b.state === 'shoot' && !inp.shootHeld && !b.shot.released) this.releaseShot(b);
     } else if (!off || !hasBall) {
       // defense / loose ball
       const h = this.ball.holder; const target = h && h !== b ? h.pos : this.ball.p;
@@ -2970,6 +3092,11 @@ class Game {
           else if (b.state === 'dribble' && !b.stepb && ai.t > 0.38) { this.cpuShoot(b); ai.mode = 'size'; ai.t = 0; }
           break;
         }
+        case 'sig': {
+          if (ai.t < 0.05) { if (!this.signature(b)) { ai.mode = 'size'; ai.t = 0; } }
+          else if (!b.sigQ && !b.burst && !b.jab && !b.hesi && !b.stepb && !b.cross && ai.t > 0.3) { ai.mode = 'size'; ai.t = 0; ai.dur = rand(0.3, 0.8); }
+          break;
+        }
         case 'reset': {
           if (goTo(b.pos.x * 0.6, 8.2, b.jogSpd) < 0.6 || ai.t > 2) { ai.mode = 'size'; ai.t = 0; ai.dur = rand(0.3, 0.9); }
           break;
@@ -3031,6 +3158,7 @@ class Game {
     opts.push(['pull', shootW]);
     opts.push(['drive', (t.drive / 100 + 0.15) * (0.55 + 0.5 * r01(r.spdb)) * (dRim > 9 ? 0.6 : 1)]);
     opts.push(['stepback', ((three ? t.sb3 : t.sbm) / 100) * (dOpp < 1.4 ? 1.2 : 0.25) * 0.8]);
+    if (b.sigCd <= 0 && dRim < 10 && !(this.takeBack && !this.cleared)) opts.push(['sig', 0.3 + 0.3 * sk]);
     if (dRim > 8.8) opts.push(['drive', 0.6]);
     if (this.n > 1) {                                                // a teammate open (or cutting): move it
       const rcv = this.pickReceiver(b, 0, 0);
@@ -3048,6 +3176,52 @@ class Game {
 
   // ---------------------------------------------------------------- actions
   // 2K pro-stick: one MOVE button, the stick direction (relative to the ball handler) picks the move
+  // ---- signature moves: one tap, the star's own combo, then (for shooters) the pull-up with a bigger green window
+  signature(b) {
+    if (this.ball.holder !== b || b.state !== 'dribble' || b.sigCd > 0 || b.y > 0 || b.sigQ || b.burst) return false;
+    if (this.takeBack && !this.cleared) { if (b.user) this.hud.banner('TAKE IT BACK', 'warn', 0.9); return false; }
+    const [k, name] = b.sig, opp = b.other, dOpp = Math.hypot(opp.pos.x - b.pos.x, opp.pos.z - b.pos.z), dRim = distToRim(b.pos.x, b.pos.z);
+    b.cross = b.spin = b.stepb = b.hesi = null; b.cool = 0; b.sigCd = SIG_CD;
+    this.hud.banner(name, b.tm === 0 ? 'gold' : 'warn', 0.9); this.sfx.whoosh();
+    if (k === 'deep') { this.dribbleMove(b, 'hesi', 0, { ank: 1.5 }); b.sigQ = { k: 'shoot', opt: { wmul: 1.6, cmul: 0.7, deep: true } }; }
+    else if (k === 'stepback') { this.dribbleMove(b, 'stepback', 0, { ank: 2 }); if (b.stepb) b.stepb.big = 1.35; b.sigQ = { k: 'shoot', opt: { wmul: 1.45, cmul: 0.5 } }; }
+    else if (k === 'fade') { b.jab = { t: 0 }; if (dOpp < 1.8) opp.offBalance = 0.35; b.sigQ = { k: 'shoot', opt: { wmul: 1.35, cmul: 0.45, fade: true } }; }
+    else if (k === 'handles') { b.sigQ = { k: 'chain', list: ['front', 'back', 'legs'], ank: 2.6 }; }
+    else if (k === 'hesi') { this.dribbleMove(b, 'hesi', 0, { ank: 1.8 }); if (b.hesi) b.hesi.big = 1.7; if (dOpp < 1.8) opp.offBalance = 0.6; b.sigQ = { k: 'burst', then: dRim < 9.5 ? 'finish' : null }; }
+    else if (k === 'euro') b.burst = { t: 0, dur: clamp(dRim / 6, 0.6, 1.5), euro: -b.dribSide || 1, then: 'finish', cmul: 0.4 };
+    else if (k === 'rise') b.burst = { t: 0, dur: clamp(dRim / 6.2, 0.55, 1.5), then: 'dunk', cmul: 0.55, flashy: true };
+    else if (k === 'bully') b.burst = { t: 0, dur: clamp(dRim / 5.6, 0.6, 1.6), then: b.r.dunk >= 70 ? 'dunk' : 'finish', bully: true, cmul: 0.5 };
+    return true;
+  }
+  sigTick(b, dt) {
+    if (b.jab) { b.jab.t += dt / 0.34; if (b.jab.t >= 1) b.jab = null; else return; }
+    const Q = b.sigQ; if (!Q) return;
+    if (this.ball.holder !== b || b.state !== 'dribble') { b.sigQ = null; return; }
+    if (b.cross || b.spin || b.stepb || b.hesi || b.burst) return;
+    b.sigQ = null;
+    if (Q.k === 'shoot') this.beginShot(b, null, Object.assign({ auto: true }, Q.opt));
+    else if (Q.k === 'chain') { b.cool = 0; const v = Q.list[0]; this.dribbleMove(b, 'cross', 0, { variant: v, to: -b.dribSide, ank: Q.ank }); b.sigQ = Q.list.length > 1 ? { k: 'chain', list: Q.list.slice(1), ank: Q.ank } : { k: 'shoot', opt: { wmul: 1.3, cmul: 0.65 } }; }
+    else if (Q.k === 'burst') { const d = distToRim(b.pos.x, b.pos.z); b.burst = { t: 0, dur: clamp(d / 7.6, 0.45, 1.1), then: Q.then, cmul: 0.6 }; }
+  }
+  // ---- 2K mobile's swipe-to-finish on the SHOOT button: up = dunk, down = layup, sideways = Euro step that way
+  swipeMove(b, dir) {
+    const dRim = distToRim(b.pos.x, b.pos.z);
+    if (b.state === 'shoot' && b.shot && !b.shot.released && b.st < 0.32) { b.set('dribble'); b.shot = null; b.y = 0; b.vy = 0; b.jumped = false; this.hud.meterEnd(); }
+    if ((b.state === 'layup' || b.state === 'dunk') && b.fin && !b.fin.jumped) {
+      const canDunk = b.r.dunk >= 60 && b.jumpH + b.hm * 1.33 > 3.25;
+      if (dir === 'up' && canDunk && b.fin.kind !== 'dunk') { b.fin.kind = 'dunk'; b.state = 'dunk'; b.fin.style = b.r.dunk > 80 ? pick(['tomahawk', 'windmill', 'two']) : 'two'; }
+      else if (dir === 'down' && b.fin.kind === 'dunk') { b.fin.kind = 'layup'; b.state = 'layup'; b.fin.style = null; }
+      return;
+    }
+    if (b.state !== 'dribble' || b.burst) return;
+    if (this.takeBack && !this.cleared) { this.hud.banner('TAKE IT BACK', 'warn', 0.9); return; }
+    b.cross = b.spin = b.stepb = b.hesi = null; b.sigQ = null;
+    if (dRim > 9.5) { if (dir === 'left' || dir === 'right') this.proStick(b, dir === 'right' ? 1 : -1, 0); return; }
+    const dur = clamp(dRim / 6.2, 0.45, 1.5);
+    if (dir === 'up') b.burst = { t: 0, dur, then: 'dunk', cmul: 1 };
+    else if (dir === 'down') b.burst = { t: 0, dur, then: 'layup', cmul: 1 };
+    else { b.burst = { t: 0, dur: Math.max(dur, 0.6), euro: dir === 'right' ? 1 : -1, then: 'finish', cmul: 0.7 }; this.hud.banner('EURO STEP', 'sub', 0.7); }
+  }
   proStick(b, mx, mz) {
     const c = Math.cos(b.yaw), sn = Math.sin(b.yaw), m = Math.hypot(mx, mz);
     const left = mx * c - mz * sn, fwd = mx * sn + mz * c;
@@ -3091,8 +3265,8 @@ class Game {
     // ankle breaker check
     if (dist < 1.4 && opp.state !== 'stumble' && opp.y <= 0.001) {
       const lat = Math.abs(opp.vel.x) + Math.abs(opp.vel.z);
-      const p = clamp(0.03 + 0.30 * (r01(b.r.hnd) - r01(opp.r.perd)) + 0.06 * Math.min(lat, 3) / 3 + (kind === 'stepback' || kind === 'hesi' ? 0.05 : 0), 0.01, 0.32) * (b.user ? 1.2 : 0.8) * (this.hot(b) ? 1.7 : 1);
-      if (Math.random() < p) { opp.stumble = 0.9; opp.set('stumble'); this.hud.banner('ANKLES!', 'gold', 1.0); this.sfx.crowd(0.7); this.react('ankles'); this.feed(b.tm, 0.2); }
+      const p = clamp(0.03 + 0.30 * (r01(b.r.hnd) - r01(opp.r.perd)) + 0.06 * Math.min(lat, 3) / 3 + (kind === 'stepback' || kind === 'hesi' ? 0.05 : 0), 0.01, 0.32) * (b.user ? 1.2 : 0.8) * (this.hot(b) ? 1.7 : 1) * (opt.ank || 1);
+      if (Math.random() < p) { opp.stumble = 0.9; opp.set('stumble'); this.hud.banner('ANKLES!', 'gold', 1.0); this.sfx.crowd(0.7); this.react('ankles'); this.feed(b.tm, 0.2); this.call('ankles', b); }
     }
   }
   trySteal(b) {
@@ -3104,13 +3278,14 @@ class Game {
     if (dist > 1.75 || ballD > 1.35) { b.offBalance = 0.3; return; }
     let p = 0.18 + 0.40 * r01(b.r.stl) - 0.18 * r01(h.r.hnd) + (ballD < 0.8 ? 0.14 : 0) - (h.cross || h.spin ? 0.05 : 0);
     if (!b.user) p *= 0.8 + 0.35 * this.diff.skill;
-    if (Math.random() < clamp(p, 0.06, 0.62)) {
+    if (h.sigQ || h.burst || h.jab) p *= 0.35;   // (a star's signature move protects the ball)
+    if (Math.random() < clamp(p, h.sigQ || h.burst || h.jab ? 0.02 : 0.06, 0.62)) {
       b.stats.stl++;
       const dir = _c.set(b.pos.x - h.pos.x, 0, b.pos.z - h.pos.z).normalize();
       this.ball.release(this.ball.p.clone(), new V3(dir.x * 2.2 + rand(-0.6, 0.6), 1.6, dir.z * 2.2 + rand(-0.6, 0.6)), new V3(4, 0, 0));
       this.ball.holder = null; this.ball.lastTouch = b; this.loose = { from: 'steal', by: b };
       h.set('idle'); h.stats.to++;
-      this.hud.banner('STOLEN!', b.user ? 'gold' : 'warn', 1.1); this.sfx.crowd(0.6); this.react('ooh'); this.sfx.slap(); this.feed(b.tm, 0.22);
+      this.hud.banner('STOLEN!', b.user ? 'gold' : 'warn', 1.1); this.sfx.crowd(0.6); this.react('ooh'); this.sfx.slap(); this.feed(b.tm, 0.22); this.call('steal', b);
     } else { b.offBalance = 0.45; }
   }
   jump(b, kind) {
@@ -3118,7 +3293,7 @@ class Game {
     const h = kind === 'rebound' ? b.jumpH : kind === 'block' ? b.jumpH * 0.95 : b.jumpH * 0.82;
     b.vy = Math.sqrt(2 * G * h); b.y = 0.001; b.set(kind); this.sfx.squeak(0.4);
   }
-  beginShot(b, inp) {
+  beginShot(b, inp, opt = {}) {
     if (this.takeBack && !this.cleared) { if (b.user) this.hud.banner('TAKE IT BACK', 'warn', 0.9); return; }
     if (b.state !== 'dribble') return;
     const dRim = distToRim(b.pos.x, b.pos.z);
@@ -3130,8 +3305,12 @@ class Game {
     const c0 = this.contest(b, false);
     const sb = b.stepb || (b.lastStepback && this.time - b.lastStepback < 0.6);
     const tIdeal = 0.50 + 0.08 * (1 - r01(b.r.iq)) + (kind === 'three' ? 0.04 : 0);
-    const w = this.greenWindow(b, kind, c0, dRim);
-    b.shot = { kind, dRim, tIdeal, w, released: false, moving: Math.hypot(b.vel.x, b.vel.z), stepback: !!sb, c0 };
+    const w = this.greenWindow(b, kind, opt.deep ? Math.min(c0, 0.3) : c0, opt.deep ? Math.min(dRim, 8) : dRim) * (opt.wmul || 1);
+    b.shot = { kind, dRim, tIdeal, w, released: false, moving: Math.hypot(b.vel.x, b.vel.z), stepback: !!sb, c0, cmul: opt.cmul || 1, deep: !!opt.deep, fade: !!opt.fade, auto: !!opt.auto && b.user };
+    if (b.shot.auto) { // a signature pull-up: it times itself (tap SHOOT to let it go early)
+      const rt = kind === 'three' ? b.r.tp : dRim < 3.6 ? b.r.close : b.r.mid;
+      b.shot.cpuRelease = tIdeal * (1 + (Math.random() + Math.random() + Math.random() - 1.5) * (0.03 + 0.06 * (1 - r01(rt))));
+    }
     if (!b.user) { // cpu timing
       const rt = kind === 'three' ? b.r.tp : dRim < 3.6 ? b.r.close : b.r.mid;
       const sig = (0.17 - 0.12 * this.diff.skill * (0.5 + 0.5 * r01(b.r.cons))) * (1.55 - 0.75 * r01(rt));
@@ -3149,9 +3328,9 @@ class Game {
       b.set('pumpfake'); b.vy = 0; b.y = 0; this.hud.meterEnd(); return;
     }
     const J = this.judge(err, S.w);
-    const c = this.contest(b, true);
+    const c = this.contest(b, true) * (S.cmul || 1);
     let P;
-    const base = this.shotBase(b, S.kind, S.dRim);
+    const base = this.shotBase(b, S.kind, S.deep ? Math.min(S.dRim, 8) : S.dRim);
     const rt = S.kind === 'three' ? b.r.tp : S.dRim < 3.6 ? b.r.close : b.r.mid;
     if (J.grade === 'green') P = clamp(0.55 + 0.42 * r01(rt) - 0.55 * c, 0.2, 0.97);
     else P = clamp(base * J.mult * (1 - 0.62 * c) * (S.moving > 2.2 ? 0.85 : 1) * (S.stepback ? 1.04 : 1), 0.02, 0.95);
@@ -3160,7 +3339,7 @@ class Game {
     const d = this.blocker(b); const hp = d.ath.handPos(-1), hp2 = d.ath.handPos(1);
     const bp = this.ball.p; const prox = Math.min(hp.distanceTo(bp), hp2.distanceTo(bp));
     if ((d.state === 'contest' || d.state === 'block') && d.y > 0.08 && prox < 0.8) {
-      const pb = clamp(0.26 + 0.6 * r01(d.r.blk) - prox * 0.5 + (d.hm - b.hm) * 0.4, 0, 0.74) * (d === b.other ? 1 : 0.5);
+      const pb = clamp(0.26 + 0.6 * r01(d.r.blk) - prox * 0.5 + (d.hm - b.hm) * 0.4, 0, 0.74) * (d === b.other ? 1 : 0.5) * (S.cmul < 1 ? 0.5 : 1);
       if (Math.random() < pb) return this.blocked(b, d);
     }
     const make = Math.random() < P;
@@ -3197,21 +3376,22 @@ class Game {
     b.stats.fga++;
     this.shot = null; this.hud.meterEnd('bad');
     this.hud.banner('BLOCKED!', d.user ? 'gold' : 'warn', 1.2); this.react('big'); this.sfx.slap(); this.sfx.crowd(1.0); this.shake = 0.25;
-    this.feed(d.tm, 0.3); this.moment(d, 'block');
+    this.feed(d.tm, 0.3); this.moment(d, 'block'); this.call('block', d);
   }
-  beginFinish(b, sprintHeld) {
+  beginFinish(b, sprintHeld, opt = {}) {
     if (this.takeBack && !this.cleared) { if (b.user) this.hud.banner('TAKE IT BACK', 'warn', 0.9); return; }
     const dRim = distToRim(b.pos.x, b.pos.z);
     const canDunk = b.r.dunk >= 60 && b.jumpH + b.hm * 1.33 > 3.25 && dRim < 2.9;
     let dunk = canDunk && (b.user ? (sprintHeld || b.r.dunk > 80) : Math.random() * 100 < b.t.ddunk + 25);
-    const c = this.contest(b, false);
+    if (opt.force === 'dunk') dunk = canDunk; else if (opt.force === 'layup') dunk = false;
+    const c = this.contest(b, false) * (opt.cmul || 1);
     if (c > 0.75 && b.r.dunk < 88) dunk = false;
     const kind = dunk ? 'dunk' : 'layup';
     const rd = b.rimDir(new V3());
     const handSide = (b.pos.x > 0 ? 1 : -1) * (Math.random() < 0.75 ? 1 : -1);
-    b.fin = { kind, rd, t0: this.time, side: handSide, launched: false, from: b.pos.clone(), hang: 0, style: null };
+    b.fin = { kind, rd, t0: this.time, side: handSide, launched: false, from: b.pos.clone(), hang: 0, style: null, cmul: opt.cmul || 1 };
     if (dunk) {   // dunk package by rating, bounce and how open the rim is
-      const free = c < 0.38, dk = b.r.dunk, vert = r01(b.r.vert);
+      const free = c < 0.38 || opt.flashy, dk = b.r.dunk, vert = r01(b.r.vert);
       const menu = [['one', 3], ['two', 3], ['tomahawk', dk > 68 ? 3 : 0], ['reverse', dk > 74 ? 2 : 0], ['windmill', dk > 80 && free ? 2.6 : 0], ['360', dk > 84 && free && vert > 0.45 ? 2.2 : 0], ['btl', dk > 90 && free && vert > 0.65 ? 1.4 : 0]];
       let r = Math.random() * menu.reduce((a, m) => a + m[1], 0); b.fin.style = menu.find(m => (r -= m[1]) < 0)[0];
     }
@@ -3221,7 +3401,7 @@ class Game {
   }
   finishRelease(b) {
     const F = b.fin; if (F.launched) return; F.launched = true;
-    const c = this.contest(b, true);
+    const c = this.contest(b, true) * (F.cmul || 1);
     const base = this.shotBase(b, F.kind, 1);
     let P = clamp(base * (1 - (F.kind === 'dunk' ? 0.35 : 0.6) * c), 0.05, 0.98);
     if (!b.user) P *= 0.9 + 0.12 * this.diff.skill;
@@ -3253,6 +3433,28 @@ class Game {
     if (b.stumble > 0) { tvx = tvz = 0; }
     if (b.offBalance > 0) { tvx *= 0.45; tvz *= 0.45; }
     if (st === 'shoot' || st === 'pumpfake') { tvx *= 0.0; tvz *= 0.0; }
+    if (st === 'shoot' && b.shot && b.shot.fade && b.y <= 0) { const rx = RIM.x - b.pos.x, rz = RIM.z - b.pos.z, rl = Math.hypot(rx, rz) || 1; tvx = -rx / rl * 2.0; tvz = -rz / rl * 2.0; }
+    if (b.jab) { tvx = tvz = 0; }
+    if (b.burst && b.y <= 0) {   // a signature drive / a swipe: explode to the rim (Euro: step one way, then the other)
+      const B = b.burst; B.t += dt / B.dur;
+      const rx = RIM.x - b.pos.x, rz = RIM.z - b.pos.z, rl = Math.hypot(rx, rz) || 1, sp = b.jogSpd * (B.bully ? 1.22 : 1.34) * (this.hot(b) ? 1.08 : 1);
+      tvx = rx / rl * sp; tvz = rz / rl * sp;
+      if (B.euro) { const px = -rz / rl, pz = rx / rl, sd = B.t < 0.5 ? B.euro : -B.euro, k = Math.sin(Math.PI * ((B.t * 2) % 1)); tvx += px * sd * 3.4 * k; tvz += pz * sd * 3.4 * k; if (!B.sq && B.t > 0.5) { B.sq = true; this.sfx.squeak(0.6); } }
+      // around the man in the way (a bully drive goes through him: a shoulder that knocks him aside)
+      const px = -rz / rl, pz = rx / rl;
+      for (const o of this.opps(b)) {
+        const dx = o.pos.x - b.pos.x, dz = o.pos.z - b.pos.z, d = Math.hypot(dx, dz) || 1, ahead = (dx * rx + dz * rz) / (d * rl);
+        if (d > 2.3 || ahead < 0.25 || o.stumble > 0) continue;
+        const side = Math.sign(dx * px + dz * pz) || 1;
+        if (B.bully) { if (d < 1.15 && !B.hit) { B.hit = true; o.offBalance = 0.8; o.vel.x += side * px * 3.4 + rx / rl * 1.2; o.vel.z += side * pz * 3.4 + rz / rl * 1.2; this.sfx.slap(); this.shake = 0.15; } }
+        else { const k = (2.3 - d) / 2.3 * sp * 1.15; tvx -= px * side * k; tvz -= pz * side * k; if (d < 1.05 && !B.by) { B.by = true; o.offBalance = Math.max(o.offBalance, 0.3); } }
+      }
+      if (B.t >= 1 && rl > 4.2 && rl < 7.5 && !B.ext) { B.ext = true; B.t = 0.55; }
+      if (rl < (B.then === 'dunk' ? 2.7 : 2.35) || B.t >= 1) {
+        b.burst = null;
+        if (rl < 4.2 && B.then && this.ball.holder === b && b.state === 'dribble') this.beginFinish(b, B.then === 'dunk', { force: B.then === 'finish' ? null : B.then, cmul: B.cmul, flashy: B.flashy });
+      }
+    }
     if (b.y > 0) { tvx = b.vel.x; tvz = b.vel.z; }
     // dribble moves add bursts
     const lcx = Math.cos(b.yaw), lcz = -Math.sin(b.yaw);   // the handler's left
@@ -3267,10 +3469,10 @@ class Game {
     if (b.hesi) {
       b.hesi.t += dt / 0.62; const t = b.hesi.t;
       if (t < 0.5) { tvx *= 0.12; tvz *= 0.12; }
-      else { const k = Math.sin(Math.PI * (t - 0.5) / 0.5), fx = Math.sin(b.yaw), fz = Math.cos(b.yaw); tvx += fx * 3.6 * k; tvz += fz * 3.6 * k; }
+      else { const k = Math.sin(Math.PI * (t - 0.5) / 0.5) * (b.hesi.big || 1), fx = Math.sin(b.yaw), fz = Math.cos(b.yaw); tvx += fx * 3.6 * k; tvz += fz * 3.6 * k; }
       if (t >= 1) b.hesi = null;
     }
-    if (b.stepb) { b.stepb.t += dt / 0.36; const k = Math.sin(Math.PI * clamp(b.stepb.t, 0, 1)); tvx = b.stepb.dx * 4.2 * k; tvz = b.stepb.dz * 4.2 * k; if (b.stepb.t >= 1) { b.stepb = null; b.lastStepback = this.time; } }
+    if (b.stepb) { b.stepb.t += dt / 0.36; const k = Math.sin(Math.PI * clamp(b.stepb.t, 0, 1)); tvx = b.stepb.dx * 4.2 * k * (b.stepb.big || 1); tvz = b.stepb.dz * 4.2 * k * (b.stepb.big || 1); if (b.stepb.t >= 1) { b.stepb = null; b.lastStepback = this.time; } }
     // layup / dunk travel
     if (st === 'layup' || st === 'dunk') {
       const F = b.fin; const t = b.st;
@@ -3288,9 +3490,39 @@ class Game {
       }
     }
     if (st === 'contest' || st === 'block' || st === 'rebound') { if (b.y > 0) { tvx = b.vel.x; tvz = b.vel.z; } }
-    // accelerate
-    const ax = tvx - b.vel.x, az = tvz - b.vel.z, al = Math.hypot(ax, az), lim = (b.y > 0 ? 0 : b.acc) * dt;
-    if (al > lim && al > 0) { b.vel.x += ax / al * lim; b.vel.z += az / al * lim; } else { b.vel.x = tvx; b.vel.z = tvz; }
+    // accelerate -- with a basketball player's momentum (the 2K / NBA Live feel): quick first steps, a slower top end,
+    // hard stops, and wide turns at full speed; a sharp cut at speed plants the outside foot first (a squeak, a dip)
+    const v0x = b.vel.x, v0z = b.vel.z;
+    const free = b.y <= 0 && !b.cross && !b.spin && !b.stepb && !b.hesi && !b.burst && !b.jab && st !== 'layup' && st !== 'dunk' && !(st === 'shoot' && b.shot && b.shot.fade);
+    if (free) {
+      const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw), tl = Math.hypot(tvx, tvz);
+      if (tl > 0.5) { const fw = (tvx * fx + tvz * fz) / tl; const k = fw > 0.35 ? 1 : fw > -0.35 ? 0.88 : 0.74; tvx *= k; tvz *= k; }   // slides and backpedals are slower
+    }
+    const vl = Math.hypot(b.vel.x, b.vel.z);
+    if (free && vl > 3.4 && !b.plant) {
+      const tl = Math.hypot(tvx, tvz), cs = tl > 0.5 ? (tvx * b.vel.x + tvz * b.vel.z) / (tl * vl) : 1;
+      if (cs < 0.3) { b.plant = { t: 0, side: Math.sign(b.vel.x * tvz - b.vel.z * tvx) || 1 }; this.sfx.squeak(0.28 + 0.2 * ss(3.4, 7, vl)); }
+    }
+    if (b.plant) { b.plant.t += dt / 0.2; if (b.plant.t < 0.55) { tvx *= 0.15; tvz *= 0.15; } if (b.plant.t >= 1) b.plant = null; }
+    if (b.y > 0) { /* no control in the air */ }
+    else if (!free || vl < 0.05) {
+      const ax = tvx - b.vel.x, az = tvz - b.vel.z, al = Math.hypot(ax, az), lim = b.acc * dt;
+      if (al > lim && al > 0) { b.vel.x += ax / al * lim; b.vel.z += az / al * lim; } else { b.vel.x = tvx; b.vel.z = tvz; }
+    } else {
+      const ux = b.vel.x / vl, uz = b.vel.z / vl, dx = tvx - b.vel.x, dz = tvz - b.vel.z;
+      const da = dx * ux + dz * uz, px = dx - da * ux, pz = dz - da * uz, pl = Math.hypot(px, pz);
+      const top = ss(0, b.maxSpd, vl);
+      const aLim = (da < 0 ? b.acc * (b.plant ? 2.4 : 1.6) : b.acc * (1.3 - 0.65 * top)) * dt;   // first steps are quick, top speed takes time
+      const pLim = b.acc * (1.25 - 0.6 * top) * dt;                                             // turning at full speed is a wide arc
+      const a1 = clamp(da, -aLim, aLim), k = pl > pLim ? pLim / pl : 1;
+      b.vel.x += ux * a1 + px * k; b.vel.z += uz * a1 + pz * k;
+    }
+    // the body follows the acceleration: lean into a burst, sit back to stop, bank into a turn
+    if (b.y <= 0 && dt > 0) {
+      const axw = (b.vel.x - v0x) / dt, azw = (b.vel.z - v0z) / dt, fx = Math.sin(b.yaw), fz = Math.cos(b.yaw);
+      const af = axw * fx + azw * fz, as = axw * fz - azw * fx;
+      b.accF = damp(b.accF || 0, clamp(af / 30, -1, 1), 10, dt); b.accS = damp(b.accS || 0, clamp(as / 30, -1, 1), 10, dt);
+    }
     // jump physics
     if (b.y > 0) {
       if (b.fin && b.fin.hang > 0 && b.fin.launched) { b.fin.hang -= dt; b.vy = 0; b.vel.multiplyScalar(0.8); }
@@ -3414,6 +3646,11 @@ class Game {
     const over = this.scoreFor(b, s.pts);
     this.hud.banner(s.oop ? 'ALLEY-OOP SLAM!' : s.kind === 'dunk' ? 'SLAM!' : s.kind === 'three' && s.pts >= 2 ? (s.pts === 3 ? 'THREE!' : 'FROM DEEP · +2') : '+' + s.pts, b.user ? 'gold' : 'sub', 1.1); this.react(s.kind === 'dunk' || s.pts >= 2 ? 'big' : 'score');
     this.sfx.crowd(s.kind === 'dunk' ? 1 : 0.55);
+    for (const x of this.ballers) if (x.tm !== b.tm) x.streak = 0;
+    b.streak = (b.streak || 0) + 1;
+    if (over) this.call('win', b);
+    else if (b.streak === 3) this.call('heat', b); else if (b.streak >= 4 && b.streak % 2 === 0) this.call('fire', b);
+    else this.call(s.oop ? 'oop' : s.kind === 'dunk' ? 'dunk' : s.kind === 'three' ? 'three' : s.grade === 'green' ? 'green' : 'none', b);
     if (!over) {
       this.phase = 'score'; this.pt = 0;
       this.nextOff = this.opts.makeIt ? b.tm : 1 - b.tm;
@@ -3521,10 +3758,12 @@ class Game {
       if (b.spin) { I.crouch = 0.35; I.lean = 0.12; }
       if (b.hesi) { const t = b.hesi.t; I.crouch = t < 0.5 ? 0.12 : 0.55; I.lean = t < 0.5 ? -0.06 : 0.24; }
       if (b.stepb) { I.crouch = 0.35; I.lean = -0.08; }
+      if (b.jab) { const k = Math.sin(Math.PI * b.jab.t); I.crouch = 0.5; I.stance = 0.45 + 0.6 * k; I.lean = 0.06 + 0.2 * k; I.stagger = 0.9 * k; }
+      if (b.burst) { I.crouch = 0.48; I.lean = 0.2; }
     } else if (st === 'shoot') {
       const S = b.shot; const t = b.st; const rel = S.released;
       I.crouch = t < 0.14 ? 0.55 * ss(0, 0.12, t) : 0.0; I.stance = 0.3; I.tuck = 0.1; I.look = RIM.clone();
-      I.lean = -0.04;
+      I.lean = S.fade ? -0.04 - 0.22 * ss(0.1, 0.5, t) : -0.04;
       const set = !rel;
       if (set) {
         const bp = B.p;
@@ -3584,8 +3823,12 @@ class Game {
     if (b.celebT > 0) this.celebratePose(b, I, dt);
     if (b.sulk > 0) { b.sulk -= dt; if (!b.user && b.sulk > 0.3) { I.clip = 'headShake'; I.clipW = 0.7; } }
     I.fingers = this.fingerPose(b, st, hasBall);
-    I.sweat = clamp(this.time / 260, 0, 0.85);
+    I.sweat = clamp(0.3 + this.time / 300, 0, 0.85);   // (under the lights they glisten from tip-off, like 2K)
     if (b.y <= 0.001 && st !== 'shoot') I.lean = (I.lean || 0) + runLean * (1 - 0.6 * (I.crouch || 0));
+    if (b.y <= 0.001 && st !== 'shoot' && st !== 'stumble') {
+      I.lean = (I.lean || 0) + 0.16 * (b.accF || 0); I.side = (I.side || 0) - 0.14 * (b.accS || 0);
+      if (b.plant) { const k = Math.sin(Math.PI * clamp(b.plant.t, 0, 1)); I.crouch = Math.max(I.crouch || 0, 0.42 * k); I.side -= b.plant.side * 0.16 * k; I.stance = Math.max(I.stance || 0, 0.6 * k); }
+    }
     a.update(dt, I);
   }
   fingerPose(b, st, hasBall) {
@@ -3824,10 +4067,12 @@ function crowdSpots() {
   return S;
 }
 
-// ============================================================ sound: the game is silent (every call below is a no-op)
+// ============================================================ sound: the court, a crowd that builds with the game, a play-by-play voice
+// (Sound On / Off on the title screen)
 class SFX {
-  constructor() { this.ctx = null; this.on = false; }
-  init() { return;
+  constructor() { this.ctx = null; this.on = false; this.lastSay = 0; this.hypeV = -1; }
+  init() {
+    this.on = OPTS.sound !== '0';
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const c = this.ctx = new AC();
@@ -3839,9 +4084,25 @@ class SFX {
     const amb = c.createBufferSource(); amb.buffer = buf; amb.loop = true;
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
     const g = c.createGain(); g.gain.value = 0.05; amb.connect(lp).connect(g).connect(this.master); amb.start();
+    // the crowd bed: two bands of murmur; hype() turns it up
+    this.crowdG = c.createGain(); this.crowdG.gain.value = 0.02; this.crowdG.connect(this.master);
+    for (const [f, q] of [[520, 0.7], [1350, 0.9]]) { const src = c.createBufferSource(); src.buffer = buf; src.loop = true; src.playbackRate.value = f > 1000 ? 0.93 : 1.07; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; src.connect(bp).connect(this.crowdG); src.start(0, Math.random()); }
+    this.master.gain.value = this.on ? 0.8 : 0;
   }
-  setOn(v) { this.on = v; if (this.master) this.master.gain.value = v ? 0.8 : 0; }
-  get ok() { return false; }
+  setOn(v) { this.on = v; if (this.master) this.master.gain.value = v ? 0.8 : 0; if (!v && window.speechSynthesis) speechSynthesis.cancel(); }
+  get ok() { return this.on && !!this.ctx && this.ctx.state === 'running'; }
+  hype(k) {
+    if (!this.ok || !this.crowdG || Math.abs(k - this.hypeV) < 0.03) return; this.hypeV = k;
+    this.crowdG.gain.setTargetAtTime(0.012 + 0.09 * k, this.ctx.currentTime, 0.8);
+  }
+  say(text, prio = 1) {
+    const S = window.speechSynthesis; if (!this.on || !S || !window.SpeechSynthesisUtterance) return;
+    const now = performance.now(); if (now - this.lastSay < (prio > 1 ? 600 : 2200)) return;
+    if (S.speaking) { if (prio < 2) return; S.cancel(); }
+    this.lastSay = now;
+    if (!this.voice) { const vs = S.getVoices() || []; this.voice = vs.find(v => /en[-_]US/i.test(v.lang) && /(Daniel|Alex|Fred|Guy|David|Mark|Google US English|Aaron|Evan|Nathan)/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang)) || null; }
+    const u = new SpeechSynthesisUtterance(text); if (this.voice) u.voice = this.voice; u.rate = 1.12; u.pitch = 0.82; u.volume = 0.95; S.speak(u);
+  }
   noise(dur, f, q, gain, type = 'bandpass', t0 = 0) {
     if (!this.ok) return; const c = this.ctx, t = c.currentTime + t0;
     const s = c.createBufferSource(); s.buffer = this.nb; s.playbackRate.value = 0.8 + Math.random() * 0.4;
@@ -3863,7 +4124,7 @@ class SFX {
   land(k = 0.5) { this.tone(80, 0.12, 0.25 * k, 'sine', 50); this.noise(0.05, 500, 1, 0.08 * k); }
   slap() { this.noise(0.06, 1300, 1.5, 0.45); this.tone(220, 0.06, 0.15, 'square', 120); }
   dunk() { this.rim(5); this.tone(70, 0.4, 0.4, 'sine', 40); this.noise(0.25, 300, 0.7, 0.2, 'lowpass'); }
-  crowd(k = 0.6) { if (!this.ok) return; for (let i = 0; i < 3; i++) this.noise(1.3, 700 + i * 500, 0.6, 0.06 * k, 'bandpass', i * 0.04); }
+  crowd(k = 0.6) { if (!this.ok) return; for (let i = 0; i < 3; i++) this.noise(1.6, 600 + i * 520, 0.6, 0.11 * k, 'bandpass', i * 0.05); this.noise(0.9, 2600, 1.2, 0.05 * k, 'bandpass', 0.15); }
   buzzer() { this.tone(220, 0.7, 0.2, 'square'); this.tone(223, 0.7, 0.15, 'sawtooth'); }
   green() { this.tone(1320, 0.12, 0.12, 'sine'); this.tone(1980, 0.18, 0.08, 'sine', null, 0.05); }
   click() { this.tone(900, 0.04, 0.06, 'square'); }
@@ -3875,7 +4136,7 @@ class Input {
   constructor() {
     this.k = {}; this.edge = {}; this.joy = { x: 0, y: 0, id: null }; this.tb = {}; this.enabled = true;
     const map = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-      ShiftLeft: 'sprint', ShiftRight: 'sprint', Space: 'shoot', KeyJ: 'move', KeyK: 'stepback', KeyL: 'spin', KeyP: 'pause', Escape: 'pause', KeyE: 'move', KeyQ: 'spin', KeyF: 'pass', KeyI: 'pass', KeyT: 'skill', KeyR: 'skill' };
+      ShiftLeft: 'sprint', ShiftRight: 'sprint', Space: 'shoot', KeyJ: 'move', KeyK: 'stepback', KeyL: 'spin', KeyP: 'pause', Escape: 'pause', KeyE: 'move', KeyQ: 'spin', KeyF: 'pass', KeyI: 'pass', KeyG: 'sig', KeyT: 'skill', KeyR: 'skill' };
     addEventListener('keydown', e => { const a = map[e.code]; if (!a) return; if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (!this.k[a]) this.edge[a] = true; this.k[a] = true; });
     addEventListener('keyup', e => { const a = map[e.code]; if (!a) return; this.k[a] = false; });
     addEventListener('blur', () => { this.k = {}; });
@@ -3896,6 +4157,11 @@ class Input {
     zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
     root.querySelectorAll('[data-btn]').forEach(b => {
       const a = b.dataset.btn;
+      if (a === 'shoot') {   // swipe the SHOOT button: up = dunk, down = layup, left / right = Euro step
+        let sx = 0, sy = 0, done = false;
+        b.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; done = false; });
+        b.addEventListener('pointermove', e => { if (done || !this.tb.shoot) return; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.hypot(dx, dy) < 30) return; done = true; this.edge.swipe = Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 'up' : 'down') : (dx > 0 ? 'right' : 'left'); });
+      }
       b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); if (a === 'sprint') { this.tb.sprint = !this.tb.sprint; b.classList.toggle('on', this.tb.sprint); return; } this.edge[a] = true; this.tb[a] = true; b.classList.add('on'); });
       const up = () => { if (a === 'sprint') return; this.tb[a] = false; b.classList.remove('on'); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
@@ -3906,9 +4172,9 @@ class Input {
     let mx = (k.right ? 1 : 0) - (k.left ? 1 : 0) + this.joy.x, mz = (k.down ? 1 : 0) - (k.up ? 1 : 0) + this.joy.y;
     const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     const joyFull = Math.hypot(this.joy.x, this.joy.y) > 0.92;
-    const s = { mx, mz, sprint: !!(k.sprint || t.sprint || joyFull), shootHeld: !!(k.shoot || t.shoot), shootDown: !!this.edge.shoot, move: !!this.edge.move, cross: !!this.edge.move, stepback: !!this.edge.stepback, spin: !!this.edge.spin, pause: !!this.edge.pause, pass: !!this.edge.pass, skill: !!this.edge.skill };
+    const s = { mx, mz, sprint: !!(k.sprint || t.sprint || joyFull), shootHeld: !!(k.shoot || t.shoot), shootDown: !!this.edge.shoot, move: !!this.edge.move, cross: !!this.edge.move, stepback: !!this.edge.stepback, spin: !!this.edge.spin, pause: !!this.edge.pause, pass: !!this.edge.pass, sig: !!this.edge.sig, swipe: this.edge.swipe || null, skill: !!this.edge.skill };
     this.edge = {};
-    if (!this.enabled) { s.mx = s.mz = 0; s.shootDown = s.cross = s.move = s.stepback = s.spin = s.pass = s.skill = false; }
+    if (!this.enabled) { s.mx = s.mz = 0; s.shootDown = s.cross = s.move = s.stepback = s.spin = s.pass = s.skill = s.sig = false; s.swipe = null; }
     return s;
   }
 }
@@ -3944,6 +4210,11 @@ class HUD {
       el.classList.toggle('ready', T.m >= 1 && T.on <= 0); el.classList.toggle('on', T.on > 0);
     });
     const sk = $('[data-btn=skill]'); if (sk) sk.classList.toggle('ready', g.to[0].m >= 1 && g.to[0].on <= 0);
+    const sg = this.sigBtn || (this.sigBtn = $('[data-btn=sig]')), ub = g.userB;
+    if (sg && ub) {
+      if (sg._for !== ub) { sg._for = ub; sg.querySelector('span').textContent = ub.sig[1]; }
+      sg.style.setProperty('--p', (1 - ub.sigCd / SIG_CD).toFixed(3)); sg.classList.toggle('ready', ub.sigCd <= 0 && g.ball.holder === ub);
+    }
     const box = $('#tags'), u = g.userB, show = (g.phase === 'live' || g.phase === 'check') && !g.cine;
     cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
     if (!this.tagEls) this.tagEls = new Map();
@@ -4041,7 +4312,7 @@ const QUAL = {
   low: () => ({ name: 'low', pr: Math.min(devicePixelRatio || 1, 1.5), shadowLights: 1, shadowMap: 1024, ground: 1024, bloom: false, msaa: 4, lightI: 70, lowChar: false, headTex: 1024 }),
 };
 const store = { get(k, d) { try { const v = localStorage.getItem('bt1v1.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('bt1v1.' + k, JSON.stringify(v)); } catch (e) { } } };
-const OPTS = Object.assign({ difficulty: 'pro', mode: '11', makeIt: '0', quality: IS_TOUCH ? 'medium' : 'high', gm: '1v1' }, store.get('opts', {}));
+const OPTS = Object.assign({ difficulty: 'pro', mode: '11', makeIt: '0', quality: IS_TOUCH ? 'medium' : 'high', gm: '1v1', sound: '1' }, store.get('opts', {}));
 // the game mode (title screen): 1v1, 2v2, 3v3 -- how many a side
 const gmN = () => ({ '2v2': 2, '3v3': 3 })[OPTS.gm] || 1;
 window.__btSetGM = (gm) => { OPTS.gm = ['1v1', '2v2', '3v3'].includes(gm) ? gm : '1v1'; store.set('opts', OPTS); paintGM(); };
@@ -4067,10 +4338,10 @@ input.bindTouch($('#touch'));
 let world, composer, bloomPass, aoPass, A, game = null, paused = false, mode = 'loading', intro = null, t0 = performance.now() / 1000;
 
 const CTRL_HTML = IS_TOUCH ?
-  `<div><b>OFFENSE</b>Left stick move (push all the way to sprint) · hold <kbd>SHOOT</kbd>, release at the top of the meter · tap = pump fake · near the rim = layup / dunk · <kbd>MOVE</kbd> + stick direction = dribble move (side: crossover · back-side: behind the back · straight back: step-back · forward: hesi · forward-side: spin · no direction: between the legs)</div><div><b>DEFENSE</b>Stick to slide · <kbd>CONTEST</kbd> / <kbd>JUMP</kbd> block, contest, rebound · <kbd>STEAL</kbd> reach in · <kbd>SPRINT</kbd> toggles sprint</div><div><b>2V2 · 3V3</b><kbd>PASS</kbd> (+ stick toward a teammate) passes; a teammate cutting to the rim is open for a layup · you always play the man with the ball, and on defense the man guarding it</div><div><b>TAKEOVER</b>Big plays fill the gold bar under the score. Full: tap <kbd>TAKEOVER</kbd> -- for 10 seconds your team shoots with a wider green window, drives quicker and breaks more ankles. The other team has one too.</div>` :
-  `<div><b>OFFENSE</b><kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint<br>Hold <kbd>Space</kbd>, release at the top of the jump (the green band)<br>Tap <kbd>Space</kbd> = pump fake · at the rim <kbd>Space</kbd> = layup, <kbd>Shift</kbd>+<kbd>Space</kbd> = dunk<br><kbd>J</kbd> + direction = dribble move: side = crossover, back-side = behind the back, back = step-back, forward = hesi, forward-side = spin, none = between the legs · <kbd>K</kbd> step-back · <kbd>L</kbd> spin</div><div><b>DEFENSE</b><kbd>WASD</kbd> slide · <kbd>Shift</kbd> sprint<br><kbd>Space</kbd> contest / block / rebound jump<br><kbd>J</kbd> steal (gamble: miss and you're off balance)<br><kbd>P</kbd> or <kbd>Esc</kbd> pause</div><div><b>2V2 · 3V3</b><kbd>F</kbd> pass (+ direction: to that teammate; none: the most open man) · teammates space the floor and cut to the rim when their man looks away · you always play the man with the ball, and on defense the man guarding it</div><div><b>TAKEOVER</b>Big plays (buckets, dunks, assists, blocks, steals, ankles) fill the gold bar under the score. Full: press <kbd>T</kbd> -- for 10 seconds your team shoots with a wider green window, drives quicker and breaks more ankles. The other team has one too.</div>`;
+  `<div><b>SIGNATURE</b><kbd>SIG</kbd> = your star's own move (Curry's deep pull-up, Luka's step-back, Giannis's Euro…), then a cooldown · swipe <kbd>SHOOT</kbd>: up = drive and dunk, down = drive and layup, left / right = Euro step</div><div><b>OFFENSE</b>Left stick move (push all the way to sprint) · hold <kbd>SHOOT</kbd>, release at the top of the meter · tap = pump fake · near the rim = layup / dunk · <kbd>MOVE</kbd> + stick direction = dribble move (side: crossover · back-side: behind the back · straight back: step-back · forward: hesi · forward-side: spin · no direction: between the legs)</div><div><b>DEFENSE</b>Stick to slide · <kbd>CONTEST</kbd> / <kbd>JUMP</kbd> block, contest, rebound · <kbd>STEAL</kbd> reach in · <kbd>SPRINT</kbd> toggles sprint</div><div><b>2V2 · 3V3</b><kbd>PASS</kbd> (+ stick toward a teammate) passes; a teammate cutting to the rim is open for a layup · you always play the man with the ball, and on defense the man guarding it</div><div><b>TAKEOVER</b>Big plays fill the gold bar under the score. Full: tap <kbd>TAKEOVER</kbd> -- for 10 seconds your team shoots with a wider green window, drives quicker and breaks more ankles. The other team has one too.</div>` :
+  `<div><b>SIGNATURE</b><kbd>G</kbd> = your star's own move (Curry's deep pull-up, Luka's step-back, Giannis's Euro…), then a cooldown</div><div><b>OFFENSE</b><kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint<br>Hold <kbd>Space</kbd>, release at the top of the jump (the green band)<br>Tap <kbd>Space</kbd> = pump fake · at the rim <kbd>Space</kbd> = layup, <kbd>Shift</kbd>+<kbd>Space</kbd> = dunk<br><kbd>J</kbd> + direction = dribble move: side = crossover, back-side = behind the back, back = step-back, forward = hesi, forward-side = spin, none = between the legs · <kbd>K</kbd> step-back · <kbd>L</kbd> spin</div><div><b>DEFENSE</b><kbd>WASD</kbd> slide · <kbd>Shift</kbd> sprint<br><kbd>Space</kbd> contest / block / rebound jump<br><kbd>J</kbd> steal (gamble: miss and you're off balance)<br><kbd>P</kbd> or <kbd>Esc</kbd> pause</div><div><b>2V2 · 3V3</b><kbd>F</kbd> pass (+ direction: to that teammate; none: the most open man) · teammates space the floor and cut to the rim when their man looks away · you always play the man with the ball, and on defense the man guarding it</div><div><b>TAKEOVER</b>Big plays (buckets, dunks, assists, blocks, steals, ankles) fill the gold bar under the score. Full: press <kbd>T</kbd> -- for 10 seconds your team shoots with a wider green window, drives quicker and breaks more ankles. The other team has one too.</div>`;
 $('#ctrlsTitle').innerHTML = CTRL_HTML; $('#ctrlsPause').innerHTML = CTRL_HTML;
-$('#hint').innerHTML = '<kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> shoot / contest · <kbd>J</kbd> cross / steal · <kbd>K</kbd> step-back · <kbd>L</kbd> spin · <kbd>P</kbd> pause';
+$('#hint').innerHTML = '<kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> shoot / contest · <kbd>J</kbd> cross / steal · <kbd>K</kbd> step-back · <kbd>L</kbd> spin · <kbd>G</kbd> signature · <kbd>P</kbd> pause';
 
 function buildComposer() {
   const rt = new THREE.WebGLRenderTarget(innerWidth * Q.pr, innerHeight * Q.pr, { type: THREE.HalfFloatType, samples: Q.msaa });
@@ -4119,7 +4390,7 @@ function setupMenus() {
     const k = seg.dataset.opt;
     seg.querySelectorAll('button').forEach(b => {
       b.classList.toggle('on', b.dataset.v === String(OPTS[k]));
-      b.onclick = () => { sfx.init(); sfx.click(); OPTS[k] = b.dataset.v; store.set('opts', OPTS); seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (k === 'quality') applyQuality(b.dataset.v); };
+      b.onclick = () => { sfx.init(); sfx.click(); OPTS[k] = b.dataset.v; store.set('opts', OPTS); seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (k === 'quality') applyQuality(b.dataset.v); if (k === 'sound') sfx.setOn(b.dataset.v !== '0'); };
     });
   });
   $('#playBtn').onclick = () => { sfx.init(); sfx.click(); openDraft(); };
@@ -4127,7 +4398,7 @@ function setupMenus() {
   document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => { sfx.click(); setDraftMode(b.dataset.m); if (b.dataset.m === 'pick') $('#rerollTeam').onclick(); });
   $('#pClose').onclick = () => closePicker();
   document.querySelectorAll('#kitSeg button').forEach(b => b.onclick = () => { sfx.click(); draft.kit = b.dataset.k; document.querySelectorAll('#kitSeg button').forEach(x => x.classList.toggle('on', x === b)); });
-  $('#rerollOpp').onclick = () => { sfx.click(); if (draft.mode === 'pick') openPicker('PICK YOUR OPPONENT\'S TEAM', (k) => pickPlayerFrom(k, 'PICK YOUR OPPONENT', (p) => { draft.opp = p; $('#oppCard').innerHTML = card(p, false); })); else pickOpp(); };
+  $('#rerollOpp').onclick = () => { sfx.click(); if (draft.mode === 'pick') openPicker('PICK YOUR OPPONENT\'S TEAM', (k) => pickPlayerFrom(k, 'PICK YOUR OPPONENT', (p) => { draft.opp = p; $('#oppCard').innerHTML = card(p, false, 'OPPONENT'); })); else pickOpp(); };
   $('#tipBtn').onclick = () => { sfx.init(); sfx.click(); if (draft.player && draft.opp) startGame(draft.player, draft.opp); };
   $('#resumeBtn').onclick = () => setPause(false);
   $('#restartBtn').onclick = () => { setPause(false); startGame(game.ballers[0].p, game.ballers[game.n].p, true); };
@@ -4138,11 +4409,23 @@ function setupMenus() {
 }
 const draft = { team: null, player: null, opp: null, kit: 'icon', mode: store.get('draftMode', 'random') };
 const fmtH = (h) => `${Math.floor(h / 12)}'${h % 12}"`;
-function card(p, sel) {
-  const T = TEAMS[p.team], r = p.r;
-  return `<button class="pc${sel ? ' on' : ''}" data-id="${p.id}"><div class="stripe" style="background:${T.body};box-shadow:inset -2px 0 0 ${T.trim}"></div><div class="num">${p.num}</div><img class="pclogo" alt="" referrerpolicy="no-referrer" src="${teamLogoUrls(p.team)[0]}" onerror="this.remove()">
-    <div class="nm">${p.name}</div><div class="meta">${p.pos} · ${fmtH(p.h)} · ${p.w} lb · #${p.num} · ${T.city} ${T.name}</div><div class="ovr">OVR ${r.ovr}</div>
-    <div class="rt"><div>${r.tp}<span>3PT</span></div><div>${r.mid}<span>MID</span></div><div>${r.lay}<span>LAYUP</span></div><div>${r.dunk}<span>DUNK</span></div><div>${r.hnd}<span>HANDLE</span></div><div>${r.perd}<span>PERIM D</span></div></div></button>`;
+// the player card, as the mobile NBA games show them (2K MyTeam, NBA Infinite): his team's colours, his real NBA
+// headshot, the overall big in the corner, his position and number, his name, and his ratings as bars
+const NBA_ID = {"ATL0":1630552,"ATL1":203468,"ATL2":1629638,"BOS0":1628369,"BOS1":1628401,"BOS2":1630202,"BKN0":1629008,"BKN1":203944,"BKN2":1641730,"CHA0":1641706,"CHA1":1642851,"CHA2":1629675,"CHI0":1630581,"CHI1":1626181,"CHI2":1641824,"CLE0":1628378,"CLE1":201935,"CLE2":1630596,"DAL0":202681,"DAL1":1642843,"DAL2":1629655,"DEN0":203999,"DEN1":1627750,"DEN2":201942,"DET0":1630595,"DET1":1641709,"DET2":1631105,"GSW0":201939,"GSW1":202710,"GSW2":204001,"HOU0":201142,"HOU1":1630578,"HOU2":1641708,"IND0":1630169,"IND1":1627783,"IND2":1627826,"LAC0":1629636,"LAC1":1627742,"LAC2":1629060,"LAL0":1629029,"LAL1":1630559,"LAL2":1631117,"MEM0":1629660,"MEM1":1641744,"MEM2":1642907,"MIA0":203507,"MIA1":1628389,"MIA2":1626171,"MIL0":1629639,"MIL1":1631157,"MIL2":1642276,"MIN0":1630162,"MIN1":1630163,"MIN2":1630183,"NOP0":1630530,"NOP1":1629627,"NOP2":1627749,"NYK0":1628973,"NYK1":1626157,"NYK2":1628384,"OKC0":1628983,"OKC1":1631096,"OKC2":1631114,"ORL0":1631094,"ORL1":1630532,"ORL2":1630217,"PHI0":1630178,"PHI1":203954,"PHI2":2544,"PHX0":1626164,"PHX1":1628415,"PHX2":1630224,"POR0":1630166,"POR1":203081,"POR2":1629630,"SAC0":1627734,"SAC1":203897,"SAC2":1631099,"SAS0":1641705,"SAS1":1642264,"SAS2":1642844,"TOR0":202695,"TOR1":1630567,"TOR2":1630193,"UTA0":1628991,"UTA1":1628374,"UTA2":1641718,"WAS0":203076,"WAS1":1629027,"WAS2":1642259};
+const headshot = (p) => NBA_ID[p.id] ? `https://cdn.nba.com/headshots/nba/latest/1040x760/${NBA_ID[p.id]}.png` : '';
+function tierOf(o) { return o >= 92 ? 'pink' : o >= 88 ? 'gold' : o >= 84 ? 'silver' : 'bronze'; }
+function card(p, sel, tag) {
+  const T = TEAMS[p.team], r = p.r, nm = p.name.split(' '), suf = /^(Jr\.?|Sr\.?|II|III|IV)$/.test(nm[nm.length - 1]) ? 2 : 1;
+  const first = nm.slice(0, -suf).join(' '), last = nm.slice(-suf).join(' ');
+  const bars = [['3PT', r.tp], ['MID', r.mid], ['LAYUP', r.lay], ['DUNK', r.dunk], ['HANDLE', r.hnd], ['PERIM D', r.perd]]
+    .map(([k, v]) => `<div class="br"><span>${k}</span><i><b style="width:${clamp((v - 40) / 59, 0.04, 1) * 100}%"></b></i><em>${v}</em></div>`).join('');
+  return `<button class="pc t-${tierOf(r.ovr)}${sel ? ' on' : ''}" data-id="${p.id}" style="--tb:${T.body};--tt:${T.trim}">
+    <div class="pc-art"><div class="pc-bgnum">${p.num}</div><img class="pc-face" alt="" loading="lazy" referrerpolicy="no-referrer" src="${headshot(p)}" onerror="this.remove()">
+      <img class="pclogo" alt="" referrerpolicy="no-referrer" src="${teamLogoUrls(p.team)[0]}" onerror="this.remove()">
+      <div class="pc-ovr"><b>${r.ovr}</b><span>OVR</span></div><div class="pc-pos">${p.pos}<span>#${p.num}</span></div>${tag ? `<div class="pc-tag">${tag}</div>` : ''}</div>
+    <div class="pc-name"><span>${first}</span><b>${last}</b></div>
+    <div class="pc-meta">${fmtH(p.h)} · ${p.w} LB · ${T.city.toUpperCase()} ${T.name.toUpperCase()}</div>
+    <div class="pc-bars">${bars}</div></button>`;
 }
 function openDraft() {
   mode = 'draft'; showScreen('draft'); setDraftMode(draft.mode, true);
@@ -4195,10 +4478,11 @@ function landTeam(k) {
   document.querySelectorAll('#kitSeg button').forEach(b => { const kk = TEAMS[k].kits[b.dataset.k]; const i = b.querySelector('i'); i.style.background = kk.body; i.style.borderColor = kk.text; });
   draft.player = ps[0];
   const render = () => {
-    $('#cards').innerHTML = ps.map(p => card(p, p === draft.player)).join('');
-    $('#cards').querySelectorAll('.pc').forEach(el => el.onclick = () => { sfx.click(); draft.player = PLAYERS.find(p => p.id === el.dataset.id); render(); });
     // (2v2 / 3v3: the next best play with you)
-    const n = gmN(); if (n > 1) { const mates = ps.filter(p => p !== draft.player).slice(0, n - 1); $('#cards').querySelectorAll('.pc').forEach(el => { if (mates.some(m => m.id === el.dataset.id)) { const t = document.createElement('span'); t.className = 'mate'; t.textContent = 'TEAMMATE'; el.appendChild(t); } }); }
+    const n = gmN(), mates = n > 1 ? ps.filter(p => p !== draft.player).slice(0, n - 1) : [];
+    $('#cards').innerHTML = ps.map(p => card(p, p === draft.player, p === draft.player ? 'YOUR STAR' : mates.includes(p) ? 'TEAMMATE' : '')).join('');
+    $('#cards').querySelectorAll('.pc').forEach(el => el.onclick = () => { sfx.click(); draft.player = PLAYERS.find(p => p.id === el.dataset.id); render(); });
+    const on = $('#cards .pc.on'); if (on && on.scrollIntoView && innerWidth < 720) on.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   };
   render(); sfx.whoosh();
   if (draft.opp && draft.opp.team === k) pickOpp();
@@ -4207,7 +4491,7 @@ function pickOpp() {
   const keys = Object.keys(TEAMS).filter(k => k !== draft.team);
   const k = pick(keys); const ps = byTeam[k].slice().sort((a, b) => b.r.ovr - a.r.ovr);
   draft.opp = Math.random() < 0.65 ? ps[0] : ps[1];
-  $('#oppCard').innerHTML = card(draft.opp, false);
+  $('#oppCard').innerHTML = card(draft.opp, false, 'OPPONENT');
 }
 
 // ---------------------------------------------------------------- game lifecycle
