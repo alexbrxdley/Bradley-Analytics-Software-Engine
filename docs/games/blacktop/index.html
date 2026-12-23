@@ -569,6 +569,48 @@ function makeProportion(player, rig) {
   const top = joints.HeadTop_End.y + 0.035 * headK;
   return { F, Fh, joints, top, armK, legK };
 }
+// cloth, not body paint: the jersey and shorts hang off the body. Each level of the cloth is stretched over the body the way
+// a real one is (across the hollows: the small of the back, between the legs, under the chest), the jersey falls from the
+// chest instead of following the waist in, the shorts widen to the hem, and both get soft vertical folds.
+function drape(raw, pos, kind) {
+  const n = raw.n, out = new Float32Array(pos), NA = 48, DY = 0.022, y0 = 0.45, NY = 54, TAU = Math.PI * 2;
+  const CR = 0.885;                                                      // (the crotch: above it one tube, below it two)
+  const axis = (x, y) => kind === 'jersey' || y > CR ? 0 : (x > 0 ? 1 : -1);
+  const cxOf = (a, y) => a === 0 ? 0 : a * (0.094 + (CR - y) * 0.05), cz = (y) => kind === 'jersey' ? -0.004 : -0.008;
+  const env = [new Float32Array(NA * NY), new Float32Array(NA * NY), new Float32Array(NA * NY)];
+  const bin = (y) => clamp(Math.floor((y - y0) / DY), 0, NY - 1);
+  const armpit = (x, y) => kind === 'jersey' && y > 1.33;               // (the straps and arm holes stay as they are)
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], a = axis(x, y), dx = x - cxOf(a, y), dz = z - cz(y), r = Math.hypot(dx, dz);
+    const k = ((Math.floor(Math.atan2(dz, dx) / TAU * NA) % NA) + NA) % NA, e = env[a + 1], q = bin(y) * NA + k; if (r > e[q]) e[q] = r;
+  }
+  const sup = env.map(e => {                                             // each level's cloth: pulled straight over the high points
+    const o = new Float32Array(NA * NY);
+    for (let v = 0; v < NY; v++) for (let k = 0; k < NA; k++) { let m = 0; for (let j = -9; j <= 9; j++) for (let w = -1; w <= 1; w++) { const vv = v + w; if (vv < 0 || vv >= NY) continue; const r = e[vv * NA + (k + j + NA) % NA] * Math.cos(j / NA * TAU); if (r > m) m = r; } o[v * NA + k] = m; }
+    const p2 = new Float32Array(NA * NY);
+    for (let v = 0; v < NY; v++) for (let k = 0; k < NA; k++) { let s2 = 0, c = 0; for (let j = -2; j <= 2; j++) for (let w = -2; w <= 2; w++) { const vv = v + w; if (vv < 0 || vv >= NY) continue; const r = o[vv * NA + (k + j + NA) % NA]; if (r > 0) { s2 += r; c++; } } p2[v * NA + k] = c ? s2 / c : 0; }
+    return p2;
+  });
+  const at = (e, y, th) => { const fy = clamp((y - y0) / DY - 0.5, 0, NY - 1.001), v = Math.floor(fy), t = fy - v, fk = ((th / TAU * NA - 0.5) % NA + NA) % NA, k = Math.floor(fk), u = fk - k, k1 = (k + 1) % NA; const g = (vv) => { const a = e[vv * NA + k], b = e[vv * NA + k1]; return a && b ? lerp(a, b, u) : a || b; }; const a = g(v), b = g(v + 1); return a && b ? lerp(a, b, t) : a || b; };
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; if (armpit(x, y)) continue;
+    const a = axis(x, y), cx = cxOf(a, y), zc = cz(y), dx = x - cx, dz = z - zc, r = Math.hypot(dx, dz) || 1e-4, th = Math.atan2(dz, dx);
+    let R = Math.max(r, at(sup[a + 1], y, th)), nx = x, nz = z;
+    if (kind === 'jersey') {
+      const chest = at(sup[1], 1.27, th), fall = ss(1.32, 1.12, y); R = lerp(R, Math.max(R, chest * (0.93 + 0.02 * ss(1.15, 1.0, y))), fall * 0.8);
+      const fold = Math.sin(th * 7 + Math.sin(y * 9) * 1.2) * 0.5 + Math.sin(th * 13 + 1.7 + y * 5) * 0.3; R += 0.0065 * fold * ss(1.30, 1.08, y);
+      const k = lerp(1, R / r, ss(1.335, 1.27, y)); nx = cx + dx * k; nz = zc + dz * k;
+    } else {
+      const down = ss(CR + 0.02, 0.60, y), fold = Math.sin(th * 6 + a * 0.8 + y * 6) * 0.6 + Math.sin(th * 11 + 2.1) * 0.3;
+      R = R * (1 + 0.20 * down) + 0.010 * down + 0.008 * fold * down;
+      // (the inside of each leg stays on its own side)
+      nx = cx + dx * R / r; nz = zc + dz * R / r; if (a !== 0) { const gap = 0.006; if (a > 0 && nx < gap) nx = gap; if (a < 0 && nx > -gap) nx = -gap; }
+      else { const k = ss(1.10, 1.03, y); nx = lerp(x * 1.02, nx, k); nz = lerp(z, nz, k); }
+    }
+    out[i * 3] = nx; out[i * 3 + 2] = nz;
+  }
+  return out;
+}
 function mapPositions(pos, fn) {
   const out = new Float32Array(pos.length), t = [0, 0, 0];
   for (let i = 0; i < pos.length; i += 3) { fn(pos[i], pos[i + 1], pos[i + 2], t); out[i] = t[0]; out[i + 1] = t[1]; out[i + 2] = t[2]; }
@@ -1312,14 +1354,16 @@ class Athlete {
       if (name === 'head' || raw.near) p = applyDisp({ n: raw.n, pos: p, near: raw.near }, disp);
       if (name === 'head') p = neckTuck(p);
       if (name === 'body') p = bodyNeckTuck(p);
+      const cloth = name === 'jersey' || name === 'shorts';
+      if (cloth) p = drape(raw, p, name);
       p = mapPositions(p, HEADS(name) ? PR.Fh : PR.F);
-      const gg = buildGeo(raw, uv, wrap, p);
+      const gg = buildGeo(raw, uv, wrap, p, cloth ? 3 : 0);
       if (name === 'head') gg.computeTangents();   // per-vertex TBN: derivative-based normal mapping shows triangle facets
       return gg;
     };
     // ---------- materials
     const skin = new C3(look.skin);
-    const skinP = { roughness: 0.5, metalness: 0, clearcoat: 0.18, clearcoatRoughness: 0.42, sheen: 0.5, sheenRoughness: 0.55, sheenColor: new C3(0xc8664a).multiplyScalar(0.35) };
+    const skinP = { roughness: 0.6, metalness: 0, clearcoat: 0.10, clearcoatRoughness: 0.5, sheen: 0.5, sheenRoughness: 0.55, sheenColor: new C3(0xc8664a).multiplyScalar(0.35) };
     this.mSkin = skinify(skinMaterial({ color: skin, ...skinP }, look.ink));
     const HT = lo ? 512 : (opt.headTex || 1024), headMap = paintHead(look, HT, HT >> 1);
     this.mHead = skinify(new THREE.MeshPhysicalMaterial({ map: headMap, normalMap: A.pores || (A.pores = poresNormal()), normalScale: new THREE.Vector2(0.22, 0.22), ...skinP,
@@ -1659,6 +1703,15 @@ function makeGroundTextures(logoImg, Q) {
     const t = onX ? -6 + rnd() * 24 : -12 + rnd() * 24;
     crack(onX ? X(v) : X(t), onX ? Z(t) : Z(v), (onX ? 0 : Math.PI / 2) + (rnd() < 0.5 ? 0 : Math.PI) + (rnd() - 0.5), 18 + rnd() * 50 | 0, 1 + rnd() * 1.6);
   }
+  // the court's paint: colour inside the arc, gold in the lane, as the parks in the mobile games have it; worn where feet go
+  { const P = canvas(S, S), q = P.getContext('2d'), a0 = Math.atan2(CORNER_Z, CORNER_X);
+    q.fillStyle = '#161d28'; q.fillRect(X(-SIDE_X), Z(BASE_Z), 2 * SIDE_X * ppm, (HALF_Z - BASE_Z) * ppm);
+    q.fillStyle = '#0d4063'; q.beginPath(); q.moveTo(X(-CORNER_X), Z(BASE_Z)); q.lineTo(X(-CORNER_X), Z(CORNER_Z)); q.arc(X(0), Z(0), ARC_R * ppm, Math.PI - a0, a0, true); q.lineTo(X(CORNER_X), Z(BASE_Z)); q.closePath(); q.fill();
+    const kg = q.createLinearGradient(0, Z(BASE_Z), 0, Z(4.19)); kg.addColorStop(0, '#7a4a0c'); kg.addColorStop(1, '#b57d1e'); q.fillStyle = kg; q.fillRect(X(-2.44), Z(BASE_Z), 4.88 * ppm, (4.19 - BASE_Z) * ppm);
+    q.fillStyle = '#a8731a'; q.beginPath(); q.arc(X(0), Z(4.19), 1.83 * ppm, 0, Math.PI); q.fill(); q.fillStyle = '#a8731a'; q.beginPath(); q.arc(X(0), Z(HALF_Z), 1.83 * ppm, 0, 7); q.fill();
+    const pi = q.getImageData(0, 0, S, S), pd = pi.data;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const o = (y * S + x) * 4; if (!pd[o + 3]) continue; const wx = x / ppm, wz = y / ppm, w = vnoise2(wx * 3.1, wz * 3.1) * 0.5 + vnoise2(wx * 13, wz * 13) * 0.3 + hash2(x, y) * 0.2, shade = 0.86 + 0.24 * vnoise2(wx * 0.6 + 4, wz * 0.6); pd[o] *= shade; pd[o + 1] *= shade; pd[o + 2] *= shade; pd[o + 3] = 255 * (w < 0.24 ? 0.55 : 0.93); }
+    q.putImageData(pi, 0, 0); g.drawImage(P, 0, 0); }
   // painted lines, logo and stencils on their own layer so wear can take the paint off
   const L = canvas(S, S), lg = L.getContext('2d');
   lg.strokeStyle = 'rgba(236,234,226,0.95)'; courtLines(lg, X, Z, ppm);
@@ -1672,7 +1725,7 @@ function makeGroundTextures(logoImg, Q) {
     const wx = x / ppm - 12, wz = y / ppm - 6;
     const traffic = Math.exp(-((wx) ** 2 + (wz - 2.2) ** 2) / 10) * 0.55 + Math.exp(-((wx) ** 2 + (wz - 7.6) ** 2) / 8) * 0.35;
     const w = vnoise2(x / ppm * 7, y / ppm * 7) * 0.55 + vnoise2(x / ppm * 22, y / ppm * 22) * 0.25 + hash2(x, y) * 0.2;
-    const keep = smoothstep01((w - (0.30 + traffic * 0.32)) / 0.08);
+    const keep = smoothstep01((w - (0.16 + traffic * 0.14)) / 0.08);
     ld[o + 3] *= keep * (0.78 + 0.22 * hash2(x >> 1, y >> 1));
   }
   lg.putImageData(li, 0, 0);
@@ -1691,7 +1744,7 @@ function makeGroundTextures(logoImg, Q) {
     g.drawImage(LC, X(0) - r, Z(HALF_Z) - r);
   }
   // rubber scuffs where players cut and plant
-  for (let k = 0; k < 420; k++) {
+  for (let k = 0; k < 230; k++) {
     const hot = rnd();
     const cx = hot < 0.5 ? (rnd() - 0.5) * 6 : (rnd() - 0.5) * 13, cz = hot < 0.5 ? 0.5 + rnd() * 6 : -1 + rnd() * 12;
     const a = rnd() * 6.28, len = (0.12 + rnd() * 0.45) * ppm, curv = (rnd() - 0.5) * 0.8;
@@ -2143,8 +2196,9 @@ class World {
     const glow = new THREE.Mesh(new THREE.CylinderGeometry(45, 45, 10, 24, 1, true), new THREE.MeshBasicMaterial({ color: new C3(DECO.hor).multiplyScalar(0.32), side: THREE.BackSide })); glow.position.y = 3; es.add(glow);
     this.env = pm.fromScene(es, 0.03).texture; S.environment = this.env; pm.dispose();
     // ---------- lights: warm floods for the players, red city glow from behind for rim light, dim maroon fill
-    S.add(new THREE.HemisphereLight(0x5a2620, 0x120a08, 0.55));
-    const glowL = new THREE.DirectionalLight(0xff5626, 0.9); glowL.position.set(-10, 14, -40); S.add(glowL);
+    S.add(new THREE.HemisphereLight(0x9a8f9c, 0x4a3a30, 0.95));
+    const keyL = new THREE.DirectionalLight(0xfff1dc, 0.85); keyL.position.set(6, 13, 18); S.add(keyL);       // (the broadcast side: faces and numbers always read)
+    const glowL = new THREE.DirectionalLight(0xff6a34, 1.5); glowL.position.set(-10, 14, -40); S.add(glowL);
     const moonL = new THREE.DirectionalLight(0xffc8a0, 0.25); moonL.position.set(-25, 30, -45); S.add(moonL);
     this.spots = [];
     const poles = [[-10.5, 0.5], [10.5, 0.5], [-10.5, 11], [10.5, 11]];
@@ -2158,7 +2212,7 @@ class World {
     const gt = makeGroundTextures(logoImg, Q);
     const gg = new THREE.PlaneGeometry(24, 24, 1, 1); gg.rotateX(-Math.PI / 2); gg.translate(0, 0, 6);
     gg.setAttribute('uv1', gg.attributes.uv.clone());
-    const groundMat = new THREE.MeshStandardMaterial({ map: gt.map, roughnessMap: gt.rough, roughness: 1, metalness: 0.0, normalMap: gt.nrm, normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 0.12 });
+    const groundMat = new THREE.MeshStandardMaterial({ map: gt.map, roughnessMap: gt.rough, roughness: 1, metalness: 0.0, normalMap: gt.nrm, normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 0.3 });
     const ground = new THREE.Mesh(gg, groundMat); ground.receiveShadow = true; S.add(ground);
     // wet street and sidewalks around it (reflects lamps and the red sky)
     const asp = asphaltTextures();
@@ -4328,7 +4382,7 @@ const canvasEl = $('#c3d');
 const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Q.pr); renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 900);
 camera.position.set(0, 6, 22); camera.lookAt(0, 1.5, 4);
@@ -4355,6 +4409,11 @@ function buildComposer() {
   bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.5, 0.9); bloomPass.enabled = Q.bloom;
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
+  // the grade: a little more contrast and colour in the middle, cool shadows against warm light, softer corners
+  composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = mx - mn; c = mix(vec3(l), c, 1.0 + 0.24 * (1.0 - sat)); c = mix(c, c * c * (3.0 - 2.0 * c), 0.34);
+      c += mix(vec3(-0.006, 0.002, 0.016), vec3(0.012, 0.004, -0.010), smoothstep(0.1, 0.8, l)); vec2 q = vUv - 0.5; c *= 1.0 - 0.32 * smoothstep(0.32, 0.85, length(q * vec2(1.05, 0.95))); gl_FragColor = vec4(c, 1.0); }` }));
   composer.setPixelRatio(Q.pr); composer.setSize(innerWidth, innerHeight);
 }
 function applyQuality(name) {
@@ -4583,7 +4642,7 @@ function updateCamera(dt, t) {
     const fx = bp.x * 0.45 + (u.pos.x + c.pos.x) * 0.275;
     const near = Math.max(u.pos.z, c.pos.z, bp.z, 1.5), port = aspect < 0.8;
     lookT = new V3(fx * 0.5, innerHeight < 520 ? 1.75 : 1.55, Math.max(near - 1.4, near * 0.5));
-    posT = new V3(lookT.x * 0.6, port ? 6.0 : 3.5, near + (port ? 9.5 : 7.8));
+    posT = new V3(lookT.x * 0.6, port ? 5.2 : 2.9, near + (port ? 8.2 : 6.3));
     if (g.phase === 'over') { const a = t * 0.25; const w = g.ballers[g.winner * g.n]; lookT = new V3(w.pos.x, 1.4, w.pos.z); posT = new V3(w.pos.x + Math.sin(a) * 5, 2.6, w.pos.z + Math.cos(a) * 5); k = 1.5; }
   }
   // a big moment (a dunk, a block): low beside the rim, turning slowly round it, on the man in the air

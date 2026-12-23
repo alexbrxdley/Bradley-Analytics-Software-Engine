@@ -3469,7 +3469,7 @@
       var bx = document.querySelector(".bam");
       if (!bx) { sw.checked = false; return; }
       say(T.supported() ? "Getting it ready… (if your browser asks, pick \u201cThis tab\u201d)" : "Getting the tracking…");
-      T.begin(bx, function () { sw.checked = false; say(""); }, { home: g.home.tri, away: g.away.tri })
+      T.begin(bx, function () { sw.checked = false; say(""); }, { home: g.home.tri, away: g.away.tri, game: fullGame })
         .then(function (how) { say(how === "shared" ? "Tracked by Bradley" : "Tracking live on this computer, and saving it for everyone"); })
         .catch(function (e) {
           sw.checked = false;

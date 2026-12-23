@@ -44,3 +44,11 @@ The worker now passes the media-time delta into the ball tracker. Three addition
 ## Updated regression results
 
 `node film-tracker.test.js` now runs eight deterministic tests. These remain synthetic unit tests, not a substitute for evaluation on annotated basketball footage. In particular, ball visibility, ball-vs-player confusion, deflections, shots, and camera cuts still require real-video validation.
+
+## Court-first tracking (December 2026)
+
+- `film-find.js` finds the NBA court's lines in the picture and solves the camera, so every player has a spot in feet. No court in the picture (an ad, a close-up): no rings.
+- `film-ten.js` follows the ten in feet, not pixels; sorts the clothes into two teams and the referees; settles each team's numbers together against the two rosters.
+- `models/ball.onnx` is our own ball finder. It sees the ball held up and at the release; it mostly loses it against the crowd. `releases()` in `film-analytics.js` calls a shot from the release: who, where, how far, result "not seen" (`result.attempts`, kept out of the box score until a coach says made or missed).
+- `ba-board.js` is the digital court under the highlights. When the video is in the Highlight Index, points and shooting come from the play-by-play, not from the picture.
+- Measured on two hand-labelled clips (100 and 81 pictures, 10 a second, also used while tuning): men found 82% / 92%; right team 97% / 96%; identity (IDF1) 81% / 93%; numbers right 99% / 79%; fans or referees shown 0.68 / 0.22 a picture. Known misses: a man in shadow on the far side, two numbers alike (11 and 0), long hides behind others.

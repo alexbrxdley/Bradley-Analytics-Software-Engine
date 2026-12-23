@@ -7,9 +7,9 @@
 // player in step with it, with no work on their device. Each new viewer's tracking fills in the parts not covered yet.
 //
 //   GET  /track/<videoId>   the tracking kept for that video (404 if none yet)
-//   POST /track/<videoId>   { fw: 1000, fh, frames: [[t, [[id, x1, y1, x2, y2], ...], { id: team }, { id: number }, cut]] }
+//   POST /track/<videoId>   { fw: 1000, fh, frames: [[t, [[id, x1, y1, x2, y2], ...], { id: team }, { id: number }, cut, { id: [x, y] feet }, ball, court, rims]] }
 //
-// Kept in the ALERTS KV namespace as "trk:<videoId>" (one write per upload: a viewer uploads every ~40 seconds).
+// Kept in the ALERTS KV namespace as "trk2:<videoId>" (one write per upload: a viewer uploads every ~40 seconds).
 
 const MAX_FRAMES = 30000, MAX_BYTES = 6e6;
 
@@ -29,7 +29,12 @@ function clean(frames) {
       if (s[id] === "A" || s[id] === "B" || s[id] === "?") show[id] = s[id];
       if (typeof n[id] === "string" || typeof n[id] === "number") { const v = String(n[id]).replace(/[^0-9]/g, "").slice(0, 2); if (v) N[id] = v; }
     }
-    out.push([Math.round(f[0] * 100) / 100, P, show, N, f[4] ? 1 : 0]);
+    // the court: where each stands (feet), the ball, the picture -> court mapping, the rims (all numbers, nothing else)
+    const nums = (a, n) => (Array.isArray(a) && a.length === n && a.every((v) => typeof v === "number" && isFinite(v)) ? a : null);
+    const F = {}, f5 = f[5] && typeof f[5] === "object" ? f[5] : {};
+    for (const p of P) { const id = String(p[0]), q = nums(f5[id], 2); if (show[id] && q) F[id] = q; }
+    const rims = Array.isArray(f[8]) ? f[8].slice(0, 2).map((r) => nums(r, 3)) : null;
+    out.push([Math.round(f[0] * 100) / 100, P, show, N, f[4] ? 1 : 0, F, nums(f[6], 4), nums(f[7], 9), rims, Array.isArray(f[9]) ? f[9].slice(0, 4).map((u) => nums(u, 3)).filter(Boolean) : null]);
   }
   return out;
 }
@@ -50,7 +55,8 @@ function merge(old, add) {
 export async function handleTrack(req, env, url, ctx) {
   const m = /^\/track\/([A-Za-z0-9_-]{11})$/.exec(url.pathname);
   if (!m) return [404, { error: "not found" }];
-  const key = "trk:" + m[1];
+  // ("trk2": the tracker that finds the court by itself. What the older one kept isn't shown any more.)
+  const key = "trk2:" + m[1];
   if (!env.ALERTS) return [503, { error: "storage not set up" }];
   if (req.method === "GET") {
     const d = await env.ALERTS.get(key, "json");

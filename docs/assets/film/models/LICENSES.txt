@@ -7,3 +7,6 @@ jersey-num.onnx: Bradley Analytics' own jersey-number reader, trained for the Fi
 
 yolo11s-1024.onnx: Ultralytics YOLO11s (AGPL-3.0, like the other YOLO11 models here), exported to ONNX at 1024 x 576 with
 its weights stored in half precision -- the sharper player detector the tracking engine uses on a graphics card.
+
+ball.onnx: Bradley Analytics' own small basketball finder (a heat map of where the ball is), trained from scratch for the
+tracking engine on drawn basketballs over game pictures and a few hand-marked real ones.

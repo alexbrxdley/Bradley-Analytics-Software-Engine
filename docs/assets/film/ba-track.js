@@ -218,7 +218,7 @@
   function engine(o) {
     if (shared) return shared;
     shared = new Promise(function (res, rej) {
-      var w = new Worker(BASE + "film-worker.js?v=11");
+      var w = new Worker(BASE + "film-worker.js?v=12");
       var to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 90000);
       w.onmessage = function (e) {
         var m = e.data || {};
@@ -226,7 +226,7 @@
         if (m.type === "ready") { clearTimeout(to); w.onmessage = null; res({ w: w, backend: m.backend }); }
         else if (m.type === "error") { clearTimeout(to); rej(new Error(m.text || "The tracker couldn't load.")); }
       };
-      w.postMessage({ type: "init", ortBase: BASE + "ort/", models: { det: BASE + "models/yolo11n.onnx", detWide: BASE + "models/yolo11n-wide.onnx", num: BASE + "models/jersey-num.onnx", detSharp: BASE + "models/yolo11s-1024.onnx" },
+      w.postMessage({ type: "init", ortBase: BASE + "ort/", models: { det: BASE + "models/yolo11n.onnx", detWide: BASE + "models/yolo11n-wide.onnx", num: BASE + "models/jersey-num.onnx", ball: BASE + "models/ball.onnx", detSharp: BASE + "models/yolo11s-1024.onnx" },
         wide: !o || o.wide !== false, usePose: false, fps: (o && o.fps) || 10 });
     });
     shared.catch(function () { shared = null; });
@@ -241,12 +241,14 @@
     return engine(o).then(function (E) {
       if (stopped) return null;
       st.backend = E.backend;
-      E.w.postMessage({ type: "reset", fps: o.fps || 10 });
+      E.w.postMessage({ type: "reset", fps: o.fps || 10, auto: o.auto !== false, rosters: o.rosters || null });
+      if (o.later) o.later.then(function (R) { if (R && !stopped) E.w.postMessage({ type: "rosters", nums: R }); });
       E.w.onmessage = function (e) {
         var m = e.data || {};
         if (m.type === "error" && m.where === "frame") { busy = false; return; }
         if (m.type !== "result" || stopped) return;
         busy = false; st.got++; st.ms = st.ms ? st.ms * 0.8 + (performance.now() - m.sent0) * 0.2 : (performance.now() - (m.sent0 || performance.now()));
+        if (m.court === 0) sm.reset();                              // (not the game camera: nobody's ring stays up)
         sm.push(m.t, m, m.fw, m.fh);
         if (o.onResult) try { o.onResult(m); } catch (er) {}
         grab();                                                     // (the next picture, straight away)

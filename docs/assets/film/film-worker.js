@@ -14,7 +14,7 @@
    for each player's joints (feet on the floor, a shooting motion). */
 /* global ort, BAFilmTrack */
 "use strict";
-self.importScripts("film-track.js?v=5");
+self.importScripts("film-track.js?v=5", "film-find.js?v=1", "film-ten.js?v=1");
 
 var SW = 640, SH = 640;                          // the models' input size (640 x 384 for widescreen film: no bars to look at)
 var det = null, pose = null, backend = "", tracker = null, balls = null, usePose = false;
@@ -92,6 +92,7 @@ async function init(m) {
   if (m.models.num) {
     try { numNet = await ort.InferenceSession.create(m.models.num, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }); } catch (e) { numNet = null; }
   }
+  if (m.models.ball) { try { ballNet = await ort.InferenceSession.create(m.models.ball, { executionProviders: [backend], graphOptimizationLevel: "all" }); } catch (e) { ballNet = null; } }
   tracker = new BAFilmTrack.Tracker({ fps: fps, appearanceWeight: 0.35 });
   balls = new BAFilmTrack.BallTracker(fps);
   cv = new OffscreenCanvas(SW, SH); cx = cv.getContext("2d", { willReadFrequently: true });
@@ -458,6 +459,169 @@ async function frame(m) {
   });
   post({ type: "result", i: m.i, t: m.t, fw: m.fw || W, fh: m.fh || H, sent0: m.sent0, T: T, P: P, show: show, N: N, colors: teamColor, dbg: self.BA_DBG ? { net: netStat, tl: teamLab, sp: teamSpread, t: live.map(function (t) { var f = teamFit(t.id); return [t.id, teamNow[t.id] || "-", f ? [f.team, Math.round(f.d), Math.round(f.other)] : null, playerOf(t), boundTo[t.id] != null ? boundTo[t.id] : "", Math.round(t.box[3] - t.box[1]), isRef(t) ? "REF" : "", lookOf[t.id] && lookOf[t.id].torso ? lookOf[t.id].torso.lab.map(Math.round).concat(Math.round(lookOf[t.id].torso.sd)) : null]; }) } : null, B: b ? [Math.round(b.x), Math.round(b.y), Math.round(b.r), b.seen ? 1 : 0, Math.round(b.score * 100)] : null,
     M: motion ? motion.map(function (v, k) { return k === 2 || k === 5 ? Math.round(v * 100) / 100 : Math.round(v * 1e5) / 1e5; }) : null, cut: cut,
+    ms: Math.round(performance.now() - t0), det: Math.round(tDet), n: found.people.length });
+}
+// ------------------------------------------------------------------ a video nobody calibrated (the YouTube highlights, the home page)
+// The court is found by itself (film-find.js), then the ten on it are followed in feet (film-ten.js). One frame here:
+//   the people and the ball (YOLO11) -> the camera's motion -> the court, held to its painted lines -> the ten and the
+//   referees on it -> the numbers. No court in the picture (a close-up, a replay from the floor, a commercial): nobody.
+var auto = null;                                       // { find, ten, last } while on
+function autoStart(m) {
+  auto = { find: new BAFilmFind.Finder(m.dims), ten: new BAFilmTen.Ten({ fps: m.fps || fps, court: m.dims || { L: 94, W: 50 } }), lost: 99, shot: 0, turn: 0 };
+  auto.ten.rosters = m.rosters || null; auto.pins = (m.pins || []).slice(); auto.nots = (m.nots || []).slice(); auto.thumbs = !!m.thumbs;
+}
+var findCv = null, findCx = null;
+function findLines(bm, people, topOf) {
+  var w = BAFilmFind.W, h = Math.round(bm.height * w / bm.width), k = w / bm.width;
+  if (!findCv || findCv.height !== h) { findCv = new OffscreenCanvas(w, h); findCx = findCv.getContext("2d", { willReadFrequently: true }); findCx.imageSmoothingQuality = "high"; }
+  var top = topOf ? topOf.top(h) : 0;
+  findCx.drawImage(bm, 0, 0, w, h);
+  return BAFilmFind.lines(findCx.getImageData(0, 0, w, h).data, h, people.filter(function (p) { return p.score > 0.3; }).map(function (p) { return p.box.map(function (v) { return v * k; }); }), top);
+}
+// the cloth's own colour in a part of someone's box: the colour most of it is -- skin (a bare arm across the chest) and
+// the floor showing past him hardly count, so a man turned sideways still reads as his jersey
+var CL = new Float32Array(9 * 9 * 9 * 4);
+function cloth(img, lb, b, y0, y1) {
+  var bw = b[2] - b[0], bh = b[3] - b[1], d = img.data, F = floor, n = 0;
+  var X1 = Math.max(0, Math.round((b[0] + bw * 0.24) * lb.k + lb.ox)), X2 = Math.min(SW, Math.round((b[2] - bw * 0.24) * lb.k + lb.ox));
+  var Y1 = Math.max(0, Math.round((b[1] + bh * y0) * lb.k + lb.oy)), Y2 = Math.min(SH, Math.round((b[1] + bh * y1) * lb.k + lb.oy));
+  if (X2 - X1 < 3 || Y2 - Y1 < 3) return null;
+  CL.fill(0);
+  // what's behind him, just past his box on both sides (the same colour both sides: the painted floor)
+  var side = function (xa, xb) { var c = [0, 0, 0], k = 0; for (var yy = Y1; yy < Y2; yy += 2) for (var xx = Math.max(0, xa); xx < Math.min(SW, xb); xx++) { var oo = (yy * SW + xx) * 4; c[0] += d[oo]; c[1] += d[oo + 1]; c[2] += d[oo + 2]; k++; } return k ? c.map(function (v) { return v / k; }) : null; };
+  var L0 = Math.round(b[0] * lb.k + lb.ox), R0 = Math.round(b[2] * lb.k + lb.ox), ba = side(L0 - 5, L0 - 1), bb = side(R0 + 1, R0 + 5), bg = null;
+  if (ba && bb && Math.abs(ba[0] - bb[0]) + Math.abs(ba[1] - bb[1]) + Math.abs(ba[2] - bb[2]) < 70) bg = [(ba[0] + bb[0]) / 2, (ba[1] + bb[1]) / 2, (ba[2] + bb[2]) / 2];
+  for (var y = Y1; y < Y2; y++) for (var x = X1; x < X2; x++) {
+    var o = (y * SW + x) * 4, r = d[o], g = d[o + 1], bl = d[o + 2], u = 1 - Math.abs((x + 0.5 - X1) / (X2 - X1) * 2 - 1), w = 0.12 + 0.88 * u * Math.sqrt(u);
+    if (bg && Math.abs(r - bg[0]) + Math.abs(g - bg[1]) + Math.abs(bl - bg[2]) < 60) w *= 0.45;      // (the paint he's standing in front of)
+    if (F && Math.abs(r - F[0]) + Math.abs(g - F[1]) + Math.abs(bl - F[2]) < 55) w *= 0.12;
+    else if (r > g && g >= bl && r - bl > 0.2 * r && r - bl < 0.66 * r && (r - g) > 0.08 * r && (r - g) < 0.42 * r) w *= 0.2;      // skin
+    var q = ((r >> 5) * 81 + (g >> 5) * 9 + (bl >> 5)) * 4; CL[q] += w; CL[q + 1] += r * w; CL[q + 2] += g * w; CL[q + 3] += bl * w; n += w;
+  }
+  if (n < 5) return null;
+  // the fullest corner of the colour cube, with the ones round it
+  var best = -1, bi = 0, i, j, k;
+  for (i = 0; i < 8; i++) for (j = 0; j < 8; j++) for (k = 0; k < 8; k++) { q = (i * 81 + j * 9 + k) * 4; var s = CL[q] + CL[q + 4] + CL[q + 36] + CL[q + 40] + CL[q + 324] + CL[q + 328] + CL[q + 360] + CL[q + 364]; if (s > best) { best = s; bi = q; } }
+  var c = [0, 0, 0], ww = 0; [0, 4, 36, 40, 324, 328, 360, 364].forEach(function (z) { ww += CL[bi + z]; c[0] += CL[bi + z + 1]; c[1] += CL[bi + z + 2]; c[2] += CL[bi + z + 3]; });
+  return ww ? { lab: lab([c[0] / ww, c[1] / ww, c[2] / ww]), sd: 0, share: ww / n } : null;
+}
+// how different this picture is from the last, the camera's motion taken out (a cut: very)
+function changed(a, b, M, scale) {
+  if (!a || !b || a.h !== b.h) return 0;
+  var s = 0, n = 0, F = M ? [M[0], M[1], M[2] * scale, M[3], M[4], M[5] * scale] : [1, 0, 0, 0, 1, 0];
+  for (var y = 6; y < a.h - 6; y += 5) for (var x = 6; x < a.w - 6; x += 5) { var u = F[0] * x + F[1] * y + F[2], v = F[3] * x + F[4] * y + F[5]; if (u < 1 || v < 1 || u > b.w - 2 || v > b.h - 2) continue; s += Math.abs(a.g[y * a.w + x] - px(b, u, v)); n++; }
+  return n > 40 ? s / n : 99;
+}
+// how much a spot looks like the ball: its colour (leather, whatever the light), and not a mark on the floor -- something
+// "seen" at the very same court spot again and again is paint
+function ballLook(lb, q, Hp, A) {
+  var x = (q.box[0] + q.box[2]) / 2, y = (q.box[1] + q.box[3]) / 2, r = Math.max(1, (q.box[2] - q.box[0]) * 0.28 * lb.k), d = lb.img.data, c = [0, 0, 0], n = 0;
+  var X = Math.round(x * lb.k + lb.ox), Y = Math.round(y * lb.k + lb.oy); r = Math.max(1, Math.round(r));
+  for (var yy = Y - r; yy <= Y + r; yy++) for (var xx = X - r; xx <= X + r; xx++) { if (xx < 0 || yy < 0 || xx >= SW || yy >= SH) continue; var o = (yy * SW + xx) * 4; c[0] += d[o]; c[1] += d[o + 1]; c[2] += d[o + 2]; n++; }
+  if (!n) return 0; var L = lab(c.map(function (v) { return v / n; })), warm = L[1] + 0.8 * L[2];
+  var s = q.score * (warm > 24 ? 1.35 : warm > 14 ? 1 : warm > 6 ? 0.55 : 0.22);
+  var w = Hp[6] * x + Hp[7] * y + Hp[8], key = Math.round((Hp[0] * x + Hp[1] * y + Hp[2]) / w / 1.5) + "," + Math.round((Hp[3] * x + Hp[4] * y + Hp[5]) / w / 1.5), M = A.marks || (A.marks = {});
+  M[key] = (M[key] || 0) + 1; if (M[key] > 6) s *= 0.15;
+  return s;
+}
+// our own ball finder (models/ball.onnx): a heat map of where a basketball is, over the whole picture at 1280 wide.
+// Gives [x, y, how sure] for its best few spots, in the picture's own pixels.
+var ballNet = null, ballCv = null, ballCx = null;
+async function ballHits(bm, W, H) {
+  var w = 1280, h = Math.min(960, Math.round(1280 * H / W / 32) * 32), k = W / w, kh = H / h;
+  if (!ballCv || ballCv.height !== h) { ballCv = new OffscreenCanvas(w, h); ballCx = ballCv.getContext("2d", { willReadFrequently: true }); }
+  ballCx.drawImage(bm, 0, 0, w, h);
+  var d = ballCx.getImageData(0, 0, w, h).data, n = w * h, x = new Float32Array(3 * n);
+  for (var i = 0, j = 0; i < n; i++, j += 4) { x[i] = d[j] / 255; x[n + i] = d[j + 1] / 255; x[2 * n + i] = d[j + 2] / 255; }
+  var o = (await ballNet.run({ x: new ort.Tensor("float32", x, [1, 3, h, w]) }))[ballNet.outputNames[0]], s = o.data, gw = o.dims[3], gh = o.dims[2], out = [];
+  for (var y = 1; y < gh - 1; y++) for (var u = 1; u < gw - 1; u++) {
+    var q = y * gw + u, v = s[q]; if (v < 0.3) continue;
+    if (v < s[q - 1] || v < s[q + 1] || v < s[q - gw] || v < s[q + gw] || v < s[q - gw - 1] || v < s[q + gw + 1] || v < s[q - gw + 1] || v < s[q + gw - 1]) continue;
+    out.push([(u * 4 + 2) * k, (y * 4 + 2) * kh, v]);
+  }
+  out.sort(function (a, b) { return b[2] - a[2]; });
+  return out.filter(function (a, i) { for (var z = 0; z < i; z++) if (Math.hypot(a[0] - out[z][0], a[1] - out[z][1]) < 14 * k) return false; return true; }).slice(0, 4);
+}
+// the ball not found: a second look at the part of the picture it should be in, twice as close
+async function ballCloser(bm, A, at, W, H) {
+  var c = balls.p && balls.miss < 4 ? balls.p : null;
+  if (!c) { var X = 0, Y = 0, n = 0; A.ten.men.forEach(function (q) { if (q.last === A.ten.frame && q.shown) { X += (q.box[0] + q.box[2]) / 2; Y += q.box[1]; n++; } }); if (!n) return []; c = [X / n, Y / n]; }
+  var w = W / 2, h = H / 2, x0 = Math.max(0, Math.min(W - w, c[0] - w / 2)), y0 = Math.max(0, Math.min(H - h, c[1] - h * 0.55)), kk = Math.min(SW / w, SH / h);
+  cx.fillStyle = "rgb(114,114,114)"; cx.fillRect(0, 0, SW, SH); cx.drawImage(bm, x0, y0, w, h, 0, 0, w * kk, h * kk);
+  var out = await det.run({ images: toTensor(cx.getImageData(0, 0, SW, SH)) }), f = decode(out[det.outputNames[0]], { k: kk, ox: 0, oy: 0 }, w, h, "det");
+  return f.ball.map(function (q) { return { box: [q.box[0] + x0, q.box[1] + y0, q.box[2] + x0, q.box[3] + y0], score: q.score }; });
+}
+function onlyTeams(T) { var o = {}; for (var k in T) if (T[k] !== "ref") o[k] = T[k]; return o; }
+async function autoFrame(m) {
+  var bm = m.bitmap, W = bm.width, H = bm.height, t0 = performance.now(), lb = letterbox(bm), A = auto;
+  var out = await det.run({ images: toTensor(lb.img) }), found = decode(out[det.outputNames[0]], lb, W, H, "det"), tDet = performance.now() - t0;
+  var gray = grayOf(bm), motion = cameraMotion(gray, { prev: lastPeople }, W), was = prevGray, cut = false;
+  if (motion && motion.cut) motion = null;
+  var diff = changed(was, gray, motion, gray.w / W);
+  if (was && diff > (motion ? 34 : 24)) { cut = true; motion = null; }
+  prevGray = gray; lastPeople = found.people;
+  var dt = lastT != null && m.t != null ? m.t - lastT : 0; lastT = m.t; frameNo++;
+  if (dt > 1.6 || dt < 0) cut = true;
+  floorColor(lb.img, lb, found.people);
+  // the court
+  var k = BAFilmFind.W / W, v0 = A.find.v && A.find.v.slice();
+  var got = A.find.step(findLines(bm, found.people, cut ? null : A.find), cut, motion ? [motion[0], motion[1], motion[2] * k, motion[3], motion[4], motion[5] * k] : null);
+  var P = [], T = {}, N = {}, F = {}, Hp = null, b = null, jump = false, rims = null, U = null;
+  if (got) {
+    // (found again after being lost, looking somewhere else: another shot)
+    if (cut || A.lost > 6 || (A.lost && A.v && Math.hypot(A.find.v[0] - A.v[0], A.find.v[1] - A.v[1]) > 14)) { jump = true; A.ten.cut(); balls = new BAFilmTrack.BallTracker(fps); A.shot++; }
+    A.lost = 0; A.v = A.find.v.slice();
+    var I = BAFilmFind.inv(got.H); Hp = I && [I[0] * k, I[1] * k, I[2], I[3] * k, I[4] * k, I[5], I[6] * k, I[7] * k, I[8]];
+  } else A.lost++;
+  if (Hp) {
+    court = null;
+    found.people.forEach(function (p) {
+      p.emb = null; var d = describe(lb.img, lb, p); p.torso = cloth(lb.img, lb, p.box, 0.17, 0.5) || d.torso; p.head = d.head; p.legs = d.legs; p.pants = cloth(lb.img, lb, p.box, 0.52, 0.7) || d.pants;
+    });
+    var men = A.ten.update(found.people, Hp, jump ? 1 / fps : dt, W, H);
+    // the ball: about its real size for where it is, and over the court (not a logo, a head or a light in the stands)
+    var vv = A.find.v, fh = Math.round(H * k), at = function (X, Y, Z) { var q = BAFilmFind.point(vv, BAFilmFind.W, fh, X, Y, Z); return q && [q[0] / k, q[1] / k, q[2] / k]; };
+    var CD = A.find.C, mid = at(vv[0], vv[1], 4), far = at(Math.max(-40, Math.min(40, vv[0])), -CD.W / 2, 20), ppf = mid ? mid[2] : 10;
+    if (ballNet && (backend === "webgpu" || m.look2) && !m.lite) try {
+      U = (await ballHits(bm, W, H)).filter(function (q) { return !far || q[1] > far[1]; });
+      var br = 0.45 * ppf; U.forEach(function (q) { if (q[2] > 0.45) found.ball.push({ box: [q[0] - br, q[1] - br, q[0] + br, q[1] + br], score: q[2] * 0.8 }); });
+      U = U.length ? U.map(function (q) { return [Math.round(q[0]), Math.round(q[1]), Math.round(q[2] * 100)]; }) : null;
+    } catch (e) { ballNet = null; }
+    if (!(found.ball.length && found.ball[0].score > 0.25) && !m.lite && (backend === "webgpu" || m.look2)) found.ball = found.ball.concat(await ballCloser(bm, A, at, W, H));
+    found.ball.forEach(function (q) { q.score = ballLook(lb, q, Hp, A); });
+    found.ball = found.ball.filter(function (q) { return q.score > 0.05; }).filter(function (q) { var d = Math.max(q.box[2] - q.box[0], q.box[3] - q.box[1]); return d > 0.36 * ppf && d < 2 * ppf && (!far || q.box[3] > far[1]); });
+    b = balls.update(found.ball, motion, jump ? 0 : dt);
+    rims = [-1, 1].map(function (sd) { var q = at(sd * (CD.L / 2 - CD.rimIn), 0, 10); return q && q[0] > -60 && q[0] < W + 60 && q[1] > -60 ? [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, Math.round(7.5 * q[2]) / 10] : null; });
+    // the numbers: whoever stands clear and big enough, a few each frame, the ones known least first
+    if (numNet) {
+      var big = men.filter(function (q) { return (q.team === "A" || q.team === "B") && q.det.clean && q.det.score > 0.5 && q.box[3] - q.box[1] >= Math.max(34, H * 0.06); });
+      big.sort(function (a, c) { return (a.readAt || 0) + (a.numIs ? 12 : 0) - (c.readAt || 0) - (c.numIs ? 12 : 0); });
+      big = big.slice(0, m.lite ? 3 : 6);
+      if (big.length) try { var R = await netRead(bm, big.map(function (q) { return q.box; })); R.forEach(function (r, z) { big[z].readAt = frameNo; if (r && r[2]) A.ten.read(big[z], r[2], Math.max(0, 1 - Object.keys(r[2]).reduce(function (s, n) { return s + r[2][n]; }, 0))); }); } catch (e) {}
+    }
+    // (the players the coach named, and the people he marked as not players, on the calibration frame: found here once)
+    var near = function (a) { if (m.t < a.t - 0.75 / fps) return undefined; var bq = null, bo = 0.25; A.ten.men.forEach(function (q) { var o = BAFilmTrack.iou(q.box, a.box); if (q.last === A.ten.frame && o > bo) { bo = o; bq = q; } }); return bq; };
+    if (A.pins.length) A.pins = A.pins.filter(function (a) { var q = near(a); if (q) { if (a.number) { q.pinned = String(a.number); q.rosterId = a.rosterId; q.playerName = a.name; } } return !q && m.t < a.t + 3; });
+    if (A.nots.length) A.nots = A.nots.filter(function (a) { var q = near(a); if (q) q.never = true; return !q && m.t < a.t + 3; });
+    var nm = A.ten.numbers();
+    men.forEach(function (q) {
+      var id = SLOT0 + q.id; P.push([id, Math.round(q.box[0]), Math.round(q.box[1]), Math.round(q.box[2]), Math.round(q.box[3]), Math.round(q.score * 100)]);
+      T[id] = q.team === "A" || q.team === "B" ? q.team : "ref"; if (T[id] !== "ref") { F[id] = [Math.round(q.p[0] * 10) / 10, Math.round(q.p[1] * 10) / 10]; if (nm[q.id]) { N[id] = nm[q.id]; q.numWas = nm[q.id]; } }
+    });
+    A.ten.men.forEach(function (q) { if (q.team === "A" || q.team === "B") { var c = q.look && q.look.torso; if (c) colorOf[q.id] = c; } });
+    if (frameNo % 5 === 0 || !teamColor.A) {
+      var sum = { A: [0, 0, 0, 0], B: [0, 0, 0, 0] };
+      men.forEach(function (q) { var s = sum[q.team]; if (!s || !q.det.clean) return; var c = torsoColor(lb.img, lb, q.box); if (c) { s[0] += c[0]; s[1] += c[1]; s[2] += c[2]; s[3]++; } });
+      ["A", "B"].forEach(function (z) { var s = sum[z], o = teamRGB[z]; if (!s[3]) return; var c = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]; teamRGB[z] = o ? [0.8 * o[0] + 0.2 * c[0], 0.8 * o[1] + 0.2 * c[1], 0.8 * o[2] + 0.2 * c[2]] : c; teamColor[z] = vivid(teamRGB[z]); });
+    }
+  }
+  if (Hp && A.thumbs && frameNo % 3 === 0) for (var z0 = 0; z0 < P.length; z0++) if (T[P[z0][0]] !== "ref") await keepThumb(bm, { box: P[z0].slice(1, 5) }, P[z0][0]);
+  var side = A.ten.sideNow = A.ten.sides ? A.ten.sides() : null;
+  bm.close();
+  post({ type: "result", i: m.i, t: m.t, fw: m.fw || W, fh: m.fh || H, sent0: m.sent0, T: T, P: A.thumbs ? P.filter(function (q) { return T[q[0]] !== "ref"; }) : P, show: onlyTeams(T), N: N, F: F, R: rims, U: U, H: Hp ? Hp.map(function (v) { return +v.toPrecision(7); }) : null, colors: teamColor,
+    home: side && A.ten.rosters ? (side.A === A.ten.rosters[0] ? "A" : "B") : null,
+    B: b ? [Math.round(b.x), Math.round(b.y), Math.round(b.r), b.seen ? 1 : 0, Math.round(b.score * 100)] : null,
+    M: motion ? motion.map(function (v, q) { return q === 2 || q === 5 ? Math.round(v * 100) / 100 : Math.round(v * 1e5) / 1e5; }) : null, cut: cut || jump || (!Hp && A.lost === 1), court: Hp ? Math.round(got.s * 100) : 0, shot: A.shot,
     ms: Math.round(performance.now() - t0), det: Math.round(tDet), n: found.people.length });
 }
 function inPoly(p, poly) {
@@ -1388,7 +1552,24 @@ async function netRead(bm, boxes, allow) {
   return res;
 }
 
+// (tracked with the court found by itself: everyone who was one of the ten, a track each, his team and number known)
+async function autoFinish() {
+  var pics = {}, tracks = auto.ten.all().filter(function (q) { return (q.wasTeam || q.team) && q.hits >= 8; }).map(function (q) {
+    var tm = q.wasTeam || q.team, n = q.pinned || q.numWas, nm = {}; if (n) nm[n] = 99;
+    return { id: SLOT0 + q.id, slot: q.id, team: tm, hits: q.hits, nEmb: 0, emb: null, num: n ? nm : null, off: 0, manual: !!q.pinned, rosterId: q.rosterId || null, playerName: q.playerName || null, rgb: teamRGB[tm] ? teamRGB[tm].map(Math.round) : null, mergeInto: null };
+  });
+  for (var id in thumbs) { try { pics[id] = await thumbs[id].canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 }); } catch (e) {} }
+  post({ type: "done", tracks: tracks, thumbs: pics, colors: teamColor, fix: null, teamRGB: teamRGB });
+}
+// one still picture: where the court is in it (the Film Room's calibration step). -> the picture -> court feet, or null
+async function findCourt(m) {
+  var bm = m.bitmap, W = bm.width, lb = letterbox(bm), out = await det.run({ images: toTensor(lb.img) }), ppl = decode(out[det.outputNames[0]], lb, W, bm.height, "det").people;
+  var fd = new BAFilmFind.Finder(m.dims), got = fd.step(findLines(bm, ppl), true, null), k = BAFilmFind.W / W, I = got && BAFilmFind.inv(got.H);
+  bm.close();
+  post({ type: "courtfound", s: got ? got.s : 0, H: I ? [I[0] * k, I[1] * k, I[2], I[3] * k, I[4] * k, I[5], I[6] * k, I[7] * k, I[8]] : null });
+}
 async function finish() {
+  if (auto) return autoFinish();
   var tracks = tracker.all().map(function (t) {
     var v = nums[t.id];
     return { id: t.id, start: t.start, last: t.last, hits: t.hits, nEmb: t.nEmb, emb: t.emb ? t.emb.map(function (v2) { return Math.round(v2 * 1000) / 1000; }) : null,
@@ -1427,9 +1608,12 @@ self.onmessage = function (e) {
     if (m.type === "roster") { allowNums = m.nums && m.nums.length ? m.nums.map(String) : null; ourRGB = m.rgb || null; return; }
     if (m.type === "probe") return probe(m).catch(function (err) { post({ type: "probe", error: String(err && err.message || err), people: [] }); try { m.bitmap.close(); } catch (e2) {} });
     if (m.type === "dbg") { self.BA_DBG = true; if (m.ocr) self.BA_OCRDBG = []; return; }
-    if (m.type === "frame") return frame(m).catch(function (err) { post({ type: "error", where: "frame", i: m.i, text: String(err && err.message || err) }); try { m.bitmap.close(); } catch (e2) {} });
+    if (m.type === "auto") { if (m.on === false) auto = null; else autoStart(m); return; }
+    if (m.type === "rosters") { if (auto) auto.ten.rosters = m.nums || null; return; }
+    if (m.type === "frame") return (auto ? autoFrame(m) : frame(m)).catch(function (err) { post({ type: "error", where: "frame", i: m.i, text: String(err && err.message || err) }); try { m.bitmap.close(); } catch (e2) {} });
+    if (m.type === "findcourt") return findCourt(m).catch(function (err) { post({ type: "courtfound", H: null, error: String(err && err.message || err) }); });
     if (m.type === "finish") return finish();
     if (m.type === "reset") { tracker = new BAFilmTrack.Tracker({ fps: m.fps || fps }); balls = new BAFilmTrack.BallTracker(m.fps || fps); prevGray = null; thumbs = {}; frameNo = 0;
-      ourSlotTeam = null; nums = {}; colorOf = {}; teamNow = {}; teamColor = {}; lastTeams = 0; lastT = null; floor = null; teamCenters = {}; lockId = {}; lockNum = {}; lockSeen = {}; slots = []; boundTo = {}; teamRGB = {}; courtAt = null; hist = { frames: [], reads: [], swaps: [] }; lookOf = {}; teamLab = {}; teamSpread = {}; manualSeeds = null; seed = null; notSeeds = []; notPlayer = {}; notPlayerAt = []; return; }
+      ourSlotTeam = null; nums = {}; colorOf = {}; teamNow = {}; teamColor = {}; lastTeams = 0; lastT = null; floor = null; teamCenters = {}; lockId = {}; lockNum = {}; lockSeen = {}; slots = []; boundTo = {}; teamRGB = {}; courtAt = null; hist = { frames: [], reads: [], swaps: [] }; lookOf = {}; teamLab = {}; teamSpread = {}; manualSeeds = null; seed = null; notSeeds = []; notPlayer = {}; notPlayerAt = []; if (m.auto) autoStart(m); else auto = null; return; }
   });
 };

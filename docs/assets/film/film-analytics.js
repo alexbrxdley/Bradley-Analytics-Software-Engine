@@ -120,6 +120,8 @@
   // every frame's picture -> court mapping, from the calibrated frames carried through the camera's motion
   function frameHomographies(frames, calib) {
     var n = frames.length, out = new Array(n);
+    // (the court found by itself -- film-find.js: every frame has its own, held to the painted lines, nothing to carry)
+    if (frames.some(function (f) { return f && f.H; })) { frames.forEach(function (f, i) { if (f && f.H) out[i] = f.H; }); return out; }
     var keys = (calib && calib.keyframes || []).filter(function (k) { return k.H; }).sort(function (a, b) { return a.i - b.i; });
     if (!keys.length) return out;
     if (calib.fixed) {                          // a camera that doesn't move: the nearest calibration, as it is
@@ -412,7 +414,8 @@
     for (var i = 0; i < n; i++) if (!ball[i]) {
       var a0 = i - 1; while (a0 >= 0 && !ball[a0]) a0--;
       var b0 = i + 1; while (b0 < n && !ball[b0]) b0++;
-      if (a0 >= 0 && b0 < n && b0 - a0 <= Math.max(3, fps * 0.7)) {
+      var cutIn = false; for (var ck = a0 + 1; ck <= b0 && ck < n; ck++) if (frames[ck].cut) cutIn = true;
+      if (!cutIn && a0 >= 0 && b0 < n && b0 - a0 <= Math.max(3, fps * 0.7)) {
         var u = (i - a0) / (b0 - a0);
         ball[i] = { x: ball[a0].x + u * (ball[b0].x - ball[a0].x), y: ball[a0].y + u * (ball[b0].y - ball[a0].y), r: ball[a0].r, seen: false, filled: true };
       }
@@ -453,6 +456,7 @@
     var segs = [], s0 = null;
     for (i = 0; i <= n; i++) {
       var h2 = i < n ? hold[i] : null;
+      if (s0 && i < n && frames[i].cut) { s0.e = i - 1; s0.cut = true; segs.push(s0); s0 = null; }      // (another shot of the game: nobody carries the ball across a cut)
       if (s0 && (h2 !== s0.p || i === n)) { s0.e = i - 1; segs.push(s0); s0 = null; }
       if (h2 && !s0) s0 = { p: h2, s: i };
     }
@@ -480,7 +484,9 @@
         }
         continue;
       }
-      if (!nx) continue;
+      if (!nx || sg.cut) continue;
+      var across = false; for (var cx2 = sg.e + 1; cx2 <= nx.s; cx2++) if (frames[cx2].cut) across = true;
+      if (across) continue;
       var gap2 = (nx.s - sg.e) * dt;
       if (nx.p === sg.p) continue;
       if (teamOfPlayer[nx.p] === team && gap2 <= 2.5) {
@@ -488,7 +494,8 @@
         var handoff = a1 && b1 && Math.hypot(a1[0] - b1[0], a1[1] - b1[1]) < 4.5 && gap2 < 0.6;
         events.push({ type: handoff ? "handoff" : "pass", t: frames[sg.e].t, f: sg.e, player: sg.p, to: nx.p, team: team,
           x: a1 ? round(a1[0], 1) : null, y: a1 ? round(a1[1], 1) : null, x2: b1 ? round(b1[0], 1) : null, y2: b1 ? round(b1[1], 1) : null });
-      } else if (teamOfPlayer[nx.p] !== team && gap2 <= 3) {
+      // (a change of teams only when both really had it: two men wrestling for a ball, or passing close by it, isn't a turnover each time)
+      } else if (teamOfPlayer[nx.p] !== team && gap2 <= 3 && (sg.e - sg.s + 1) * dt >= 0.45 && (nx.e - nx.s + 1) * dt >= 0.45) {
         var lastShot = shotsByT[shotsByT.length - 1];
         var afterMake = lastShot && lastShot.made && sg.s - lastShot.f < fps * 6;
         if (!afterMake) {
@@ -508,8 +515,11 @@
         if ((q.type === "pass" || q.type === "handoff") && q.to !== e.player) break;
       }
     });
+    // shots let go in plain sight whose flight was lost against the crowd: who, where and when are known, the result isn't
+    // (kept apart from the box score until a coach says made or missed)
+    var attempts = hasCourt ? releases(frames, players, C, dirOf, fps, shotsByT) : [];
     // user corrections (make/miss, who shot it, deleted, added)
-    applyEdits(events, labels.events || {});
+    applyEdits(events, labels.events || {}, attempts);
 
     // ---- team possessions (a team holding the ball, until a shot that ends it, a turnover or the other team has it)
     var poss = teamPossessions(segs, events, teamOfPlayer, frames, fps);
@@ -556,7 +566,7 @@
         return { id: pl.id, team: pl.team, name: pl.name, num: pl.num || null, numSure: !!pl.numSure, pieces: pl.pieces, frames: pl.pts.length, minor: pl.minor, box: box[pl.id],
           on: pl.pts.map(function (q) { return q.f; }) };
       }),
-      teamOf: teamOf, merges: merges, events: events, possessions: poss, score: score, team: teamTot, lineups: lineups, plays: plays, colors: colors,
+      teamOf: teamOf, merges: merges, events: events, attempts: attempts, possessions: poss, score: score, team: teamTot, lineups: lineups, plays: plays, colors: colors,
       hold: hold, rims: rimsAt.length ? true : false, Hs: Hs.map(function (h) { return h ? h.map(function (v) { return round(v, 7); }) : null; })
     };
   }
@@ -619,6 +629,8 @@
       return hs.length ? median(hs) : null;
     }
     for (var f = 0; f < n; f++) {
+      // (the camera worked out -- film-find.js: the rims are exactly where it would see them)
+      if (frames[f].R) { out[f] = frames[f].R; continue; }
       var H = Hs[f], Hi = H ? inv3(H) : null, r = [null, null];
       [-1, 1].forEach(function (side, k) {
         // clicked rims, carried by the camera's motion like everything else
@@ -640,6 +652,43 @@
       out[f] = r;
     }
     return out;
+  }
+
+  // a shot being let go: our ball finder sees the ball above a player's head and rising off him, for two looks or more,
+  // then it leaves him -- and no teammate has it right after (a pass over the top)
+  function releases(frames, players, C, dirOf, fps, known) {
+    var out = [];
+    players.forEach(function (pl) {
+      if (pl.minor) return; var run = null;
+      function done() {
+        var r = run; run = null; if (!r || r.h.length < 2) return;
+        var a = r.h[0], z = r.h[r.h.length - 1], top = Math.max.apply(null, r.h.map(function (q) { return q.s; }));
+        if (top < 60 || z.up - a.up < 0.12 || z.up < 0.1) return;
+        var sp = spotAt(pl, z.f, fps); if (!sp) return;
+        var side = (dirOf && dirOf(pl.team, z.f)) || (sp[0] < 0 ? -1 : 1), dist = Math.hypot(sp[0] - rimX(C, side), sp[1]); if (dist > 34) return;
+        for (var f = z.f + 1; f <= Math.min(frames.length - 1, z.f + Math.round(fps * 0.7)); f++) {
+          if (frames[f].cut) break;
+          var bad = (frames[f].U || []).some(function (u) { return u[2] >= 50 && players.some(function (q) {
+            if (q.team !== pl.team || !q.at[f]) return false; var b = q.at[f].b, h = b[3] - b[1];
+            return u[0] > b[0] - 0.1 * h && u[0] < b[2] + 0.1 * h && u[1] > b[1] + (q === pl ? 0 : -0.1) * h && u[1] < b[3]; }); });
+          if (bad) return;
+        }
+        if (known.some(function (e) { return Math.abs(e.f - z.f) < fps * 1.2; })) return;
+        out.push({ type: "shot", t: frames[z.f].t, f: z.f, player: pl.id, team: pl.team, made: null, seen: false, side: side, x: round(sp[0], 1), y: round(sp[1], 1), dist: round(dist, 1), three: isThree(sp, side, C), pts: 0, conf: round(top / 100, 2) });
+      }
+      for (var f = 0; f < frames.length; f++) {
+        if (frames[f].cut) run = null;
+        var p = pl.at[f], hit = null;
+        if (p) { var b = p.b, h = b[3] - b[1], w = b[2] - b[0];
+          (frames[f].U || []).forEach(function (u) { var up = (b[1] - u[1]) / h; if (up > -0.12 && up < 0.6 && Math.abs(u[0] - (b[0] + b[2]) / 2) < Math.max(0.6 * w, 0.24 * h) && (!hit || u[2] > hit.s)) hit = { f: f, up: up, s: u[2] }; }); }
+        if (hit) { if (!run) run = { h: [] }; var L = run.h[run.h.length - 1]; if (L && hit.up < L.up - 0.06) { done(); run = { h: [] }; } run.h.push(hit); }
+        else if (run && f - run.h[run.h.length - 1].f > Math.max(1, fps * 0.2)) done();
+      }
+      done();
+    });
+    // (two men near the same ball: the one it was surest of)
+    out.sort(function (a, b) { return a.f - b.f; });
+    return out.filter(function (e, i) { return !out.some(function (q, j) { return j !== i && Math.abs(q.f - e.f) < fps * 1.2 && (q.conf > e.conf || (q.conf === e.conf && j < i)); }); });
   }
 
   // a shot: after the holder lets go, the ball rises and comes down at a rim. Made: it then shows up below the rim,
@@ -773,9 +822,11 @@
     return out;
   }
 
-  function applyEdits(events, edits) {
+  function applyEdits(events, edits, attempts) {
     Object.keys(edits).forEach(function (k) {
       var e = events.filter(function (q) { return q.type + ":" + q.f === k; })[0], ed = edits[k];
+      // (one whose result wasn't seen: the coach's word makes it a shot in the box score)
+      if (!e && attempts) for (var a = 0; a < attempts.length; a++) if ("shot:" + attempts[a].f === k && (ed.del || ed.made != null)) { e = attempts.splice(a, 1)[0]; if (!ed.del) events.push(e); break; }
       if (!e) return;
       if (ed.del) e.deleted = true;
       if (ed.made != null) { e.made = !!ed.made; e.pts = e.made ? (e.ft ? 1 : e.three ? 3 : 2) : 0; }
@@ -963,7 +1014,7 @@
   // the defence: man-to-man (each defender stays with one attacker, wherever he goes) or zone (defenders hold areas)
   function defenseScheme(on, def, s, e, fps, dir, C) {
     var step = Math.max(1, Math.round(fps / 2)), pairs = {}, nT = 0, follow = 0, areaVar = 0;
-    var d5 = def.filter(function (pl) { return pl.at[s] && pl.at[s].s; }).slice(0, 5);
+    var d5 = def.filter(function (pl) { return spotAt(pl, s, fps); }).slice(0, 5);
     if (d5.length < 4) return { kind: "unknown" };
     d5.forEach(function (dp) {
       var near = [], xs = [], ys = [];
@@ -990,7 +1041,7 @@
     var kind = follow > 0.72 || areaVar > 9 ? "Man-to-man" : "Zone";
     if (kind === "Zone") {
       // the zone's shape from where its defenders start: how many are up top (away from the basket)
-      var bx = rimX(C, 1), up = d5.filter(function (pl) { var p = pl.at[s].s; return Math.abs(bx - p[0] * dir) > 15; }).length;
+      var bx = rimX(C, 1), up = d5.filter(function (pl) { var p = spotAt(pl, s, fps); return Math.abs(bx - p[0] * dir) > 15; }).length;
       kind = up >= 3 ? "3-2 Zone" : up === 2 ? "2-3 Zone" : up === 1 ? "1-3-1 Zone" : "Zone";
     }
     return { kind: kind, follow: round(follow, 2), spread: round(areaVar, 1), offMove: round(opMove, 1) };
@@ -1029,7 +1080,7 @@
   }
   function csvq(s) { s = String(s == null ? "" : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 
-  root.BAFilmAnalytics = { COURTS: COURTS, court: court, landmarks: landmarks, homography: homography, apply: apply, inv3: inv3, reproj: reproj,
+  root.BAFilmAnalytics = { alignment: alignment, spotAt: spotAt, COURTS: COURTS, court: court, landmarks: landmarks, homography: homography, apply: apply, inv3: inv3, reproj: reproj,
     frameHomographies: frameHomographies, analyze: analyze, rimX: rimX, isThree: isThree, bboxCSV: bboxCSV, coordsCSV: coordsCSV, kmeans: kmeans,
     colorHist: colorHist, alignment: alignment, pathDist: pathDist };
 })(typeof self !== "undefined" ? self : this);
