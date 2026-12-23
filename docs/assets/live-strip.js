@@ -3441,6 +3441,39 @@
   }
   // the shown game with everything read from its play-by-play (players, shots, assists, flow): what the Reel Generator needs
   function fullGame() { var g = shownGame(); if (!g) return null; return loadGame(g.id).catch(function () { return g; }); }
+  // the tracking switch over the highlights (assets/highlight-track.js): the shared tracking when this video has it (any
+  // device, a phone too), otherwise tracked live on a computer -- and saved, so the next viewer gets it straight away
+  function trackTools(app) {
+    return '<b class="ls-track-k">BRADLEY VIDEO TRACKING SOFTWARE</b><label class="ls-track-sw" aria-label="Track the players"><input type="checkbox"><i></i></label>' +
+      '<span class="ls-look">' + [["rings", "Rings + numbers"], ["names", "Names"], ["trails", "Trails"], ["spacing", "Spacing"]].map(function (k) { return '<button type="button" class="ls-look-c" data-k="' + k[0] + '">' + k[1] + "</button>"; }).join("") + "</span>" +
+      '<small class="ls-track-msg"></small>';
+  }
+  function wireTrack(root, g) {
+    var T = window.BAHLTrack, sw = root.querySelector(".ls-track-sw input"), msgEl = root.querySelector(".ls-track-msg");
+    var say = function (t, ms) { msgEl.textContent = t; clearTimeout(msgEl._t); if (ms) msgEl._t = setTimeout(function () { msgEl.textContent = ""; }, ms); };
+    var paintChips = function () { var L = window.BATrack && window.BATrack.look; [].forEach.call(root.querySelectorAll(".ls-look-c"), function (b) { b.classList.toggle("on", !L || L[b.getAttribute("data-k")] !== false); }); };
+    if (!T) { root.querySelector(".ls-track-sw").classList.add("off"); sw.disabled = true; return; }
+    [].forEach.call(root.querySelectorAll(".ls-look-c"), function (b) {
+      b.addEventListener("click", function () { var k = b.getAttribute("data-k"); T.engine().then(function (B) { B.setLook(k, B.look[k] === false); paintChips(); }, function () {}); });
+    });
+    T.engine().then(paintChips, function () {});
+    // (this video already tracked: said straight away)
+    setTimeout(function () { var M = window.BAMini, vid = M && M.vid && M.vid(); if (vid && T.shared) T.shared(vid).then(function (has) { if (has && !sw.checked && !msgEl.textContent) say("Tracked by Bradley: turn it on"); }); }, 1200);
+    sw.addEventListener("change", function () {
+      if (!sw.checked) { T.stop("off"); say(""); return; }
+      var bx = document.querySelector(".bam");
+      if (!bx) { sw.checked = false; return; }
+      say(T.supported() ? "Getting it ready… (if your browser asks, pick \u201cThis tab\u201d)" : "Getting the tracking…");
+      T.begin(bx, function () { sw.checked = false; say(""); }, { home: g.home.tri, away: g.away.tri })
+        .then(function (how) { say(how === "shared" ? "Tracked by Bradley" : "Tracking live on this computer, and saving it for everyone"); })
+        .catch(function (e) {
+          sw.checked = false;
+          var m = String(e && (e.name || e.message));
+          if (/denied|NotAllowed/i.test(m)) return say("");
+          say(/not-tracked/.test(String(e && e.message)) ? "This video isn't tracked yet. The first time it's watched with tracking on, on a computer (Chrome or Edge), it's tracked for every phone." : (e && e.message) || "Couldn't start tracking.", 9000);
+        });
+    });
+  }
   function hlTitle(g) {                                       // "BKN vs BOS 10/27 Highlights"
     var d = String(g.day || "").split("-");
     return g.away.tri + " vs " + g.home.tri + (d.length === 3 ? " " + (+d[1]) + "/" + (+d[2]) : "") + " Highlights";
@@ -3475,40 +3508,18 @@
       if (APP) {                                                 // (the app: the pills stay; the video plays under them)
         // (the tracking switch: its name inline before it, the line centred; tracking a YouTube video needs a computer)
         var tl = document.createElement("div"); tl.className = "ls-yt-tools app";
-        tl.innerHTML = '<b class="ls-track-k">BRADLEY VIDEO TRACKING SOFTWARE</b><label class="ls-track-sw off" aria-label="Track the players"><input type="checkbox"><i></i></label><small class="ls-track-msg"></small>';
+        tl.innerHTML = trackTools(true);
         hlBox.appendChild(tl);
-        tl.querySelector("input").addEventListener("change", function () {
-          this.checked = false; var m = tl.querySelector(".ls-track-msg");
-          m.textContent = "Tracking the highlights works in Chrome or Edge on a computer"; clearTimeout(m._t); m._t = setTimeout(function () { m.textContent = ""; }, 4000);
-        });
+        wireTrack(tl, g);
         var slot = document.createElement("div"); slot.className = "ls-yt-slot"; slot.innerHTML = '<span class="ls-yt-away">Playing in the corner</span>';
         hlBox.appendChild(slot);
         if (window.BAMini) window.BAMini.open({ vid: v.id, blocked: v.blocked, allowed: v.allowed, alts: v.alts || [], title: hlTitle(g), anchor: slot,
-          onClose: function () { hlOpenFor = null; updateHighlights(); } });
+          onClose: function () { if (window.BAHLTrack) window.BAHLTrack.stop("closed"); hlOpenFor = null; updateHighlights(); } });
         return;
       }
       // (above the video: the switch that tracks the players on it -- assets/highlight-track.js)
-      var T = window.BAHLTrack, can = T && T.supported();
-      hlBox.innerHTML = '<div class="ls-yt-tools"><b class="ls-track-k">BRADLEY VIDEO TRACKING SOFTWARE</b><label class="ls-track-sw' + (can ? "" : " off") + '" aria-label="Track the players" title="' + (can ? "Track the players in the video (asks to share this tab)" : "Works in Chrome or Edge on a computer") + '">' +
-        '<input type="checkbox"' + (can ? "" : " disabled") + '><i></i></label>' +
-        (can ? '<span class="ls-look">' + [["rings", "Rings + numbers"], ["names", "Names"], ["trails", "Trails"], ["spacing", "Spacing"]].map(function (k) { return '<button type="button" class="ls-look-c" data-k="' + k[0] + '">' + k[1] + "</button>"; }).join("") + "</span>" : "") +
-        '<small class="ls-track-msg"></small></div>' +
-        '<div class="ls-yt-slot"><span class="ls-yt-away">Playing in the corner</span></div>';
-      var sw = hlBox.querySelector(".ls-track-sw input"), msgEl = hlBox.querySelector(".ls-track-msg");
-      // (the look: which parts are drawn -- kept on this computer, changed while it tracks)
-      var paintChips = function () { var L = window.BATrack && window.BATrack.look; [].forEach.call(hlBox.querySelectorAll(".ls-look-c"), function (b) { b.classList.toggle("on", !L || L[b.getAttribute("data-k")] !== false); }); };
-      [].forEach.call(hlBox.querySelectorAll(".ls-look-c"), function (b) {
-        b.addEventListener("click", function () { var k = b.getAttribute("data-k"); (T.engine ? T.engine() : Promise.resolve(window.BATrack)).then(function (B) { if (B) { B.setLook(k, B.look[k] === false); paintChips(); } }); });
-      });
-      if (T && T.engine) T.engine().then(paintChips, function () {});
-      if (sw && can) sw.addEventListener("change", function () {
-        if (!sw.checked) { T.stop("off"); msgEl.textContent = ""; return; }
-        var bx = document.querySelector(".bam");
-        if (!bx) { sw.checked = false; return; }
-        msgEl.textContent = "Pick \u201cThis tab\u201d to share, then the players light up…";
-        T.start(bx, function () { sw.checked = false; msgEl.textContent = ""; }, { home: g.home.tri, away: g.away.tri }).then(function () { msgEl.textContent = "Tracking (only on this computer)"; })
-          .catch(function (e) { sw.checked = false; msgEl.textContent = /denied|NotAllowed/i.test(String(e && (e.name || e.message))) ? "" : (e && e.message) || "Couldn't start tracking."; });
-      });
+      hlBox.innerHTML = '<div class="ls-yt-tools">' + trackTools(false) + '</div><div class="ls-yt-slot"><span class="ls-yt-away">Playing in the corner</span></div>';
+      wireTrack(hlBox.querySelector(".ls-yt-tools"), g);
       var opts = { vid: v.id, blocked: v.blocked, allowed: v.allowed, alts: v.alts || [], title: hlTitle(g),
                    anchor: hlBox.querySelector(".ls-yt-slot"), onClose: function () { if (window.BAHLTrack) window.BAHLTrack.stop("closed"); hlOpenFor = null; updateHighlights(); } };
       if (window.BAMini) window.BAMini.open(opts);

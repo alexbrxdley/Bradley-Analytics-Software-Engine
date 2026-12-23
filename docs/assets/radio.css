@@ -213,3 +213,12 @@ html.br-open .br-fab { opacity: 0; pointer-events: none; }
 .br-fab svg, .br-fab:hover svg { filter: none !important; }
 .br-fab::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -4px; height: 12px; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,.55), transparent 70%); z-index: -1; pointer-events: none; }
 .br-fab.paused svg { filter: grayscale(.65) brightness(.8) !important; }
+
+/* phones: while the radio is open, the page under it isn't drawn at all (it can't be seen), and the
+   fast-repeating effects stay still -- so opening it, and everything after, is smooth */
+@media (pointer: coarse) {
+  html.br-open body > *:not(.br-stage):not(.br-fab):not(script):not(style) { visibility: hidden; }
+  .br-stage::before { background: radial-gradient(120% 90% at 50% 100%, #281a0c, #060606 60%); }
+  .br-stage.talk .brx-cone-o, .br-stage.talk .brx-glow-o, .br-stage.talk .brx-onair { animation: none; }
+  .br-top { box-shadow: none; }
+}

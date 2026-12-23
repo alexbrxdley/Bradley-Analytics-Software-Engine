@@ -78,6 +78,7 @@
     T.tx = clamp((e.clientX / innerWidth - 0.5) * 2); T.ty = clamp((e.clientY / innerHeight - 0.5) * 2);
   });
   (function loop() {
+    if (document.documentElement.classList.contains("br-open")) { requestAnimationFrame(loop); return; }   // (the radio covers it all: nothing to move)
     var tx = S.tilt ? T.tx : 0, ty = S.tilt ? T.ty : 0;
     T.x += (tx - T.x) * 0.14; T.y += (ty - T.y) * 0.14;
     if (wall) wall.tilt(T.x, T.y);
@@ -706,6 +707,8 @@
   function drawMine() {
     var box = $("#mine"), W = window.BAWidgets;
     if (!W) { box.innerHTML = '<p class="empty">Loading&hellip;</p>'; return; }
+    // (everything, until they remove, move or resize one: then theirs)
+    if (!get("wtouched", false)) S.widgets = W.catalog.map(function (x) { return x.id; });
     if (editing || (!S.teams.length && !S.widgets.length)) {
       var cat = W.catalog, has = function (id) { return S.widgets.indexOf(id) >= 0; };
       box.innerHTML = '<div class="w glass"><h3>Your widgets <small>in this order</small></h3>' + (S.widgets.length ? S.widgets.map(function (id, i) {
@@ -730,21 +733,21 @@
       game: function (id) { setHome("home"); if (L) L.select(id); setTimeout(function () { var ls = $("#live-strip"); scrollTo({ top: ls.getBoundingClientRect().top + scrollY - 90, behavior: "smooth" }); }, 80); },
       story: storyOf });
   }
-  function moveW(i, d) { var j = i + d; if (j < 0 || j >= S.widgets.length) return; var t = S.widgets[i]; S.widgets[i] = S.widgets[j]; S.widgets[j] = t; put("widgets", S.widgets); drawMine(); hap(); }
+  function moveW(i, d) { var j = i + d; if (j < 0 || j >= S.widgets.length) return; var t = S.widgets[i]; S.widgets[i] = S.widgets[j]; S.widgets[j] = t; put("widgets", S.widgets); put("wtouched", true); drawMine(); hap(); }
   $("#mine").addEventListener("click", function (e) {
     var t = e.target.closest("[data-team]");
     if (t && editing) { var k = t.getAttribute("data-team"), i = S.teams.indexOf(k); if (i >= 0) S.teams.splice(i, 1); else S.teams.push(k); put("teams", S.teams); t.classList.toggle("on", i < 0); hap(); return; }
     var b;
     if ((b = e.target.closest("[data-up]"))) return moveW(+b.getAttribute("data-up"), -1);
-    if ((b = e.target.closest("[data-top]"))) { var ti = +b.getAttribute("data-top"); S.widgets.unshift(S.widgets.splice(ti, 1)[0]); put("widgets", S.widgets); drawMine(); hap(); return; }
+    if ((b = e.target.closest("[data-top]"))) { var ti = +b.getAttribute("data-top"); S.widgets.unshift(S.widgets.splice(ti, 1)[0]); put("widgets", S.widgets); put("wtouched", true); drawMine(); hap(); return; }
     if ((b = e.target.closest("[data-size]"))) {
       var wid = b.getAttribute("data-size"), base = (window.BAWidgets.catalog.filter(function (x) { return x.id === wid; })[0] || {}).size;
       var now = S.wsize[wid] || base; S.wsize[wid] = now === "s" ? "w" : "s"; if (S.wsize[wid] === base) delete S.wsize[wid];
-      put("wsize", S.wsize); drawMine(); hap(); return;
+      put("wsize", S.wsize); put("wtouched", true); drawMine(); hap(); return;
     }
     if ((b = e.target.closest("[data-down]"))) return moveW(+b.getAttribute("data-down"), 1);
-    if ((b = e.target.closest("[data-rm]"))) { S.widgets.splice(+b.getAttribute("data-rm"), 1); put("widgets", S.widgets); drawMine(); hap(); return; }
-    if ((b = e.target.closest("[data-add]"))) { S.widgets.push(b.getAttribute("data-add")); put("widgets", S.widgets); drawMine(); hap(); return; }
+    if ((b = e.target.closest("[data-rm]"))) { S.widgets.splice(+b.getAttribute("data-rm"), 1); put("widgets", S.widgets); put("wtouched", true); drawMine(); hap(); return; }
+    if ((b = e.target.closest("[data-add]"))) { S.widgets.push(b.getAttribute("data-add")); put("widgets", S.widgets); put("wtouched", true); drawMine(); hap(); return; }
     if ((b = e.target.closest("[data-unpl]"))) { S.players.splice(+b.getAttribute("data-unpl"), 1); put("players", S.players); drawMine(); return; }
     if ((b = e.target.closest("[data-addpl]"))) { S.players.push({ name: b.getAttribute("data-addpl"), slug: b.getAttribute("data-slug") }); put("players", S.players); drawMine(); hap(); return; }
     var na = e.target.closest("[data-noauto]");

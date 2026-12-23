@@ -277,7 +277,7 @@
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     function loop() {
-      if (dirty && !document.hidden) { dirty = false; draw(); }
+      if (dirty && !document.hidden && !document.documentElement.classList.contains("br-open")) { dirty = false; draw(); }   // (not under the radio)
       requestAnimationFrame(loop);
     }
     resize(); set(kind); requestAnimationFrame(loop);

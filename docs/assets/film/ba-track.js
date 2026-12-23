@@ -26,6 +26,7 @@
        place() -> { x, y, w, h } where the tracked picture sits in the canvas (CSS pixels); crop() -> [sx, sy, sw, sh] or null
        -> Promise of { stop(), stats() }
    BATrack.replay({ video, canvas, data, place })                          draw a tracked file over its own video
+       (video: anything with a currentTime -- a <video>, or the YouTube player's clock)
    BATrack.paint                                                           the look: ring(), tag() (the Film Room uses it too)
    BATrack.Smoother                                                        the in-between motion (shared by both) */
 (function () {
@@ -247,6 +248,7 @@
         if (m.type !== "result" || stopped) return;
         busy = false; st.got++; st.ms = st.ms ? st.ms * 0.8 + (performance.now() - m.sent0) * 0.2 : (performance.now() - (m.sent0 || performance.now()));
         sm.push(m.t, m, m.fw, m.fh);
+        if (o.onResult) try { o.onResult(m); } catch (er) {}
         grab();                                                     // (the next picture, straight away)
       };
       function grab() {
@@ -294,6 +296,7 @@
     sm.fw = d.fw; sm.fh = d.fh;
     function feed(t) {
       if (t < last - 0.05) { sm.reset(); at = 0; }                // (looped back to the start)
+      if (t > last + 2) { sm.reset(); while (at < d.frames.length && d.frames[at][0] < t - 0.6) at++; }   // (jumped ahead)
       last = t;
       // every answer up to now (a little behind, as the tracker would have been), then the in-between motion
       while (at < d.frames.length && d.frames[at][0] <= t) {
@@ -308,9 +311,9 @@
       drawAll(cv, sm, t, o.place, { colors: d.colors, badge: o.badge, live: false, name: o.name, look: o.look });
       raf = requestAnimationFrame(loop);
     }
-    video.addEventListener("seeked", function () { sm.reset(); at = 0; last = -1; });
+    if (video.addEventListener) video.addEventListener("seeked", function () { sm.reset(); at = 0; last = -1; });
     raf = requestAnimationFrame(loop);
-    return { stop: function () { stopped = true; cancelAnimationFrame(raf); } };
+    return { stop: function () { stopped = true; cancelAnimationFrame(raf); var g = cv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); }, players: function () { return sm.at(last).length; } };
   }
 
   // where a video's picture sits inside its box (object-fit: contain / cover), in the canvas's CSS pixels

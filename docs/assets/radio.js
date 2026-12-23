@@ -375,9 +375,12 @@
       open();
     });
     document.body.appendChild(fab);
+    (window.requestIdleCallback || function (f) { return setTimeout(f, 1500); })(function () { try { build(); } catch (e) {} }, { timeout: 4000 });
     return fab;
   }
-  function open() {
+  function open() { build(); show(); }
+  // (made ahead, when the phone is idle, with its picture already decoded: the tap only shows it)
+  function build() {
     if (!stage) {
       stage = document.createElement("div");
       stage.className = "br-stage";
@@ -432,9 +435,12 @@
       art.addEventListener("error", function () {                  // (the picture missing: drawn here, as before)
         art.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(bigSet().replace('<svg class="brx-art" viewBox="0 0 900 420"', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -50 900 470"'));
       }, { once: true });
+      if (art.decode) art.decode().catch(function () {});
       document.body.appendChild(stage);
       document.addEventListener("keydown", function (e) { if (e.key === "Escape" && stage.classList.contains("open")) close(); });
     }
+  }
+  function show() {
     clearTimeout(closeT);
     var r = fab ? fab.getBoundingClientRect() : { left: innerWidth - 60, top: innerHeight - 60, width: 0, height: 0 };
     stage.style.setProperty("--fx", (r.left + r.width / 2) + "px");

@@ -929,7 +929,7 @@ function paintShoe(main, accent, sole = '#f2f2f0', W = 1024, H = 512) {
 async function loadAssets(base, onp) {
   const prog = [0, 0]; const rep = () => onp && onp(prog[0] * 0.08 + prog[1] * 0.92);
   const [rigBuf, athBuf] = await Promise.all([
-    fetchWithProgress(base + 'rig.txt', p => { prog[0] = p; rep(); }),
+    fetchWithProgress(base + 'rig.txt?v=2', p => { prog[0] = p; rep(); }),
     fetchWithProgress(base + 'athlete.txt', p => { prog[1] = p; rep(); })]);
   return { rig: parseRig(unb64(rigBuf)), raw: parseAthlete(unb64(athBuf)), geoCache: {}, base, pending: {} };
 }
@@ -1254,11 +1254,13 @@ class Athlete {
     // ---------- animation
     this.mixer = new THREE.AnimationMixer(this.armature);
     this.act = {};
-    for (const n of ['idle', 'run', 'agree', 'headShake', 'sneak_pose']) {
+    // (idle, run and dribble: the Mixamo moves in assets/models, baked into rig.txt by scripts/blacktop/bake_moves.py)
+    for (const n of ['idle', 'run', 'dribble', 'agree', 'headShake', 'sneak_pose']) {
+      if (!A.rig.clips[n]) continue;
       const a = this.mixer.clipAction(A.rig.clips[n]); a.play(); a.setEffectiveWeight(n === 'idle' ? 1 : 0); this.act[n] = a;
     }
-    this.act.idle.time = Math.random() * 2;
-    this.runW = 0; this.extraW = 0;
+    this.act.idle.time = Math.random() * 8;
+    this.runW = 0; this.extraW = 0; this.dribW = 0;
     this.feet = [{ side: 1, pos: new V3(), from: new V3(), t: 1, swing: false, last: 0 }, { side: -1, pos: new V3(), from: new V3(), t: 1, swing: false, last: 0 }];
     this.feetInit = false; this.wasAir = false; this.time = 0; this.bob = 0;
   }
@@ -1293,8 +1295,11 @@ class Athlete {
     if (ex && this.curClip !== ex) { this.act[ex].reset(); this.act[ex].play(); this.curClip = ex; }
     if (!ex && this.extraW < 0.01) this.curClip = null;
     for (const n of ['agree', 'headShake', 'sneak_pose']) this.act[n].setEffectiveWeight(n === this.curClip ? this.extraW : 0);
+    // (with the ball and not sprinting: the dribbling stance -- the hands still go to the ball, below)
+    this.dribW = damp(this.dribW, I.dribble && this.act.dribble ? 1 : 0, 8, dt);
     this.act.run.setEffectiveWeight(this.runW * (1 - this.extraW));
-    this.act.idle.setEffectiveWeight((1 - this.runW) * (1 - this.extraW));
+    if (this.act.dribble) { this.act.dribble.setEffectiveWeight((1 - this.runW) * (1 - this.extraW) * this.dribW); this.act.dribble.timeScale = 1 + 0.25 * ss(0.5, 3, sp / s); }
+    this.act.idle.setEffectiveWeight((1 - this.runW) * (1 - this.extraW) * (1 - this.dribW));
     // at real sprint speeds the stride gets longer (bigger leg and arm swing), not just faster
     const ampK = ss(3.6, 7.4, sp / s);
     this.act.run.timeScale = clamp(sp / (4.0 * s * (1 + 0.42 * ampK)), 0.8, 1.7);
@@ -1359,7 +1364,7 @@ class Athlete {
     }
     Hb.updateMatrixWorld(true);
     // ---- torso lean / twist
-    const lean = (I.lean || 0) + 0.42 * crouch;
+    const lean = ((I.lean || 0) + 0.42 * crouch) * (1 - 0.55 * this.dribW);      // (the dribble move leans already)
     const latLean = I.side || 0;
     const LA = this._la || (this._la = new V3()); LA.set(lx, 0, lz);
     for (const [n, kk] of [['Spine', 0.4], ['Spine1', 0.32], ['Spine2', 0.28]]) {
@@ -3176,6 +3181,7 @@ class Game {
     if (hasBall && (st === 'dribble' || st === 'idle' || st === 'recover')) {
       const live = this.phase === 'live';
       I.crouch = live ? 0.42 + 0.1 * ss(0, 4, sp) : 0.1; I.stance = 0.45; I.stagger = -b.dribSide * 0.6; I.lean = 0.05 + 0.06 * ss(1, 5, sp);
+      I.dribble = live && st === 'dribble' && !b.spin && !b.stepb;
       if (live) {
         const ds = b.cross ? (b.cross.t < 0.5 ? b.cross.from : b.cross.to) : b.dribSide;
         const bp = B.p; const hy = Math.max(bp.y + BALL_R * 0.92, 0.66 * s);

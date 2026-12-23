@@ -23,7 +23,7 @@
 
   function engineJs() {
     if (window.BATrack) return Promise.resolve(window.BATrack);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=3"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=4"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
   }
   function worker() { return engineJs().then(function (T) { return T.engine({ wide: true, fps: 10 }); }); }
 
@@ -56,6 +56,8 @@
   }
   function placeOver(cv, el) {
     var r = el.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    var bx = el.closest ? el.closest(".bam") : null, z = bx && bx.classList.contains("float") ? "2147483001" : "91";   // (just over the player: under the menus and cards)
+    if (cv.style.zIndex !== z) cv.style.zIndex = z;
     cv.style.left = r.left + "px"; cv.style.top = r.top + "px"; cv.style.width = r.width + "px"; cv.style.height = r.height + "px";
     var w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -139,18 +141,87 @@
     };
     var place = function () { var g = placeOver(s.cv, target); return { x: 0, y: 0, w: g.w, h: g.h }; };
     // (the two teams in gold and silver: a broadcast's light and its floor make a jersey's own colour unreliable to read)
-    return T.live({ video: s.video, canvas: s.cv, crop: s.how === "none" ? crop : null, place: place, wide: true, fps: 10, badge: true, colors: { A: "#F5D370", B: "#DDE3EA" }, name: function (n, t) { return s.name ? s.name(n, t) : null; } })
+    // (what it finds is kept with the video's own time, and shared: anyone who opens this video later -- a phone too --
+    // sees the players tracked straight away, drawn from it, with no work on their device)
+    var M = window.BAMini; s.vid = M && M.vid && M.vid(); s.rec = []; s.lastUp = performance.now();
+    var record = function (m) {
+      if (!s.vid || !M.playing() || !m.fw || el.classList.contains("float")) return;
+      var tv = M.time() - (performance.now() - (m.sent0 || performance.now())) / 1000, k = 1000 / m.fw, show = Object.assign({}, m.T || {}, m.show || {}), P = [];
+      if (!s.fh) s.fh = Math.round(m.fh * k);
+      (m.P || []).forEach(function (p) { var id = String(p[0]); if (show[id] && show[id] !== "ref") P.push([+p[0], Math.round(p[1] * k), Math.round(p[2] * k), Math.round(p[3] * k), Math.round(p[4] * k)]); });
+      var keep = {}; P.forEach(function (p) { keep[p[0]] = show[p[0]]; });
+      var N = {}; Object.keys(m.N || {}).forEach(function (id) { if (keep[id]) N[id] = m.N[id]; });
+      s.rec.push([Math.round(tv * 100) / 100, P, keep, N, m.cut ? 1 : 0]);
+      if (performance.now() - s.lastUp > 40000) upload(s);
+    };
+    return T.live({ video: s.video, canvas: s.cv, crop: s.how === "none" ? crop : null, place: place, wide: true, fps: 10, badge: true, colors: { A: "#F5D370", B: "#DDE3EA" }, name: function (n, t) { return s.name ? s.name(n, t) : null; }, onResult: record })
       .then(function (L) { if (S !== s) { if (L) L.stop(); return; } s.live = L; (function keep() { if (S !== s) return; placeOver(s.cv, target); s.raf = requestAnimationFrame(keep); })(); });
   }
+  // ------------------------------------------------------------ shared tracking (the worker keeps it: worker/src/track.js)
+  var got = {};
+  function dataFor(vid) {
+    if (!vid) return Promise.resolve(null);
+    if (!got[vid]) got[vid] = fetch("/track/" + encodeURIComponent(vid)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { return d && d.frames && d.frames.length > 20 ? d : null; }).catch(function () { return null; });
+    return got[vid];
+  }
+  function upload(s, last) {
+    s.lastUp = performance.now();
+    if (!s.vid || s.rec.length < 20) return;
+    var frames = s.rec; s.rec = [];
+    var body = JSON.stringify({ fw: 1000, fh: s.fh || 562, frames: frames });
+    if (body.length > 4e6) return;
+    delete got[s.vid];
+    try { fetch("/track/" + encodeURIComponent(s.vid), { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: last && body.length < 60000 }).catch(function () {}); } catch (e) {}
+  }
+  // how much of the video it covers (0..1): from 2 s gaps
+  function coverage(d, dur) {
+    if (!d || !dur) return 0;
+    var f = d.frames, have = 0;
+    for (var i = 1; i < f.length; i++) { var g = f[i][0] - f[i - 1][0]; if (g > 0 && g < 2) have += g; }
+    return Math.min(1, have / dur);
+  }
+  // drawn from the shared tracking, in step with the YouTube player's clock: any device, nothing shared, no lag
+  var R = null;
+  function replayOn(el, d, onStop) {
+    replayOff();
+    var M = window.BAMini, T = window.BATrack, r = { el: el, onStop: onStop };
+    R = r;
+    r.cv = overlay(el);
+    var target = function () { var b = M.box(); return (b && b.querySelector("iframe")) || el; };
+    var clock = { get currentTime() { return M.time(); } };
+    r.rp = T.replay({ video: clock, canvas: r.cv, data: { fw: d.fw, fh: d.fh, colors: { A: "#F5D370", B: "#DDE3EA" }, frames: d.frames }, badge: true,
+      place: function () { var g = placeOver(r.cv, target()); return { x: 0, y: 0, w: g.w, h: g.h }; } });
+    return r;
+  }
+  function replayOff(reason) {
+    var r = R; if (!r) return; R = null;
+    if (r.rp) r.rp.stop(); if (r.cv) r.cv.remove();
+    if (r.onStop && reason) try { r.onStop(reason); } catch (e) {}
+  }
+
   function stop(reason) {
+    replayOff(reason === "restart" ? null : reason);
     var s = S; if (!s) return;
     S = null;
+    upload(s, true);
     cancelAnimationFrame(s.raf);
     if (s.live) s.live.stop();
     if (s.stream) s.stream.getTracks().forEach(function (t) { t.stop(); });
     if (s.cv) s.cv.remove();
     if (s.onStop && reason !== "restart") try { s.onStop(reason); } catch (e) {}
   }
-  window.BAHLTrack = { look: function () { return window.BATrack ? window.BATrack.look : null; }, engine: engineJs, supported: supported, start: start, stop: stop, on: function () { return !!S; },
-    state: function () { return S ? Object.assign({ how: S.how }, S.live ? S.live.stats() : {}) : null; } };
+  // the switch: the shared tracking when this video has it (any device), else tracking it live on this computer
+  function begin(el, onStop, info) {
+    var M = window.BAMini, vid = M && M.vid && M.vid();
+    return Promise.all([dataFor(vid), engineJs()]).then(function (r) {
+      var d = r[0], full = d && coverage(d, d.dur || (d.frames[d.frames.length - 1][0] + 2)) > 0.75;
+      if (d && (full || !supported())) { stop("restart"); replayOn(el, d, onStop); return "shared"; }
+      if (!supported()) throw new Error("not-tracked");
+      return start(el, onStop, info).then(function () { return "live"; });
+    });
+  }
+  window.BAHLTrack = { begin: begin, shared: function (vid) { return dataFor(vid).then(function (d) { return !!d; }); },
+    look: function () { return window.BATrack ? window.BATrack.look : null; }, engine: engineJs, supported: supported, start: start, stop: stop,
+    state: function () { return R ? { how: "shared", players: R.rp ? R.rp.players() : 0 } : S ? Object.assign({ how: S.how }, S.live ? S.live.stats() : {}) : null; },
+    on: function () { return !!S || !!R; } };
 })();

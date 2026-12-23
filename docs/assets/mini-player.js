@@ -139,7 +139,7 @@
     var d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch (er) { return; }
     if (d && d.event === "onReady" && cur && !info.playing && !info.userPaused) cmd("playVideo");
     if (!d || d.event !== "infoDelivery" || !d.info) return;
-    if (typeof d.info.currentTime === "number") info.t = d.info.currentTime;
+    if (typeof d.info.currentTime === "number") { info.t = d.info.currentTime; info.at = performance.now(); }
     if (typeof d.info.playerState === "number") info.playing = d.info.playerState === 1 || d.info.playerState === 3;
     if (info.playing && !box.hasAttribute("data-started")) box.setAttribute("data-started", "");   // (from now on, its own controls)
     if (typeof d.info.duration === "number" && d.info.duration > 0) info.dur = d.info.duration;
@@ -424,6 +424,11 @@
     close: close,
     // (a player only made ahead of a tap isn't playing anything yet)
     vid: function () { return cur && !(box && box.classList.contains("bam-pre")) ? cur.vid : null; },
+    // where the video is now (seconds, carried forward between YouTube's reports while it plays) and its frame on the page:
+    // for the tracking drawn over it (assets/highlight-track.js)
+    time: function () { return info.playing && info.at ? info.t + Math.min(1.5, (performance.now() - info.at) / 1000) : info.t; },
+    playing: function () { return !!info.playing; },
+    box: function () { return box && !box.classList.contains("bam-pre") ? box : null; },
     has: function (id) { return !!(cur && !(box && box.classList.contains("bam-pre")) && (cur.vid === id || (cur.all || []).indexOf(id) >= 0)); }
   };
   window.BAMini = api;

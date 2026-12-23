@@ -6,6 +6,7 @@
 //   /nba/..., /img     NBA data and pictures for the website dashboard (src/nba.js)
 //   /ai/chat, /gh/...  the dashboard's AI Search and Community Uploads storage, with their private keys (src/site_api.js)
 //   /hudl/...          Hudl game video for the Film Room: a Hudl link resolved to its stream, relayed (src/hudl.js)
+//   /track/<videoId>   shared tracking of a YouTube highlight video (src/track.js)
 //   /props/bet         Betting Props: a bet of your points on a game, checked against ESPN's odds (src/props.js)
 //   every minute (cron): read ESPN's scoreboard, work out the alerts (src/alerts.js) and push each subscriber the ones
 //                        they asked for.
@@ -20,6 +21,7 @@ import { handleAi, handleGh } from "./site_api.js";
 import { handleInstagram, refreshInstagram } from "./instagram.js";
 import { handleHudl } from "./hudl.js";
 import { handleProps, settleProps } from "./props.js";
+import { handleTrack } from "./track.js";
 
 const SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=";
 const KINDS = KIND_LIST.map((k) => k[0]);
@@ -67,6 +69,11 @@ export default {
       if (req.method === "POST" && !h["Access-Control-Allow-Origin"]) return json({ error: "origin not allowed" }, 403, h);
       const [status, body] = await handleProps(req, env, url);
       return json(body, status, h);
+    }
+    if (url.pathname.startsWith("/track/")) {
+      if (req.method === "POST" && !h["Access-Control-Allow-Origin"] && req.headers.get("Origin") && req.headers.get("Origin") !== url.origin) return json({ error: "origin not allowed" }, 403, h);
+      const [status, body, extra] = await handleTrack(req, env, url, ctx);
+      return json(body, status, { ...h, ...(extra || {}) });
     }
     if (url.pathname.startsWith("/games/")) {
       if (req.method === "POST" && !h["Access-Control-Allow-Origin"]) return json({ error: "origin not allowed" }, 403, h);

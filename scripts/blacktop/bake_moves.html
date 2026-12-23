@@ -1,0 +1,34 @@
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+const RB = __BONES__;
+// the game's rig at rest: world rotation of every bone
+const TW = []; RB.forEach((b, i) => { const q = new THREE.Quaternion(...b.r); TW[i] = b.parent < 0 ? q : TW[b.parent].clone().multiply(q); });
+const out = {}, L = new FBXLoader();
+for (const [file, name] of __MOVES__) {
+  const obj = await L.loadAsync(file), clip = obj.animations[0];
+  const by = {}; obj.traverse(o => { if (o.isBone) { const k = o.name.replace(/^mixamorig:?/, ''); if (!by[k]) by[k] = o; } });
+  obj.updateMatrixWorld(true);
+  const SW0 = {}; for (const k in by) SW0[k] = by[k].getWorldQuaternion(new THREE.Quaternion());
+  const restHipsY = by.Hips.getWorldPosition(new THREE.Vector3()).y;
+  const mixer = new THREE.AnimationMixer(obj); mixer.clipAction(clip).play();
+  const nf = Math.max(2, Math.round(clip.duration * 30) + 1), rot = [], hips = [];
+  for (let f = 0; f < nf; f++) {
+    mixer.setTime(Math.min(clip.duration, f / 30)); obj.updateMatrixWorld(true);
+    const GW = [];
+    RB.forEach((b, i) => {
+      const s = by[b.name];
+      let g;
+      if (s) { const d = s.getWorldQuaternion(new THREE.Quaternion()).multiply(SW0[b.name].clone().invert()); g = d.multiply(TW[i]); }
+      else g = (b.parent < 0 ? new THREE.Quaternion() : GW[b.parent].clone()).multiply(new THREE.Quaternion(...b.r));
+      GW[i] = g;
+      const loc = b.parent < 0 ? g.clone() : GW[b.parent].clone().invert().multiply(g);
+      rot.push(loc.x, loc.y, loc.z, loc.w);
+    });
+    const hp = by.Hips.getWorldPosition(new THREE.Vector3()); hips.push(hp.x, hp.y, hp.z);
+  }
+  out[name] = { nf, rot, hips, restHipsY };
+}
+window.OUT = out;
+</script>
