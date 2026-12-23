@@ -70,6 +70,36 @@
     return out;
   }
 
+  // ------------------------------------------------------------ the game's highlight video, cut into its plays
+  // (the Highlight Index: assets/hl-index.js -- every play of the NBA's highlight video, who and what, its start and end)
+  var hlJson = null;
+  function indexFor(g) {
+    if (!hlJson) hlJson = fetch("/data/highlights.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).catch(function () { return {}; });
+    return hlJson.then(function (d) {
+      var v = d && d.games && d.games[g.id]; if (!v || !v.id) return null;
+      return script("/assets/hl-index.js?v=1", function () { return !!window.BAHLIndex; }).then(function () { return window.BAHLIndex.get(v.id); })
+        .then(function (ix) { return ix && ix.plays && ix.plays.length ? { vid: v.id, plays: ix.plays } : null; });
+    }).catch(function () { return null; });
+  }
+  // his plays in the video: the ones he made (the first name on the play), then the ones he set up (the second)
+  function realOf(ix, who) {
+    if (!ix) return { mine: [], dimes: [] };
+    var id = String(who.id), nm = fold(who.name);
+    var me = function (q) { return q && (String(q[0]) === id || fold(q[1]) === nm); };
+    return { mine: ix.plays.filter(function (p) { return p.p && me(p.p[0]) && p.k !== "ft"; }), dimes: ix.plays.filter(function (p) { return p.p && me(p.p[1]); }) };
+  }
+  var REAL_MIN = 6;                                          // (enough of his own highlights for the reel's plays)
+  // which of his plays goes in each of the reel's eight play spots (the best play, a play, the pass, a scoring play, a
+  // play, the clutch play, a play from the circle, a play) -- each a different one while there are enough
+  function realSlots(R) {
+    var W8 = window.BAHLIndex ? window.BAHLIndex.weight : function () { return 1; };
+    var mine = R.mine.slice().sort(function (a, b) { return (W8(b.k) + (b.per >= 4 ? 3 : 0)) - (W8(a.k) + (a.per >= 4 ? 3 : 0)); }), used = [];
+    var take = function (f, from) { var L = from || mine, x = L.filter(function (p) { return used.indexOf(p) < 0 && (!f || f(p)); })[0] || L.filter(function (p) { return used.indexOf(p) < 0; })[0] || null; if (x) used.push(x); return x; };
+    var best = take(), more1 = take(), pass = take(null, R.dimes) || take(), scoring = take(function (p) { return p.k === "3" || p.k === "dunk" || p.k === "oop"; }),
+      more2 = take(), clutch = take(function (p) { return p.per >= 4; }), circle = take(), more3 = take();
+    return [best, more1, pass, scoring, more2, clutch, circle, more3];
+  }
+
   // ------------------------------------------------------------ the season (the NBA's numbers through the site's server)
   function fold(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, ""); }
   var TRI_NBA = { GS: "GSW", NY: "NYK", SA: "SAS", NO: "NOP", UTAH: "UTA", WSH: "WAS", PHO: "PHX", BKN: "BKN" };
@@ -630,7 +660,22 @@
   var X_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#cfd3d8" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z"/></svg>';
   function pick(btn, g) {
     if (!g) return;
+    within(indexFor(g), 5000, null).then(function (ix) { pick2(btn, g, ix); });
+  }
+  function pick2(btn, g, ix) {
     var list = eligible(g);
+    // (with the game's highlights indexed: everyone with enough of his own highlights can be picked too, the most first)
+    if (ix) {
+      list.forEach(function (x) { x.real = realOf(ix, x); });
+      (g.players || []).forEach(function (p) {
+        if (list.some(function (x) { return String(x.id) === String(p.id); })) return;
+        var x = { kind: "player", side: p.team, id: String(p.id), name: p.name, short: p.short || p.name, p: p, sub: (p.pts || 0) + " PTS · " + (p.reb || 0) + " REB · " + (p.ast || 0) + " AST" };
+        x.real = realOf(ix, x);
+        if (x.real.mine.length >= REAL_MIN) list.push(x);
+      });
+      list.forEach(function (x) { if (x.real.mine.length) x.sub += " · " + x.real.mine.length + " highlights"; });
+      list.sort(function (a, b) { return b.real.mine.length - a.real.mine.length; });
+    }
     var shade = document.createElement("div");
     shade.className = "rg-shade";
     shade.innerHTML = '<div class="rg-box" role="dialog" aria-label="Reel Generator"><div class="rg-h"><b>Reel Generator</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
@@ -638,13 +683,13 @@
       (list.length ? '<div class="rg-list">' + list.map(function (x, i) { return '<button type="button" data-i="' + i + '"><b>' + esc(x.name) + "</b><small>" + esc(x.sub) + "</small></button>"; }).join("") + "</div>"
         : '<p class="rg-note">No one in this game has the plays for a full reel yet.</p>') +
       '<label class="rg-clips"><input type="file" accept="video/*" multiple><span>Add your own clips (optional): one for each play, in order &mdash; the best play, a play, a pass, a scoring play, a play, the clutch play, a play from the circle, a play. Without them, each play is drawn as a replay.</span></label>' +
-      '<p class="rg-note">Players listed have the plays for the whole reel: four or more baskets, an assist, and a basket in the fourth quarter or overtime.</p></div>';
+      '<p class="rg-note">Players listed have the plays for the whole reel: four or more baskets, an assist, and a basket in the fourth quarter or overtime' + (ix ? ", or " + REAL_MIN + " or more highlights of their own in the game's highlight video" : "") + '.</p></div>';
     document.body.appendChild(shade);
     var files = [];
     shade.querySelector(".rg-clips input").addEventListener("change", function () { files = Array.prototype.slice.call(this.files || []).slice(0, 8); this.nextElementSibling.textContent = files.length + " clip" + (files.length === 1 ? "" : "s") + " added, in this order: " + files.map(function (f) { return f.name; }).join(", "); });
     var close = function () { shade.remove(); };
     shade.addEventListener("click", function (e) { if (e.target === shade || e.target.closest(".rg-x")) close(); });
-    shade.querySelectorAll(".rg-list button").forEach(function (x) { x.addEventListener("click", function () { close(); make(btn, g, list[+x.getAttribute("data-i")], files); }); });
+    shade.querySelectorAll(".rg-list button").forEach(function (x) { x.addEventListener("click", function () { close(); make(btn, g, list[+x.getAttribute("data-i")], files, ix); }); });
   }
   function clipEls(files) {
     return Promise.all(files.map(function (f) {
@@ -654,7 +699,8 @@
       });
     }));
   }
-  function make(btn, g, who, files) {
+  function make(btn, g, who, files, ix) {
+    var real = ix && who.real && who.real.mine.length ? { vid: ix.vid, slots: realSlots(who.real) } : null;
     busy = true; btn.classList.add("busy"); btn.style.setProperty("--p", "0");
     var set = function (p) { btn.style.setProperty("--p", String(Math.round(p * 100))); };
     var team = g[who.side], opp = g[who.side === "home" ? "away" : "home"];
@@ -673,7 +719,7 @@
       return encodeFast(draw, prog).catch(function () { return record(draw, prog, []); });
     }).then(function (blob) {
       var nm = (who.name + "-vs-" + opp.tri + "-bradley-analytics").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-      return poster(draw).then(function (pic) { done(blob, nm, pic, g, who, team, opp); });
+      return poster(draw).then(function (pic) { done(blob, nm, pic, g, who, team, opp, draw, real); });
     }).catch(function (e) { alert((e && e.message) || "Couldn't make the reel."); })
       .then(function () { busy = false; btn.classList.remove("busy"); btn.classList.add("done"); setTimeout(function () { btn.classList.remove("done"); }, 2500); });
   }
@@ -683,26 +729,71 @@
       catch (e) { res(null); }
     });
   }
-  function done(blob, nm, pic, g, who, team, opp) {
+  function done(blob, nm, pic, g, who, team, opp, draw, real) {
     var url = URL.createObjectURL(blob), file = fileOf(blob, nm);
     var shade = document.createElement("div"); shade.className = "rg-shade";
     shade.innerHTML = '<div class="rg-box rg-done" role="dialog" aria-label="Your reel"><div class="rg-h"><b>Your reel is ready</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
       '<video class="rg-vid" src="' + url + '" playsinline autoplay muted loop controls></video>' +
+      (real ? '<button type="button" class="rg-real">\u25B6 Watch it with the real highlights</button>' : "") +
       '<div class="rg-acts"><button type="button" class="rg-save">Save video</button><button type="button" class="rg-post">Post to Community</button></div></div>';
     document.body.appendChild(shade);
     var close = function () { shade.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000); };
     shade.addEventListener("click", function (e) { if (e.target === shade || e.target.closest(".rg-x")) close(); });
     shade.querySelector(".rg-save").addEventListener("click", function () { deliver(file, blob, nm); });
+    if (real) shade.querySelector(".rg-real").addEventListener("click", function () { watch(draw, real); });
     shade.querySelector(".rg-post").addEventListener("click", function () {
       var title = who.name + " vs " + opp.tri + (g.final ? "" : " (live)");
       community().then(function (C) { close(); C.share({ kind: "reel", title: title, video: blob, poster: pic, game_id: g.id }); }).catch(function () { alert("Couldn't open Community."); });
     });
   }
+  // ------------------------------------------------------------ watching the reel with the real highlights
+  // The reel plays here, drawn as it goes, and at each of its plays the NBA's own highlight video (YouTube's player)
+  // shows that very play -- his, from the Highlight Index -- in the middle of the frame. Nothing is copied: the video is
+  // YouTube's, played where it is.
+  var PLAY_SCENES = [0, 2, 3, 5, 7, 9, 12, 14];
+  function watch(draw, real) {
+    var box = document.createElement("div"); box.className = "rg-watch";
+    box.innerHTML = '<div class="rg-wf"><canvas width="' + W + '" height="' + H + '"></canvas><div class="rg-yt"><iframe allow="autoplay; encrypted-media" title="Highlights"></iframe></div>' +
+      '<button type="button" class="rg-x" aria-label="Close">' + X_SVG + '</button><button type="button" class="rg-snd" hidden>Tap for sound</button></div>';
+    document.body.appendChild(box);
+    var c = box.querySelector("canvas").getContext("2d"), yt = box.querySelector(".rg-yt"), f = yt.querySelector("iframe"), state = -1, raf = 0, on = -1;
+    var TOUCH = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    var first = real.slots.filter(Boolean)[0];
+    f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(real.vid) + "?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&playsinline=1&enablejsapi=1" + (first ? "&start=" + Math.floor(first.s) : "") + "&origin=" + encodeURIComponent(location.origin);
+    var cmd = function (fn, a) { try { f.contentWindow.postMessage(JSON.stringify({ event: "command", func: fn, args: a || [] }), "*"); } catch (e) {} };
+    f.addEventListener("load", function () { try { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: "rg", channel: "widget" }), "*"); } catch (e) {} });
+    var onMsg = function (e) {
+      if (e.source !== f.contentWindow) return;
+      var d; try { d = JSON.parse(e.data); } catch (er) { return; }
+      if (d && d.event === "onReady") { cmd("pauseVideo"); if (!TOUCH) cmd("unMute"); else box.querySelector(".rg-snd").hidden = false; }
+      if (d && d.info && typeof d.info.playerState === "number") { state = d.info.playerState; if (state === 1 && on >= 0) yt.classList.add("on"); }
+    };
+    addEventListener("message", onMsg);
+    var t0 = 0, started = false;
+    // (a play's moment: its last stretch of live action -- the basket -- before the replays)
+    var startOf = function (p, dur) { return Math.max(p.s, p.s + (p.e - p.s) * 0.55 - dur * 0.6); };
+    function tick() {
+      raf = requestAnimationFrame(tick);
+      if (!started) { if (state === -1 && performance.now() - t0 < 4000) { draw(c, 0); return; } started = true; t0 = performance.now(); }
+      var t = (performance.now() - t0) / 1000;
+      if (t >= draw.total) { close(); return; }
+      draw(c, t);
+      var sc = 0; for (var i = draw.starts.length - 1; i >= 0; i--) if (t >= draw.starts[i]) { sc = i; break; }
+      var k = PLAY_SCENES.indexOf(sc), p = k >= 0 ? real.slots[k] : null;
+      if (p && on !== sc) { on = sc; yt.classList.remove("on"); var dur = (draw.starts[sc + 1] || draw.total) - draw.starts[sc]; cmd("seekTo", [startOf(p, dur), true]); cmd("playVideo"); }
+      if (!p && on !== -1) { on = -1; yt.classList.remove("on"); cmd("pauseVideo"); }
+    }
+    t0 = performance.now(); tick();
+    function close() { cancelAnimationFrame(raf); removeEventListener("message", onMsg); box.remove(); }
+    box.querySelector(".rg-x").addEventListener("click", close);
+    box.querySelector(".rg-snd").addEventListener("click", function () { cmd("unMute"); cmd("playVideo"); this.hidden = true; });
+  }
+
   function community() {
     try { if (window.top !== window && window.top.BACommunity) return Promise.resolve(window.top.BACommunity); } catch (e) {}
     if (window.BACommunity) return Promise.resolve(window.BACommunity);
     return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=1"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
   }
 
-  window.BAReel = { button: button, eligible: eligible, _plan: plan, _record: record, _encode: encodeFast };
+  window.BAReel = { button: button, eligible: eligible, _realOf: realOf, _realSlots: realSlots, _plan: plan, _record: record, _encode: encodeFast };
 })();

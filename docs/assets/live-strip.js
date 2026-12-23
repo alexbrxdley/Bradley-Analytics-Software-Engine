@@ -141,12 +141,16 @@
     return ESPN_TRI[a] || a;
   }
   function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+  // (dates are written with formatters made once and answers kept: making a date's words is slow on a phone, and these
+  // are asked for again and again as the windows redraw)
+  var FMT = {}, DMEMO = {}, DN = 0;
+  function fmtd(k, loc, o) { if (!(k in FMT)) { try { FMT[k] = new Intl.DateTimeFormat(loc, o); } catch (e) { FMT[k] = null; } } return FMT[k]; }
+  function memo(k, iso, f) { var key = k + iso; if (key in DMEMO) return DMEMO[key]; if (++DN > 4000) { DMEMO = {}; DN = 0; } return (DMEMO[key] = f()); }
   function etDay(iso) {
-    try { return new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" }); } catch (e) { return String(iso).slice(0, 10); }
+    return memo("e", iso, function () { try { return fmtd("e", "en-CA", { timeZone: "America/New_York" }).format(new Date(iso)); } catch (e) { return String(iso).slice(0, 10); } });
   }
   function niceDay(iso) {
-    try { return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" }); }
-    catch (e) { return String(iso).slice(0, 10); }
+    return memo("n", iso, function () { try { return fmtd("n", "en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" }).format(new Date(iso)); } catch (e) { return String(iso).slice(0, 10); } });
   }
   function isNbaTeam(c) { var n = parseInt(c && c.team && c.team.id, 10); return n >= 1 && n <= 30; }
   function realEvent(e) {
@@ -1424,6 +1428,8 @@
     // making them for every window, again and again, is what made the home page stutter)
     setInterval(function () {
       if (document.hidden || Date.now() - lastTouch < 900 || Date.now() - START < 2500) return;
+      // (not while the radio or a story covers the page: a picture is a few hundred milliseconds of the phone's time)
+      var R0 = document.documentElement; if (R0.classList.contains("br-open") || (document.body && document.body.classList.contains("story-on"))) { lastTouch = Date.now(); return; }
       if (phoneCards.some(function (c) { return c._baPic && c._baPic.pending; })) return;    // (one at a time)
       var now = Date.now(), pick = null, rank = 9;
       phoneCards.forEach(function (c) {
@@ -2994,8 +3000,7 @@
   // window to that day); during the Finals and the offseason the Finals dates (picking one moves every window to that
   // day's game, while the tape keeps the whole series). A game picked in the ticker doesn't change this window.
   function dayLabel(d) {
-    try { return new Date(d + "T12:00:00-05:00").toLocaleDateString("en-US", { weekday: "short", month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" }); }
-    catch (e) { return d; }
+    return memo("d", d, function () { try { return fmtd("d", "en-US", { weekday: "short", month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" }).format(new Date(d + "T12:00:00-05:00")); } catch (e) { return d; } });
   }
   // The last 6 minutes of a game: the 4th quarter from 6:00 down, or any overtime (5 minutes long).
   function crunchTime(g) {
@@ -3578,7 +3583,7 @@
     function frame(now) {
       requestAnimationFrame(frame);
       if (last === null) last = now;
-      if (!seen && !drag) { last = now; return; }
+      if ((!seen || document.documentElement.classList.contains("br-open")) && !drag) { last = now; return; }   // (off screen, or under the radio)
       var dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (!drag) {
         if (Math.abs(v) > 8) { x += v * dt; v *= Math.pow(0.03, dt); }        // the glide after a flick

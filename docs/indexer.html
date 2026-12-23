@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Bradley Highlight Indexer</title>
+<link rel="icon" href="assets/favicon.png">
+<!-- The Highlight Indexer: cuts each NBA highlight video into its single plays and matches each play to the
+     play-by-play (assets/hl-index.js), for the app's stories, the Reel Generator and the tracking. Runs on a computer
+     (Chrome or Edge): open it, share this tab once, and leave it running -- it goes through every new video by itself. -->
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #070707; color: #ECECEA; font: 15px/1.5 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 26px 20px 60px; }
+  h1 { font: 700 30px/1.2 "Playfair Display", Georgia, serif; margin: 0 0 4px; background: linear-gradient(100deg, #fff 0 30%, #F5D370 55%, #B8860B 80%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: #a9a49b; margin: 0 0 18px; max-width: 900px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 16px; }
+  button, select { font: 700 13px/1 Inter, sans-serif; border-radius: 999px; padding: 11px 18px; cursor: pointer; border: 1px solid #3a3640; background: #141316; color: #ECECEA; }
+  button.go { color: #111; border-color: #F5D370; background: linear-gradient(135deg, #FFF0B8, #F5D370 45%, #D9A82B); }
+  button:disabled { opacity: .45; cursor: default; }
+  .stage { position: relative; width: 1280px; max-width: 100%; aspect-ratio: 16 / 9; background: #000; border: 1px solid #2a2830; border-radius: 10px; overflow: hidden; }
+  .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+  .state { margin: 12px 0 18px; color: #F5D370; font-weight: 600; min-height: 1.5em; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 18px; align-items: start; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+  .list { background: #0e0d10; border: 1px solid #23212a; border-radius: 12px; max-height: 760px; overflow: auto; }
+  .row { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 9px 12px; border-bottom: 1px solid #1b1a20; font-size: 13.5px; }
+  .row small { color: #8d8a84; display: block; }
+  .row .st { font-size: 12px; color: #8d8a84; text-align: right; }
+  .row .st.ok { color: #7EE2B0; } .row .st.run { color: #F5D370; }
+  .plays { margin-top: 14px; background: #0e0d10; border: 1px solid #23212a; border-radius: 12px; padding: 10px 12px; max-height: 360px; overflow: auto; font-size: 13px; }
+  .plays div { padding: 3px 0; border-bottom: 1px solid #18171c; } .plays b { color: #F5D370; font-variant-numeric: tabular-nums; }
+  .note { color: #8d8a84; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Bradley Highlight Indexer</h1>
+  <p class="sub">Cuts every NBA highlight video into its single plays and matches each play to the play-by-play: who, what, when. The app's stories, the Reel Generator and the tracking all use it. Leave this tab open (in front) on a computer: it plays each video muted, reads it, saves the plays, and moves on to the next by itself.</p>
+  <div class="bar">
+    <button class="go" id="start" type="button">Share this tab and start</button>
+    <button id="pause" type="button" disabled>Pause</button>
+    <label class="note">Speed <select id="rate"><option value="2" selected>2x (fastest)</option><option value="1.5">1.5x</option><option value="1">1x</option></select></label>
+    <label class="note"><input type="checkbox" id="redo"> Index again the ones already done</label>
+    <span class="note" id="count"></span>
+  </div>
+  <div class="grid">
+    <div>
+      <div class="stage" id="stage"><iframe id="yt" title="Highlight video" allow="autoplay; encrypted-media"></iframe></div>
+      <div class="state" id="state">Pick “Share this tab” when your browser asks: only this video's rectangle is read, on this computer.</div>
+      <div class="plays" id="plays" hidden></div>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+<script src="assets/hl-index.js?v=1"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (s) { return document.querySelector(s); };
+  var games = [], done = {}, queue = [], running = false, paused = false, cap = null, cur = null;
+  var yt = $("#yt"), info = { t: 0, at: 0, state: -1, dur: 0, rate: 1 };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function say(t) { $("#state").textContent = t; }
+
+  // ---- the games with highlights (data/highlights.json), newest first, and what's indexed already
+  Promise.all([fetch("data/highlights.json", { cache: "no-cache" }).then(function (r) { return r.json(); }), BAHLIndex.list()]).then(function (r) {
+    var G = r[0].games || {}; done = r[1] || {};
+    games = Object.keys(G).map(function (id) { var v = G[id]; return { g: id, vid: v.id, day: v.day, teams: v.teams || [], title: v.title || "" }; })
+      .filter(function (x) { return x.vid; }).sort(function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : 0; });
+    draw();
+  });
+  function draw() {
+    var n = games.filter(function (x) { return done[x.vid]; }).length;
+    $("#count").textContent = n + " of " + games.length + " videos indexed";
+    $("#list").innerHTML = games.map(function (x) {
+      var d = done[x.vid], st = cur && cur.vid === x.vid ? '<span class="st run">indexing…</span>' : d ? '<span class="st ok">' + d.n + " plays" + (d.m != null ? " · " + d.m + " matched" : "") + "</span>" : '<span class="st">not yet</span>';
+      return '<div class="row"><input type="checkbox" data-v="' + esc(x.vid) + '"' + (d ? "" : " checked") + '><span>' + esc(x.teams.join(" at ")) + "<small>" + esc(x.day.slice(0, 4) + "-" + x.day.slice(4, 6) + "-" + x.day.slice(6)) + "</small></span>" + st + "</div>";
+    }).join("");
+  }
+
+  // ---- YouTube's player, driven by messages (muted, at the chosen speed)
+  function cmd(f, a) { try { yt.contentWindow.postMessage(JSON.stringify({ event: "command", func: f, args: a || [] }), "*"); } catch (e) {} }
+  addEventListener("message", function (e) {
+    if (!/youtube/.test(e.origin)) return;
+    var d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch (er) { return; }
+    if (!d) return;
+    if (d.event === "onReady") { cmd("mute"); cmd("setPlaybackRate", [+$("#rate").value]); cmd("playVideo"); }
+    if (d.event === "infoDelivery" && d.info) {
+      if (typeof d.info.currentTime === "number") { info.t = d.info.currentTime; info.at = performance.now(); }
+      if (typeof d.info.playerState === "number") info.state = d.info.playerState;
+      if (typeof d.info.duration === "number" && d.info.duration > 0) info.dur = d.info.duration;
+      if (typeof d.info.playbackRate === "number") info.rate = d.info.playbackRate;
+    }
+  });
+  function clock() { return info.state === 1 && info.at ? info.t + (performance.now() - info.at) / 1000 * (info.rate || 1) : info.t; }
+  function load(vid) {
+    info = { t: 0, at: 0, state: -1, dur: 0, rate: +$("#rate").value };
+    yt.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(vid) + "?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&playsinline=1&enablejsapi=1&origin=" + encodeURIComponent(location.origin);
+    yt.onload = function () { try { yt.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*"); } catch (e) {} };
+  }
+
+  // ---- this tab, cut to the player
+  function share() {
+    var opts = { video: { frameRate: { ideal: 30, max: 30 } }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", monitorTypeSurfaces: "exclude" };
+    return navigator.mediaDevices.getDisplayMedia(opts).then(function (stream) {
+      var track = stream.getVideoTracks()[0], how = Promise.resolve("none");
+      if (window.RestrictionTarget && track.restrictTo) how = RestrictionTarget.fromElement($("#stage")).then(function (t) { return track.restrictTo(t); }).then(function () { return "element"; }).catch(function () { return "none"; });
+      return how.then(function (h) {
+        if (h !== "none" || !(window.CropTarget && track.cropTo)) return h;
+        return CropTarget.fromElement($("#stage")).then(function (t) { return track.cropTo(t); }).then(function () { return "region"; }).catch(function () { return "none"; });
+      }).then(function (h) {
+        var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = stream; v.play().catch(function () {});
+        track.addEventListener("ended", function () { cap = null; say("Sharing stopped. Press start to go on."); $("#start").disabled = false; });
+        var c = { stream: stream, video: v, how: h };
+        // (Element Capture gives no picture at all when the player can't be captured on its own: then Region Capture)
+        return pictures(v).then(function (ok) {
+          if (ok || h !== "element") return c;
+          return track.restrictTo(null).then(function () {
+            return window.CropTarget && track.cropTo ? CropTarget.fromElement($("#stage")).then(function (t) { return track.cropTo(t); }).then(function () { c.how = "region"; }) : (c.how = "none");
+          }).catch(function () { c.how = "none"; }).then(function () { return pictures(v); }).then(function () { return c; });
+        });
+      });
+    });
+  }
+  function pictures(v) {
+    return new Promise(function (res) { var t0 = performance.now(); (function k() { if (v.videoWidth > 0) return res(true); if (performance.now() - t0 > 1800) return res(false); setTimeout(k, 100); })(); });
+  }
+  function crop() {
+    if (!cap || cap.how !== "none") return null;
+    var v = cap.video, b = $("#stage").getBoundingClientRect(), kx = v.videoWidth / innerWidth, ky = v.videoHeight / innerHeight;
+    return [Math.max(0, b.left * kx), Math.max(0, b.top * ky), b.width * kx, b.height * ky];
+  }
+
+  // ---- one video after another
+  function next() {
+    if (paused || !cap) { running = false; return; }
+    var item = queue.shift();
+    if (!item) { running = false; cur = null; draw(); say("All done. New games' videos show up here when the NBA posts them."); return; }
+    running = true; cur = item; draw();
+    say("Indexing " + item.teams.join(" at ") + "…");
+    load(item.vid);
+    var S = window.__hlS = BAHLIndex.session({ video: cap.video, crop: crop, clock: clock, playing: function () { return info.state === 1; }, vid: item.vid, onProgress: function (p) {
+      say("Indexing " + item.teams.join(" at ") + " · " + Math.round(p.t) + "s" + (info.dur ? " of " + Math.round(info.dur) + "s" : "") + " · " + p.cuts + " cuts · " + p.reads + " clock readings" + (p.box ? "" : " · finding the score bug"));
+    } });
+    var t0 = performance.now(), lastT = -1, stuck = 0;
+    var iv = setInterval(function () {
+      if (paused) return;
+      var t = clock(), over = info.state === 0 || (info.dur && t >= info.dur - 0.4);
+      if (Math.abs(t - lastT) < 0.01 && info.state !== 1) stuck++; else stuck = 0;
+      lastT = t;
+      if (info.state === 2 && !paused) cmd("playVideo");                       // (YouTube paused it: on it goes)
+      if (over || stuck > 90 || performance.now() - t0 > 40 * 60e3) {
+        clearInterval(iv);
+        say("Reading the last bits and matching the plays to the play-by-play…");
+        window.__hlLast = S;
+        S.finish(item.g, info.dur || null).then(function (ix) {
+          ix.vid = item.vid;
+          show(ix, item);
+          if (ix.plays.length < 3) { say("Couldn't find the plays in " + item.teams.join(" at ") + " (no score bug?). Moving on."); return; }
+          return BAHLIndex.save(ix).then(function (r) { done[item.vid] = { g: item.g, n: ix.plays.length, m: ix.plays.filter(function (p) { return p.ev; }).length, at: ix.at }; });
+        }).catch(function (e) { say("Couldn't save " + item.teams.join(" at ") + ": " + (e && e.message)); }).then(function () { setTimeout(next, 800); });
+      }
+    }, 250);
+  }
+  function show(ix, item) {
+    var el = $("#plays"); el.hidden = false;
+    el.innerHTML = "<div><b>" + esc(item.teams.join(" at ")) + "</b> · " + ix.plays.length + " plays</div>" + ix.plays.map(function (p) {
+      return "<div><b>" + p.s.toFixed(1) + "–" + p.e.toFixed(1) + "s</b> " + esc(p.per ? "Q" + p.per + " " + (p.clk || "") : "") + " " + esc(p.x || "(not matched)") + "</div>";
+    }).join("");
+  }
+  $("#start").addEventListener("click", function () {
+    var b = this; b.disabled = true;
+    var want = [].slice.call(document.querySelectorAll("#list input:checked")).map(function (i) { return i.getAttribute("data-v"); });
+    var redo = $("#redo").checked;
+    queue = games.filter(function (x) { return want.indexOf(x.vid) >= 0 && (redo || !done[x.vid]); });
+    (cap ? Promise.resolve(cap) : share()).then(function (c) { cap = c; $("#pause").disabled = false; if (!running) next(); })
+      .catch(function (e) { b.disabled = false; say(/NotAllowed|denied/i.test(String(e && (e.name || e.message))) ? "Sharing wasn't allowed. Press start and pick “This tab”." : "Couldn't share this tab: " + (e && e.message)); });
+  });
+  $("#pause").addEventListener("click", function () {
+    paused = !paused; this.textContent = paused ? "Go on" : "Pause";
+    if (paused) cmd("pauseVideo"); else { cmd("playVideo"); if (!running) next(); }
+  });
+  $("#rate").addEventListener("change", function () { cmd("setPlaybackRate", [+this.value]); });
+})();
+</script>
+</body>
+</html>

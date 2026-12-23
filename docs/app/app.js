@@ -511,139 +511,209 @@
     var s = e.target.closest("[data-story]"); if (s) { startStories(+s.getAttribute("data-story")); return; }
     var j = e.target.closest("[data-jump-g]"); if (j && L) { L.select(j.getAttribute("data-jump-g")); var ls = $("#live-strip"); scrollTo({ top: ls.getBoundingClientRect().top + scrollY - 90, behavior: "smooth" }); }
   });
-  // ---- the stories, as on Instagram: each game's highlights is one story, playing from start to end, the picture zoomed
-  //      to 3:4. Tap the right side: the next game's; the left: the one before; hold: pause; swipe sideways: next / back;
-  //      swipe down: close. The bars at the top are the games, the one playing filling as it plays.
-  //      Smooth: the next game's player is made (and loaded) while this one plays, so a tap switches at once, sliding
-  //      across; only two players exist at a time.
-  var storyAt = -1, SL = [];                                 // (the list as it was when the stories opened)
+  // ---- the stories, as on Instagram: each game is a story, and each PLAY of its highlights is one of its clips (the
+  //      Highlight Index, assets/hl-index.js: every highlight video cut into its plays and matched to the play-by-play).
+  //      Tap the right side: the next play (after the last, the next game); the left: the play before. Swipe sideways:
+  //      the next / last game. Hold: slow motion. Swipe down: close. The bars at the top are this game's plays.
+  //      No lag: a game's plays are all in its one video, back to back, so the next play is already loaded -- a tap only
+  //      moves the player a few seconds along, and at the end of a play the next simply follows. The next game's player
+  //      is made and loaded while this one plays. The video is shown whole (16:9, never zoomed), its top edge -- where
+  //      YouTube puts its title -- kept out of sight, and the player only shows once it's playing (no YouTube screens).
+  //      A game whose video isn't indexed yet plays its whole video as one clip.
+  var SL = [], gAt = -1, iAt = 0, held = false, storyRaf = 0;
   var IOS_WEB = /iPhone|iPad|iPod/.test(navigator.userAgent) && !(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
-  var PL = {}, held = false;                                 // the players, by story index: { f, vid, q, t, at, dur, state, started }
-  function ytSrc(vid, auto) {
+  var PL = {};                                               // the players, by game index: { f, vid, q, t, at, dur, state, rate, items, shown }
+  var KIND = { "3": "3PT", dunk: "DUNK", oop: "ALLEY-OOP", lay: "LAYUP", "2": "BUCKET", ft: "FREE THROW", blk: "BLOCK", stl: "STEAL" };
+  function ytSrc(vid, start, auto) {
     return "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(vid) + "?autoplay=" + (auto ? 1 : 0) + "&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&modestbranding=1&playsinline=1&enablejsapi=1" +
-      (IOS_WEB ? "&mute=1" : "") + "&origin=" + encodeURIComponent(location.origin);
+      (IOS_WEB || !auto ? "&mute=1" : "") + (start > 1 ? "&start=" + Math.floor(start) : "") + "&origin=" + encodeURIComponent(location.origin);
   }
   function ytCmd(P, func, args) { try { P.f.contentWindow.postMessage(JSON.stringify({ event: "command", func: func, args: args || [] }), "*"); } catch (e) {} }
-  function player(i, auto) {                                 // story i's player: made once, kept while it's this one or the next
+  // a game's clips: its plays from the index (the free throws left out), or the whole video
+  function itemsOf(s) {
+    var I = window.BAHLIndex;
+    return (I ? I.get(s.v.id) : Promise.resolve(null)).then(function (ix) {
+      var pl = ix && ix.plays ? ix.plays.filter(function (p) { return p.e - p.s >= 2.5 && p.k !== "ft"; }) : [];
+      return pl.length >= 3 ? pl : [{ s: 0, e: null, whole: 1 }];
+    }, function () { return [{ s: 0, e: null, whole: 1 }]; });
+  }
+  function player(i, auto) {                                 // game i's player: made once, kept while it's this one or the next
     if (PL[i]) return PL[i];
     var s = SL[i]; if (!s) return null;
     var P = PL[i] = { f: document.createElement("iframe"), vid: s.v.id, q: (s.v.alts || []).map(function (a) { return a && a.id; }).filter(Boolean),
-      t: 0, at: performance.now(), dur: 0, state: -1, started: false, i: i };
+      t: 0, at: performance.now(), dur: 0, state: -1, rate: 1, items: null, i: i, want: auto, muted: IOS_WEB || !auto };
     P.f.title = "Highlights"; P.f.className = "st-f"; P.f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture");
     P.f.addEventListener("load", function () {               // (ask the player to report its time, until it does)
-      var n = 0, me = P.f.src; (function hello() { if (!PL[i] || PL[i] !== P || P.f.src !== me || P.state !== -1 || ++n > 25) return;
+      var n = 0, me = P.f.src; (function hello() { if (PL[i] !== P || P.f.src !== me || P.state !== -1 || ++n > 25) return;
         try { P.f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: "story" + i, channel: "widget" }), "*"); } catch (e) {}
         setTimeout(hello, 350); })();
     });
-    P.f.src = ytSrc(P.vid, auto);
     $("#story .story-v").insertBefore(P.f, $("#story .st-veil"));
+    P.ready = itemsOf(s).then(function (items) {
+      if (PL[i] !== P) return;
+      P.items = items;
+      P.f.src = ytSrc(P.vid, items[0].s, true);              // (starts at the first play, muted until it's the one shown)
+      if (i === gAt) paintGame();
+    });
     return P;
   }
   function drop(i) { var P = PL[i]; if (!P) return; try { P.f.remove(); } catch (e) {} delete PL[i]; }
+  function tNow(P) { return P.t + (P.state === 1 ? (performance.now() - P.at) / 1000 * (P.rate || 1) : 0); }
   addEventListener("message", function (e) {
-    if (storyAt < 0 || !/youtube/.test(e.origin)) return;
+    if (gAt < 0 || !/youtube/.test(e.origin)) return;
     var P = null; Object.keys(PL).forEach(function (k) { if (PL[k].f.contentWindow === e.source) P = PL[k]; });
     if (!P) return;
     var d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch (er) { return; }
     if (!d) return;
     if (d.event === "onError") {                             // (not allowed here: the game's other video, else the next game)
-      if (P.q.length) { P.vid = P.q.shift(); P.state = -1; P.f.src = ytSrc(P.vid, P.i === storyAt); }
-      else if (P.i === storyAt) openStory(storyAt + 1); else drop(P.i);
+      if (P.q.length) { P.vid = P.q.shift(); P.state = -1; P.items = [{ s: 0, e: null, whole: 1 }]; P.f.src = ytSrc(P.vid, 0, P.i === gAt); }
+      else if (P.i === gAt) openGame(gAt + 1, 1); else drop(P.i);
       return;
     }
     var inf = d.info || {};
     if (d.event === "onStateChange" && typeof d.info === "number") inf = { playerState: d.info };
-    if (d.event === "onReady" && P.i === storyAt && !P.started) { if (IOS_WEB) ytCmd(P, "mute"); ytCmd(P, "playVideo"); }
     if (typeof inf.duration === "number" && inf.duration > 0) P.dur = inf.duration;
     if (typeof inf.currentTime === "number") { P.t = inf.currentTime; P.at = performance.now(); }
-    if (P.i === storyAt && typeof inf.muted === "boolean") $("#story .st-snd").hidden = !inf.muted;
+    if (typeof inf.playbackRate === "number") P.rate = inf.playbackRate;
+    if (P.i === gAt && typeof inf.muted === "boolean") $("#story .st-snd").hidden = !inf.muted;
+    if (d.event === "onReady") { if (P.i === gAt) { if (!IOS_WEB) { ytCmd(P, "unMute"); P.muted = false; } ytCmd(P, "playVideo"); } }
     if (typeof inf.playerState !== "number") return;
     P.state = inf.playerState;
-    if (P.i !== storyAt) {                                    // (the next one, loading: kept still, ready to go)
-      if (P.state === 1) { ytCmd(P, "pauseVideo"); ytCmd(P, "seekTo", [0, true]); }
+    if (P.i !== gAt) {                                        // (the next game, loading: kept still at its first play, out of sight)
+      if (P.state === 1) { ytCmd(P, "pauseVideo"); if (P.items) ytCmd(P, "seekTo", [P.items[0].s, true]); }
       return;
     }
-    if (P.state === 1 && !P.started) { P.started = true; $("#story .story-v").classList.add("live"); preloadNext(); }
-    if (!P.started && (P.state === 5 || P.state === -1)) { if (IOS_WEB) ytCmd(P, "mute"); ytCmd(P, "playVideo"); }   // (made ready ahead: go)
-    if (P.state === 0) openStory(storyAt + 1);                // (this game's over: the next game's)
-    if (P.state === 2 && !held && P.started) ytCmd(P, "playVideo");
+    if (P.state === 1) reveal(P);
+    if (P.state === 0) openGame(gAt + 1, 1);                  // (the video's over: the next game)
+    if ((P.state === 2 || P.state === 5 || P.state === -1) && P.items) ytCmd(P, "playVideo");   // (paused by itself, or made ahead: go)
   });
-  function preloadNext() { if (storyAt >= 0 && storyAt + 1 < SL.length) player(storyAt + 1, false); }
-  function storyTime(P) { return P.t + (P.state === 1 && !held ? (performance.now() - P.at) / 1000 : 0); }
-  function storyBars() {
-    if (storyAt < 0) return;
-    var bars = $("#story .story-bars"), P = PL[storyAt];
-    if (bars.children.length !== SL.length) bars.innerHTML = new Array(SL.length + 1).join("<i><b></b></i>");
-    for (var j = 0; j < bars.children.length; j++) {
-      var k = j < storyAt ? 1 : j > storyAt ? 0 : P && P.dur ? Math.max(0, Math.min(1, storyTime(P) / P.dur)) : 0;
-      var b = bars.children[j].firstChild, v = "scaleX(" + k.toFixed(4) + ")";
-      if (b._v !== v) { b._v = v; b.style.transform = v; }
-    }
-    requestAnimationFrame(storyBars);
+  // the player shows only once it's playing the clip (never YouTube's own screens)
+  function reveal(P) {
+    var it = P.items && P.items[iAt]; if (!it) return;
+    var t = tNow(P);
+    if (it.whole || (t >= it.s - 0.6 && t < (it.e || 1e9) + 0.5)) { P.f.classList.add("on"); $("#story .story-v").classList.add("live"); }
   }
-  function openStory(i, dir) {
-    if (i < 0) i = 0;
-    if (i >= SL.length) { closeStory(); return; }
-    var first = storyAt < 0, from = storyAt;
-    storyAt = i;
-    var s = SL[i], v = s.v, g = s.g, box = $("#story");
-    box.hidden = false; document.body.classList.add("story-on");
+  function paintGame() {
+    var s = SL[gAt], P = PL[gAt], box = $("#story"), g = s.g, v = s.v;
     var score = g && (g.final || g.live) ? " " + g.away.score + "-" + g.home.score : "";
     var d = String(v.day || "").replace(/^(\d{4})(\d{2})(\d{2})$/, "$2/$3").replace(/^0/, "");
     box.querySelector(".story-who").innerHTML = '<img alt="" src="' + esc(B.logo(s.a)) + '"><span>' + esc(s.a + " @ " + s.h + score) + " <small>" + esc(d) + '</small></span><img alt="" src="' + esc(B.logo(s.h)) + '">';
-    box.querySelector(".story-foot").innerHTML = g ? '<button class="chip" type="button" data-to-game="' + g.id + '">See the game windows</button>' : "";
-    var seen = get("seen", {}); seen[v.id] = 1; put("seen", seen);
+    var ca = (B.colors && B.colors[s.a]) || "#333", ch = (B.colors && B.colors[s.h]) || "#333";
+    box.style.setProperty("--ca", ca); box.style.setProperty("--ch", ch);
+    var n = P && P.items ? P.items.length : 1, bars = box.querySelector(".story-bars");
+    if (bars.children.length !== n) bars.innerHTML = new Array(n + 1).join("<i><b></b></i>");
+    paintClip();
+  }
+  function paintClip() {
+    var s = SL[gAt], P = PL[gAt], box = $("#story"), it = P && P.items ? P.items[iAt] : null;
+    box.querySelector(".story-n").textContent = P && P.items && P.items.length > 1 ? (iAt + 1) + " / " + P.items.length : "";
+    var cap = "";
+    if (it && !it.whole) {
+      var who = it.p && it.p.length ? it.p[0][1] : "", kind = KIND[it.k] || "";
+      var when = it.per ? (it.per <= 4 ? "Q" + it.per : it.per === 5 ? "OT" : (it.per - 4) + "OT") + (it.clk ? " " + it.clk : "") : "";
+      var sc = it.sc ? s.a + " " + it.sc[0] + " – " + it.sc[1] + " " + s.h : "";
+      cap = '<div class="st-cap">' + (kind ? '<span class="st-k">' + esc(kind) + "</span>" : "") + (who ? "<b>" + esc(who) + "</b>" : "") +
+        (it.x ? "<p>" + esc(it.x) + "</p>" : "") + (when || sc ? "<small>" + esc([when, sc].filter(Boolean).join(" · ")) + "</small>" : "") + "</div>";
+    }
+    var g = s.g;
+    box.querySelector(".story-foot").innerHTML = cap + (g ? '<button class="chip" type="button" data-to-game="' + g.id + '">See the game windows</button>' : "");
+  }
+  function bars() {
+    storyRaf = 0;
+    if (gAt < 0) return;
+    var P = PL[gAt], el = $("#story .story-bars");
+    if (P && P.items) {
+      var t = tNow(P), it = P.items[iAt];
+      // (the end of this play: the next one follows by itself -- it's next in the same video)
+      if (it && !it.whole && it.e && t >= it.e - 0.05 && P.state === 1 && !held) {
+        if (iAt + 1 < P.items.length) clip(iAt + 1, true); else openGame(gAt + 1, 1);
+      }
+      for (var j = 0; j < el.children.length; j++) {
+        var x = P.items[j], k = j < iAt ? 1 : j > iAt ? 0 : x.whole ? (P.dur ? t / P.dur : 0) : (t - x.s) / Math.max(0.5, x.e - x.s);
+        var b = el.children[j].firstChild, v = "scaleX(" + Math.max(0, Math.min(1, k)).toFixed(4) + ")";
+        if (b._v !== v) { b._v = v; b.style.transform = v; }
+      }
+      if (P.state === 1 && !P.f.classList.contains("on")) reveal(P);
+    }
+    storyRaf = requestAnimationFrame(bars);
+  }
+  // a play of this game: the player moves to it (it's in the video already loaded -- next to the one playing)
+  function clip(i, follow) {
+    var P = PL[gAt]; if (!P || !P.items) return;
+    iAt = Math.max(0, Math.min(P.items.length - 1, i));
+    var it = P.items[iAt];
+    // (the next play starting right where this one ends: no jump at all)
+    if (!(follow && Math.abs(tNow(P) - it.s) < 0.8)) { ytCmd(P, "seekTo", [it.s, true]); P.t = it.s; P.at = performance.now(); }
+    if (P.state !== 1) ytCmd(P, "playVideo");
+    paintClip();
+  }
+  function openGame(i, dir, atEnd) {
+    if (i < 0) i = 0;
+    if (i >= SL.length) { closeStory(); return; }
+    var first = gAt < 0, from = gAt;
+    gAt = i; iAt = 0;
+    var s = SL[i], box = $("#story");
+    box.hidden = false; document.body.classList.add("story-on");
+    var seen = get("seen", {}); seen[s.v.id] = 1; put("seen", seen);
     if (window.BAMini && BAMini.vid()) BAMini.close();
-    // this one's player (made already if it was the next one: it just starts), the one after it made ready, the rest gone
+    // this game's player (made already if it was the next one: it just starts), the one after it made ready, the rest gone
     var P = player(i, true), stage = $("#story .story-v");
     Object.keys(PL).forEach(function (k) { if (+k !== i && +k !== i + 1) drop(+k); });
-    Object.keys(PL).forEach(function (k) { PL[k].f.classList.toggle("on", +k === i); });
-    stage.classList.toggle("live", !!(P && P.started));
-    if (P) { P.t = 0; P.at = performance.now(); if (P.state !== -1) { ytCmd(P, "seekTo", [0, true]); ytCmd(P, "playVideo"); if (IOS_WEB) ytCmd(P, "mute"); } }
+    Object.keys(PL).forEach(function (k) { if (+k !== i) { PL[k].f.classList.remove("on"); ytCmd(PL[k], "pauseVideo"); } });
+    stage.classList.remove("live"); P.f.classList.remove("on");
+    $("#story .story-bars").innerHTML = "";
+    if (P.items) {
+      if (atEnd) iAt = P.items.length - 1;
+      var it = P.items[iAt];
+      if (!IOS_WEB) { ytCmd(P, "unMute"); P.muted = false; }
+      ytCmd(P, "seekTo", [it.s, true]); ytCmd(P, "playVideo"); P.t = it.s; P.at = performance.now();
+      paintGame();
+    } else { paintGame(); P.ready.then(function () { if (gAt === i && P.state !== -1) { ytCmd(P, "seekTo", [P.items[0].s, true]); ytCmd(P, "playVideo"); } }); }
     $("#story .st-snd").hidden = !IOS_WEB;
     if (!first && from !== i && stage.animate) {            // (sliding across, as on Instagram)
       var k = (dir || (i > from ? 1 : -1));
       stage.animate([{ transform: "translateX(" + (k * 18) + "%) scale(.96)", opacity: 0.4 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.22,1,.36,1)" });
     }
-    if (P && P.started) preloadNext();
-    if (first) requestAnimationFrame(storyBars);
+    setTimeout(function () { if (gAt === i && i + 1 < SL.length) player(i + 1, false); }, 900);   // (the next game, loading behind)
+    if (!storyRaf) storyRaf = requestAnimationFrame(bars);
   }
-  function startStories(i) { SL = stories.slice(); openStory(i); }
+  function startStories(i) { SL = stories.slice(); openGame(i); }
   function closeStory() {
-    $("#story").hidden = true; document.body.classList.remove("story-on"); storyAt = -1; held = false;
+    $("#story").hidden = true; document.body.classList.remove("story-on"); gAt = -1; held = false;
     Object.keys(PL).forEach(function (k) { drop(+k); });
     $("#story .story-bars").innerHTML = "";
     storyKey = ""; drawStories();
   }
+  function nextClip() { var P = PL[gAt]; if (P && P.items && iAt + 1 < P.items.length) clip(iAt + 1); else openGame(gAt + 1, 1); }
+  function prevClip() { var P = PL[gAt]; if (P && P.items && iAt > 0) clip(iAt - 1); else if (gAt > 0) openGame(gAt - 1, -1, true); else clip(0); }
   $("#story .story-x").addEventListener("click", closeStory);
-  $("#story .st-snd").addEventListener("click", function (e) { e.stopPropagation(); var P = PL[storyAt]; if (P) { ytCmd(P, "unMute"); ytCmd(P, "playVideo"); } this.hidden = true; });
+  $("#story .st-snd").addEventListener("click", function (e) { e.stopPropagation(); var P = PL[gAt]; if (P) { ytCmd(P, "unMute"); ytCmd(P, "playVideo"); P.muted = false; } this.hidden = true; });
   // (a finger on a story's cover: its player starts loading at once, before the tap has even finished)
   $("#stories").addEventListener("pointerdown", function (e) {
-    var c = e.target.closest("[data-story]"); if (!c || storyAt >= 0) return;
+    var c = e.target.closest("[data-story]"); if (!c || gAt >= 0) return;
     var i = +c.getAttribute("data-story"); SL = stories.slice();
     Object.keys(PL).forEach(function (k) { if (+k !== i) drop(+k); });
     var P = player(i, true); if (P) P.f.classList.remove("on");
-    setTimeout(function () { if (storyAt < 0) drop(i); }, 1500);     // (it was a scroll, not a tap)
+    setTimeout(function () { if (gAt < 0) drop(i); }, 1500);       // (it was a scroll, not a tap)
   });
   (function gestures() {                                     // tap, hold, swipe -- as on Instagram
     var el = $("#story"), x0 = null, y0 = 0, hold = null;
     el.addEventListener("pointerdown", function (e) {
       if (e.target.closest("button, a")) return;
       x0 = e.clientX; y0 = e.clientY;
-      hold = setTimeout(function () { held = true; var P = PL[storyAt]; if (P) { P.t = storyTime(P); ytCmd(P, "pauseVideo"); } el.classList.add("held"); }, 230);
+      hold = setTimeout(function () { held = true; var P = PL[gAt]; if (P) { P.t = tNow(P); P.at = performance.now(); ytCmd(P, "setPlaybackRate", [0.25]); P.rate = 0.25; } el.classList.add("held"); }, 230);
     });
     function up(e, cancel) {
       if (x0 == null) return;
       clearTimeout(hold);
       var dx = e.clientX - x0, dy = e.clientY - y0, wasHeld = held; x0 = null;
-      if (wasHeld) { held = false; var P = PL[storyAt]; if (P) { P.at = performance.now(); ytCmd(P, "playVideo"); } el.classList.remove("held"); }
+      if (wasHeld) { held = false; var P = PL[gAt]; if (P) { P.t = tNow(P); P.at = performance.now(); ytCmd(P, "setPlaybackRate", [1]); P.rate = 1; } el.classList.remove("held"); }
       if (cancel) return;
       if (dy > 110 && Math.abs(dy) > Math.abs(dx)) { closeStory(); return; }
-      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) { hap(); openStory(dx < 0 ? storyAt + 1 : storyAt - 1, dx < 0 ? 1 : -1); return; }
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) { hap(); openGame(dx < 0 ? gAt + 1 : gAt - 1, dx < 0 ? 1 : -1); return; }
       if (wasHeld || Math.abs(dx) > 12 || Math.abs(dy) > 12) return;
       hap();
-      if (e.clientX < innerWidth * 0.33) { if (storyAt > 0) openStory(storyAt - 1, -1); else { var P0 = PL[storyAt]; if (P0) { ytCmd(P0, "seekTo", [0, true]); P0.t = 0; P0.at = performance.now(); } } }
-      else openStory(storyAt + 1, 1);
+      if (e.clientX < innerWidth * 0.33) prevClip(); else nextClip();
     }
     el.addEventListener("pointerup", function (e) { up(e, false); });
     el.addEventListener("pointercancel", function (e) { up(e, true); });
@@ -770,7 +840,7 @@
     var i = -1; stories.forEach(function (s, k) { if (s.id === gid) i = k; });
     if (i >= 0) { startStories(i); return; }
     var v = HL[gid]; if (!v) return;
-    SL = [{ id: gid, v: v, g: null, a: (v.teams || [])[0], h: (v.teams || [])[1] }]; openStory(0);
+    SL = [{ id: gid, v: v, g: null, a: (v.teams || [])[0], h: (v.teams || [])[1] }]; openGame(0);
   }
 
   // ------------------------------------------------------------ Account: the website's Account page, then the app's settings
