@@ -95,8 +95,10 @@
       if (!on && st >= 0) { if (bands.length && st - bands[bands.length - 1][1] <= 2) bands[bands.length - 1][1] = y - 1; else bands.push([st, y - 1]); st = -1; }
     }
     if (!bands.length) bands = [[0, h - 1]];
+    // (the whole block too: a bug of two stacked rows -- the clock on one, the period on the other -- is read as one)
+    var whole = [bands[0][0], bands[bands.length - 1][1]];
     bands.sort(function (p, q) { return (q[1] - q[0]) - (p[1] - p[0]); });
-    return bands.slice(0, 2).map(function (bd) {
+    return [whole].concat(bands.slice(0, 2)).map(function (bd) {
       var y0 = Math.max(0, bd[0] - 3), y1 = Math.min(h - 1, bd[1] + 3), lh = y1 - y0 + 1, S2 = lh < 30 ? 3 : 2;
       var big = document.createElement("canvas"); big.width = w * S2; big.height = lh * S2 + 16;
       var bx = big.getContext("2d"); bx.fillStyle = "#fff"; bx.fillRect(0, 0, big.width, big.height); bx.imageSmoothingQuality = "high";
@@ -126,8 +128,20 @@
         if (q) { per = +q[1]; before = before.slice(0, q.index); }
       }
     }
+    // (a bug of stacked rows: the period can be anywhere -- "4TH" under the clock -- and each score sits by its team)
+    if (per == null || !/(ST|ND|RD|TH|Q|OT)/.test(before)) {
+      var g1 = /(?:^|\s|\D)([1-4])\s?(ST|ND|RD|TH)(?![A-Z])/.exec(t) || /(?:^|\s)Q\s?([1-4])(?!\d)/.exec(t) || /(?:^|\s)([1-4])(?:ST|ND|RD|TH)?\s?QTR/.exec(t);
+      var g2 = /(?:^|\s)(\d)?\s?OT(?![A-Z])/.exec(t);
+      if (g1) per = +g1[1]; else if (g2) per = 4 + (+g2[1] || 1);
+    }
+    if (per == null && at >= 0) {                                  // ("7:18 ... 4 14": the period, its TH too small to read)
+      var after = " " + t.slice(at + len) + " ", lones = after.match(/\s[1-4](?=\s)/g);
+      if (lones) per = +lones[lones.length - 1].trim();
+    }
+    var pairs = [], pr = /(?:^|\s)([A-Z]{2,4})\s+(\d{1,3})(?!\d|:|\.)/g, mm;
+    while ((mm = pr.exec(t))) if (!/^(ST|ND|RD|TH|QTR|OT|TO|FOULS?|BONUS)$/.test(mm[1]) && +mm[2] <= 199) pairs.push(+mm[2]);
     var nums = (before.match(/\d{1,3}/g) || []).map(Number).filter(function (n) { return n <= 199; });
-    var sc = nums.length >= 2 ? [nums[nums.length - 2], nums[nums.length - 1]] : null;
+    var sc = pairs.length >= 2 ? [pairs[0], pairs[1]] : nums.length >= 2 ? [nums[nums.length - 2], nums[nums.length - 1]] : null;
     if (per && per <= 4 && clk > 720) return null;
     return { per: per, clk: clk, sc: sc, raw: t };
   }
@@ -219,17 +233,26 @@
       busy = true;
       var job = jobs.shift();
       ocr().then(function (w) {
+        // three ways of reading the same bug, until one gives the clock and the period (what one misses another often
+        // gets): the picture as it is, word by word wherever they sit (a corner bug of stacked rows); the bug's tallest
+        // line, cleaned up (one long bar across the bottom); the whole bug, cleaned up, as a block
+        var raw = document.createElement("canvas"); raw.width = job.cv.width * 2; raw.height = job.cv.height * 2;
+        var rx = raw.getContext("2d"); rx.imageSmoothingQuality = "high"; rx.drawImage(job.cv, 0, 0, raw.width, raw.height);
         var lines = prepBug(job.cv, job.cv.width, job.cv.height);
-        // (the tallest line first; if it doesn't read as a score line, the next)
+        var tries = [[raw, "11"], [lines[1] || lines[0], "7"], [lines[0], "6"]], got = null;
         return (function one(k) {
-          if (k >= lines.length) return;
-          return w.recognize(lines[k]).then(function (r) {
+          if (k >= tries.length) return;
+          return w.setParameters({ tessedit_pageseg_mode: tries[k][1] }).then(function () { return w.recognize(tries[k][0]); }).then(function (r) {
             var v = parseBug(r.data.text);
-            if (window.__hlDebug && dbg.length < 60) dbg.push({ t: job.t, text: r.data.text, img: dbg.length < 12 ? lines[k].toDataURL("image/png") : null, ok: !!v });
-            if (v) { v.t = job.t; v.pe = v.per; reads.push(v); return; }
+            if (window.__hlDebug && dbg.length < 60) dbg.push({ t: job.t, text: r.data.text, img: dbg.length < 12 ? tries[k][0].toDataURL("image/png") : null, ok: !!v });
+            if (v) {
+              if (!got) got = v;
+              else { if (got.per == null && v.per != null && Math.abs(v.clk - got.clk) < 2) got.per = v.per; if (!got.sc && v.sc) got.sc = v.sc; }
+            }
+            if (got && got.per != null && got.sc) return;
             return one(k + 1);
           });
-        })(0);
+        })(0).then(function () { if (got) { got.t = job.t; got.pe = got.per; reads.push(got); } });
       }).catch(function () {}).then(function () { busy = false; pump(); });
     }
     // the bug: the edges in the bottom strip that stay put (its frame, its panels, its team names) while the picture

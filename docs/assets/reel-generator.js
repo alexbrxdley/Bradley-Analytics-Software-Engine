@@ -77,7 +77,7 @@
     if (!hlJson) hlJson = fetch("/data/highlights.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).catch(function () { return {}; });
     return hlJson.then(function (d) {
       var v = d && d.games && d.games[g.id]; if (!v || !v.id) return null;
-      return script("/assets/hl-index.js?v=1", function () { return !!window.BAHLIndex; }).then(function () { return window.BAHLIndex.get(v.id); })
+      return script("/assets/hl-index.js?v=2", function () { return !!window.BAHLIndex; }).then(function () { return window.BAHLIndex.get(v.id); })
         .then(function (ix) { return ix && ix.plays && ix.plays.length ? { vid: v.id, plays: ix.plays } : null; });
     }).catch(function () { return null; });
   }

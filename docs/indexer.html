@@ -43,6 +43,7 @@
     <button id="pause" type="button" disabled>Pause</button>
     <label class="note">Speed <select id="rate"><option value="2" selected>2x (fastest)</option><option value="1.5">1.5x</option><option value="1">1x</option></select></label>
     <label class="note"><input type="checkbox" id="redo"> Index again the ones already done</label>
+    <label class="note"><input type="checkbox" id="auto" checked> Keep going: index each new video as soon as the NBA posts it</label>
     <span class="note" id="count"></span>
   </div>
   <div class="grid">
@@ -54,7 +55,7 @@
     <div class="list" id="list"></div>
   </div>
 </div>
-<script src="assets/hl-index.js?v=1"></script>
+<script src="assets/hl-index.js?v=2"></script>
 <script>
 (function () {
   "use strict";
@@ -65,12 +66,27 @@
   function say(t) { $("#state").textContent = t; }
 
   // ---- the games with highlights (data/highlights.json), newest first, and what's indexed already
-  Promise.all([fetch("data/highlights.json", { cache: "no-cache" }).then(function (r) { return r.json(); }), BAHLIndex.list()]).then(function (r) {
-    var G = r[0].games || {}; done = r[1] || {};
+  function refresh() { return Promise.all([fetch("data/highlights.json?t=" + Date.now(), { cache: "no-cache" }).then(function (r) { return r.json(); }), BAHLIndex.list()]).then(function (r) {
+    var G = r[0].games || {}; done = Object.assign(done, r[1] || {});
     games = Object.keys(G).map(function (id) { var v = G[id]; return { g: id, vid: v.id, day: v.day, teams: v.teams || [], title: v.title || "" }; })
       .filter(function (x) { return x.vid; }).sort(function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : 0; });
     draw();
-  });
+  }); }
+  refresh();
+  // keep going: every 3 minutes, any video posted since is added to the line (the NBA's videos are found by the site
+  // every few minutes: data/highlights.json) -- and the computer is kept awake while this tab is open
+  setInterval(function () {
+    if (!$("#auto").checked || !cap) return;
+    refresh().then(function () {
+      var fresh = games.filter(function (x) { return !done[x.vid] && !(cur && cur.vid === x.vid) && !queue.some(function (q) { return q.vid === x.vid; }); });
+      if (!fresh.length) return;
+      queue = fresh.concat(queue);
+      if (!running && !paused) next();
+    });
+  }, 180000);
+  var lock = null;
+  function awake() { try { if (navigator.wakeLock && !lock) navigator.wakeLock.request("screen").then(function (l) { lock = l; l.addEventListener("release", function () { lock = null; }); }).catch(function () {}); } catch (e) {} }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && cap) awake(); });
   function draw() {
     var n = games.filter(function (x) { return done[x.vid]; }).length;
     $("#count").textContent = n + " of " + games.length + " videos indexed";
@@ -137,7 +153,7 @@
   function next() {
     if (paused || !cap) { running = false; return; }
     var item = queue.shift();
-    if (!item) { running = false; cur = null; draw(); say("All done. New games' videos show up here when the NBA posts them."); return; }
+    if (!item) { running = false; cur = null; draw(); say($("#auto").checked ? "All done. Waiting for the next video: it's indexed as soon as the NBA posts it (leave this tab open)." : "All done."); return; }
     running = true; cur = item; draw();
     say("Indexing " + item.teams.join(" at ") + "…");
     load(item.vid);
@@ -175,7 +191,7 @@
     var want = [].slice.call(document.querySelectorAll("#list input:checked")).map(function (i) { return i.getAttribute("data-v"); });
     var redo = $("#redo").checked;
     queue = games.filter(function (x) { return want.indexOf(x.vid) >= 0 && (redo || !done[x.vid]); });
-    (cap ? Promise.resolve(cap) : share()).then(function (c) { cap = c; $("#pause").disabled = false; if (!running) next(); })
+    (cap ? Promise.resolve(cap) : share()).then(function (c) { cap = c; awake(); $("#pause").disabled = false; if (!running) next(); })
       .catch(function (e) { b.disabled = false; say(/NotAllowed|denied/i.test(String(e && (e.name || e.message))) ? "Sharing wasn't allowed. Press start and pick “This tab”." : "Couldn't share this tab: " + (e && e.message)); });
   });
   $("#pause").addEventListener("click", function () {
