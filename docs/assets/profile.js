@@ -9,7 +9,7 @@
   if (!app) return;
   var A = window.BAAccount;
   var GAMES = [["todays-play", "Daily Play", "todays-play.html"], ["fantasy-draft", "82-0 Fantasy Draft", "fantasy-draft.html"],
-    ["gm-challenge", "GM Daily Challenge", "gm-challenge.html"], ["guess-the-analytics", "Analytics Quiz", "guess-the-analytics.html"]];
+    ["gm-challenge", "GM Daily Challenge", "gm-challenge.html"], ["guess-the-analytics", "Analytics Quiz", "guess-the-analytics.html"], ["guess-the-player", "Guess the Player", "guess-the-player.html"]];
   function gname(g) { for (var i = 0; i < GAMES.length; i++) if (GAMES[i][0] === g) return GAMES[i][1]; return g; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function n(x) { var v = Number(x); return isFinite(v) ? (Math.round(v * 10) / 10).toLocaleString() : "–"; }

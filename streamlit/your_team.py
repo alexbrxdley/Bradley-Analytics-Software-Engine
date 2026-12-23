@@ -228,12 +228,45 @@ def _me_form(st, p, role, kind):
                 unsafe_allow_html=True)
     me = {"name": st.text_input("Your name here:", key=f"{p}_me_name", max_chars=60, placeholder="ex. Coach Smith / Jordan Smith")}
     if role == "player":
+        # a player's basic profile: his photo, number, hometown, height and weight (his position is the coach's to set)
         c1, c2 = st.columns(2)
         me["jersey"] = c1.text_input("Jersey number:", key=f"{p}_me_num", max_chars=3, placeholder="ex. 23")
-        me["position"] = c2.selectbox("Position:", POSITIONS, key=f"{p}_me_pos")
+        me["hometown"] = c2.text_input("Hometown:", key=f"{p}_me_home", max_chars=60, placeholder="ex. Boston, MA")
+        c3, c4 = st.columns(2)
+        me["height"] = c3.text_input("Height:", key=f"{p}_me_ht", max_chars=8, placeholder="ex. 6-2")
+        me["weight"] = c4.text_input("Weight (lb):", key=f"{p}_me_wt", max_chars=5, placeholder="ex. 185")
+        me["photo_upload"] = st.file_uploader("Your photo (optional):", type=["png", "jpg", "jpeg", "webp"], key=f"{p}_me_photo")
+        st.caption("Your coach sets your position. If your coach already added you to the roster, they link your account to it.")
     elif role == "coach":
         me["title"] = st.selectbox("Your title:", TITLES.get(kind, TITLES["team"]), key=f"{p}_me_title")
     return me
+
+
+def join_as_player(team_id, me):
+    """A player who just joined: his profile on the team, and his place on its roster (supabase/schema-13.sql):
+    'linked' (the coach already linked a roster line to him), 'coach links' (a line with his name is waiting for the
+    coach to link), or 'added' (a new roster line, his). Quietly skipped before schema-13 is set up."""
+    photo = None
+    if me.get("photo_upload") is not None:
+        try:
+            import team_portal
+            photo = team_portal._roster_photo(me["photo_upload"])
+        except Exception:  # noqa: BLE001 -- (a picture that won't open: the profile without it)
+            photo = None
+    try:
+        r = _call("POST", "/rest/v1/rpc/join_as_player", body={"t": team_id, "p_name": me.get("name") or "", "p_number": me.get("jersey") or "",
+                                                             "p_photo": photo, "p_hometown": me.get("hometown") or "",
+                                                             "p_height": me.get("height") or "", "p_weight": me.get("weight") or ""})
+        return (r or {}).get("roster")
+    except SiteError:
+        return None
+
+
+def set_member_kind(team_id, kind):
+    try:
+        _call("POST", "/rest/v1/rpc/set_member_kind", body={"t": team_id, "p_kind": kind})
+    except SiteError:
+        pass
 
 
 def _season_now():
@@ -449,14 +482,22 @@ def _create_form(st, h, kind, noun):
             st.error("Check the box above to confirm first.")
             return
         try:
-            t = create_profile(kind, {"name": name.strip(), "short_name": (short or "").strip().upper() or None,
-                                      "level": level, "season": (season or "").strip() or None,
-                                      "color_primary": col1.upper(), "color_secondary": col2.upper()}, logo)
+            vals = {"name": name.strip(), "short_name": (short or "").strip().upper() or None,
+                    "level": level, "season": (season or "").strip() or None,
+                    "color_primary": col1.upper(), "color_secondary": col2.upper(), "creator_confirmed": True}
+            try:
+                t = create_profile(kind, vals, logo)
+            except SiteError as e:
+                if "creator_confirmed" not in str(e):
+                    raise
+                vals.pop("creator_confirmed")                    # (before schema-13.sql)
+                t = create_profile(kind, vals, logo)
         except SiteError as e:
             st.error(f"Couldn't create it: {e}")
             return
         if t.get("id"):
             set_member_profile(t["id"], me)
+            set_member_kind(t["id"], "league_admin" if kind == "league" else "coach")
         for k in ("name", "short", "season", "level", "c1", "c2", "logo", "ok", "me_name", "me_title"):
             st.session_state.pop(f"{p}_{k}", None)
         forget_profiles(st)
@@ -488,6 +529,9 @@ def _join_form(st, kind, noun):
         if not (code or "").strip():
             st.error("Type the code first.")
             return
+        if not (me.get("name") or "").strip():
+            st.error("Add your name for your profile on the " + noun.lower() + " first.")
+            return
         try:
             r = join_profile(code.strip())
         except SiteError as e:
@@ -498,6 +542,11 @@ def _join_form(st, kind, noun):
             if got != role:
                 st.toast("That code made you a " + ("coach / admin" if got == "coach" else "player / member") + " here.")
             set_member_profile(r["team_id"], me)
+            if got == "player" and kind != "player":
+                where = join_as_player(r["team_id"], me)
+                st.toast({"added": "You're on the roster now.", "linked": "You're on the roster.",
+                          "coach links": "Your coach will link your account to your spot on the roster."}.get(where, "Welcome to the team."))
+            set_member_kind(r["team_id"], "league_admin" if (got == "coach" and kind == "league") else got)
         st.session_state.pop(f"yt_join_{kind}", None)
         forget_profiles(st)
         switch_to(st, r.get("team_id") or "NBA")

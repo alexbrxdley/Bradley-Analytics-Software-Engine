@@ -35,7 +35,8 @@ import visuals
 import hotspots as hover
 from teams import get_player_headshot_url
 
-TOOLS = ["Stats (Scatter Plot)", "Lineups (Lineup Network)", "Shots by area (Shot Chart)", "Passing (Passing Web)"]
+TOOLS = ["Stats (Scatter Plot)", "Lineups (Lineup Network)", "Shots by area (Shot Chart)", "Passing (Passing Web)",
+         "Sentence Criteria"]
 CAPTIONS = {
     TOOLS[0]: "Filter the whole league by age, height, salary, and any combination of stats, then generate a "
               "scatter plot of the players that fit the criteria.",
@@ -44,6 +45,9 @@ CAPTIONS = {
     TOOLS[2]: "Circle any area of the court, set an efficiency, attempts and/or makes minimum, and see every player "
               "who qualifies.",
     TOOLS[3]: "Players who set up (or finish) assisted baskets from a chosen kind of shot, drawn as Passing Webs.",
+    TOOLS[4]: "Build your search as one sentence from drop-downs -- the stat, who, how far back, in what part of the game, "
+              "and the minimum -- like \"3PA by a forward in the past 30 years in the clutch with at least 70 attempts in "
+              "the clutch\". Every player who fits, ranked, with a chart.",
 }
 
 _court_draw = components.declare_component(
@@ -93,6 +97,10 @@ def _html_table(df, max_height=380):
 
 _TABLE_CSS = """
 <style>
+.crit-sent-k { color:#D4AF37; font:700 .78rem/1 Helvetica Neue,Helvetica,Arial,sans-serif; letter-spacing:.16em; text-transform:uppercase; margin:10px 0 8px; }
+.crit-sent-w { color:#ECECEA; font-size:1.02rem; padding-top:8px; white-space:nowrap; }
+.crit-sentence { margin:12px 0 10px; padding:14px 16px; border-radius:12px; border:1px solid rgba(212,175,55,.35); background:rgba(212,175,55,.06);
+  color:#F5D370; font-family:"Playfair Display",Georgia,serif; font-size:1.25rem; line-height:1.35; }
 .crit-count { color:#f0f0f0; font-weight:700; font-size:1.02rem; margin:6px 0 2px; }
 .crit-note { color:#9d9d9d; font-size:0.85rem; margin:2px 0 6px; }
 .crit-note.strong { color:#d8d8d8; font-size:0.92rem; }
@@ -116,6 +124,9 @@ def count_line(text):
 
 
 def render(tool, season, ctx):
+    if tool == TOOLS[4]:
+        render_sentence(ctx)
+        return
     if tool == TOOLS[1]:
         render_lineups(ctx, season)
     elif tool == TOOLS[2]:
@@ -584,3 +595,186 @@ def render_passing(ctx, season):
         drawn.add(passer_id)
         ctx["render_passing_web"](passer_name, passer_id, season, top_n=5, rank_ascending=False,
                                   color_input=None, key=f"crit_pw_{passer_id}", show_explainer=False)
+
+
+# ------------------------------------------------------------------------------------------------ Sentence Criteria
+# One sentence, its words picked from drop-downs:
+#   [3-point attempts] [per game] by [a forward] [over the last 30 seasons] [in the clutch]
+#   [counting each season on its own / added up over those seasons], with at least [70] [3-point attempts] [in the clutch]
+# The NBA's league-wide tables (every player, one request per season): the regular season, the playoffs, or clutch time
+# (the last 5 minutes, within 5 points) -- 1996-97 on. Positions: the site's own (docs/data/positions.json).
+S_STATS = {"points": ("PTS", "points"), "rebounds": ("REB", "rebounds"), "assists": ("AST", "assists"), "steals": ("STL", "steals"),
+           "blocks": ("BLK", "blocks"), "turnovers": ("TOV", "turnovers"), "3-point makes": ("FG3M", "3PM"),
+           "3-point attempts": ("FG3A", "3PA"), "3-point %": ("FG3_PCT", "3P%"), "field goals made": ("FGM", "FGM"),
+           "field goal attempts": ("FGA", "FGA"), "field goal %": ("FG_PCT", "FG%"), "free throws made": ("FTM", "FTM"),
+           "free throw attempts": ("FTA", "FTA"), "free throw %": ("FT_PCT", "FT%"), "offensive rebounds": ("OREB", "OREB"),
+           "defensive rebounds": ("DREB", "DREB"), "plus-minus": ("PLUS_MINUS", "+/-"), "minutes": ("MIN", "MIN"),
+           "games played": ("GP", "GP"), "wins": ("W", "wins")}
+S_PCT = {"FG3_PCT": ("FG3M", "FG3A"), "FG_PCT": ("FGM", "FGA"), "FT_PCT": ("FTM", "FTA")}
+S_RATES = ["in total", "per game", "per 36 minutes"]
+S_WHO = {"any player": None, "a guard": {"PG", "SG"}, "a forward": {"SF", "PF"}, "a center": {"C"}, "a point guard": {"PG"},
+         "a shooting guard": {"SG"}, "a small forward": {"SF"}, "a power forward": {"PF"}, "a big (PF or C)": {"PF", "C"}}
+S_SPANS = ["this season", "last season", "in the past 3 seasons", "in the past 5 seasons", "in the past 10 seasons",
+           "in the past 20 seasons", "in the past 30 years", "since 1996-97"]
+S_PARTS = ["in the regular season", "in the playoffs", "in the clutch", "in the playoffs, in the clutch"]
+S_GROUPS = ["each season on its own", "added up over those seasons"]
+
+
+def _s_seasons(span):
+    from stats_config import ALL_SEASONS
+    allv = [x for x in ALL_SEASONS if int(str(x)[:4]) >= 1996]
+    n = {"this season": 1, "in the past 3 seasons": 3, "in the past 5 seasons": 5, "in the past 10 seasons": 10,
+         "in the past 20 seasons": 20, "in the past 30 years": 30}.get(span)
+    if span == "last season":
+        return allv[1:2]
+    if span == "since 1996-97":
+        return allv
+    return allv[:n or 1]
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner=False, max_entries=200)
+def _s_table(season, part):
+    """Every player's totals for one season in one part of the game (one request to the NBA's stats)."""
+    from nba_api.stats.endpoints import leaguedashplayerclutch
+    stype = "Playoffs" if "playoffs" in part else "Regular Season"
+    if "clutch" in part:
+        df = leaguedashplayerclutch.LeagueDashPlayerClutch(season=season, per_mode_detailed="Totals", season_type_all_star=stype,
+                                                           proxy=nba_data._get_proxy()).get_data_frames()[0]
+    else:
+        from nba_api.stats.endpoints import leaguedashplayerstats as _lps
+        df = _lps.LeagueDashPlayerStats(season=season, per_mode_detailed="Totals", season_type_all_star=stype,
+                                        measure_type_detailed_defense="Base", proxy=nba_data._get_proxy()).get_data_frames()[0]
+    keep = ["PLAYER_ID", "PLAYER_NAME", "TEAM_ABBREVIATION", "GP", "W", "MIN"] + [c for c, _ in S_STATS.values() if c not in S_PCT]
+    df = df[[c for c in dict.fromkeys(keep) if c in df.columns]].copy()
+    df["SEASON"] = season
+    return df
+
+
+def _s_positions():
+    import json
+    import re
+    import unicodedata
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "data", "positions.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            tab = json.load(f)
+    except OSError:
+        tab = {}
+
+    def nk(n):
+        n = unicodedata.normalize("NFKD", str(n or ""))
+        n = "".join(c for c in n if not unicodedata.combining(c)).lower().replace("-", " ")
+        n = re.sub(r"[^a-z ]", "", n).strip()
+        n = re.sub(r"\s+(jr|sr|ii|iii|iv)$", "", n)
+        return re.sub(r"\s+", " ", n)
+
+    def spots(name, season):
+        """His spots that season, main one first (["SF", "PF"])."""
+        v = tab.get(nk(name))
+        if isinstance(v, dict):
+            yr = int(str(season)[:4]) + 1
+            ks = sorted(int(k) for k in v if str(k).isdigit())
+            k = max([x for x in ks if x <= yr] or ks[:1] or [0])
+            v = v.get(str(k))
+        return [x for x in str(v or "").split("/") if x]
+    return spots
+
+
+def render_sentence(ctx):
+    st.markdown('<div class="crit-sent-k">Build your sentence</div>', unsafe_allow_html=True)
+    c = st.columns([1.5, 1.1, 0.35, 1.3])
+    stat = c[0].selectbox("Stat", list(S_STATS), index=list(S_STATS).index("3-point attempts"), key="sc_stat", label_visibility="collapsed")
+    code = S_STATS[stat][0]
+    is_pct = code in S_PCT
+    rate = c[1].selectbox("Rate", ["(a percentage)"] if is_pct else S_RATES, key="sc_rate", label_visibility="collapsed")
+    c[2].markdown('<div class="crit-sent-w">by</div>', unsafe_allow_html=True)
+    who = c[3].selectbox("Who", list(S_WHO), index=2, key="sc_who", label_visibility="collapsed")
+    c = st.columns([1.4, 1.5, 1.6])
+    span = c[0].selectbox("Span", S_SPANS, index=6, key="sc_span", label_visibility="collapsed")
+    part = c[1].selectbox("Part", S_PARTS, index=2, key="sc_part", label_visibility="collapsed")
+    group = c[2].selectbox("Group", S_GROUPS, index=1, key="sc_group", label_visibility="collapsed")
+    c = st.columns([0.9, 0.8, 1.5, 1.4])
+    c[0].markdown('<div class="crit-sent-w">with at least</div>', unsafe_allow_html=True)
+    min_v = c[1].number_input("Minimum", min_value=0, max_value=100000, value=70, step=5, key="sc_min", label_visibility="collapsed")
+    min_stat = c[2].selectbox("Of", ["3-point attempts", "field goal attempts", "free throw attempts", "games played", "minutes", "points"],
+                              key="sc_min_stat", label_visibility="collapsed")
+    c[3].markdown(f'<div class="crit-sent-w">{html.escape(part)}</div>', unsafe_allow_html=True)
+    top_n = st.slider("Show the top:", 5, 50, 15, step=5, key="sc_top")
+
+    short = S_STATS[stat][1]
+    sentence = (f"{short}{'' if is_pct else ' ' + rate} by {who.replace('any player', 'any player')} {span} {part}"
+                f"{', counting ' + group if group == S_GROUPS[0] else ''} with at least {min_v:,} {min_stat} {part}")
+    st.markdown(f'<div class="crit-sentence">&ldquo;{html.escape(sentence)}&rdquo;</div>', unsafe_allow_html=True)
+    seasons = _s_seasons(span)
+    if "clutch" in part and len(seasons) > 1:
+        st.caption("Clutch time (the last 5 minutes, within 5 points) is kept by the NBA from 1996-97 on.")
+    run = ctx["persistent_run_button"](True, "crit_sentence", show_chart_color=False)
+    if not run:
+        return
+    frames = []
+    with ctx["code_loading_animation"](f"Downloading {len(seasons)} season{'s' if len(seasons) != 1 else ''} of league stats {part}"):
+        for sz in seasons:
+            try:
+                frames.append(_s_table(sz, part))
+            except Exception as e:  # noqa: BLE001 -- (a season the NBA won't give: the others still count)
+                if len(seasons) == 1:
+                    st.error(f"Couldn't load {sz}: {ctx['friendly_error'](e)}")
+                    return
+    if not frames:
+        st.error("Couldn't load those seasons from the NBA's stats right now. Try again in a minute.")
+        return
+    df = pd.concat(frames, ignore_index=True)
+    spots = _s_positions()
+    want = S_WHO[who]
+    if want:                                   # (his main spot: a forward is a player listed SF or PF first)
+        df = df[[bool(spots(n, sz)) and spots(n, sz)[0] in want for n, sz in zip(df["PLAYER_NAME"], df["SEASON"])]]
+    num_cols = [c for c in df.columns if c not in ("PLAYER_ID", "PLAYER_NAME", "TEAM_ABBREVIATION", "SEASON")]
+    if group == S_GROUPS[1]:
+        agg = {c: "sum" for c in num_cols}
+        g = df.groupby(["PLAYER_ID", "PLAYER_NAME"], as_index=False).agg(agg)
+        teams = df.groupby("PLAYER_ID")["TEAM_ABBREVIATION"].agg(lambda x: "/".join(dict.fromkeys(x))[:24])
+        seasons_n = df.groupby("PLAYER_ID")["SEASON"].nunique()
+        g["TEAMS"] = g["PLAYER_ID"].map(teams)
+        g["SEASONS"] = g["PLAYER_ID"].map(seasons_n)
+        df = g
+    min_code = {"3-point attempts": "FG3A", "field goal attempts": "FGA", "free throw attempts": "FTA", "games played": "GP",
+                "minutes": "MIN", "points": "PTS"}[min_stat]
+    df = df[df[min_code] >= min_v].copy()
+    if is_pct:
+        m, a = S_PCT[code]
+        df["VALUE"] = np.where(df[a] > 0, 100.0 * df[m] / df[a].where(df[a] > 0, 1), np.nan)
+    elif rate == "per game":
+        df["VALUE"] = df[code] / df["GP"].where(df["GP"] > 0, np.nan)
+    elif rate == "per 36 minutes":
+        df["VALUE"] = 36.0 * df[code] / df["MIN"].where(df["MIN"] > 0, np.nan)
+    else:
+        df["VALUE"] = df[code]
+    df = df.dropna(subset=["VALUE"]).sort_values("VALUE", ascending=False).head(int(top_n))
+    if df.empty:
+        st.info("Nobody fits that sentence. Lower the minimum or widen the span.")
+        return
+    _count_line(f"{len(df)} player{'s' if len(df) != 1 else ''} shown, best first")
+    label = f"{short}{'' if is_pct else ' ' + rate}"
+    rows = []
+    for i, r in enumerate(df.itertuples(index=False), 1):
+        rd = r._asdict()
+        rows.append({"#": i, "Player": rd["PLAYER_NAME"], "Season(s)": rd.get("SEASON") or f"{int(rd.get('SEASONS') or 0)} seasons",
+                     "Team": rd.get("TEAM_ABBREVIATION") or rd.get("TEAMS") or "", label: round(float(rd["VALUE"]), 1),
+                     "GP": int(rd["GP"]), min_stat.capitalize(): int(rd[min_code])})
+    out = pd.DataFrame(rows)
+    _html_table(out, max_height=420)
+    # the chart: a bar each, best on top
+    fig, ax = plt.subplots(figsize=(9, max(3.2, 0.42 * len(out) + 1)))
+    fig.patch.set_facecolor("#0e1117"); ax.set_facecolor("#0e1117")
+    names = [f"{p} ({s})" if group == S_GROUPS[0] else p for p, s in zip(out["Player"], out["Season(s)"])]
+    vals = out[label].tolist()
+    bars = ax.barh(range(len(vals))[::-1], vals, color="#D4AF37", height=0.62)
+    ax.set_yticks(range(len(vals))[::-1]); ax.set_yticklabels(names, color="#ECECEA", fontsize=10)
+    for b_, v in zip(bars, vals):
+        ax.text(b_.get_width(), b_.get_y() + b_.get_height() / 2, f"  {v:,.1f}", va="center", color="#ECECEA", fontsize=9)
+    ax.tick_params(axis="x", colors="#8D877D"); ax.tick_params(axis="y", length=0)
+    for sp_ in ax.spines.values():
+        sp_.set_visible(False)
+    ax.set_title(sentence[:1].upper() + sentence[1:], color="#F5D370", fontsize=11, loc="left", wrap=True)
+    fig.tight_layout()
+    ctx["show_chart"](fig, [], "crit_sentence_chart", file_name="sentence_criteria.png")

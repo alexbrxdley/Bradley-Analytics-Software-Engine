@@ -1,0 +1,197 @@
+/* Guess the Player: name the NBA player AND the season (1979-80 on) in eight guesses.
+
+   Pick a player, then one of his seasons. Every guess is laid out in a row of boxes -- the season, his team, his position,
+   his age, points / rebounds / assists a game, All-Star or not, and how far his team went in the playoffs -- and each box
+   says how it compares with the answer: green (right, or close enough: the answer's range shows, e.g. "25-27 PPG"),
+   gold (close: the arrow says higher or lower) or grey. The daily one is the same for everyone and goes on the
+   leaderboard (80 points for one guess, 10 fewer for each guess after); Practice is as many as you like.
+
+   Data: data/guess-player.json, written with the Database pages every night (scripts/make_database_pages.py, from the
+   NBA's stats): every player-season since 1979-80 with 8+ points a game or an All-Star nod. Possible answers are the
+   All-Stars and the 16-points-a-game regulars. */
+(function () {
+  "use strict";
+  var B = window.BAG, root = document.getElementById("gtp-app");
+  if (!B || !root) return;
+  var GAME = "guess-the-player", DAY = B.day(), MAX = 8;
+  var esc = B.esc;
+  var DEPTH = ["Missed playoffs", "1st round", "2nd round", "Conf. finals", "Lost Finals", "Champion"];
+  var DEPTH_S = ["Missed", "1st Rd", "2nd Rd", "Conf F", "Finals", "Champ"];
+  var D = null, ANS = null, guesses = [], done = false, mode = "daily";
+
+  // ------------------------------------------------------------ the data
+  function load() {
+    return B.getJSON("data/guess-player.json", {}).then(function (d) {
+      var F = d.fields, at = function (k) { return F.indexOf(k); };
+      var rows = d.rows.map(function (r) {
+        var o = {}; F.forEach(function (k, i) { o[k] = r[i]; }); o.key = o.pid + "|" + o.season; o.fold = B.fold(o.name); o.yr = +o.season.slice(0, 4) + 1; return o;
+      });
+      var byP = {};
+      rows.forEach(function (r) { (byP[r.pid] = byP[r.pid] || { pid: r.pid, name: r.name, fold: r.fold, seasons: [] }).seasons.push(r); });
+      Object.keys(byP).forEach(function (k) { byP[k].seasons.sort(function (a, b) { return a.yr - b.yr; }); });
+      D = { rows: rows, players: Object.keys(byP).map(function (k) { return byP[k]; }), teams: d.teams || {}, targets: rows.filter(function (r) { return r.target; }) };
+      D.players.sort(function (a, b) { return b.seasons.length - a.seasons.length; });
+    });
+  }
+  function pickAnswer(seed) {
+    var rnd = B.seeded(seed), list = D.targets;
+    // (the daily ones lean to the well-known: All-Stars twice as often)
+    var weighted = [];
+    list.forEach(function (r) { weighted.push(r); if (r.allstar) weighted.push(r); });
+    return weighted[Math.floor(rnd() * weighted.length)];
+  }
+
+  // ------------------------------------------------------------ comparing a guess with the answer
+  function band(v, w) { var lo = Math.floor(v - w / 2), hi = lo + w; return lo + "–" + hi; }
+  function cmpNum(g, a, green, gold, w, unit) {
+    var d = g - a, abs = Math.abs(d);
+    if (abs <= green + 1e-9) return { c: "g", t: band(a, w) + (unit ? " " + unit : ""), sub: g.toFixed(1) };
+    return { c: abs <= gold ? "y" : "n", t: g.toFixed(1), arrow: d > 0 ? "down" : "up" };
+  }
+  function posSet(p) {
+    var out = {};
+    String(p || "").split("/").forEach(function (x) {
+      x = x.trim(); if (!x) return;
+      if (x === "G") { out.PG = out.SG = 1; } else if (x === "F") { out.SF = out.PF = 1; } else out[x] = 1;
+    });
+    return out;
+  }
+  function compare(g, a) {
+    var out = {};
+    out.name = { c: g.pid === a.pid ? "g" : "n", t: g.name };
+    var dy = g.yr - a.yr;
+    out.season = dy === 0 ? { c: "g", t: g.season } : { c: Math.abs(dy) <= 2 ? "y" : "n", t: g.season, arrow: dy > 0 ? "down" : "up" };
+    out.team = g.team === a.team ? { c: "g", t: g.team, logo: g.team } : { c: g.conf && g.conf === a.conf ? "y" : "n", t: g.team, logo: g.team, sub: g.conf && g.conf === a.conf ? "Same conf." : "" };
+    var gp = posSet(g.pos), ap = posSet(a.pos), main = String(g.pos).split("/")[0] === String(a.pos).split("/")[0];
+    var overlap = Object.keys(gp).some(function (k) { return ap[k]; });
+    out.pos = { c: main ? "g" : overlap ? "y" : "n", t: g.pos || "–" };
+    var da = g.age - a.age;
+    out.age = da === 0 ? { c: "g", t: g.age } : { c: Math.abs(da) <= 2 ? "y" : "n", t: g.age, arrow: da > 0 ? "down" : "up" };
+    out.pts = cmpNum(g.pts, a.pts, 1.0, 3, 2, "");
+    out.reb = cmpNum(g.reb, a.reb, 0.5, 1.5, 1, "");
+    out.ast = cmpNum(g.ast, a.ast, 0.5, 1.5, 1, "");
+    out.allstar = { c: g.allstar === a.allstar ? "g" : "n", t: g.allstar ? "Yes" : "No" };
+    var dd = g.playoffs - a.playoffs;
+    out.playoffs = dd === 0 ? { c: "g", t: DEPTH_S[g.playoffs] } : { c: Math.abs(dd) === 1 ? "y" : "n", t: DEPTH_S[g.playoffs], arrow: dd > 0 ? "down" : "up" };
+    return out;
+  }
+  var COLS = [["name", "Player"], ["season", "Season"], ["team", "Team"], ["pos", "Pos"], ["age", "Age"], ["pts", "PPG"], ["reb", "RPG"], ["ast", "APG"], ["allstar", "All-Star"], ["playoffs", "Playoffs"]];
+
+  // ------------------------------------------------------------ drawing
+  var ARROW = { up: '<svg class="gtp-ar" viewBox="0 0 12 12" aria-label="higher"><path d="M6 2 10.5 8h-9z"/></svg>', down: '<svg class="gtp-ar" viewBox="0 0 12 12" aria-label="lower"><path d="M6 10 1.5 4h9z"/></svg>' };
+  function cell(k, v, i) {
+    var inner = "";
+    if (k === "name") inner = '<img class="gtp-face" alt="" loading="lazy" src="' + esc(B.nbaFace(v.pid)) + '" onerror="this.style.visibility=\'hidden\'"><b>' + esc(v.t) + "</b>";
+    else if (k === "team") inner = '<img class="gtp-logo" alt="" src="' + esc(B.logo(espnTri(v.logo))) + '" onerror="this.style.display=\'none\'"><b>' + esc(v.t) + "</b>" + (v.sub ? "<small>" + esc(v.sub) + "</small>" : "");
+    else inner = "<b>" + esc(v.t) + "</b>" + (v.sub ? "<small>" + esc(v.sub) + "</small>" : "");
+    return '<div class="gtp-c ' + v.c + (k === "name" ? " nm" : "") + '" style="animation-delay:' + (i * 70) + 'ms">' + inner + (v.arrow ? ARROW[v.arrow] : "") + "</div>";
+  }
+  // (the logos' own abbreviations, ESPN's: GSW is GS, NYK is NY...)
+  var TRI_ESPN = { GSW: "GS", NYK: "NY", NOP: "NO", SAS: "SA", UTA: "UTAH", WAS: "WSH", PHO: "PHX", BKN: "BKN", NJN: "BKN", SEA: "OKC", VAN: "MEM", CHH: "CHA", NOH: "NO", NOK: "NO", WSB: "WSH", KCK: "SAC", SDC: "LAC" };
+  function espnTri(t) { return TRI_ESPN[t] || t; }
+  function grid() {
+    var head = '<div class="gtp-row gtp-head">' + COLS.map(function (c) { return "<div>" + c[1] + "</div>"; }).join("") + "</div>";
+    var rows = guesses.map(function (g) {
+      var c = compare(g, ANS), html = COLS.map(function (col, i) { var v = c[col[0]]; if (col[0] === "name") v.pid = g.pid; return cell(col[0], v, i); }).join("");
+      return '<div class="gtp-row' + (g.key === ANS.key ? " win" : "") + '">' + html + "</div>";
+    }).join("");
+    var empty = "";
+    for (var i = guesses.length; i < MAX; i++) empty += '<div class="gtp-row gtp-empty">' + COLS.map(function () { return "<div></div>"; }).join("") + "</div>";
+    return '<div class="gtp-grid-wrap"><div class="gtp-grid">' + head + rows + (done ? "" : empty) + "</div></div>";
+  }
+  function draw() {
+    var won = guesses.some(function (g) { return g.key === ANS.key; });
+    var top = '<div class="gtp-top"><div class="gtp-modes"><button type="button" data-m="daily" class="' + (mode === "daily" ? "on" : "") + '">Today</button>' +
+      '<button type="button" data-m="practice" class="' + (mode === "practice" ? "on" : "") + '">Practice</button></div>' +
+      '<div class="gtp-count"><b>' + guesses.length + "</b> / " + MAX + " guesses</div></div>";
+    var input = done ? "" : '<div class="gtp-ask"><div class="gtp-search"><input class="gtp-q" type="text" placeholder="Type a player…" autocomplete="off" spellcheck="false" aria-label="A player">' +
+      '<div class="gtp-sugg" hidden></div></div><select class="gtp-season" disabled aria-label="His season"><option>Season</option></select>' +
+      '<button type="button" class="gm-btn gtp-go" disabled>Guess</button></div>';
+    var end = "";
+    if (done) {
+      end = '<div class="gtp-end ' + (won ? "won" : "lost") + '"><img class="gtp-big" alt="" src="' + esc(B.nbaFace(ANS.pid)) + '" onerror="this.style.visibility=\'hidden\'">' +
+        "<div><div class=\"gtp-k\">" + (won ? "Got him in " + guesses.length : "The answer") + "</div><h3>" + esc(ANS.name) + " <span>" + esc(ANS.season) + "</span></h3><p>" +
+        esc(D.teams[ANS.team] || ANS.team) + " · " + ANS.pts.toFixed(1) + " PPG · " + ANS.reb.toFixed(1) + " RPG · " + ANS.ast.toFixed(1) + " APG" + (ANS.allstar ? " · All-Star" : "") + " · " + DEPTH[ANS.playoffs] + "</p>" +
+        '<div class="gm-row"><a class="gm-btn ghost" href="/players/' + esc(slugOf(ANS.name)) + "/" + esc(ANS.season) + '">His ' + esc(ANS.season) + " stats</a>" +
+        (mode === "practice" ? '<button type="button" class="gm-btn gtp-again">Another one</button>' : '<button type="button" class="gm-btn gtp-practice">Practice</button>') + "</div></div></div>";
+    }
+    root.innerHTML = top + input + end + grid() + '<p class="gtp-legend"><i class="g"></i>Right <i class="y"></i>Close (the arrow: higher or lower) <i class="n"></i>Not it</p>';
+    bind();
+  }
+  function slugOf(n) { return String(n).normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
+
+  // ------------------------------------------------------------ guessing
+  var chosen = null;
+  function bind() {
+    root.querySelectorAll(".gtp-modes button").forEach(function (b) { b.addEventListener("click", function () { start(b.getAttribute("data-m")); }); });
+    var again = root.querySelector(".gtp-again"); if (again) again.addEventListener("click", function () { start("practice"); });
+    var pr = root.querySelector(".gtp-practice"); if (pr) pr.addEventListener("click", function () { start("practice"); });
+    var q = root.querySelector(".gtp-q"); if (!q) return;
+    var sug = root.querySelector(".gtp-sugg"), sel = root.querySelector(".gtp-season"), go = root.querySelector(".gtp-go"), hi = -1, list = [];
+    function show() {
+      var t = B.fold(q.value).trim();
+      chosen = null; sel.disabled = true; go.disabled = true; sel.innerHTML = "<option>Season</option>";
+      if (t.length < 2) { sug.hidden = true; return; }
+      list = D.players.filter(function (p) { return p.fold.indexOf(t) >= 0; }).sort(function (a, b) {
+        var as = a.fold.indexOf(t) === 0 || a.fold.indexOf(" " + t) >= 0 ? 0 : 1, bs = b.fold.indexOf(t) === 0 || b.fold.indexOf(" " + t) >= 0 ? 0 : 1;
+        return as - bs || b.seasons.length - a.seasons.length;
+      }).slice(0, 8);
+      hi = list.length ? 0 : -1;
+      sug.innerHTML = list.map(function (p, i) {
+        return '<button type="button" data-i="' + i + '" class="' + (i === hi ? "on" : "") + '"><img alt="" loading="lazy" src="' + esc(B.nbaFace(p.pid)) + '" onerror="this.style.visibility=\'hidden\'">' +
+          "<span>" + esc(p.name) + "<small>" + esc(p.seasons[0].season.slice(0, 4)) + "–" + esc(String(p.seasons[p.seasons.length - 1].yr)) + "</small></span></button>";
+      }).join("") || '<div class="gtp-none">No player by that name (since 1979-80, 8+ points a game)</div>';
+      sug.hidden = false;
+    }
+    function choose(p) {
+      chosen = p; q.value = p.name; sug.hidden = true;
+      var used = {}; guesses.forEach(function (g) { used[g.key] = 1; });
+      sel.innerHTML = p.seasons.slice().reverse().map(function (s) { return '<option value="' + esc(s.key) + '"' + (used[s.key] ? " disabled" : "") + ">" + esc(s.season) + " · " + esc(s.team) + "</option>"; }).join("");
+      sel.disabled = false; go.disabled = false; sel.focus();
+    }
+    q.addEventListener("input", show);
+    q.addEventListener("keydown", function (e) {
+      if (sug.hidden) return;
+      var bs = sug.querySelectorAll("button");
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); hi = (hi + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length; bs.forEach(function (b, i) { b.classList.toggle("on", i === hi); }); }
+      else if (e.key === "Enter" && hi >= 0 && list[hi]) { e.preventDefault(); choose(list[hi]); }
+      else if (e.key === "Escape") sug.hidden = true;
+    });
+    sug.addEventListener("click", function (e) { var b = e.target.closest("button[data-i]"); if (b) choose(list[+b.getAttribute("data-i")]); });
+    sel.addEventListener("keydown", function (e) { if (e.key === "Enter") go.click(); });
+    go.addEventListener("click", function () {
+      if (!chosen) return;
+      var g = D.rows.filter(function (r) { return r.key === sel.value; })[0];
+      if (!g || guesses.some(function (x) { return x.key === g.key; })) return;
+      guesses.push(g);
+      if (g.key === ANS.key || guesses.length >= MAX) finish(); else { save(); draw(); var nq = root.querySelector(".gtp-q"); if (nq) nq.focus(); }
+    });
+    q.focus({ preventScroll: true });
+  }
+  function save() { if (mode === "daily") B.store("gtp:" + DAY, { g: guesses.map(function (x) { return x.key; }), done: done }); }
+  function finish() {
+    done = true; save(); draw();
+    if (mode !== "daily") return;
+    var won = guesses.some(function (g) { return g.key === ANS.key; }), score = won ? Math.max(10, 90 - guesses.length * 10) : 0;
+    B.askName().then(function (n) { return B.submit(GAME, DAY, { name: n, score: score, extra: { guesses: won ? guesses.length + "/" + MAX : "X/" + MAX } }); })
+      .then(board).catch(function () {});
+  }
+  function start(m) {
+    mode = m; guesses = []; done = false; chosen = null;
+    if (m === "daily") {
+      ANS = pickAnswer("gtp|" + DAY);
+      var s = B.store("gtp:" + DAY);
+      if (s && s.g) { s.g.forEach(function (k) { var r = D.rows.filter(function (x) { return x.key === k; })[0]; if (r) guesses.push(r); }); done = !!s.done; }
+    } else ANS = pickAnswer("gtp|practice|" + Date.now() + "|" + Math.random());
+    draw();
+  }
+  function board() { B.renderBoard(document.getElementById("gtp-board"), GAME, DAY, { cols: [["guesses", "Guesses"]], format: function (s) { return String(Math.round(s)); } }); }
+
+  root.innerHTML = '<p class="gm-loading">Loading every player since 1979-80…</p>';
+  load().then(function () {
+    if (!D.targets.length) throw new Error("no data");
+    start("daily"); board();
+  }).catch(function () {
+    root.innerHTML = '<p class="gm-loading">Guess the Player opens once the site has built its Database (the nightly "Database" job). Try again a little later.</p>';
+  });
+})();

@@ -5487,10 +5487,11 @@ elif category == "Search by Criteria":
     st.caption(criteria_tools.CAPTIONS[crit_tool])
     criteria_tools.inject_css()
 
+    # (Sentence Criteria picks its own seasons, in the sentence)
     season = st.selectbox(
         "Season:", ALL_SEASONS,
         index=0,
-    )
+    ) if crit_tool != criteria_tools.TOOLS[4] else ALL_SEASONS[0]
     if crit_tool != criteria_tools.TOOLS[0]:
         if season:
             criteria_tools.render(crit_tool, season, {

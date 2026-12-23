@@ -6,7 +6,7 @@
   var app = document.getElementById("acct-app");
   if (!app) return;
   var A = window.BAAccount;
-  var GAMES = { "todays-play": "Daily Play", "fantasy-draft": "82-0 Fantasy Draft", "gm-challenge": "GM Daily Challenge", "guess-the-analytics": "Analytics Quiz" };
+  var GAMES = { "todays-play": "Daily Play", "fantasy-draft": "82-0 Fantasy Draft", "gm-challenge": "GM Daily Challenge", "guess-the-analytics": "Analytics Quiz", "guess-the-player": "Guess the Player" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function msg(el, text, bad) { if (el) { el.textContent = text; el.classList.add("acct-msg"); el.classList.toggle("bad", !!bad); } }
   var HANDLE = /^[a-z0-9._]{3,20}$/;
@@ -136,6 +136,9 @@
       ((notify.players || []).length ? " and " + notify.players.length + " player" + (notify.players.length === 1 ? "" : "s") : "") : "Off";
     var pic = A.avatar(p, u);
     var googlePic = meta.avatar_url || meta.picture || "";
+    // (an account made with Google: no password of its own yet)
+    var provs = (u.app_metadata && u.app_metadata.providers) || [(u.app_metadata && u.app_metadata.provider) || ""];
+    var isGoogle = provs.indexOf("email") < 0 && provs.indexOf("google") >= 0;
     app.innerHTML =
       (first ? '<div class="acct-card acct-welcome"><h2>Pick your @username</h2><p class="acct-sub">It\'s how you show up on every leaderboard, on your profile, and on everything you post. You can change it later.</p></div>' : "") +
       '<div class="acct-card">' +
@@ -181,7 +184,26 @@
         '<label class="acct-sw"><input type="checkbox" class="acct-pub-points"' + (p.points_public === false ? "" : " checked") + '><i></i><span>Show my points on my profile</span></label>' +
         '<p class="acct-msg acct-pubmsg" aria-live="polite"></p></div>' +
       '<div class="acct-card"><h3>Your game scores <a class="acct-mini" href="profile.html?u=' + encodeURIComponent(p.username) + '">All your stats &rarr;</a></h3><div class="acct-scores">Loading&hellip;</div></div>') +
+      // signing in with your @username: it takes a password -- an account made with Google has none until you set one here
+      (first ? "" : '<div class="acct-card acct-pwcard"><h3>Sign in with your username</h3><p class="acct-sub">Sign in anywhere with <b>@' + esc(p.username || "") +
+        '</b> and a password' + (isGoogle ? " (your account was made with Google, so set a password first)" : "") + '.</p>' +
+        '<form class="acct-form acct-pwform"><label>' + (isGoogle ? "Choose a password" : "New password") + '<input type="password" name="pw" autocomplete="new-password" minlength="8" required></label>' +
+        '<button type="submit" class="acct-btn">Save password</button><p class="acct-msg" aria-live="polite"></p></form></div>') +
       '<div class="acct-card acct-row"><button type="button" class="acct-btn acct-ghost acct-out">Sign out</button></div>';
+
+    // the password (for signing in with your @username)
+    var pwf = app.querySelector(".acct-pwform");
+    if (pwf) pwf.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var pm = pwf.querySelector(".acct-msg"), v = pwf.pw.value;
+      if (v.length < 8) return msg(pm, "Passwords need at least 8 characters.", true);
+      msg(pm, "Saving…");
+      A.client.auth.updateUser({ password: v }).then(function (r) {
+        if (r.error) return msg(pm, r.error.message, true);
+        pwf.pw.value = "";
+        msg(pm, "Saved. You can now sign in with @" + (p.username || "your username") + " and this password.");
+      });
+    });
 
     // the favorite team grid
     app.querySelectorAll(".acct-team").forEach(function (b) {

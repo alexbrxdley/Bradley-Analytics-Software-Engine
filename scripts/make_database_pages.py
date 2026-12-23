@@ -876,9 +876,96 @@ def build(folder, site):
                             v or (p.get("info") or {}).get("pos") or "", ""])
     except Exception as e:  # noqa: BLE001 -- (a list for downloading: never worth failing the build over)
         print("player-positions.csv:", e)
+    guess_player_data(db, site, po_res, champs, standings, tslug)
     fantasy_seasons(db, site)
     print(f"{pages.count} Database pages written in {time.time() - t0:.0f}s "
           f"({len(db.players)} players, {len(db.franchises)} teams, {len(db.season_list)} seasons).")
+
+
+# ------------------------------------------------------------------------------------------------ Guess the Player
+# data/guess-player.json: the player-seasons the game is played with (1979-80 on: everyone who scored 8 a game, or was an
+# All-Star) -- each with his team, its conference, his position, age, games, points, rebounds and assists a game, whether
+# he was an All-Star that season, and how far his team went in the playoffs (0 missed ... 4 lost the Finals, 5 won it).
+# "t": 1 marks the ones good enough to be the answer (an All-Star, or 16+ points a game over 50+ games).
+_ROUND_DEPTH = {"First Round": 1, "Quarterfinals": 2, "Conf. Semifinals": 2, "Semifinals": 3, "Conf. Finals": 3, "Finals": 4}
+
+
+def _depth(text, won):
+    """How far a team went: 0 missed the playoffs, 1 out in the first round, 2 the second, 3 the conference finals,
+    4 lost the Finals, 5 champion (from its playoff line, "Lost Conf. Finals 2-4 vs BOS")."""
+    if won:
+        return 5
+    m = re.match(r"(Won|Lost) (.+?) \d", str(text or ""))
+    if not m:
+        return 0
+    d = _ROUND_DEPTH.get(m.group(2), 1)
+    return min(5, d + 1) if m.group(1) == "Won" else d
+
+
+def guess_player_data(db, site, po_res, champs, standings, tslug):
+    try:
+        postab = load(os.path.join(site, "data", "positions.json"), {}) or {}
+
+        def nk(nm):
+            t = unicodedata.normalize("NFKD", str(nm or ""))
+            t = "".join(c for c in t if not unicodedata.combining(c)).lower().replace("-", " ")
+            t = re.sub(r"[^a-z ]", "", t).strip()
+            t = re.sub(r"\s+(jr|sr|ii|iii|iv)$", "", t)
+            return re.sub(r"\s+", " ", t)
+        conf = {}
+        for s, rows in standings.items():
+            for r in rows:
+                conf[(r[0], s)] = (r[4] or "")[:4]
+        teams = {}
+        rows_out = []
+        for pid, p in db.players.items():
+            allstar = {season_of(a[0]) for a in p.get("awards") or [] if a[1] == "NBA All-Star"}
+            info = p.get("info") or {}
+            pv = postab.get(nk(p["name"]))
+            by = season_rows(p)
+            for s, r in by.items():
+                if int(s[:4]) < 1979 or s not in po_res:
+                    continue
+                pg = per_game(r)
+                gp = r[GP] or 0
+                if not pg or gp < 15:
+                    continue
+                pts = pg.get("PTS") or 0
+                star = s in allstar
+                if pts < 8 and not star:
+                    continue
+                # his team that season: the one he finished with (a traded player's last stop)
+                tid = int(r[TID] or 0)
+                if r[ABBR] == "TOT":
+                    parts = [x for x in (p.get("rs") or []) if x[SEASON] == s and x[ABBR] != "TOT"]
+                    if parts:
+                        tid = int(parts[-1][TID] or 0)
+                if (tid, s) not in db.team_names:
+                    continue
+                tname, tabbr = db.team_names[(tid, s)]
+                teams.setdefault(tabbr, tname)
+                pos = pv
+                if isinstance(pos, dict):
+                    yr = int(s[:4]) + 1
+                    keys = sorted(int(k) for k in pos if str(k).isdigit())
+                    k = max([x for x in keys if x <= yr] or keys[:1] or [0])
+                    pos = pos.get(str(k)) or next(iter(pos.values()), "")
+                if not pos:
+                    pos = {"Guard": "G", "Forward": "F", "Center": "C", "Guard-Forward": "G/F", "Forward-Guard": "F/G",
+                           "Forward-Center": "F/C", "Center-Forward": "C/F"}.get(info.get("pos") or "", "")
+                depth = _depth(po_res.get(s, {}).get(tid), champs.get(s) == tid)
+                target = 1 if (star or (pts >= 16 and gp >= 50)) else 0
+                rows_out.append([p["name"], s, tabbr, conf.get((tid, s), ""), pos or "", r[AGE] or 0, gp,
+                                 round(pts, 1), round(pg.get("REB") or 0, 1), round(pg.get("AST") or 0, 1),
+                                 1 if star else 0, depth, pid, tslug.get(tid) or "", target])
+        out = {"fields": ["name", "season", "team", "conf", "pos", "age", "gp", "pts", "reb", "ast", "allstar", "playoffs", "pid", "tslug", "target"],
+               "teams": teams, "rows": rows_out, "built": time.strftime("%Y-%m-%d")}
+        os.makedirs(os.path.join(site, "data"), exist_ok=True)
+        with open(os.path.join(site, "data", "guess-player.json"), "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+        print(f"Guess the Player: {len(rows_out)} player-seasons ({sum(r[-1] for r in rows_out)} possible answers).")
+    except Exception as e:  # noqa: BLE001 -- (one game's data: never worth failing the build over)
+        print("guess-player.json:", e)
 
 
 # ------------------------------------------------------------------------------------------------ the 82-0 draft's old seasons

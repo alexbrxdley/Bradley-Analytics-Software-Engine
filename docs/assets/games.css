@@ -451,3 +451,64 @@
 .gm-namealt a { color: #F5D370; }
 .gm-board a.gm-who { color: #F5D370; text-decoration: none; font-weight: 700; }
 .gm-board a.gm-who:hover { text-decoration: none; }
+
+/* ------------------------------------------------------------ Guess the Player */
+.gtp { max-width: 1080px; }
+.gtp-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.gtp-modes { display: inline-flex; padding: 4px; border-radius: 999px; background: #121114; border: 1px solid #2a2823; }
+.gtp-modes button { border: 0; background: none; color: #a9a39a; font: 700 12px/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; padding: 9px 16px; border-radius: 999px; cursor: pointer; }
+.gtp-modes button.on { background: linear-gradient(135deg, #FFF0B8, #F5D370 45%, #B8860B); color: #111; }
+.gtp-count { color: #8d877d; font: 600 13px/1 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; } .gtp-count b { color: #F5D370; font-size: 18px; }
+.gtp-ask { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; margin-bottom: 16px; }
+.gtp-search { position: relative; flex: 1 1 280px; }
+.gtp-q { width: 100%; box-sizing: border-box; height: 46px; padding: 0 16px; border-radius: 12px; border: 1px solid #3a352c; background: #0f0e11; color: #ECECEA; font: 500 16px/1 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; outline: none; }
+.gtp-q:focus { border-color: #D4AF37; box-shadow: 0 0 0 3px rgba(212,175,55,.15); }
+.gtp-sugg { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); background: #141317; border: 1px solid #34302a; border-radius: 12px; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,.5); }
+.gtp-sugg button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: 0; background: none; color: #ECECEA; text-align: left; cursor: pointer; font: 500 14.5px/1.2 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; }
+.gtp-sugg button.on, .gtp-sugg button:hover { background: rgba(212,175,55,.1); }
+.gtp-sugg img { width: 40px; height: 29px; object-fit: cover; border-radius: 6px; background: #1d1b1f; }
+.gtp-sugg small { display: block; color: #8d877d; font-size: 11.5px; margin-top: 2px; }
+.gtp-none { padding: 12px 14px; color: #8d877d; font-size: 13px; }
+.gtp-season { flex: 0 0 auto; min-width: 170px; height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid #3a352c; background: #0f0e11; color: #ECECEA; font: 500 14.5px/1 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; }
+.gtp-go { height: 46px; }
+.gtp-grid-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+.gtp-grid { min-width: 860px; display: flex; flex-direction: column; gap: 6px; }
+.gtp-row { display: grid; grid-template-columns: 1.9fr repeat(9, 1fr); gap: 6px; }
+.gtp-head > div { font: 700 10.5px/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #8d877d; text-align: center; padding: 4px 0; }
+.gtp-head > div:first-child { text-align: left; padding-left: 10px; }
+.gtp-c { position: relative; min-height: 58px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 4px;
+  font: 600 14px/1.15 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; color: #fff; text-align: center; animation: gtpFlip .45s cubic-bezier(.22, 1, .36, 1) both; }
+.gtp-c b { font-weight: 700; } .gtp-c small { font-size: 10.5px; font-weight: 500; opacity: .85; }
+.gtp-c.g { background: linear-gradient(160deg, #2fb36b, #198049); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); }
+.gtp-c.y { background: linear-gradient(160deg, #e0b43c, #a87d12); color: #1a1405; box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+.gtp-c.n { background: #1d1c21; color: #cfc9bf; border: 1px solid #2a2823; }
+.gtp-c.nm { flex-direction: row; justify-content: flex-start; gap: 10px; padding-left: 8px; text-align: left; }
+.gtp-face { width: 52px; height: 38px; object-fit: cover; border-radius: 7px; background: rgba(0,0,0,.25); flex: 0 0 auto; }
+.gtp-logo { width: 22px; height: 22px; object-fit: contain; }
+.gtp-ar { position: absolute; right: 5px; top: 5px; width: 11px; height: 11px; fill: currentColor; opacity: .9; }
+.gtp-empty > div { min-height: 58px; border-radius: 10px; border: 1px dashed #26242a; }
+.gtp-row.win .gtp-c { box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 8px 24px rgba(47,179,107,.25); }
+@keyframes gtpFlip { from { opacity: 0; transform: rotateX(80deg); } to { opacity: 1; transform: none; } }
+.gtp-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 14px 0 0; font-size: 12.5px; color: #8d877d; }
+.gtp-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: -8px; }
+.gtp-legend i.g { background: #2fb36b; } .gtp-legend i.y { background: #e0b43c; } .gtp-legend i.n { background: #1d1c21; border: 1px solid #34302a; }
+.gtp-end { display: flex; align-items: center; gap: 18px; margin: 4px 0 18px; padding: 16px 18px; border-radius: 16px; border: 1px solid rgba(212,175,55,.35); background: radial-gradient(120% 140% at 0% 0%, rgba(212,175,55,.12), rgba(15,14,17,.9) 60%); }
+.gtp-end.lost { border-color: #34302a; }
+.gtp-big { width: 150px; height: 110px; object-fit: cover; border-radius: 12px; background: #1d1b1f; flex: 0 0 auto; }
+.gtp-k { font: 700 11px/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #D4AF37; }
+.gtp-end h3 { margin: 6px 0 4px; font: 700 24px/1.15 "Playfair Display", Georgia, serif; color: #fff; } .gtp-end h3 span { color: #F5D370; }
+.gtp-end p { margin: 0 0 10px; color: #bdb7ad; font-size: 14px; }
+@media (max-width: 640px) {
+  .gtp-top { flex-wrap: wrap; } .gtp-season { flex: 1 1 auto; min-width: 0; } .gtp-go { flex: 0 0 auto; }
+  /* a phone: the player across the top of his row, his nine boxes under it */
+  .gtp-grid { min-width: 600px; gap: 8px; }
+  .gtp-row { grid-template-columns: repeat(9, 1fr); gap: 4px; }
+  .gtp-row > :first-child { grid-column: 1 / -1; }
+  .gtp-head > div:first-child { display: none; }
+  .gtp-c { min-height: 46px; font-size: 12.5px; border-radius: 8px; }
+  .gtp-c.nm { min-height: 40px; }
+  .gtp-empty > div { min-height: 30px; }
+  .gtp-empty > div:first-child { display: none; }
+  .gtp-end { flex-direction: column; align-items: flex-start; } .gtp-big { width: 120px; height: 88px; }
+}
+@media (prefers-reduced-motion: reduce) { .gtp-c { animation: none; } }
