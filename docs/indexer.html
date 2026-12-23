@@ -55,19 +55,21 @@
     <div class="list" id="list"></div>
   </div>
 </div>
-<script src="assets/hl-index.js?v=2"></script>
+<script src="assets/hl-index.js?v=3"></script>
 <script>
 (function () {
   "use strict";
   var $ = function (s) { return document.querySelector(s); };
-  var games = [], done = {}, queue = [], running = false, paused = false, cap = null, cur = null;
+  var games = [], done = {}, queue = [], running = false, paused = false, cap = null, cur = null, tries = {}, hidPause = false;
   var yt = $("#yt"), info = { t: 0, at: 0, state: -1, dur: 0, rate: 1 };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function say(t) { $("#state").textContent = t; }
 
   // ---- the games with highlights (data/highlights.json), newest first, and what's indexed already
   function refresh() { return Promise.all([fetch("data/highlights.json?t=" + Date.now(), { cache: "no-cache" }).then(function (r) { return r.json(); }), BAHLIndex.list()]).then(function (r) {
-    var G = r[0].games || {}; done = Object.assign(done, r[1] || {});
+    // (a video kept with no play matched to the play-by-play is done again: its bug wasn't read -- at most twice a visit)
+    var L = r[1] || {}; Object.keys(L).forEach(function (v) { if (L[v] && L[v].m === 0 && (tries[v] || 0) < 2) delete L[v]; });
+    var G = r[0].games || {}; done = Object.assign(done, L);
     games = Object.keys(G).map(function (id) { var v = G[id]; return { g: id, vid: v.id, day: v.day, teams: v.teams || [], title: v.title || "" }; })
       .filter(function (x) { return x.vid; }).sort(function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : 0; });
     draw();
@@ -86,7 +88,13 @@
   }, 180000);
   var lock = null;
   function awake() { try { if (navigator.wakeLock && !lock) navigator.wakeLock.request("screen").then(function (l) { lock = l; l.addEventListener("release", function () { lock = null; }); }).catch(function () {}); } catch (e) {} }
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && cap) awake(); });
+  // (a tab that isn't in front gets its timers slowed and its video skipped by the browser: the plays can't be read, so
+  // it waits, paused, until it's in front again)
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && cap) awake();
+    if (document.hidden && running && !paused) { hidPause = paused = true; cmd("pauseVideo"); }
+    else if (!document.hidden && hidPause) { hidPause = paused = false; if (running) { cmd("playVideo"); say("Back in front: indexing goes on."); } else next(); }
+  });
   function draw() {
     var n = games.filter(function (x) { return done[x.vid]; }).length;
     $("#count").textContent = n + " of " + games.length + " videos indexed";
@@ -152,9 +160,10 @@
   // ---- one video after another
   function next() {
     if (paused || !cap) { running = false; return; }
+    if (document.hidden) { hidPause = paused = true; running = false; say("Waiting: bring this tab to the front and indexing goes on."); return; }
     var item = queue.shift();
-    if (!item) { running = false; cur = null; draw(); say($("#auto").checked ? "All done. Waiting for the next video: it's indexed as soon as the NBA posts it (leave this tab open)." : "All done."); return; }
-    running = true; cur = item; draw();
+    if (!item) { running = false; cur = null; draw(); say($("#auto").checked ? "All done. Waiting for the next video: it's indexed as soon as the NBA posts it (leave this tab open, in front)." : "All done."); return; }
+    running = true; cur = item; tries[item.vid] = (tries[item.vid] || 0) + 1; draw();
     say("Indexing " + item.teams.join(" at ") + "…");
     load(item.vid);
     var S = window.__hlS = BAHLIndex.session({ video: cap.video, crop: crop, clock: clock, playing: function () { return info.state === 1; }, vid: item.vid, onProgress: function (p) {
@@ -175,6 +184,8 @@
           ix.vid = item.vid;
           show(ix, item);
           if (ix.plays.length < 3) { say("Couldn't find the plays in " + item.teams.join(" at ") + " (no score bug?). Moving on."); return; }
+          // (nothing matched: the score bug was never read -- kept out, so the site doesn't use a video it can't place)
+          if (!ix.plays.some(function (p) { return p.ev; })) { say("Couldn't read the score bug in " + item.teams.join(" at ") + ", so nothing was saved. It's tried again later."); return; }
           return BAHLIndex.save(ix).then(function (r) { done[item.vid] = { g: item.g, n: ix.plays.length, m: ix.plays.filter(function (p) { return p.ev; }).length, at: ix.at }; });
         }).catch(function (e) { say("Couldn't save " + item.teams.join(" at ") + ": " + (e && e.message)); }).then(function () { setTimeout(next, 800); });
       }

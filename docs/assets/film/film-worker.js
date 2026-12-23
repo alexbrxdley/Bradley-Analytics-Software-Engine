@@ -582,12 +582,13 @@ async function autoFrame(m) {
     // the ball: about its real size for where it is, and over the court (not a logo, a head or a light in the stands)
     var vv = A.find.v, fh = Math.round(H * k), at = function (X, Y, Z) { var q = BAFilmFind.point(vv, BAFilmFind.W, fh, X, Y, Z); return q && [q[0] / k, q[1] / k, q[2] / k]; };
     var CD = A.find.C, mid = at(vv[0], vv[1], 4), far = at(Math.max(-40, Math.min(40, vv[0])), -CD.W / 2, 20), ppf = mid ? mid[2] : 10;
-    if (ballNet && (backend === "webgpu" || m.look2) && !m.lite) try {
+    // (live, under a playing video: the ball finder every third picture and no second look, so the page never lags)
+    if (ballNet && (backend === "webgpu" || m.look2) && !m.lite && (!m.live || frameNo % 3 === 0)) try {
       U = (await ballHits(bm, W, H)).filter(function (q) { return !far || q[1] > far[1]; });
       var br = 0.45 * ppf; U.forEach(function (q) { if (q[2] > 0.45) found.ball.push({ box: [q[0] - br, q[1] - br, q[0] + br, q[1] + br], score: q[2] * 0.8 }); });
       U = U.length ? U.map(function (q) { return [Math.round(q[0]), Math.round(q[1]), Math.round(q[2] * 100)]; }) : null;
     } catch (e) { ballNet = null; }
-    if (!(found.ball.length && found.ball[0].score > 0.25) && !m.lite && (backend === "webgpu" || m.look2)) found.ball = found.ball.concat(await ballCloser(bm, A, at, W, H));
+    if (!(found.ball.length && found.ball[0].score > 0.25) && !m.lite && !m.live && (backend === "webgpu" || m.look2)) found.ball = found.ball.concat(await ballCloser(bm, A, at, W, H));
     found.ball.forEach(function (q) { q.score = ballLook(lb, q, Hp, A); });
     found.ball = found.ball.filter(function (q) { return q.score > 0.05; }).filter(function (q) { var d = Math.max(q.box[2] - q.box[0], q.box[3] - q.box[1]); return d > 0.36 * ppf && d < 2 * ppf && (!far || q.box[3] > far[1]); });
     b = balls.update(found.ball, motion, jump ? 0 : dt);

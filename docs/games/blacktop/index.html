@@ -2740,7 +2740,7 @@ class Game {
     this.call('takeover', this.ball.holder && this.ball.holder.tm === tm ? this.ball.holder : this.ballers[tm * this.n]);
   }
   // a big moment: the game slows, the camera drops low beside it, then everything comes back to speed
-  moment(b, kind) { if (this.cine) return; this.cine = { t: 0, dur: kind === 'block' ? 0.9 : 1.5, who: b, kind, side: b.pos.x >= 0 ? 1 : -1 }; }
+  moment(b, kind) { /* (no slow motion and no cut-away camera: the game never stops for a big play) */ }
   timeK() {
     const c = this.cine; if (!c) return 1;
     const u = c.t / c.dur; return u < 0.12 ? lerp(1, 0.3, u / 0.12) : u > 0.82 ? lerp(0.3, 1, (u - 0.82) / 0.18) : 0.3;

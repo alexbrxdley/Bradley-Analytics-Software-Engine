@@ -56,10 +56,11 @@ export async function handleTrack(req, env, url, ctx) {
   const m = /^\/track\/([A-Za-z0-9_-]{11})$/.exec(url.pathname);
   if (!m) return [404, { error: "not found" }];
   // ("trk2": the tracker that finds the court by itself. What the older one kept isn't shown any more.)
-  const key = "trk2:" + m[1];
+  // (what the older tracker kept, "trk:", is still shown until the new one has the video, and seeds it on the first upload)
+  const key = "trk2:" + m[1], oldKey = "trk:" + m[1];
   if (!env.ALERTS) return [503, { error: "storage not set up" }];
   if (req.method === "GET") {
-    const d = await env.ALERTS.get(key, "json");
+    const d = (await env.ALERTS.get(key, "json")) || (await env.ALERTS.get(oldKey, "json"));
     return d ? [200, d, { "Cache-Control": "public, max-age=60" }] : [404, { error: "not tracked yet" }];
   }
   if (req.method === "POST") {
@@ -69,7 +70,7 @@ export async function handleTrack(req, env, url, ctx) {
     const add = clean(body && body.frames);
     if (add.length < 10) return [400, { error: "too little" }];
     const fh = Math.max(200, Math.min(2000, Math.round(+body.fh || 562)));
-    const cur = (await env.ALERTS.get(key, "json")) || { fw: 1000, fh, frames: [] };
+    const cur = (await env.ALERTS.get(key, "json")) || (await env.ALERTS.get(oldKey, "json")) || { fw: 1000, fh, frames: [] };
     const frames = merge(cur.frames || [], add).slice(0, MAX_FRAMES);
     const out = { fw: 1000, fh: cur.fh || fh, frames, updated: new Date().toISOString() };
     const txt = JSON.stringify(out);

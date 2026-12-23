@@ -44,6 +44,16 @@ async function boot() {
   if (gone.length) {
     await py.loadPackage(PACKAGES, { messageCallback: () => {}, errorCallback: () => {}, checkIntegrity: false });
     gone = missing();
+  }
+  if (gone.length) {
+    // still missing: the browser is holding a broken or half-downloaded copy (a deploy, a dropped connection). Fetch each
+    // of those packages' files fresh from the site (that replaces the browser's copy), wait a moment, and try once more
+    const l = await lock, need = new Set(), todo = PACKAGES.slice();
+    while (l && l.packages && todo.length) { const n = todo.pop(); if (need.has(n) || !l.packages[n]) continue; need.add(n); todo.push(...(l.packages[n].depends || [])); }
+    await Promise.all([...need].map((n) => fetch(base + l.packages[n].file_name, { cache: "reload" }).then((r) => r.arrayBuffer()).catch(() => {})));
+    await new Promise((r) => setTimeout(r, 800));
+    await py.loadPackage(PACKAGES, { messageCallback: () => {}, errorCallback: () => {}, checkIntegrity: false });
+    gone = missing();
     if (gone.length) throw new Error("Python packages didn't load (" + gone.join(", ") + "). " + (failed[0] || ""));
   }
   progress("app");

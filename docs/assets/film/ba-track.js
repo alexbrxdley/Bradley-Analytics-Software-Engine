@@ -218,7 +218,7 @@
   function engine(o) {
     if (shared) return shared;
     shared = new Promise(function (res, rej) {
-      var w = new Worker(BASE + "film-worker.js?v=12");
+      var w = new Worker(BASE + "film-worker.js?v=13");
       var to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 90000);
       w.onmessage = function (e) {
         var m = e.data || {};
@@ -248,7 +248,13 @@
         if (m.type === "error" && m.where === "frame") { busy = false; return; }
         if (m.type !== "result" || stopped) return;
         busy = false; st.got++; st.ms = st.ms ? st.ms * 0.8 + (performance.now() - m.sent0) * 0.2 : (performance.now() - (m.sent0 || performance.now()));
-        if (m.court === 0) sm.reset();                              // (not the game camera: nobody's ring stays up)
+        // (not the game camera for a moment: nobody's ring stays up. A video whose court it can't find -- an odd angle, a
+        // small or blurry picture -- goes back to following the players in the picture, so it still gets its rings)
+        if (m.court !== undefined) {
+          st.cn = (st.cn || 0) + 1; if (m.court) st.cf = (st.cf || 0) + 1; st.lost = m.court ? 0 : (st.lost || 0) + 1;
+          if (st.lost >= 3) sm.reset();
+          if (st.cn >= 30 && st.cf / st.cn < 0.45 && !st.classic) { st.classic = true; E.w.postMessage({ type: "reset", fps: o.fps || 10, auto: false }); sm.reset(); }
+        }
         sm.push(m.t, m, m.fw, m.fh);
         if (o.onResult) try { o.onResult(m); } catch (er) {}
         grab();                                                     // (the next picture, straight away)
@@ -268,7 +274,7 @@
           if (stopped) { bm.close(); busy = false; return; }
           // (behind: the slow extras wait, so it keeps up)
           var lite = st.ms > 260;
-          E.w.postMessage({ type: "frame", bitmap: bm, i: i++, t: t, lite: lite, fw: outW, fh: outH, sent0: performance.now() }, [bm]);
+          E.w.postMessage({ type: "frame", bitmap: bm, i: i++, t: t, lite: lite, live: true, fw: outW, fh: outH, sent0: performance.now() }, [bm]);
         }).catch(function () { busy = false; });
       }
       // (the worker answers with the frame's size and send time echoed back)

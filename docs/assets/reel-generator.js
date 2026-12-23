@@ -100,7 +100,7 @@
     if (!hlJson) hlJson = fetch("/data/highlights.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).catch(function () { return {}; });
     return hlJson.then(function (d) {
       var v = d && d.games && d.games[g.id]; if (!v || !v.id) return null;
-      return script("/assets/hl-index.js?v=2", function () { return !!window.BAHLIndex; }).then(function () { return window.BAHLIndex.get(v.id); })
+      return script("/assets/hl-index.js?v=3", function () { return !!window.BAHLIndex; }).then(function () { return window.BAHLIndex.get(v.id); })
         .then(function (ix) { return ix && ix.plays && ix.plays.length ? { vid: v.id, plays: ix.plays } : null; });
     }).catch(function () { return null; });
   }
@@ -218,7 +218,7 @@
   // the ten and the ball; the frame stays with him (his number, once it's read), else with the ball, gliding
   function frameIt(F, draw, who, g, prog) {
     var wide = draw.plays.filter(function (p) { var c = F.cuts[p.slot]; return c && !(p.box[2] / p.box[3] > 1) && c.v.videoWidth / c.v.videoHeight > 1; }); if (!wide.length || !window.Worker || !window.OffscreenCanvas) return Promise.resolve();
-    return script("/assets/film/ba-track.js?v=5", function () { return !!window.BATrack; }).then(function () { return within(window.BATrack.engine({ wide: true, fps: 5 }), 60000, null); }).then(function (E) {
+    return script("/assets/film/ba-track.js?v=6", function () { return !!window.BATrack; }).then(function () { return within(window.BATrack.engine({ wide: true, fps: 5 }), 60000, null); }).then(function (E) {
       if (!E) return; var i = 0, num = who.num, n = 0, tot = wide.reduce(function (s, p) { return s + Math.ceil(p.dur * 5) + 1; }, 0);
       var one = function (msg, tr) { return new Promise(function (res) { E.w.onmessage = function (e) { var m = e.data || {}; if (m.type === "result" || m.type === "error") res(m); }; E.w.postMessage(msg, tr || []); setTimeout(function () { res({}); }, 6000); }); };
       return wide.reduce(function (pr, p) {
@@ -337,6 +337,8 @@
   }
   function pick2(btn, g, ix) {
     var list = eligible(g, ix);
+    // (too few of the game's plays found in its highlight video: the reel is made without it, each play drawn or clipped)
+    if (!list.length && ix) { ix = null; list = eligible(g, null); }
     var shade = document.createElement("div");
     shade.className = "rg-shade";
     shade.innerHTML = '<div class="rg-box" role="dialog" aria-label="Reel Generator"><div class="rg-h"><b>Reel Generator</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
@@ -366,7 +368,7 @@
     var set = function (p) { btn.style.setProperty("--p", String(Math.round(p * 100))); };
     var team = g[who.side], opp = g[who.side === "home" ? "away" : "home"], draw = null, F = null;
     set(0.02);
-    script("/assets/reel-scenes.js?v=1", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gather(g, who, set), filmFrom(files, who.slots)]); }).then(function (r) {
+    script("/assets/reel-scenes.js?v=2", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gather(g, who, set), filmFrom(files, who.slots)]); }).then(function (r) {
       var D = r[0]; F = r[1]; set(0.1); if (F) D.clip = clipper(F); draw = window.BAReelScenes.plan(D); if (!F) return null;
       cutTo(F, draw); return frameIt(F, draw, D.who, g, function (p) { set(0.1 + 0.2 * p); }).then(function () { return soundtrack(F, draw); });
     }).then(function (snd) {

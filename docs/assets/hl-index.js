@@ -522,7 +522,9 @@
   var cache = {};
   function get(vid) {
     if (!vid) return Promise.resolve(null);
-    if (!cache[vid]) cache[vid] = fetch("/hlidx/" + encodeURIComponent(vid)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    // (an index with no play matched to the play-by-play -- its score bug never read -- isn't used anywhere)
+    if (!cache[vid]) cache[vid] = fetch("/hlidx/" + encodeURIComponent(vid)).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (ix) { return ix && ix.plays && ix.plays.some(function (p) { return p.ev; }) ? ix : null; }).catch(function () { return null; });
     return cache[vid];
   }
   function list() { return fetch("/hlidx/list", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }); }

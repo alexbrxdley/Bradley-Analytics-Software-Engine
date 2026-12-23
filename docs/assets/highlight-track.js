@@ -23,7 +23,7 @@
 
   function engineJs() {
     if (window.BATrack) return Promise.resolve(window.BATrack);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=5"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=6"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
   }
   function worker() { return engineJs().then(function (T) { return T.engine({ wide: true, fps: 10 }); }); }
 
@@ -101,7 +101,7 @@
   // far, and whether it went in -- so the result of a shot never rests on seeing the ball drop
   function official(info) {
     var M = window.BAMini, vid = M && M.vid && M.vid(); if (!vid || !info || !info.game) return Promise.resolve([]);
-    return new Promise(function (res, rej) { if (window.BAHLIndex) return res(); var sc = document.createElement("script"); sc.src = "/assets/hl-index.js?v=2"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); })
+    return new Promise(function (res, rej) { if (window.BAHLIndex) return res(); var sc = document.createElement("script"); sc.src = "/assets/hl-index.js?v=3"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); })
       .then(function () { return Promise.all([window.BAHLIndex.get(vid), info.game()]); }).then(function (r) {
         var ix = r[0], g = r[1] || {}; if (!ix || !ix.plays) return [];
         return ix.plays.filter(function (p) { return p.p && p.p[0]; }).map(function (p) {
