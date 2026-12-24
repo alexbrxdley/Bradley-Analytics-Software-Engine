@@ -23,3 +23,7 @@ models/ba-players.onnx
 games/blacktop/assets/moves.txt
   Made from the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), free for all uses. It was created with funding
   from NSF EIA-0196217.
+
+games/blacktop/assets/athlete.txt, skin_d.webp, skin_l.webp, eye.webp, brows.webp
+  The players' bodies, faces, skin, eyes and brows are made from MakeHuman's base mesh, targets and core assets
+  (http://www.makehumancommunity.org), released under CC0 1.0 (public domain). Built by scripts/blacktop/players.

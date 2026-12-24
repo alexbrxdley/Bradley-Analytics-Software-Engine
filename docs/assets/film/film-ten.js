@@ -270,7 +270,7 @@
     // the front, half a digit past an elbow, are "maybe"s that would add up to a wrong number)
     var N = m.num, top = null, two = 0, k, ok = this.rosters ? (this.rosters[1] ? this.rosters[0].concat(this.rosters[1]) : null) : this.allow, sd = this.sideNow && this.sideNow[m.team]; if (sd) ok = sd;
     for (k in nums) { if (ok && ok.indexOf(k) < 0) continue; if (!top || nums[k] > nums[top]) { two = top ? nums[top] : 0; top = k; } else if (nums[k] > two) two = nums[k]; }
-    if (!top || nums[top] < 0.5 || nums[top] < 2.5 * two) return;
+    if (!top || nums[top] < 0.3 || nums[top] < 2.5 * two) return;
     N[top] = (N[top] || 0) + nums[top] * nums[top] * (nums[top] > 0.8 ? 1.4 : 0.8);
     m.reads = (m.reads || 0) + 1;
     // came back as the wrong man: his jersey, read clearly since, is that of a team mate nobody sees now. They change places

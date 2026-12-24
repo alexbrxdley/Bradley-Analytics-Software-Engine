@@ -23,14 +23,14 @@
 
   function engineJs() {
     if (window.BATrack) return Promise.resolve(window.BATrack);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=7"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=9"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
   }
-  function worker() { return engineJs().then(function (T) { return T.engine({ wide: true, fps: 10 }); }); }
+  function worker() { return engineJs().then(function (T) { return T.liveEngine({ fps: 10 }); }); }
 
   // ------------------------------------------------------------ the picture: the shared tab, cut to the video
   function capture(el) {
     var fr0 = el.querySelector("iframe"), tg = (fr0 && fr0.parentElement) || el; tg.style.isolation = "isolate"; tg.style.transformStyle = "flat";
-    var opts = { video: { frameRate: { ideal: 20, max: 24 } }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", monitorTypeSurfaces: "exclude" };
+    var opts = { video: { frameRate: { ideal: 30, max: 30 } }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", monitorTypeSurfaces: "exclude" };
     return navigator.mediaDevices.getDisplayMedia(opts).then(function (stream) {
       var track = stream.getVideoTracks()[0];
       var set = track.getSettings ? track.getSettings() : {};
@@ -42,6 +42,8 @@
       var fr = el.querySelector("iframe"), target = (fr && fr.parentElement) || el;
       if (!(window.RestrictionTarget && track.restrictTo)) return { stream: stream, track: track, how: "none", target: target };
       return RestrictionTarget.fromElement(target).then(function (t) { return track.restrictTo(t); }).then(function () { return "element"; }).catch(function () { return "none"; })
+        // (no bigger than the tracker looks at: a whole 4K screen handed over thirty times a second is what makes a page crawl)
+        .then(function (how) { var W = how === "element" ? [1280, 720] : [1920, 1200]; return (track.applyConstraints ? track.applyConstraints({ width: { max: W[0] }, height: { max: W[1] }, frameRate: { ideal: 30, max: 30 } }).catch(function () {}) : Promise.resolve()).then(function () { return how; }); })
         .then(function (how) { return { stream: stream, track: track, how: how, target: target }; });
     });
   }
@@ -56,7 +58,7 @@
     return cv;
   }
   function placeOver(cv, el) {
-    var r = el.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    var r = el.getBoundingClientRect(), dpr = Math.min(1.5, window.devicePixelRatio || 1);
     var bx = el.closest ? el.closest(".bam") : null, z = bx && bx.classList.contains("float") ? "2147483001" : "91";   // (just over the player: under the menus and cards)
     if (cv.style.zIndex !== z) cv.style.zIndex = z;
     cv.style.left = r.left + "px"; cv.style.top = r.top + "px"; cv.style.width = r.width + "px"; cv.style.height = r.height + "px";

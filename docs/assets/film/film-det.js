@@ -4,8 +4,8 @@
    beside the tracker, never in its way: the tracker follows the camera and the court on every picture, and each answer from
    here -- a moment old by then -- is placed at the time its picture was taken.
 
-   Which model: the sharp one (YOLO11s, 1024 x 576) only where the graphics card answers fast enough to follow a game;
-   otherwise the light one (YOLO11n, 640 x 384), on the graphics card or the processor. It's timed here, on this computer.
+   Which model: the sharp one (YOLO11s, 1024 x 576) only where the graphics card does it in a blink (under 24 ms: the video
+   shares that card); otherwise the light one (YOLO11n, 640 x 384), on the graphics card or the processor. It's timed here, on this computer.
 
    in:  { type: "init", ortBase, models: { sharp, wide, ball }, use: "webgpu" | "wasm" }     { type: "run", id, x, ball }
    out: { type: "ready", backend, model, ms, SW, SH }    { type: "found", id, people: [[x1, y1, x2, y2, score]], balls, ms }  (model pixels) */
@@ -28,8 +28,10 @@ async function init(m) {
   if (m.film) { r = await load(m.film === "sharp" ? m.models.sharp : m.models.wide, m.use, m.film === "sharp" ? 1024 : 640, m.film === "sharp" ? 576 : 384); name = m.film; }
   else if (m.use === "webgpu") {
     if (!navigator.gpu || !(await navigator.gpu.requestAdapter())) throw new Error("no graphics card");
-    try { r = await load(m.models.sharp, "webgpu", 1024, 576); name = "sharp"; } catch (e) { r = null; }
-    if (!r || r.ms > 85) { if (r) try { await r.s.release(); } catch (e) {} r = await load(m.models.wide, "webgpu", 640, 384); name = "light"; }
+    // the graphics card is also what draws the page and the playing video: while it looks for players, they wait. So the light
+    // model is timed first, and the sharp one tried only where that takes next to nothing
+    r = await load(m.models.wide, "webgpu", 640, 384); name = "light";
+    if (r.ms <= 8) { var r2 = null; try { r2 = await load(m.models.sharp, "webgpu", 1024, 576); } catch (e) {} if (r2 && r2.ms <= 24) { try { await r.s.release(); } catch (e) {} r = r2; name = "sharp"; } else if (r2) try { await r2.s.release(); } catch (e) {} }
   } else r = await load(m.models.wide, "wasm", 640, 384);
   S = r.s; SW = r.w; SH = r.h;
   self.postMessage({ type: "ready", backend: m.use, model: name, ms: Math.round(r.ms), SW: SW, SH: SH });

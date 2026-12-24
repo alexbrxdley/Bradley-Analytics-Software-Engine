@@ -14,7 +14,7 @@
    for each player's joints (feet on the floor, a shooting motion). */
 /* global ort, BAFilmTrack */
 "use strict";
-self.importScripts("film-track.js?v=5", "film-find.js?v=2", "film-ten.js?v=2");
+self.importScripts("film-track.js?v=5", "film-find.js?v=3", "film-ten.js?v=3");
 
 var SW = 640, SH = 640;                          // the models' input size (640 x 384 for widescreen film: no bars to look at)
 var det = null, pose = null, backend = "", tracker = null, balls = null, usePose = false;
@@ -589,7 +589,7 @@ function onlyTeams(T) { var o = {}; for (var k in T) if (T[k] !== "ref") o[k] = 
 var LV = null, dets = [];
 function startDet(m, use) {
   return new Promise(function (res) {
-    var w = new Worker("film-det.js?v=1"), o = { w: w, busy: null };
+    var w = new Worker("film-det.js?v=2"), o = { w: w, busy: null };
     var to = setTimeout(function () { w.terminate(); res(null); }, 60000);
     w.onerror = function () { clearTimeout(to); res(null); };
     w.onmessage = function (e) {
@@ -607,22 +607,22 @@ async function initLive(m) {
   var gpu = null, cpu = null;
   if (self.navigator && navigator.gpu && m.backend !== "wasm") gpu = await startDet(m, "webgpu");
   var cores = (self.navigator && navigator.hardwareConcurrency) || 4;
-  if (!gpu || gpu.ms > 220) {
-    cpu = await startDet(m, "wasm");
-    // (the processor beats a weak graphics card -- and leaves it to the video)
-    if (gpu && cpu && cpu.ms / Math.max(1, Math.min(3, cores - 2)) < gpu.ms) { gpu.w.terminate(); gpu = null; } else if (gpu && cpu) { cpu.w.terminate(); cpu = null; }
-  }
+  // (the video and the page are drawn by the graphics card: only one that finds the players in a blink is asked to, or the video
+  // stutters; else the processor does it, beside them)
+  if (gpu && gpu.ms > (gpu.model === "sharp" ? 26 : 14)) { var slow = gpu; gpu = null; cpu = await startDet(m, "wasm"); if (cpu) slow.w.terminate(); else gpu = slow; }
+  else if (!gpu) cpu = await startDet(m, "wasm");
   if (!gpu && !cpu) throw new Error("The player detector couldn't start in this browser.");
   dets = [gpu || cpu]; SW = dets[0].SW; SH = dets[0].SH; backend = dets[0].backend;
   cv = new OffscreenCanvas(SW, SH); cx = cv.getContext("2d", { willReadFrequently: true });
   tracker = new BAFilmTrack.Tracker({ fps: fps }); balls = new BAFilmTrack.BallTracker(fps);
   post({ type: "ready", backend: backend, model: dets[0].model, ms: dets[0].ms, live: true });
-  if (backend === "wasm") for (var i = 1, n = Math.max(1, Math.min(3, cores - 2)); i < n; i++) startDet(m, "wasm").then(function (o) { if (o) dets.push(o); });
+  if (backend === "wasm") for (var i = 1, n = Math.max(1, Math.min(3, Math.floor(cores / 2) - 1)); i < n; i++) startDet(m, "wasm").then(function (o) { if (o) dets.push(o); });
   // (the jersey-number reader: small, on this worker, loaded behind)
   chain = chain.then(async function () {
     try { self.importScripts(m.ortBase + "ort.webgpu.min.js"); ort.env.wasm.wasmPaths = m.ortBase; ort.env.logLevel = "error"; ort.env.wasm.numThreads = 1; if (m.models.num) numNet = await ort.InferenceSession.create(m.models.num, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }); } catch (e) { numNet = null; }
   });
 }
+var PATHS = [];                     // where film-lock.js saw everyone's feet, picture by picture (0..1): { t, pos: { id: [x, y] } }
 function liveReset() { LV = { epoch: 0, people: [], snaps: [], detT: null, seq: 0, every: 0.2, n: 0, lookT: 0 }; }
 function through(M, b) { return [M[0] * b[0] + M[1] * b[1] + M[2], M[3] * b[0] + M[4] * b[1] + M[5], M[0] * b[2] + M[1] * b[3] + M[2], M[3] * b[2] + M[4] * b[3] + M[5]]; }
 function after(A, B) { return [A[0] * B[0] + A[1] * B[3], A[0] * B[1] + A[1] * B[4], A[0] * B[2] + A[1] * B[5] + A[2], A[3] * B[0] + A[4] * B[3], A[3] * B[1] + A[4] * B[4], A[3] * B[2] + A[4] * B[5] + A[5]]; }   // B first, then A
@@ -638,8 +638,17 @@ function sameShot(A, bm, people, dt, k) {
   return [a, b, (p[0] - a * cx0 - b * cy0) / k, d, e, (p[1] - d * cx0 - e * cy0) / k];
 }
 function swing(A, dt) { var f = A.find, v = f.v; if (!v) return; if (A.vGood && dt > 0 && dt < 0.9) f.vel = [(v[0] - A.vGood[0]) / dt, (v[1] - A.vGood[1]) / dt, Math.log(v[2] / A.vGood[2]) / dt]; else f.vel = null; A.vGood = v.slice(); }
+// the picture, copied once from the graphics card into plain memory: everything after reads it there (each separate read of a
+// picture on the card makes the card wait, and the video with it)
+var softPool = [];
+function soft(bm) {
+  var W = bm.width, H = bm.height, c = null; for (var i = 0; i < softPool.length; i++) if (softPool[i].width === W && softPool[i].height === H) { c = softPool.splice(i, 1)[0]; break; }
+  if (!c) { softPool = []; c = new OffscreenCanvas(W, H); c.g2 = c.getContext("2d", { willReadFrequently: true, alpha: false }); c.close = function () { if (!c.free) { c.free = true; if (softPool.length < 6) softPool.push(c); } }; }
+  c.free = false; c.g2.drawImage(bm, 0, 0); bm.close(); return c;
+}
+var EASE = 0;                       // how much to hold back (0..3): the page says when the video's frames come late
 async function liveFrame(m) {
-  var bm = m.bitmap, W = bm.width, H = bm.height, t0 = performance.now(), A = auto, k = BAFilmFind.W / W;
+  var bm = soft(m.bitmap), W = bm.width, H = bm.height, t0 = performance.now(), A = auto, k = BAFilmFind.W / W;
   var gray = grayOf(bm), motion = cameraMotion(gray, { prev: LV.people }, W), was = prevGray, cut = false;
   if (motion && motion.cut) motion = null;
   var diff = changed(was, gray, motion, gray.w / W);
@@ -662,7 +671,7 @@ async function liveFrame(m) {
   if (Hp || (LV.peopleT == null || m.t - LV.peopleT > 0.7 || m.t < LV.peopleT)) {
     var free = dets.filter(function (d) { return !d.busy; })[0];
     // (a few detectors take turns: evenly spaced, not all on the same moment)
-    var gap = dets.length > 1 ? 0.6 * dets[0].ms / 1000 / dets.length : 0;
+    var gap = Math.max(dets.length > 1 ? 0.6 * dets[0].ms / 1000 / dets.length : 0, (backend === "webgpu" ? [0.09, 0.18, 0.3, 0.45] : [0.05, 0.16, 0.3, 0.5])[EASE]); if (EASE > 1 && free && dets.filter(function (d) { return d.busy; }).length) free = null;
     if (free && !(LV.sentT != null && m.t - LV.sentT < gap && m.t >= LV.sentT)) {
       var lb = letterbox(bm), sn = { bm: bm, W: W, H: H, lb: lb, Hp: Hp, t: m.t, epoch: LV.epoch, M: [1, 0, 0, 0, 1, 0], v: Hp ? A.find.v.slice() : null, lite: m.lite }, x = toFloats(lb.img);
       free.busy = sn; LV.snaps.push(sn); LV.sentT = m.t; kept = true; free.w.postMessage({ type: "run", id: ++LV.seq, x: x }, [x.buffer]);
@@ -692,7 +701,15 @@ async function liveFound(sn, r) {
     var d = describe(lb.img, lb, p); p.torso = cloth(lb.img, lb, p.box, 0.17, 0.5) || d.torso; p.head = d.head; p.legs = d.legs; p.pants = cloth(lb.img, lb, p.box, 0.52, 0.7) || d.pants; p.dk = darkLegs(lb.img, lb, p.box, p.pants);
   });
   var dt = LV.detT == null ? 1 / fps : sn.t - LV.detT; LV.detT = sn.t; if (dt < 1.5) LV.every = 0.8 * LV.every + 0.2 * dt;
+  // (each man is expected where he was really followed to, not where he was heading)
+  var pa = null; PATHS.forEach(function (q) { if (Math.abs(q.t - sn.t) < (pa ? Math.abs(pa.t - sn.t) : 0.07)) pa = q; });
+  if (pa) A.ten.men.forEach(function (q) {
+    var s = pa.pos[SLOT0 + q.id]; if (!s) return; var x = s[0] * W, y = s[1] * H, w = Hp[6] * x + Hp[7] * y + Hp[8], X = (Hp[0] * x + Hp[1] * y + Hp[2]) / w, Y = (Hp[3] * x + Hp[4] * y + Hp[5]) / w;
+    var ex = q.p[0] + q.v[0] * dt, ey = q.p[1] + q.v[1] * dt, g = Math.hypot(X - ex, Y - ey); if (!(g < 3 + 22 * dt)) return;
+    q.p[0] = X - q.v[0] * dt; q.p[1] = Y - q.v[1] * dt;
+  });
   var men = A.ten.update(people, Hp, dt, W, H);
+  LV.look = { t: sn.t, men: A.ten.men.filter(function (q) { return q.last === A.ten.frame; }).map(function (q) { var b = q.box; return [SLOT0 + q.id, (b[0] + b[2]) / 2 / W, (b[1] + b[3]) / 2 / H, (b[2] - b[0]) / W, (b[3] - b[1]) / H]; }) };
   LV.people = people.filter(function (p) { return p.score > 0.3; }).map(function (p) { return { box: through(sn.M, p.box), score: p.score }; });
   // the ball
   var fh = Math.round(H * k), at = function (X, Y, Z) { var q = BAFilmFind.point(sn.v, BAFilmFind.W, fh, X, Y, Z); return q && [q[0] / k, q[1] / k, q[2] / k]; };
@@ -743,7 +760,7 @@ function livePost(m, W, H, k, Hp, got, motion, cut, diff, t0, t1) {
   }
   var side = A.ten.sideNow;
   post({ type: "result", live: true, i: m.i, t: m.t, fw: W, fh: H, sent0: m.sent0, T: T, P: P, show: onlyTeams(T), N: N, F: F, R: rims, U: null, H: Hp ? Hp.map(function (v) { return +v.toPrecision(7); }) : null, colors: teamColor,
-    home: side && A.ten.rosters ? (side.A === A.ten.rosters[0] ? "A" : "B") : null, B: b,
+    home: side && A.ten.rosters ? (side.A === A.ten.rosters[0] ? "A" : "B") : null, B: b, look: Hp && LV.look && LV.look.t === LV.detT ? LV.look : null,
     M: motion ? motion.map(function (v, q) { return q === 2 || q === 5 ? Math.round(v * 100) / 100 : Math.round(v * 1e5) / 1e5; }) : null, cut: cut || (!Hp && A.lost === 1), court: Hp ? Math.round(got.s * 100) : 0, shot: A.shot,
     ms: Math.round(performance.now() - t0), fast: Math.round(t1 - t0), det: dets[0] ? dets[0].ms : 0, dets: dets.length, every: Math.round(LV.every * 1000), ran: LV.ran || 0 });
 }
@@ -1742,19 +1759,19 @@ function netDecode(p, o) {                            // 23 numbers -> [[number,
 }
 async function netRead(bm, boxes, allow) {
   if (!numNet || !boxes.length) return [];
-  var V = NET_VIEWS.length, N = boxes.length * V, x = new Float32Array(N * 1600);
-  if (!netCv) { netCv = new OffscreenCanvas(40, 40); netCx = netCv.getContext("2d", { willReadFrequently: true }); netCx.imageSmoothingEnabled = true; netCx.imageSmoothingQuality = "high"; }
+  var V = NET_VIEWS.length, N = boxes.length * V, x = new Float32Array(N * 2304);
+  if (!netCv) { netCv = new OffscreenCanvas(48, 48); netCx = netCv.getContext("2d", { willReadFrequently: true }); netCx.imageSmoothingEnabled = true; netCx.imageSmoothingQuality = "high"; }
   for (var i = 0; i < boxes.length; i++) {
     var b = boxes[i], h = b[3] - b[1], cx = (b[0] + b[2]) / 2;
     for (var v = 0; v < V; v++) {
       var S = NET_VIEWS[v][0] * h, cy = b[1] + NET_VIEWS[v][1] * h;
-      netCx.fillStyle = "#777"; netCx.fillRect(0, 0, 40, 40);
-      netCx.drawImage(bm, cx - S / 2, cy - S / 2, S, S, 0, 0, 40, 40);
-      var d = netCx.getImageData(0, 0, 40, 40).data, base = (i * V + v) * 1600;
-      for (var q = 0, j = 0; q < 1600; q++, j += 4) x[base + q] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+      netCx.fillStyle = "#777"; netCx.fillRect(0, 0, 48, 48);
+      netCx.drawImage(bm, cx - S / 2, cy - S / 2, S, S, 0, 0, 48, 48);
+      var d = netCx.getImageData(0, 0, 48, 48).data, base = (i * V + v) * 2304;
+      for (var q = 0, j = 0; q < 2304; q++, j += 4) x[base + q] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
     }
   }
-  var o = await numNet.run({ x: new ort.Tensor("float32", x, [N, 1, 40, 40]) });
+  var o = await numNet.run({ x: new ort.Tensor("float32", x, [N, 1, 48, 48]) });
   var p = o[numNet.outputNames[0]].data, res = [];
   for (i = 0; i < boxes.length; i++) {
     var sum = {}, none = 0;
@@ -1812,8 +1829,10 @@ async function finish() {
 var chain = Promise.resolve();
 self.onmessage = function (e) {
   var m = e.data || {};
+  if (m.type === "ease") { EASE = m.level; return; }
   if (m.type === "frame" && auto && !LV && FILM.pool.length) try { lookAhead(m); } catch (er) { m.found = m.lb = null; }
   chain = chain.then(function () {
+    if (m.type === "paths") { PATHS = []; m.port.onmessage = function (e) { var d = e.data; PATHS = PATHS.filter(function (p) { return p.t < d.from - 0.001 && d.from - p.t < 2.5; }).concat(d.path); }; return; }
     if (m.type === "initlive") return initLive(m).catch(function (err) { post({ type: "error", where: "init", text: String(err && err.message || err) }); });
     if (m.type === "init") return init(m).catch(function (err) { post({ type: "error", where: "init", text: String(err && err.message || err) }); });
     if (m.type === "roi") { roi = m.poly || null; return; }

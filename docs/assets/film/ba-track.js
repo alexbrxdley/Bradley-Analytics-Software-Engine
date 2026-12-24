@@ -96,10 +96,21 @@
     o = o || {};
     this.A = o.alpha || 0.62; this.B = o.beta || 0.22; this.tracks = {}; this.trail = {}; this.colors = {}; this.closeup = 0; this.fw = 1; this.fh = 1; this.lastT = -1; this.gap = 0.1;
   }
-  Smoother.prototype.reset = function () { this.tracks = {}; this.trail = {}; this.closeup = 0; this.cam = null; this.H = null; };
+  Smoother.prototype.reset = function () { this.tracks = {}; this.trail = {}; this.closeup = 0; this.cam = null; this.H = null; this.lk = null; };
+  // where film-lock.js sees each man in the newest picture: { t, ok, pos: { id: [x, y] } } (0..1), and how fast he's going across it
+  Smoother.prototype.seen = function (r) {
+    if (!r.ok) { this.tracks = {}; this.trail = {}; this.lk = null; this.cam = null; this.H = null; this.cutT = r.t; return; }                                    // (the shot changed: nothing from before it is drawn)
+    var o = this.lk, v = {}, self = this, dt = o ? r.t - o.t : 0;
+    Object.keys(r.pos).forEach(function (id) {
+      var p = r.pos[id], q = o && o.pos[id], u = (o && o.v[id]) || null; if (!q || dt > 0.4) { v[id] = u || null; return; } if (dt < 0.004) { v[id] = u; return; }
+      var a = [(p[0] - q[0]) * self.fw / dt, (p[1] - q[1]) * self.fh / dt]; v[id] = u ? [u[0] + 0.45 * (a[0] - u[0]), u[1] + 0.45 * (a[1] - u[1])] : a;
+    });
+    this.lk = { t: r.t, pos: r.pos, v: v };
+  };
   // one answer: t (seconds, the picture's own time), P [[id, x1, y1, x2, y2, score]], show {id: team}, N {id: number}
   Smoother.prototype.push = function (t, r, fw, fh) {
     var self = this; this.fw = fw || this.fw; this.fh = fh || this.fh;
+    if (this.cutT != null && t < this.cutT - 0.001 && t > this.cutT - 3) return;                               // (an answer about the shot before this one: too late to draw)
     if (r.cut || (this.lastT >= 0 && (t < this.lastT - 0.05 || t > this.lastT + 2.5))) this.reset();       // (a cut, a jump back, a long gap)
     if (this.lastT >= 0 && t > this.lastT) this.gap = this.gap * 0.8 + Math.min(1.5, t - this.lastT) * 0.2;   // (how often answers come)
     this.lastDt = this.lastT >= 0 ? t - this.lastT : 0; this.lastT = t;
@@ -164,16 +175,24 @@
       if (C) { var ux = (k.x / self.fw - 0.2) / 0.6, uy = ((k.y + k.h / 2) / self.fh - 0.55) / 0.35; cv = [0, 1].map(function (q) { var l = C[0][q] + (C[1][q] - C[0][q]) * ux; return l + (C[2][q] - (C[0][q] + C[1][q]) / 2) * uy; }); }
       var cd = dt > 0 ? Math.min(dt, 0.3) : dt;
       var x = k.x + k.vx * dt + cv[0] * cd, y = k.y + k.vy * dt + cv[1] * cd, w = Math.max(4, k.w + k.vw * dt), h = Math.max(8, k.h + k.vh * dt);
+      // (seen in a newer picture than the tracker's: there, and only the last blink guessed)
+      var L = self.lk, sp = L && t - L.t < 0.35 && L.pos[id];
+      if (sp) { var lt = Math.max(0, Math.min(0.12, t - L.t)), lv = L.v[id] || [0, 0]; x = sp[0] * self.fw + lv[0] * lt; y = sp[1] * self.fh + lv[1] * lt - h / 2; }
+      else if (L && t - L.t < 0.35) return;                                      // (followed, and lost: not guessed at)
+      else if (Math.hypot(x - k.x, y - k.y) > 0.09 * self.fw) return;                 // (carried further than anyone should be: he's looked for again, not guessed at)
       var fadeAt = hold * 0.6, a = Math.min(1, (k.seen - 1) / 2) * (since > fadeAt ? Math.max(0, 1 - (since - fadeAt) / (hold - fadeAt)) : 1);
       if (a <= 0.02) return;
       out.push({ id: id, box: [x - w / 2, y - h / 2, x + w / 2, y + h / 2], team: k.team, num: k.num, a: a });
     });
-    return out;
+    // (never two rings on one man: the one with a number, or followed longer, stays)
+    out.sort(function (a, b) { var A = self.tracks[a.id], B = self.tracks[b.id]; return (B.num ? 1e4 : 0) + B.seen - (A.num ? 1e4 : 0) - A.seen; });
+    var one = []; out.forEach(function (o) { var w = o.box[2] - o.box[0], x = (o.box[0] + o.box[2]) / 2; if (!one.some(function (q) { return Math.hypot((q.box[0] + q.box[2]) / 2 - x, q.box[3] - o.box[3]) < 0.4 * Math.min(w, q.box[2] - q.box[0]); })) one.push(o); });
+    return one;
   };
 
   // ------------------------------------------------------------------ drawing over a video
   function fitCanvas(cv) {
-    var r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+    var r = cv.getBoundingClientRect(), dpr = Math.min(1.5, window.devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     return { w: r.width, h: r.height, dpr: dpr };
   }
@@ -193,7 +212,7 @@
     var g = fitCanvas(cv), cx = cv.getContext("2d"), pl = place ? place() : { x: 0, y: 0, w: g.w, h: g.h };
     cx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0); cx.clearRect(0, 0, g.w, g.h);
     if (!pl || pl.w < 10) return;
-    var look = opts.look || LOOK, kx = pl.w / sm.fw, ky = pl.h / sm.fh, list = sm.at(t);
+    var look = opts.look || LOOK, kx = pl.w / sm.fw, ky = pl.h / sm.fh, list = sm.at(t); if (opts.live && list.length < 3) list = [];                 // (one or two alone, right after a cut: not the ten yet)
     var X = function (x) { return pl.x + x * kx; }, Y = function (y) { return pl.y + y * ky; };
     cx.save(); cx.beginPath(); cx.rect(pl.x, pl.y, pl.w, pl.h); cx.clip();
     list.sort(function (a, b) { return a.box[3] - b.box[3]; });            // (the ones further back first)
@@ -243,7 +262,7 @@
   function engine(o) {
     if (shared) return shared;
     shared = new Promise(function (res, rej) {
-      var w = new Worker(BASE + "film-worker.js?v=14");
+      var w = new Worker(BASE + "film-worker.js?v=16");
       var to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 90000);
       w.onerror = function () { clearTimeout(to); rej(new Error("The tracker couldn't load.")); };
       w.onmessage = function (e) {
@@ -252,7 +271,7 @@
         if (m.type === "ready") { clearTimeout(to); w.onmessage = null; res({ w: w, backend: m.backend }); }
         else if (m.type === "error") { clearTimeout(to); rej(new Error(m.text || "The tracker couldn't load.")); }
       };
-      w.postMessage({ type: "init", ortBase: BASE + "ort/", models: { det: BASE + "models/yolo11n.onnx", detWide: BASE + "models/ba-players.onnx", num: BASE + "models/jersey-num.onnx", ball: BASE + "models/ball.onnx", detSharp: BASE + "models/yolo11s-1024.onnx" },
+      w.postMessage({ type: "init", ortBase: BASE + "ort/", models: { det: BASE + "models/yolo11n.onnx", detWide: BASE + "models/ba-players.onnx", num: BASE + "models/jersey-48.onnx", ball: BASE + "models/ball.onnx", detSharp: BASE + "models/yolo11s-1024.onnx" },
         wide: !o || o.wide !== false, usePose: false, fps: (o && o.fps) || 10 });
     });
     shared.catch(function () { shared = null; });
@@ -265,7 +284,7 @@
   function liveEngine(o) {
     if (liveP) return liveP;
     liveP = new Promise(function (res, rej) {
-      var w = new Worker(BASE + "film-worker.js?v=14"), to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 120000);
+      var w = new Worker(BASE + "film-worker.js?v=16"), to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 120000);
       w.onerror = function () { clearTimeout(to); rej(new Error("The tracker couldn't load.")); };
       w.onmessage = function (e) {
         var m = e.data || {};
@@ -273,7 +292,7 @@
         if (m.type === "ready") { clearTimeout(to); w.onmessage = null; res({ w: w, backend: m.backend, model: m.model, ms: m.ms }); }
         else if (m.type === "error") { clearTimeout(to); w.terminate(); rej(new Error(m.text || "The tracker couldn't load.")); }
       };
-      w.postMessage({ type: "initlive", ortBase: BASE + "ort/", backend: o && o.backend, fps: (o && o.fps) || 10, models: { sharp: BASE + "models/yolo11s-1024.onnx", wide: BASE + "models/ba-players.onnx", num: BASE + "models/jersey-num.onnx" } });
+      w.postMessage({ type: "initlive", ortBase: BASE + "ort/", backend: o && o.backend, fps: (o && o.fps) || 10, models: { sharp: BASE + "models/yolo11s-1024.onnx", wide: BASE + "models/ba-players.onnx", num: BASE + "models/jersey-48.onnx" } });
     });
     liveP.catch(function () { liveP = null; });
     return liveP;
@@ -298,15 +317,27 @@
         // (not the game camera for a moment: nobody's ring stays up)
         st.lost = m.court ? 0 : (st.lost || 0) + 1; st.court = !!m.court; st.last = m; if (st.lost >= 3) sm.reset();
         sm.push(m.t, m, m.fw, m.fh);
+        if (lock && m.look && m.look.t !== st.lookT) { st.lookT = m.look.t; lock.postMessage({ men: m.look.men, t: m.look.t, keep: Object.keys(sm.tracks) }); }        // (a new look at the players: followed from its own picture)
         if (o.onResult) try { o.onResult(m); } catch (er) {}
         grab();                                                     // (the next picture, straight away)
       };
+      // between the answers: every new picture's thumbnail to film-lock.js, which keeps each ring on its man
+      var lock = null, lockBusy = 0, lastL = 0;
+      try { lock = new Worker(BASE + "film-lock.js?v=1"); lock.onerror = function () { lock = null; }; lock.onmessage = function (e) { var d = e.data; if (d.pic) { lockBusy = 0; st.lk = Math.round(performance.now() - lastL); } if (!stopped) sm.seen(d); }; } catch (er) { lock = null; }
+      if (lock) { var ch = new MessageChannel(); lock.postMessage({ port: ch.port1 }, [ch.port1]); E.w.postMessage({ type: "paths", port: ch.port2 }, [ch.port2]); }
+      function follow(t) {
+        var n = performance.now(); if (!lock || stopped || document.hidden || (lockBusy && n - lockBusy < 1500) || n - lastL < (ease > 1 ? 60 : 30) || !video.videoWidth || (o.part && o.part())) return;
+        var c = o.crop ? o.crop() : null; if (o.crop && !c) return; var sw = c ? c[2] : video.videoWidth, sh = c ? c[3] : video.videoHeight; if (sw < 40 || sh < 40) return;
+        lockBusy = lastL = n;
+        createImageBitmap(video, c ? c[0] : 0, c ? c[1] : 0, sw, sh, { resizeWidth: 320, resizeHeight: Math.round(sh * 160 / sw) * 2, resizeQuality: "low" }).then(function (b) { if (!lock) return b.close(); lock.postMessage({ bitmap: b, t: t }, [b]); }).catch(function () { lockBusy = 0; });
+      }
       function grab() {
         if (stopped || busy || document.hidden) return;
         if (!stream && (video.paused || video.ended)) return;
         if (o.clock && o.clock() === st.lastC) return; st.lastC = o.clock ? o.clock() : 0;
         if (!video.videoWidth) return;
         if (timed && (shotN === usedN || shot == null)) return;                // (nothing new to look at)
+        var nowG = performance.now(); if (nowG - lastG < [42, 75, 110, 160][ease]) return; lastG = nowG;
         var c = o.crop ? o.crop() : null;
         if (o.crop && !c) return;
         var sx = c ? c[0] : 0, sy = c ? c[1] : 0, sw = c ? c[2] : video.videoWidth, sh = c ? c[3] : video.videoHeight;
@@ -328,29 +359,41 @@
         }).catch(function () { busy = false; });
       }
       // (the worker answers with the frame's size and send time echoed back)
-      function loop() {
+      // the video comes first: the time between the page's own frames is watched, and when they come late the tracker holds back
+      // a step (fewer pictures, fewer looks), and comes forward again after a calm while
+      var ease = 0, lastG = 0, lastF = 0, gaps = [], base = 0, calm = 0, lastD = 0;
+      function pace(now) {
+        if (lastF && !document.hidden && now - lastF < 1000) gaps.push(now - lastF); lastF = now; if (gaps.length < 90) return;
+        var g = gaps.sort(function (a, b) { return a - b; }), p90 = g[Math.floor(g.length * 0.9)], md = g[g.length >> 1]; gaps = []; base = base ? Math.min(base, md) : md; st.pace = Math.round(p90);
+        var late = p90 > Math.max(24, base * 1.9), was = ease; if (late) { ease = Math.min(3, ease + 1); calm = 0; } else if (++calm > 8 + 8 * (st.eased || 0) && ease) { ease--; calm = 0; }
+        if (ease !== was) { if (ease > was) st.eased = (st.eased || 0) + 1; st.ease = ease; E.w.postMessage({ type: "ease", level: ease }); }
+      }
+      function loop(now) {
         if (stopped) return;
+        pace(now || performance.now());
+        if ((now || 0) - lastD < 11) { raf = requestAnimationFrame(loop); return; }                // (a 120 or 144 Hz screen: every other frame is plenty)
+        lastD = now || 0;
         drawAll(cv, sm, clock(), o.place, { badge: o.badge !== false, live: true, colors: o.colors, name: o.name, look: o.look });
         if (!busy) grab();
         raf = requestAnimationFrame(loop);
       }
       raf = requestAnimationFrame(loop);
       if (!stream && video.requestVideoFrameCallback) {
-        var onv = function () { if (stopped) return; if (!busy) grab(); vfc = video.requestVideoFrameCallback(onv); };
+        var onv = function () { if (stopped) return; follow(clock()); if (!busy) grab(); vfc = video.requestVideoFrameCallback(onv); };
         vfc = video.requestVideoFrameCallback(onv);
       }
       if (timed) {
         var onf = function (now, md) {
           if (stopped) return; var n = performance.now(), ct = md && md.captureTime, was = shot;
-          shot = (ct && n - ct > 0 && n - ct < 600 ? ct : n - 60) / 1000; if (was != null && shot <= was) shot = was + 0.001; shotN++;
+          shot = (ct && n - ct > 0 && n - ct < 600 ? ct : n - 60) / 1000; if (was != null && shot <= was) shot = was + 0.001; shotN++; follow(shot);
           if (!busy) grab(); vfc = video.requestVideoFrameCallback(onf);
         };
         vfc = video.requestVideoFrameCallback(onf);
       }
-      if (video.addEventListener) video.addEventListener("seeked", function () { sm.reset(); });
+      if (video.addEventListener) video.addEventListener("seeked", function () { sm.reset(); sm.cutT = null; });
       return {
-        stop: function () { stopped = true; cancelAnimationFrame(raf); if (vfc && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(vfc); var g = cv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); },
-        stats: function () { return { sent: st.sent, answered: st.got, ms: Math.round(st.ms), backend: st.backend, model: st.model, court: !!st.court, every: st.last ? st.last.every : 0, dets: st.last ? st.last.dets : 0, det: st.last ? st.last.det : 0, fast: st.last ? st.last.fast : 0, players: sm.at(clock()).length, closeup: sm.closeup >= 2 }; }
+        stop: function () { stopped = true; if (lock) { lock.terminate(); lock = null; } cancelAnimationFrame(raf); if (vfc && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(vfc); var g = cv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); },
+        stats: function () { return { sent: st.sent, answered: st.got, ms: Math.round(st.ms), backend: st.backend, model: st.model, court: !!st.court, every: st.last ? st.last.every : 0, ease: st.ease || 0, follow: st.lk || 0, pace: st.pace || 0, dets: st.last ? st.last.dets : 0, det: st.last ? st.last.det : 0, fast: st.last ? st.last.fast : 0, players: sm.at(clock()).length, closeup: sm.closeup >= 2 }; }
       };
     });
   }

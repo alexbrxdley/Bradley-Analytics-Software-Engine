@@ -133,15 +133,25 @@
     box.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") { mouseIn = false; box.classList.remove("ui", "hov"); } });
     box.addEventListener("pointermove", function (e) { if (e.pointerType === "mouse") box.classList.add("ui"); });
   }
+  // the video's clock, steady: YouTube's reports arrive late by a little and never the same little, so the least late of the
+  // last few seconds' is believed (a seek or a stall starts it again)
+  var ck = { L: [], off: null, low: 0, rate: 1 };
+  function tick(t, now) {
+    var o = t - now; if (ck.off != null && o > ck.off + 0.3) ck.L = [];
+    if (ck.off != null && o < ck.off - 0.3) { if (++ck.low > 1) { ck.L = []; ck.low = 0; } else return; } else ck.low = 0;
+    ck.L.push([now, o]); while (ck.L.length > 2 && now - ck.L[0][0] > 6) ck.L.shift(); ck.off = Math.max.apply(null, ck.L.map(function (q) { return q[1]; }));
+  }
   // what the video is doing (YouTube tells the page, once asked): to pick it up on the next page at the same second
   window.addEventListener("message", function (e) {
     if (!box || !/youtube/.test(e.origin)) return;
     var d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch (er) { return; }
     if (d && d.event === "onReady" && cur && !info.playing && !info.userPaused) cmd("playVideo");
     if (!d || d.event !== "infoDelivery" || !d.info) return;
-    if (typeof d.info.currentTime === "number") { info.t = d.info.currentTime; info.at = performance.now(); }
+    if (typeof d.info.currentTime === "number") { info.t = d.info.currentTime; info.at = performance.now(); tick(info.t, info.at / 1000); }
     if (typeof d.info.playerState === "number") info.playing = d.info.playerState === 1 || d.info.playerState === 3;
     if (info.playing && !box.hasAttribute("data-started")) box.setAttribute("data-started", "");   // (from now on, its own controls)
+    if (typeof d.info.playbackRate === "number" && d.info.playbackRate !== ck.rate) { ck.rate = d.info.playbackRate; ck.L = []; ck.off = null; }
+    if (typeof d.info.playerState === "number" && d.info.playerState !== 1) { ck.L = []; ck.off = null; }
     if (typeof d.info.duration === "number" && d.info.duration > 0) info.dur = d.info.duration;
     if (typeof d.info.muted === "boolean") info.muted = d.info.muted;
     // it started muted (a phone's rule for starting by itself): turn the sound on as soon as it plays
@@ -426,7 +436,7 @@
     vid: function () { return cur && !(box && box.classList.contains("bam-pre")) ? cur.vid : null; },
     // where the video is now (seconds, carried forward between YouTube's reports while it plays) and its frame on the page:
     // for the tracking drawn over it (assets/highlight-track.js)
-    time: function () { return info.playing && info.at ? info.t + Math.min(1.5, (performance.now() - info.at) / 1000) : info.t; },
+    time: function () { if (info.playing && ck.rate === 1 && ck.off != null && performance.now() - info.at < 2500) return Math.max(0, ck.off + performance.now() / 1000); return info.playing && info.at ? info.t + Math.min(1.5, (performance.now() - info.at) / 1000) : info.t; },
     playing: function () { return !!info.playing; },
     box: function () { return box && !box.classList.contains("bam-pre") ? box : null; },
     has: function (id) { return !!(cur && !(box && box.classList.contains("bam-pre")) && (cur.vid === id || (cur.all || []).indexOf(id) >= 0)); }

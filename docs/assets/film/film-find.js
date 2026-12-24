@@ -144,7 +144,8 @@
       var xi = x + 0.5 | 0, yi = y + 0.5 | 0;
       if (L.mask[yi * w + xi]) continue;
       var dx = ((H[0] - x * H[6]) * p[2] + (H[1] - x * H[7]) * p[3]), dy = ((H[3] - y * H[6]) * p[2] + (H[4] - y * H[7]) * p[3]);
-      var a = Math.atan2(dy, dx); if (a < 0) a += Math.PI; var b = (a / KD + 0.5 | 0) % NB;
+      // (the line's direction, 0..180 degrees, by a quick formula good to a twentieth of a degree)
+      var ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, mn = ax < ay ? ax : ay, mx = ax < ay ? ay : ax, t = mx ? mn / mx : 0, t2 = t * t, a = ((-0.0464964749 * t2 + 0.15931422) * t2 - 0.327622764) * t2 * t + t; if (ay > ax) a = 1.57079637 - a; if ((dx < 0) !== (dy < 0) && dx && dy) a = Math.PI - a; var b = (a / KD + 0.5 | 0) % NB;
       var val = maps[b][(y * k | 0) * mw + (x * k | 0)];
       s += p[4] * val; ws += p[4];
       if (per) { var q = per[p[5]] || (per[p[5]] = [0, 0]); q[0] += val; q[1]++; }

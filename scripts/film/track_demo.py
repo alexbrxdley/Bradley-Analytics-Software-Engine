@@ -21,7 +21,7 @@ window.go = async function (n, fps) {
   w.onmessage = (e) => { const m = e.data; if (m.type === 'ready') ready(m); if (m.type === 'result' || m.type === 'error') got(m); };
   const B = '/assets/film/';
   const r0 = new Promise(r => ready = r);
-  w.postMessage({ type: 'init', ortBase: B + 'ort/', backend: 'wasm', models: { det: B + 'models/yolo11n.onnx', detWide: B + 'models/yolo11n-wide.onnx', num: B + 'models/jersey-num.onnx', detSharp: B + 'models/yolo11s-1024.onnx' }, forceSharp: true, wide: true, usePose: false, fps: fps });
+  w.postMessage({ type: 'init', ortBase: B + 'ort/', backend: 'wasm', models: { det: B + 'models/yolo11n.onnx', detWide: B + 'models/yolo11n-wide.onnx', num: B + 'models/jersey-48.onnx', detSharp: B + 'models/yolo11s-1024.onnx' }, forceSharp: true, wide: true, usePose: false, fps: fps });
   const rd = await r0; res.push({ ready: rd });
   for (let i = 0; i < n; i++) {
     const blob = await (await fetch('/__f/' + String(i + 1).padStart(4, '0') + '.jpg')).blob();
