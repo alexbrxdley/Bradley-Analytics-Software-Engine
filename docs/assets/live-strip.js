@@ -3453,6 +3453,7 @@
       '<span class="ls-look">' + [["rings", "Rings + numbers"], ["names", "Names"], ["trails", "Trails"], ["spacing", "Spacing"]].map(function (k) { return '<button type="button" class="ls-look-c" data-k="' + k[0] + '">' + k[1] + "</button>"; }).join("") + "</span>" +
       '<small class="ls-track-msg"></small>';
   }
+  function remember(on) { try { if (on) localStorage.setItem("ba.track", "1"); else localStorage.removeItem("ba.track"); } catch (e) {} }
   function wireTrack(root, g) {
     var T = window.BAHLTrack, sw = root.querySelector(".ls-track-sw input"), msgEl = root.querySelector(".ls-track-msg");
     var say = function (t, ms) { msgEl.textContent = t; clearTimeout(msgEl._t); if (ms) msgEl._t = setTimeout(function () { msgEl.textContent = ""; }, ms); };
@@ -3462,28 +3463,32 @@
       b.addEventListener("click", function () { var k = b.getAttribute("data-k"); T.engine().then(function (B) { B.setLook(k, B.look[k] === false); paintChips(); }, function () {}); });
     });
     T.engine().then(paintChips, function () {});
+    if (T.fetchAhead) setTimeout(function () { if (root.isConnected) T.fetchAhead(); }, 3500);
+    if (T.warm) { var lab = root.querySelector(".ls-track-sw"); ["pointerenter", "focusin"].forEach(function (k) { lab.addEventListener(k, function () { T.warm(); }, { once: true }); }); }
     // (this video already tracked: said straight away)
-    setTimeout(function () { var M = window.BAMini, vid = M && M.vid && M.vid(); if (vid && T.shared) T.shared(vid).then(function (has) { if (has && !sw.checked && !msgEl.textContent) say("Tracked by Bradley: turn it on"); }); }, 1200);
+    setTimeout(function () { var M = window.BAMini, vid = M && M.vid && M.vid(); if (vid && T.shared) T.shared(vid).then(function (has) { if (has && !sw.checked && !msgEl.textContent) say("Tracked by Bradley: turn it on"); });
+      // (all of it tracked already: on by itself, on any device -- nothing to share, nothing to wait for)
+      if (vid && T.whole) T.whole(vid).then(function (all) { if (all && !sw.checked && !sw._off && sw.isConnected) { sw.checked = true; sw.dispatchEvent(new Event("change")); } }); }, 1200);
     sw.addEventListener("change", function () {
-      if (!sw.checked) { T.stop("off"); say(""); return; }
+      if (!sw.checked) { sw._off = true; remember(false); T.stop("off"); say(""); return; }
       var bx = document.querySelector(".bam");
       if (!bx) { sw.checked = false; return; }
       say(T.supported() ? "Getting it ready… (if your browser asks, pick \u201cThis tab\u201d)" : "Getting the tracking…");
-      T.begin(bx, function () { sw.checked = false; say(""); }, { home: g.home.tri, away: g.away.tri, game: fullGame })
+      if (T.supported()) remember(true); T.begin(bx, function () { sw.checked = false; say(""); }, { home: g.home.tri, away: g.away.tri, game: fullGame })
         .then(function (how) {
           if (how === "shared") return say("Tracked by Bradley");
           // (what it's doing, as it does it: never a switch that's on and nothing to see)
           var had = false; (function tell() {
             var st = T.state && T.state(); if (!sw.checked || !st || st.how === "shared") return;
             var M2 = window.BAMini, n = st.players || 0; if (n >= 4) had = true;
-            say(M2 && !M2.playing() ? "Press play: the players are tracked as the video plays" : !st.answered ? "Starting\u2026" : n >= 4 ? "Tracking " + n + " players live, and saving it for everyone" : st.court ? "Found the court, finding the players\u2026" : had ? "Close-up or replay: back when the game camera is" : "Waiting for the game camera\u2026");
+            say(M2 && !M2.playing() ? "Press play: the players are tracked as the video plays" : !st.answered ? "Starting\u2026" : n >= 4 ? "Tracking " + n + " players live, and saving it for everyone" : st.court || st.loose ? "Finding the players\u2026" : had ? "Close-up or replay: back when the game camera is" : "Waiting for the game camera\u2026");
             setTimeout(tell, 700);
           })();
         })
         .catch(function (e) {
           sw.checked = false;
           var m = String(e && (e.name || e.message));
-          if (/denied|NotAllowed/i.test(m)) return say("");
+          if (/denied|NotAllowed|AbortError/i.test(m)) return say("Your browser needs your OK to track the video: turn the switch on again, pick \u201cThis tab\u201d, then Share. Nothing leaves your computer.", 15000);
           say(/not-tracked/.test(String(e && e.message)) ? "This video isn't tracked yet. The first time it's watched with tracking on, on a computer (Chrome or Edge), it's tracked for every phone." : (e && e.message) || "Couldn't start tracking.", 9000);
         });
     });
@@ -3517,7 +3522,7 @@
     hlBox.innerHTML = '<div class="ls-yt-row"><button type="button" class="ls-yt-btn" aria-label="Play the YouTube game highlights of ' + esc(g.away.tri + " at " + g.home.tri) + '">' +
       YT_ICON + (APP ? "HIGHLIGHTS" : "YouTube game highlights") + "</button></div>";
     if (window.BAReel && !FILM) hlBox.querySelector(".ls-yt-row").appendChild(window.BAReel.button(fullGame, APP ? { pill: true, app: true } : null));
-    function play() {
+    function play(ev) {
       hlOpenFor = g.id + ":" + v.id;
       if (APP) {                                                 // (the app: the pills stay; the video plays under them)
         // (the tracking switch: its name inline before it, the line centred; tracking a YouTube video needs a computer)
@@ -3537,6 +3542,9 @@
       var opts = { vid: v.id, blocked: v.blocked, allowed: v.allowed, alts: v.alts || [], title: hlTitle(g),
                    anchor: hlBox.querySelector(".ls-yt-slot"), onClose: function () { if (window.BAHLTrack) window.BAHLTrack.stop("closed"); hlOpenFor = null; updateHighlights(); } };
       if (window.BAMini) window.BAMini.open(opts);
+      // (tracking was on last time: on again with the same click that plays the video)
+      var on = false; try { on = localStorage.getItem("ba.track") === "1"; } catch (er) {}
+      if (on && ev && ev.isTrusted && window.BAHLTrack && window.BAHLTrack.supported() && document.querySelector(".bam")) { var sw = hlBox.querySelector(".ls-track-sw input"); if (sw && !sw.checked) { sw.checked = true; sw.dispatchEvent(new Event("change")); } }
     }
     // (a phone: the player is made now, hidden, so the tap on the button starts it straight away)
     if (M && M.preload && !hlOpenFor) M.preload({ vid: v.id, blocked: v.blocked, allowed: v.allowed, alts: v.alts || [], title: hlTitle(g) });

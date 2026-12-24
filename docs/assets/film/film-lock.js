@@ -113,6 +113,8 @@
     });
   };
   if (typeof module !== "undefined" && module.exports) { module.exports = { Lock: Lock, Follow: Follow, K: K, split: split }; return; }
+  // (inside the Film Room's tracker: only the follower itself)
+  if (root.BA_FOLLOW_ONLY) { root.BAFollow = { Follow: Follow, split: split }; return; }
   var L = new Follow(), cv = null, cx = null, port = null;           // (port: straight to the tracker, which matches its next look by these paths)
   root.onmessage = function (e) {
     var d = e.data, b = d.bitmap, r; if (d.reset) { L = new Follow(); return; }

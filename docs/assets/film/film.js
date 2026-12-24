@@ -1025,7 +1025,7 @@
     // the models were loaded while calibrating (the same worker): straight to tracking
     (job.pwInit ? job.pwInit.then(function () { return true; }, function () { return false; }) : Promise.resolve(false)).then(function (warm) {
       if (!job.running) return { type: "error" };
-      if (warm && job.pw) worker = job.pw; else { if (job.pw) try { job.pw.terminate(); } catch (e) {} worker = new Worker(BASE + "film-worker.js?v=16"); warm = false; }
+      if (warm && job.pw) worker = job.pw; else { if (job.pw) try { job.pw.terminate(); } catch (e) {} worker = new Worker(BASE + "film-worker.js?v=17"); warm = false; }
       job.pw = null; job.pwInit = null; job.pwProbe = null; job.worker = worker; worker.onmessage = onMsg;
       if (!warm) return ask(initMsg());
       job.backend = job.pwBackend; $(".trk-txt", w).textContent = "Tracking with the " + (job.backend === "webgpu" ? "graphics card (WebGPU)" : "processor (WebAssembly: slower)") + "…";
@@ -1339,7 +1339,7 @@
   // the players on it, their teams and their numbers
   function probeWorker() {
     if (job.pw || job.imported || !window.Worker) return job.pwInit;
-    var pw = new Worker(BASE + "film-worker.js?v=16"); job.pw = pw;
+    var pw = new Worker(BASE + "film-worker.js?v=17"); job.pw = pw;
     job.pwInit = new Promise(function (res, rej) {
       pw.onmessage = function (e) {
         var m = e.data || {};

@@ -262,7 +262,7 @@
   function engine(o) {
     if (shared) return shared;
     shared = new Promise(function (res, rej) {
-      var w = new Worker(BASE + "film-worker.js?v=16");
+      var w = new Worker(BASE + "film-worker.js?v=17");
       var to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 90000);
       w.onerror = function () { clearTimeout(to); rej(new Error("The tracker couldn't load.")); };
       w.onmessage = function (e) {
@@ -284,7 +284,7 @@
   function liveEngine(o) {
     if (liveP) return liveP;
     liveP = new Promise(function (res, rej) {
-      var w = new Worker(BASE + "film-worker.js?v=16"), to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 120000);
+      var w = new Worker(BASE + "film-worker.js?v=17"), to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 120000);
       w.onerror = function () { clearTimeout(to); rej(new Error("The tracker couldn't load.")); };
       w.onmessage = function (e) {
         var m = e.data || {};
@@ -315,7 +315,7 @@
         busy = false; st.got++; st.ms = st.ms ? st.ms * 0.8 + (performance.now() - m.sent0) * 0.2 : (performance.now() - (m.sent0 || performance.now()));
         m.at = timed ? m.t * 1000 : m.sent0;
         // (not the game camera for a moment: nobody's ring stays up)
-        st.lost = m.court ? 0 : (st.lost || 0) + 1; st.court = !!m.court; st.last = m; if (st.lost >= 3) sm.reset();
+        st.lost = m.court || m.loose ? 0 : (st.lost || 0) + 1; st.court = !!m.court; st.last = m; if (st.lost >= 3) sm.reset();
         sm.push(m.t, m, m.fw, m.fh);
         if (lock && m.look && m.look.t !== st.lookT) { st.lookT = m.look.t; lock.postMessage({ men: m.look.men, t: m.look.t, keep: Object.keys(sm.tracks) }); }        // (a new look at the players: followed from its own picture)
         if (o.onResult) try { o.onResult(m); } catch (er) {}
@@ -323,7 +323,7 @@
       };
       // between the answers: every new picture's thumbnail to film-lock.js, which keeps each ring on its man
       var lock = null, lockBusy = 0, lastL = 0;
-      try { lock = new Worker(BASE + "film-lock.js?v=1"); lock.onerror = function () { lock = null; }; lock.onmessage = function (e) { var d = e.data; if (d.pic) { lockBusy = 0; st.lk = Math.round(performance.now() - lastL); } if (!stopped) sm.seen(d); }; } catch (er) { lock = null; }
+      try { lock = new Worker(BASE + "film-lock.js?v=2"); lock.onerror = function () { lock = null; }; lock.onmessage = function (e) { var d = e.data; if (d.pic) { lockBusy = 0; st.lk = Math.round(performance.now() - lastL); } if (!stopped) sm.seen(d); }; } catch (er) { lock = null; }
       if (lock) { var ch = new MessageChannel(); lock.postMessage({ port: ch.port1 }, [ch.port1]); E.w.postMessage({ type: "paths", port: ch.port2 }, [ch.port2]); }
       function follow(t) {
         var n = performance.now(); if (!lock || stopped || document.hidden || (lockBusy && n - lockBusy < 1500) || n - lastL < (ease > 1 ? 60 : 30) || !video.videoWidth || (o.part && o.part())) return;
@@ -393,7 +393,7 @@
       if (video.addEventListener) video.addEventListener("seeked", function () { sm.reset(); sm.cutT = null; });
       return {
         stop: function () { stopped = true; if (lock) { lock.terminate(); lock = null; } cancelAnimationFrame(raf); if (vfc && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(vfc); var g = cv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); },
-        stats: function () { return { sent: st.sent, answered: st.got, ms: Math.round(st.ms), backend: st.backend, model: st.model, court: !!st.court, every: st.last ? st.last.every : 0, ease: st.ease || 0, follow: st.lk || 0, pace: st.pace || 0, dets: st.last ? st.last.dets : 0, det: st.last ? st.last.det : 0, fast: st.last ? st.last.fast : 0, players: sm.at(clock()).length, closeup: sm.closeup >= 2 }; }
+        stats: function () { return { sent: st.sent, answered: st.got, ms: Math.round(st.ms), backend: st.backend, model: st.model, court: !!st.court, loose: !!(st.last && st.last.loose), every: st.last ? st.last.every : 0, ease: st.ease || 0, follow: st.lk || 0, pace: st.pace || 0, dets: st.last ? st.last.dets : 0, det: st.last ? st.last.det : 0, fast: st.last ? st.last.fast : 0, players: sm.at(clock()).length, closeup: sm.closeup >= 2 }; }
       };
     });
   }

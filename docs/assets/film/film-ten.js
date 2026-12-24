@@ -111,10 +111,10 @@
   };
   Man.prototype.learn = function (d, clothes) {
     // planted on the line itself -- the far sideline's front row, the bench, a cameraman under the basket (ln: 0 .. 1)
-    var onl = d.f[1] < -24.1 || Math.abs(d.f[0]) > 46.4 ? (Math.hypot(this.v[0], this.v[1]) < 5 ? 1 : 0.4) : 0; this.ln = (this.ln == null ? onl : this.ln) + (onl - (this.ln || 0)) * Math.max(0.05, 1 / this.hits);
+    var onl = clothes.loose ? 0 : d.f[1] < -24.1 || Math.abs(d.f[0]) > 46.4 ? (Math.hypot(this.v[0], this.v[1]) < 5 ? 1 : 0.4) : 0; this.ln = (this.ln == null ? onl : this.ln) + (onl - (this.ln || 0)) * Math.max(0.05, 1 / this.hits);
     // an official? long dark trousers under a plain grey, black or striped shirt, along the edges of the floor (rs: -1.3 .. 1.3)
     if (d.clean && d.dk != null && d.torso) {
-      var t = d.torso.lab, col = Math.hypot(t[1], t[2]), e = Math.min(47 - Math.abs(d.f[0]), 25 - Math.abs(d.f[1])) < 4 ? 0.3 : -0.25, q = (col > 17 ? -1 : Math.max(-1, Math.min(1, (d.dk - 0.62) / 0.25))) + e;
+      var t = d.torso.lab, col = Math.hypot(t[1], t[2]), e = !clothes.loose && Math.min(47 - Math.abs(d.f[0]), 25 - Math.abs(d.f[1])) < 4 ? 0.3 : -0.25, q = (col > 17 ? -1 : Math.max(-1, Math.min(1, (d.dk - 0.62) / 0.25))) + e;
       this.nr = (this.nr || 0) + 1; this.rs = (this.rs || 0) + (q - (this.rs || 0)) / Math.min(22, this.nr);
     }
     var o = clothes.read(d), w = d.clean ? 1 : 0.1, self = this;
@@ -144,9 +144,11 @@
   };
 
   // ------------------------------------------------------------------ the ten
-  function Ten(o) { o = o || {}; this.fps = o.fps || 10; this.men = []; this.gone = []; this.next = 1; this.frame = 0; this.t = 0; this.clothes = new Clothes(); this.tracks = this.men; this.C = o.court || { L: 94, W: 50 }; this.allow = null; }
+  function Ten(o) { o = o || {}; this.fps = o.fps || 10; this.men = []; this.gone = []; this.next = 1; this.frame = 0; this.t = 0; this.clothes = new Clothes(); this.tracks = this.men; this.C = o.court || { L: 94, W: 50 }; this.allow = null; this.five = { A: {}, B: {} }; }
   // a different shot: the clothes stay known, everyone on the floor is found again
   Ten.prototype.cut = function () { var g = this.gone; this.men.forEach(function (m) { if (m.hits >= 8) g.push(m); }); if (g.length > 2000) g.splice(0, g.length - 2000); this.men = this.tracks = []; };
+  // no real court under them (a floor worked out from their sizes): its edges aren't known, so nobody's put off it
+  Ten.prototype.loosen = function (on) { if (!!this.clothes.loose === !!on) return; this.clothes.loose = !!on; if (on) { this.C0 = this.C; this.C = { L: 170, W: 110 }; } else this.C = this.C0 || this.C; };
   Ten.prototype.all = function () { return this.men.concat(this.gone); };
 
   // each box on the floor: his feet in court feet, how sure of that, how tall he is there. Off the court, or no person's size: out
@@ -241,7 +243,7 @@
     // forgotten: a start that came to nothing; a man gone from the picture a long time
     this.men = this.tracks = this.men.filter(function (m) {
       var g = t - m.seenT; if (m.outT > 2.6 || (m.hits > 6 && (m.inN || 0) < 0.45 * m.hits)) return false;       // (standing off the court: not one of the ten)
-      var keep = m.hits < 3 ? g < 0.45 : m.team === "ref" ? g < 2.5 : g < 9;
+      var keep = m.hits < 3 ? g < 0.45 : m.team === "ref" ? g < 2.5 : g < (m.numIs || m.pinned ? 22 : 9);        // (known by his number: waited for longer)
       if (Math.abs(m.p[0]) > self.C.L / 2 + 9 || Math.abs(m.p[1]) > self.C.W / 2 + 9) keep = keep && g < 1.5;
       if (!keep && m.hits >= 3) { m.state = 3; self.gone.push(m); }
       return keep;
@@ -296,9 +298,16 @@
       L.forEach(function (m) { for (var n in m.num) if (m.num[n] > 0.25 && (!ok || ok.indexOf(n) >= 0)) all[n] = 1; });
       names = Object.keys(all); if (!L.length) return; if (!names.length) names = ["-"];
       var share = L.map(function (m) { var tot = 0.35; names.forEach(function (n) { tot += m.num[n] || 0; }); return names.map(function (n) { return (m.num[n] || 0) / tot; }); });
-      var cost = L.map(function (m, i) { return names.map(function (n, j) { var v = m.num[n] || 0; return v < 1.1 || share[i][j] < 0.5 ? 9 : 1.5 - share[i][j] - Math.min(1, v / 6) * 0.4 - (m.numIs === n ? 0.12 : 0); }); });
+      // (a number that was somebody's on this team lately -- before a cut, before he left the picture -- is one of the five's: less
+      // is needed to know it again. And a number once his stays his until another is clearly the one)
+      var five = self.five[k];
+      var cost = L.map(function (m, i) { return names.map(function (n, j) {
+        var v = m.num[n] || 0, known = five[n] != null && self.t - five[n] < 60, his = m.numIs === n && v >= 0.55, top = true; if (his) for (var o in m.num) if (o !== n && m.num[o] > v * 1.15) top = false;
+        if (his && top) return 1.4 - Math.max(0.4, share[i][j]) - Math.min(1, v / 6) * 0.4 - 0.2;
+        return v < (known ? 0.55 : 1.1) || share[i][j] < (known ? 0.45 : 0.5) ? 9 : 1.5 - share[i][j] - Math.min(1, v / 6) * 0.4 - (known ? 0.06 : 0); }); });
       L.forEach(function (m) { m.numIs = null; });
       root.BAFilmTrack.hungarian(cost, 2).forEach(function (rc) { L[rc[0]].numIs = names[rc[1]]; out[L[rc[0]].id] = names[rc[1]]; });
+      L.forEach(function (m) { if (m.numIs && m.num[m.numIs] > 1.6 && self.t - m.seenT < 1) five[m.numIs] = self.t; });
       // (named by the coach: his, whatever the jersey seems to say)
       L.forEach(function (m) { if (!m.pinned) return; L.forEach(function (o) { if (o !== m && out[o.id] === m.pinned) { delete out[o.id]; o.numIs = null; } }); out[m.id] = m.numIs = m.pinned; });
     });

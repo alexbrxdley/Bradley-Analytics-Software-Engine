@@ -23,9 +23,19 @@
 
   function engineJs() {
     if (window.BATrack) return Promise.resolve(window.BATrack);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=9"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=10"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
   }
-  function worker() { return engineJs().then(function (T) { return T.liveEngine({ fps: 10 }); }); }
+  var ready0 = null;
+  function worker() { if (ready0) { var w = ready0; ready0 = null; return w.catch(function () { return worker(); }); } return engineJs().then(function (T) { return T.liveEngine({ fps: 10 }); }); }
+  // (the tracker loaded ahead: the pointer is on its way to the switch, or the switch was on last time)
+  function warm() { if (ready0 || S || R || !supported()) return; ready0 = worker(); ready0.catch(function () {}); }
+
+  // (the tracker's files fetched quietly while the video starts, so switching it on doesn't wait for a download)
+  var had = false;
+  function fetchAhead() {
+    if (had || !supported() || (navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || "")))) return; had = true;
+    ["ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.jsep.mjs", "models/ba-players.onnx", "ort/ort-wasm-simd-threaded.jsep.wasm", "models/jersey-48.onnx"].reduce(function (p, f) { return p.then(function () { return fetch(BASE + f, { priority: "low" }).then(function (r) { return r.arrayBuffer(); }).catch(function () {}); }); }, Promise.resolve());
+  }
 
   // ------------------------------------------------------------ the picture: the shared tab, cut to the video
   function capture(el) {
@@ -34,7 +44,8 @@
     return navigator.mediaDevices.getDisplayMedia(opts).then(function (stream) {
       var track = stream.getVideoTracks()[0];
       var set = track.getSettings ? track.getSettings() : {};
-      if (set.displaySurface && set.displaySurface !== "browser") { stream.getTracks().forEach(function (t) { t.stop(); }); throw new Error("Pick this tab (not a window or the screen) to track the video."); }
+      // (a window or the whole screen -- all that Safari and Firefox offer: the video is found in it, see locate())
+      if (set.displaySurface !== "browser") return (track.applyConstraints ? track.applyConstraints({ frameRate: { ideal: 30, max: 30 } }).catch(function () {}) : Promise.resolve()).then(function () { return { stream: stream, track: track, how: "found", target: tg }; });
       // Element Capture: only the player's own box, whole, whatever is drawn over it (the rings aren't in the picture the
       // tracker sees). The browser gives it only for a box that stands on its own (isolated, flat) -- an iframe never does,
       // so it's asked of the box around it. Where it isn't there, or stays black, the whole tab is taken and the video is
@@ -120,13 +131,25 @@
       return window.BABoard.open(host, { name: name, title: info ? info.away + " at " + info.home : "highlights", official: official(info) });
     });
   }
+  // what it's doing, on the video itself: never a switch that's on with nothing to see
+  function pill(s) {
+    var p = s.pill = document.createElement("div"); p.className = "bahl-pill"; p.setAttribute("role", "status");
+    p.style.cssText = "position:fixed;z-index:2147483002;pointer-events:none;padding:7px 13px;border-radius:999px;background:rgba(10,10,12,.82);border:1px solid rgba(212,175,55,.75);color:#F5D370;font:600 12.5px/1.25 Inter,system-ui,sans-serif;letter-spacing:.02em;max-width:86%;transition:opacity .35s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+    document.body.appendChild(p); var had = 0;
+    (function tell() {
+      if (S !== s || !p.isConnected) { p.remove(); return; }
+      var r = (s.target || s.el).getBoundingClientRect(), st = s.live && s.live.stats(), n = st ? st.players || 0 : 0, M = window.BAMini; if (n >= 4) had = performance.now();
+      var t = !s.stream ? "Your browser is asking to share: pick \u201cThis tab\u201d, then Share" : !s.live ? (s.how === "found" && !s.map ? "Finding the video on your screen\u2026" : "Starting the tracker\u2026") : M && !M.playing() ? "Press play" : !st.answered ? "Loading the player finder\u2026" : n >= 4 ? "" : had && performance.now() - had < 2500 ? "" : had ? "Close-up or replay: back with the game camera" : "Looking for the players\u2026";
+      if (t) p.textContent = t; p.style.opacity = t && r.width > 200 && r.bottom > 60 ? 1 : 0; p.style.left = Math.max(8, r.left + 12) + "px"; p.style.top = Math.max(8, Math.min(innerHeight - 44, r.bottom - 78)) + "px"; setTimeout(tell, 250);
+    })();
+  }
   function start(el, onStop, info) {
     stop("restart");
     if (!supported()) return Promise.reject(new Error("Tracking a highlight works in Chrome or Edge on a computer."));
     var s = { el: el, objs: [], onStop: onStop, busy: false, colors: null };
-    S = s;
+    S = s; pill(s);
     s.info = info; s.names = rosters(info).then(function (R) { s.name = R ? namer(R) : null; return R && Object.keys(R[0]).length && Object.keys(R[1]).length ? [Object.keys(R[0]), Object.keys(R[1])] : null; });
-    return Promise.all([capture(el), worker()]).then(function (r) {
+    return Promise.all([capture(el).then(function (c) { if (S === s) { s.stream = c.stream; s.how = c.how; s.target = c.target; } return c; }), worker()]).then(function (r) {
       if (S !== s) { r[0].stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       s.stream = r[0].stream; s.how = r[0].how; s.w = r[1]; s.target = r[0].target;
       s.video = document.createElement("video"); s.video.muted = true; s.video.playsInline = true; s.video.srcObject = s.stream; s.video.play().catch(function () {});
@@ -135,10 +158,37 @@
         return r[0].track.restrictTo(null).catch(function () {}).then(function () { s.how = "none"; return pictures(s.video, 2500); });
       }).then(function (ok) {
         if (!ok) throw new Error("The browser didn't hand over the picture. Turn the switch off and on, and pick \u201cThis tab\u201d.");
+      }).then(function () {
+        if (s.how !== "found") return;
+        return locate(s).then(function (m) {
+          if (!m) throw new Error("The video isn't in what was shared. Turn the switch on again and share this window (or this tab), with the video in view.");
+          s.map = m; var key = function () { return [screenX, screenY, outerWidth, outerHeight, innerWidth, innerHeight, devicePixelRatio, s.video.videoWidth].join(); }, was = key(), busy = false;
+          // (the window moved or resized: found again)
+          s.watch = setInterval(function () { var k = key(); if (k === was || busy) return; busy = true; was = k; locate(s).then(function (q) { if (q) s.map = q; busy = false; }); }, 700);
+        });
       }).then(function () { go(s, r); });
     }).catch(function (e) {
       if (S === s) stop("error");
       throw e;
+    });
+  }
+  // where this page is in a shared window or screen: four small coloured squares are shown just inside the video's corners for a
+  // moment and looked for in the picture. -> { kx, ky, ox, oy }: a spot (x, y) of the page is at (ox + x kx, oy + y ky) there
+  function locate(s) {
+    var v = s.video, el = s.target || s.el, MK = [[255, 0, 255], [0, 255, 255], [0, 255, 255], [255, 0, 255]], N = 14, divs = [], cv = document.createElement("canvas"), g = cv.getContext("2d", { willReadFrequently: true });
+    var show = function () { var r = el.getBoundingClientRect(), x1 = Math.max(0, r.left) + 4, y1 = Math.max(0, r.top) + 4, x2 = Math.min(innerWidth, r.right) - 4 - N, y2 = Math.min(innerHeight, r.bottom) - 4 - N, at = [[x1, y1], [x2, y1], [x1, y2], [x2, y2]];
+      at.forEach(function (p, i) { var d = divs[i] || (divs[i] = document.body.appendChild(document.createElement("div"))); d.style.cssText = "position:fixed;z-index:2147483600;pointer-events:none;width:" + N + "px;height:" + N + "px;left:" + p[0] + "px;top:" + p[1] + "px;background:rgb(" + MK[i].join(",") + ")"; }); return at; };
+    var hide = function () { divs.forEach(function (d) { d.remove(); }); divs = []; };
+    var look = function (at) {
+      var W = v.videoWidth, H = v.videoHeight; if (!W || !H) return null; cv.width = W; cv.height = H; g.drawImage(v, 0, 0); var d = g.getImageData(0, 0, W, H).data, B = [[], []], q = 3;
+      for (var y = 0; y < H; y += q) for (var x = 0; x < W; x += q) { var o = (y * W + x) * 4, r = d[o], gg = d[o + 1], b = d[o + 2], k = r > 190 && gg < 90 && b > 190 ? 0 : r < 90 && gg > 190 && b > 190 ? 1 : -1; if (k >= 0) { var L = B[k], hit = null; for (var z = 0; z < L.length; z++) if (Math.abs(x - L[z].x2) < 12 && Math.abs(y - L[z].y2) < 14 || (x >= L[z].x1 - 12 && x <= L[z].x2 + 12 && y - L[z].y2 < 12)) { hit = L[z]; break; } if (hit) { hit.x1 = Math.min(hit.x1, x); hit.x2 = Math.max(hit.x2, x); hit.y2 = Math.max(hit.y2, y); hit.n++; } else if (L.length < 60) L.push({ x1: x, x2: x, y1: y, y2: y, n: 1 }); } }
+      var best = null, wx = at[3][0] - at[0][0], wy = at[3][1] - at[0][1], c = function (p) { return [(p.x1 + p.x2 + q) / 2, (p.y1 + p.y2 + q) / 2]; }, near = function (L, x, y, t) { return L.some(function (p) { var e = c(p); return Math.hypot(e[0] - x, e[1] - y) < t; }); };
+      var M = B[0].filter(function (p) { return p.n >= 3; }), C = B[1].filter(function (p) { return p.n >= 3; });
+      M.forEach(function (a) { M.forEach(function (b) { var A = c(a), E = c(b), kx = (E[0] - A[0]) / wx, ky = (E[1] - A[1]) / wy; if (!(kx > 0.25 && kx < 5) || Math.abs(kx / ky - 1) > 0.06) return; if (near(C, E[0], A[1], 8 * kx) && near(C, A[0], E[1], 8 * kx)) best = { kx: kx, ky: ky, ox: A[0] - (at[0][0] + N / 2) * kx, oy: A[1] - (at[0][1] + N / 2) * ky }; }); });
+      return best;
+    };
+    return new Promise(function (res) {
+      var n = 0; (function next() { var at = show(); setTimeout(function () { var m = null; try { m = look(at); } catch (e) {} if (m || ++n > 9) { hide(); return res(m); } next(); }, 260); })();
     });
   }
   // two pictures really arrived within so long
@@ -189,15 +239,16 @@
     // what's in view of the player's box, in the page's pixels
     var inView = function () { var b = target.getBoundingClientRect(), x1 = Math.max(0, b.left), y1 = Math.max(0, b.top), x2 = Math.min(innerWidth, b.right), y2 = Math.min(innerHeight, b.bottom); return { b: b, x1: x1, y1: y1, x2: x2, y2: y2 }; };
     var crop = function () {
-      if (el.classList.contains("float") || s.how !== "none") return null;            // (the small one in the corner: not tracked)
-      var v = s.video, q = inView(), kx = v.videoWidth / innerWidth, ky = v.videoHeight / innerHeight;
+      if (el.classList.contains("float") || s.how === "element") return null;            // (the small one in the corner: not tracked)
+      var v = s.video, q = inView(), M = s.map, kx = M ? M.kx : v.videoWidth / innerWidth, ky = M ? M.ky : v.videoHeight / innerHeight, ox = M ? M.ox : 0, oy = M ? M.oy : 0;
       if (q.x2 - q.x1 < 60 || q.y2 - q.y1 < 0.45 * q.b.height) return null;
-      return [q.x1 * kx, q.y1 * ky, (q.x2 - q.x1) * kx, (q.y2 - q.y1) * ky];
+      var X1 = Math.max(0, ox + q.x1 * kx), Y1 = Math.max(0, oy + q.y1 * ky), X2 = Math.min(v.videoWidth, ox + q.x2 * kx), Y2 = Math.min(v.videoHeight, oy + q.y2 * ky);
+      return X2 - X1 > 60 && Y2 - Y1 > 40 ? [X1, Y1, X2 - X1, Y2 - Y1] : null;
     };
     // the part of the whole picture that is: [x, y, w, h] of it (0..1), and the whole one's height for its width
     var part = function () {
       var q = inView(), b = q.b; if (!b.width || !b.height) return null;
-      if (s.how === "none") { if (q.x1 - b.left < 2 && q.y1 - b.top < 2 && b.right - q.x2 < 2 && b.bottom - q.y2 < 2) return null; return [(q.x1 - b.left) / b.width, (q.y1 - b.top) / b.height, (q.x2 - q.x1) / b.width, (q.y2 - q.y1) / b.height, b.height / b.width]; }
+      if (s.how !== "element") { if (q.x1 - b.left < 2 && q.y1 - b.top < 2 && b.right - q.x2 < 2 && b.bottom - q.y2 < 2) return null; return [(q.x1 - b.left) / b.width, (q.y1 - b.top) / b.height, (q.x2 - q.x1) / b.width, (q.y2 - q.y1) / b.height, b.height / b.width]; }
       // (captured on its own, but the browser only gave what's on screen)
       var v = s.video, want = b.width / b.height, got = v.videoWidth / Math.max(1, v.videoHeight); if (Math.abs(got / want - 1) < 0.03) return null;
       return [(q.x1 - b.left) / b.width, (q.y1 - b.top) / b.height, (q.x2 - q.x1) / b.width, (q.y2 - q.y1) / b.height, b.height / b.width];
@@ -208,14 +259,14 @@
     // sees the players tracked straight away, drawn from it, with no work on their device)
     var M = window.BAMini; s.vid = M && M.vid && M.vid(); s.rec = []; s.lastUp = performance.now();
     var record = keeper(s, function () { return M.time(); }, function () { return M.playing() && !el.classList.contains("float"); });
-    return T.live({ video: s.video, canvas: s.cv, crop: s.how === "none" ? crop : null, part: part, place: place, wide: true, fps: 10, badge: true, later: s.names, colors: { A: "#F5D370", B: "#DDE3EA" }, name: function (n, t) { return s.name ? s.name(n, t) : null; }, onResult: record })
+    return T.live({ video: s.video, canvas: s.cv, crop: s.how !== "element" ? crop : null, part: part, place: place, wide: true, fps: 10, badge: true, later: s.names, colors: { A: "#F5D370", B: "#DDE3EA" }, name: function (n, t) { return s.name ? s.name(n, t) : null; }, onResult: record })
       .then(function (L) { if (S !== s) { if (L) L.stop(); return; } s.live = L; board(s.info, function (n, t) { return s.name ? s.name(n, t) : null; }).then(function (b) { if (S !== s) { if (b) b.close(); return; } s.board = b; }); (function keep() { if (S !== s) return; placeOver(s.cv, target); s.raf = requestAnimationFrame(keep); })(); });
   }
   // ------------------------------------------------------------ shared tracking (the worker keeps it: worker/src/track.js)
-  var got = {};
+  var got = {}, known = {};
   function dataFor(vid) {
     if (!vid) return Promise.resolve(null);
-    if (!got[vid]) got[vid] = fetch("/track/" + encodeURIComponent(vid)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { return d && d.frames && d.frames.filter(function (q) { return q[1] && q[1].length >= 4; }).length > 40 ? d : null; }).catch(function () { return null; });
+    if (!got[vid]) got[vid] = fetch("/track/" + encodeURIComponent(vid)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { return d && d.frames && d.frames.filter(function (q) { return q[1] && q[1].length >= 4; }).length > 40 ? d : null; }).catch(function () { return null; }).then(function (d) { known[vid] = d; return d; });
     return got[vid];
   }
   function upload(s, last) {
@@ -226,7 +277,7 @@
     if (s.home === "B") frames = frames.map(function (f) { var T = {}; Object.keys(f[2]).forEach(function (id) { T[id] = f[2][id] === "A" ? "B" : f[2][id] === "B" ? "A" : f[2][id]; }); f = f.slice(); f[2] = T; return f; });
     var body = JSON.stringify({ fw: 1000, fh: s.fh || 562, frames: frames });
     if (body.length > 5e6) return;
-    delete got[s.vid];
+    delete got[s.vid]; delete known[s.vid];
     try { fetch("/track/" + encodeURIComponent(s.vid), { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: last && body.length < 60000 }).catch(function () {}); } catch (e) {}
   }
   // how much of the video it covers (0..1): from 2 s gaps
@@ -267,23 +318,27 @@
     var s = S; if (!s) return;
     S = null;
     upload(s, true);
-    cancelAnimationFrame(s.raf);
+    cancelAnimationFrame(s.raf); clearInterval(s.watch); if (s.pill) s.pill.remove();
     if (s.live) s.live.stop(); if (s.board) s.board.close();
     if (s.stream) s.stream.getTracks().forEach(function (t) { t.stop(); });
     if (s.cv) s.cv.remove();
     if (s.onStop && reason !== "restart") try { s.onStop(reason); } catch (e) {}
   }
   // the switch: the shared tracking when this video has it (any device), else tracking it live on this computer
+  var full = function (d) { return !!d && coverage(d, d.dur || (d.frames[d.frames.length - 1][0] + 2)) > 0.75; };
   function begin(el, onStop, info) {
     var M = window.BAMini, vid = M && M.vid && M.vid();
+    // (sharing can only be asked for in the very moment of the click: nothing is waited for first. What's already kept for this
+    // video was read when it opened, so it's known by now)
+    if (supported() && !full(known[vid])) return start(el, onStop, info).then(function () { return "live"; });
     return Promise.all([dataFor(vid), engineJs()]).then(function (r) {
-      var d = r[0], full = d && coverage(d, d.dur || (d.frames[d.frames.length - 1][0] + 2)) > 0.75;
-      if (d && (full || !supported())) { stop("restart"); replayOn(el, d, onStop, info); return "shared"; }
+      var d = r[0];
+      if (d && (full(d) || !supported())) { stop("restart"); replayOn(el, d, onStop, info); return "shared"; }
       if (!supported()) throw new Error("not-tracked");
       return start(el, onStop, info).then(function () { return "live"; });
     });
   }
-  window.BAHLTrack = { begin: begin, along: along, shared: function (vid) { return dataFor(vid).then(function (d) { return !!d; }); },
+  window.BAHLTrack = { begin: begin, warm: warm, fetchAhead: fetchAhead, whole: function (vid) { return dataFor(vid).then(full); }, along: along, shared: function (vid) { return dataFor(vid).then(function (d) { return !!d; }); },
     look: function () { return window.BATrack ? window.BATrack.look : null; }, engine: engineJs, supported: supported, start: start, stop: stop,
     state: function () { return R ? { how: "shared", players: R.rp ? R.rp.players() : 0 } : S ? Object.assign({ how: S.how }, S.live ? S.live.stats() : {}) : null; },
     on: function () { return !!S || !!R; } };

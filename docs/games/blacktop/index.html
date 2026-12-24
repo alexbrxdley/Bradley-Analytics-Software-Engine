@@ -593,7 +593,7 @@ function drape(raw, pos, kind) {
   const cxOf = (a, y) => a === 0 ? 0 : a * (0.094 + (CR - y) * 0.05), cz = (y) => kind === 'jersey' ? -0.004 : -0.008;
   const env = [new Float32Array(NA * NY), new Float32Array(NA * NY), new Float32Array(NA * NY)];
   const bin = (y) => clamp(Math.floor((y - y0) / DY), 0, NY - 1);
-  const armpit = (x, y) => kind === 'jersey' && y > 1.33;               // (the straps and arm holes stay as they are)
+  const armpit = (x, y) => kind === 'jersey' && (y > 1.445 || (y > 1.33 && Math.abs(x) > 0.128));               // (the straps and arm holes stay as they are)
   for (let i = 0; i < n; i++) {
     const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], a = axis(x, y), dx = x - cxOf(a, y), dz = z - cz(y), r = Math.hypot(dx, dz);
     const k = ((Math.floor(Math.atan2(dz, dx) / TAU * NA) % NA) + NA) % NA, e = env[a + 1], q = bin(y) * NA + k; if (r > e[q]) e[q] = r;
@@ -611,9 +611,12 @@ function drape(raw, pos, kind) {
     const a = axis(x, y), cx = cxOf(a, y), zc = cz(y), dx = x - cx, dz = z - zc, r = Math.hypot(dx, dz) || 1e-4, th = Math.atan2(dz, dx);
     let R = Math.max(r, at(sup[a + 1], y, th)), nx = x, nz = z;
     if (kind === 'jersey') {
-      const chest = at(sup[1], 1.27, th), fall = ss(1.32, 1.12, y); R = lerp(R, Math.max(R, chest * (0.93 + 0.02 * ss(1.15, 1.0, y))), fall * 0.8);
-      const fold = Math.sin(th * 7 + Math.sin(y * 9) * 1.2) * 0.5 + Math.sin(th * 13 + 1.7 + y * 5) * 0.3; R += 0.0065 * fold * ss(1.30, 1.08, y);
-      const k = lerp(1, R / r, ss(1.335, 1.27, y)); nx = cx + dx * k; nz = zc + dz * k;
+      const chest = at(sup[1], 1.27, th), fall = ss(1.32, 1.12, y); R = lerp(R, Math.max(R, chest * (0.93 + 0.02 * ss(1.15, 1.0, y))), fall * 0.42);
+      const fold = Math.sin(th * 7 + Math.sin(y * 9) * 1.2) * 0.5 + Math.sin(th * 13 + 1.7 + y * 5) * 0.3; R += 0.0048 * fold * ss(1.28, 1.08, y);
+      const ax = Math.abs(x), hi = ss(1.445, 1.40, y) * ss(0.128, 0.085, ax);     // (across the chest: pulled straight from one side to the other, over the hollow between)
+      const k = lerp(1, R / r, Math.max(ss(1.335, 1.27, y), hi * 0.9)); nx = cx + dx * k; nz = zc + dz * k;
+      // (tucked in, and a little of it out over the waistband)
+      const bl = ss(1.005, 1.045, y) * ss(1.17, 1.09, y); nx += (dx / r) * 0.014 * bl; nz += (dz / r) * 0.014 * bl;
     } else {
       const down = ss(CR + 0.02, 0.60, y), fold = Math.sin(th * 6 + a * 0.8 + y * 6) * 0.6 + Math.sin(th * 11 + 2.1) * 0.3;
       R = R * (1 + 0.20 * down) + 0.010 * down + 0.008 * fold * down;
@@ -623,7 +626,31 @@ function drape(raw, pos, kind) {
     }
     out[i * 3] = nx; out[i * 3 + 2] = nz;
   }
+  if (kind === 'shorts') {                                               // (from the hips into each leg: one long line, no step where the two tubes start)
+    const key = new Map(), id = new Int32Array(n), W = []; for (let i = 0; i < n; i++) { const q = Math.round(pos[i * 3] * 5e3) + '_' + Math.round(pos[i * 3 + 1] * 5e3) + '_' + Math.round(pos[i * 3 + 2] * 5e3); let k = key.get(q); if (k === undefined) { k = W.length; key.set(q, k); W.push(i); } id[i] = k; }
+    const m = W.length, X = new Float32Array(m), Z = new Float32Array(m), w = new Float32Array(m), ed = []; for (let k = 0; k < m; k++) { const i = W[k], y = pos[i * 3 + 1]; X[k] = out[i * 3]; Z[k] = out[i * 3 + 2]; w[k] = ss(0.70, 0.80, y) * ss(1.04, 0.98, y); }
+    for (let t = 0; t < raw.idx.length; t += 3) for (let e = 0; e < 3; e++) ed.push(id[raw.idx[t + e]], id[raw.idx[t + (e + 1) % 3]]);
+    const sx = new Float32Array(m), sz = new Float32Array(m), c = new Float32Array(m);
+    for (let it = 0; it < 30; it++) { sx.fill(0); sz.fill(0); c.fill(0); for (let e = 0; e < ed.length; e += 2) { const a = ed[e], b = ed[e + 1]; sx[a] += X[b]; sz[a] += Z[b]; c[a]++; sx[b] += X[a]; sz[b] += Z[a]; c[b]++; }
+      for (let k = 0; k < m; k++) if (c[k] && w[k] > 0) { const f = (it & 1 ? -0.42 : 0.5) * w[k]; X[k] += (sx[k] / c[k] - X[k]) * f; Z[k] += (sz[k] / c[k] - Z[k]) * f; } }
+    for (let i = 0; i < n; i++) { out[i * 3] = X[id[i]]; out[i * 3 + 2] = Z[id[i]]; }
+  }
   return out;
+}
+// the skin stops a little way under the jersey: its torn edge is drawn on further beneath the collar and the straps, so no gap opens beside the neck
+function tuckSkin(raw, p) {
+  let E = raw._rim;
+  if (!E) {
+    const key = new Map(), id = new Int32Array(raw.n), P = raw.pos; for (let i = 0; i < raw.n; i++) { const q = Math.round(P[i * 3] * 2e4) + '_' + Math.round(P[i * 3 + 1] * 2e4) + '_' + Math.round(P[i * 3 + 2] * 2e4); let k = key.get(q); if (k === undefined) key.set(q, k = i); id[i] = k; }
+    const cnt = new Map(), T = raw.idx, ek = (a, b) => a < b ? a * 1e6 + b : b * 1e6 + a; for (let t = 0; t < T.length; t += 3) for (let e = 0; e < 3; e++) { const k = ek(id[T[t + e]], id[T[t + (e + 1) % 3]]); cnt.set(k, (cnt.get(k) || 0) + 1); }
+    const rim = new Set(); for (const [k, c] of cnt) if (c === 1) { rim.add(Math.floor(k / 1e6)); rim.add(k % 1e6); }
+    const nb = new Map(); for (let t = 0; t < T.length; t += 3) for (let e = 0; e < 3; e++) { const a = id[T[t + e]], b = id[T[t + (e + 1) % 3]]; if (rim.has(a) && !rim.has(b)) (nb.get(a) || nb.set(a, []).get(a)).push(b); if (rim.has(b) && !rim.has(a)) (nb.get(b) || nb.set(b, []).get(b)).push(a); }
+    E = raw._rim = { id, nb };
+  }
+  const o = new Float32Array(p);
+  for (let i = 0; i < raw.n; i++) { const L = E.nb.get(E.id[i]); if (!L) continue; const y = p[i * 3 + 1], ax = Math.abs(p[i * 3]); if (y < 1.34 || y > 1.55 || ax > 0.098) continue;
+    let x = 0, yy = 0, z = 0; for (const j of L) { x += p[j * 3]; yy += p[j * 3 + 1]; z += p[j * 3 + 2]; } x = p[i * 3] - x / L.length; yy = y - yy / L.length; z = p[i * 3 + 2] - z / L.length; const l = Math.hypot(x, yy, z) || 1, k = 0.030 / l; o[i * 3] += x * k; o[i * 3 + 1] += Math.min(yy, 0) * k - 0.004; o[i * 3 + 2] += z * k; }
+  return o;
 }
 function mapPositions(pos, fn) {
   const out = new Float32Array(pos.length), t = [0, 0, 0];
@@ -703,9 +730,9 @@ const FACE_GLSL = `
   float vns(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(hsh(i), hsh(i+vec3(1,0,0)), f.x), mix(hsh(i+vec3(0,1,0)), hsh(i+vec3(1,1,0)), f.x), f.y), mix(mix(hsh(i+vec3(0,0,1)), hsh(i+vec3(1,0,1)), f.x), mix(hsh(i+vec3(0,1,1)), hsh(i+vec3(1,1,1)), f.x), f.y), f.z); }
   float hairLine(float a, float rec){ float h = 1.741 - 0.012 * smoothstep(0.3, 0.85, a) - rec * 0.004 * smoothstep(0.0, 0.7, a) + rec * 0.012; h = mix(h, 1.700, smoothstep(0.86, 1.02, a)); h = mix(h, 1.648, smoothstep(1.10, 1.24, a)); h = mix(h, 1.688, smoothstep(1.30, 1.42, a)); h = mix(h, 1.618, smoothstep(1.75, 2.05, a)); return mix(h, 1.594, smoothstep(2.2, 3.0, a)); }
   float hairAt(vec3 p, float rec){ return smoothstep(-0.0035, 0.0035, p.y - hairLine(atan(abs(p.x), p.z), rec) + (vns(p * 900.0) - 0.5) * 0.004); }
-  float beardAt(vec3 p, float kind){ float ax = abs(p.x), a = atan(ax, p.z), y = p.y + (vns(p * 700.0) - 0.5) * 0.0045;
+  float beardAt(vec3 p, float kind){ float ax = abs(p.x), a = atan(ax, p.z), y = p.y + (vns(p * 700.0) - 0.5) * 0.0075 + (vns(p * 190.0) - 0.5) * 0.006;
     float top = a < 0.95 ? mix(1.6125, 1.600, smoothstep(0.34, 0.62, a)) + 0.012 * smoothstep(0.62, 0.95, a) : mix(1.612, 1.652, smoothstep(0.95, 1.24, a)); float bot = mix(1.547, 1.606, smoothstep(0.55, 1.15, a));
-    float m = (1.0 - smoothstep(top - 0.006, top + 0.002, y)) * smoothstep(bot - 0.006, bot + 0.004, y) * (1.0 - smoothstep(1.26, 1.36, a));
+    float m = (1.0 - smoothstep(top - 0.015, top + 0.004, y)) * smoothstep(bot - 0.008, bot + 0.007, y) * (1.0 - smoothstep(1.20, 1.36, a));
     m *= smoothstep(0.90, 1.14, length(vec2(ax / 0.030, (y - 1.5880) / 0.0140)));
     if (kind < 6.5) m *= mix(1.0, 0.62, smoothstep(0.45, 0.85, a) * smoothstep(1.578, 1.606, y)); if (kind > 1.5 && kind < 2.5) m *= 1.0 - smoothstep(0.34, 0.46, a); if (kind > 2.5 && kind < 3.5) m *= (1.0 - smoothstep(0.34, 0.46, a)) * max(smoothstep(1.594, 1.598, y), 0.45); if (kind > 3.5 && kind < 4.5) m *= max(smoothstep(0.75, 0.95, a), 1.0 - smoothstep(1.558, 1.566, y));
     return m; }`;
@@ -715,13 +742,20 @@ const HAIRS = { bald: [0, 0, 0], buzz: [0.86, 0.0022, 1], fade: [0.94, 0.0045, 1
 const BEARDK = { none: [0, 0], stubble: [0.36, 0], goatee: [0.74, 0], mustache: [0.66, 0], chinstrap: [0.66, 0], short: [0.72, 0], full: [0.80, 0.0062], big: [0.96, 0.024] };
 function photoSkin(mat, look) {
   const prev = mat.onBeforeCompile ? mat.onBeforeCompile.bind(mat) : null, key = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
-  const H = HAIRS[look.hair] || HAIRS.short, B = BEARDK[look.beard] || BEARDK.none, U = { uHC: { value: new C3(look.hc) }, uBC: { value: new C3(look.bc || look.hc) }, uHr: { value: new THREE.Vector4(H[0], look.hairline || 0, H[2], 0) }, uBd: { value: new THREE.Vector2(B[0], BEARDS[look.beard] || 0) } };
+  const H = HAIRS[look.hair] || HAIRS.short, B = BEARDK[look.beard] || BEARDK.none, U = { uHC: { value: new C3(look.hc) }, uBC: { value: new C3(look.bc || look.hc) }, uHr: { value: new THREE.Vector4(H[0], look.hairline || 0, H[2], 0) }, uBd: { value: new THREE.Vector2(B[0], BEARDS[look.beard] || 0) }, uGrey: { value: look.grey || 0 } };
   mat.onBeforeCompile = (sh, rr) => {
     if (prev) prev(sh, rr); Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rp; attribute float edge; varying vec3 vRp; varying float vCv;')    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRp = rp; vCv = edge;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRp; varying float vCv; uniform vec3 uHC, uBC; uniform vec4 uHr; uniform vec2 uBd;' + FACE_GLSL)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rp; attribute float edge; varying vec3 vRp; varying float vCv;')    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRp = rp; vCv = edge;')
+      // (around the straps and the collar the skin counts as a centimetre and a half further from the camera than the cloth over it: the cloth always wins, with a clean edge)
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ float sk = 0.016 * smoothstep(1.24, 1.34, rp.y) * smoothstep(1.535, 1.49, rp.y) * smoothstep(0.215, 0.185, abs(rp.x)); vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1.0 + sk / length(mvPosition.xyz)), 1.0); gl_Position.z = q.z * gl_Position.w / q.w; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRp; varying float vCv; uniform vec3 uHC, uBC; uniform vec4 uHr; uniform vec2 uBd; uniform float uGrey;' + FACE_GLSL + `
+      // metres inside the jersey's or the shorts' edge (the same curves the cloth was cut along: scripts/blacktop/players/build.py)
+      float armE(float y){ float e = mix(0.30, 0.205, clamp((y - 1.27) / 0.030, 0.0, 1.0)); e = y > 1.300 ? mix(0.205, 0.176, clamp((y - 1.300) / 0.025, 0.0, 1.0)) : e; e = y > 1.325 ? mix(0.176, 0.158, clamp((y - 1.325) / 0.025, 0.0, 1.0)) : e; e = y > 1.350 ? mix(0.158, 0.144, clamp((y - 1.350) / 0.035, 0.0, 1.0)) : e; e = y > 1.385 ? mix(0.144, 0.136, clamp((y - 1.385) / 0.035, 0.0, 1.0)) : e; return y > 1.42 ? mix(0.136, 0.133, clamp((y - 1.42) / 0.04, 0.0, 1.0)) : e; }
+      float underCloth(vec3 p){ float x = abs(p.x), y = p.y, a = -1.0, b = -1.0;
+        if (y > 1.0) { float arm = (armE(y) - x) * mix(0.75, 1.0, clamp((y - 1.29) / 0.04, 0.0, 1.0)), f = smoothstep(-0.05, 0.015, p.z), q = clamp(x / 0.079, 0.0, 1.0), c = 1.0 - sqrt(clamp(1.0 - pow(q, 2.4), 0.0, 1.0)); float nk = mix(1.480 + 0.045 * c, 1.418 + 0.10 * c, f) - y; if (x > 0.079) nk = max(nk, x - 0.079); a = min(min(arm, nk), y - 0.985); }
+        if (y < 1.08 && x < 0.35) b = min(1.060 - y, y - 0.585); return max(a, b); }`)
       .replace('#include <map_fragment>', `
-        if (vCv > 0.575) discard;                       // (under the cloth: cut exactly along its edge, so skin never shows through)
+        if (underCloth(vRp) > (vRp.y > 1.38 ? 0.075 : 0.0045)) discard;                       // (under the cloth: cut exactly along its edge, so skin never shows through)
         vec3 ratio = texture2D(map, vMapUv).rgb * 3.0; diffuseColor.rgb *= ratio;
         float hk = 0.0;
         if (vRp.y > 1.53 && abs(vRp.x) < 0.12) {
@@ -729,9 +763,9 @@ function photoSkin(mat, look) {
           float h = hairAt(vRp, uHr.y) * uHr.x; if (uHr.z > 0.5) h *= mix(1.0, smoothstep(-0.004, 0.052, vRp.y - hairLine(a, uHr.y)) * 0.85 + 0.15, smoothstep(0.85, 1.1, a));
           float b = beardAt(vRp, uBd.y) * uBd.x;
           float ear = step(0.0745, abs(vRp.x)) * step(vRp.y, 1.683) * step(1.605, vRp.y) * step(abs(vRp.z), 0.036); h *= 1.0 - ear; b *= 1.0 - ear;
-          diffuseColor.rgb = mix(diffuseColor.rgb, uHC * (0.7 + 0.5 * root), h * root); diffuseColor.rgb = mix(diffuseColor.rgb, uBC * (0.8 + 0.6 * root), b * root); hk = max(h, b);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uHC * (0.7 + 0.5 * root), h * root); diffuseColor.rgb = mix(diffuseColor.rgb, mix(uBC * (0.8 + 0.6 * root), vec3(0.10, 0.09, 0.082), step(1.0 - uGrey, hsh(floor(vRp * 1500.0) * 0.013))), b * root); hk = max(h, b);
         }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.92, hk * 0.8); float lipz = smoothstep(1.0, 0.75, length(vec2(vRp.x / 0.027, (vRp.y - 1.5885) / 0.0125))) * step(0.06, vRp.z); roughnessFactor = mix(roughnessFactor, 0.38, lipz);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n float sw = vns(vRp * 46.0) * 0.6 + vns(vRp * 170.0) * 0.4; float tz = vRp.y > 1.53 ? smoothstep(0.052, 0.018, abs(vRp.x)) * step(0.03, vRp.z) : 0.0; roughnessFactor = clamp(roughnessFactor + (sw - 0.5) * 0.30 - tz * 0.09, 0.30, 0.9); roughnessFactor = mix(roughnessFactor, 0.92, hk * 0.8); float lipz = smoothstep(1.0, 0.75, length(vec2(vRp.x / 0.027, (vRp.y - 1.5885) / 0.0125))) * step(0.06, vRp.z); roughnessFactor = mix(roughnessFactor, 0.38, lipz);');
   };
   mat.customProgramCacheKey = () => key + '|photo';
   return mat;
@@ -744,7 +778,7 @@ function furGeo(raw, at, layers) {
   for (let t = 0; t < raw.idx.length; t += 3) { const a = raw.idx[t], b = raw.idx[t + 1], c = raw.idx[t + 2]; if (Math.max(mk[a], mk[b], mk[c]) < 0.02) continue; for (const v of [a, b, c]) if (id[v] < 0) { id[v] = used.length; used.push(v); } keep.push(id[a], id[b], id[c]); }
   return { used, keep, mk, layers };
 }
-function furMesh(F, body, col, len, kind, rec, taper, curl) {
+function furMesh(F, body, col, len, kind, rec, taper, curl, grey) {
   const u = F.used.length, L = F.layers, N = u * L, g = new THREE.BufferGeometry(), S = body.attributes;
   const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), rp = new Float32Array(N * 3), lay = new Float32Array(N), ji = new Uint8Array(N * 4), jw = new Uint8Array(N * 4), ix = new Uint32Array(F.keep.length * L);
   for (let l = 0; l < L; l++) {
@@ -753,8 +787,8 @@ function furMesh(F, body, col, len, kind, rec, taper, curl) {
   }
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('rp', new THREE.BufferAttribute(rp, 3)); g.setAttribute('lay', new THREE.BufferAttribute(lay, 1));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(ji, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(jw, 4, true)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingSphere();
-  const m = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.82, sheen: 0.5, sheenRoughness: 0.45, sheenColor: new C3(col).offsetHSL(0, 0, 0.14), specularIntensity: 0.5 });
-  const U = { uLen: { value: len }, uKind: { value: kind }, uRec: { value: rec }, uTap: { value: taper }, uCurl: { value: curl } };
+  const m = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.92, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new C3(col).offsetHSL(0, 0, 0.08), specularIntensity: kind > 0.5 ? 0.12 : 0.25, envMapIntensity: 0.35 });
+  const U = { uLen: { value: len }, uKind: { value: kind }, uRec: { value: rec }, uTap: { value: taper }, uCurl: { value: curl }, uGrey: { value: grey || 0 } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rp; attribute float lay; varying vec3 vRp; varying float vLay; uniform float uLen, uTap, uKind, uRec;' + FACE_GLSL)
@@ -763,12 +797,13 @@ function furMesh(F, body, col, len, kind, rec, taper, curl) {
         if (uKind < 0.5) { float a = atan(abs(rp.x), rp.z), d = rp.y - hairLine(a, uRec); ln *= mix(smoothstep(-0.002, 0.016, d), mix(0.12, 1.0, smoothstep(0.004, 0.062, d)), uTap * smoothstep(0.8, 1.1, a)) * (1.0 + 0.45 * smoothstep(1.74, 1.785, rp.y)); }
         else ln *= (0.35 + 0.65 * (1.0 - smoothstep(1.572, 1.612, rp.y))) * (uLen > 0.015 ? mix(1.0, 0.35, smoothstep(1.565, 1.615, rp.y)) : 1.0);
         transformed += (normal + vec3(0.0, uKind > 0.5 ? -0.55 * lay : 0.0, 0.0)) * ln * lay;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRp; varying float vLay; uniform float uKind, uRec, uTap, uCurl;' + FACE_GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRp; varying float vLay; uniform float uKind, uRec, uTap, uCurl, uGrey;' + FACE_GLSL)
       .replace('#include <map_fragment>', `
         float cov = uKind < 0.5 ? hairAt(vRp, uRec) : beardAt(vRp, uKind); if (uKind < 0.5) cov *= mix(1.0, smoothstep(-0.002, 0.030, vRp.y - hairLine(atan(abs(vRp.x), vRp.z), uRec)), uTap * smoothstep(0.8, 1.1, atan(abs(vRp.x), vRp.z)));
-        vec3 q = vRp * 620.0 + uCurl * (vec3(vns(vRp * 260.0 + vLay * 2.2), vns(vRp * 260.0 + 7.0 - vLay * 1.7), vns(vRp * 260.0 + 13.0 + vLay)) - 0.5) * (1.0 + 2.6 * vLay);
+        vec3 q = vRp * (uKind > 0.5 ? 1250.0 : 900.0) + uCurl * (vec3(vns(vRp * 260.0 + vLay * 2.2), vns(vRp * 260.0 + 7.0 - vLay * 1.7), vns(vRp * 260.0 + 13.0 + vLay)) - 0.5) * (1.4 + 3.6 * vLay);
         vec3 id = floor(q), f = fract(q) - 0.5; float hh = hsh(id * 0.0137 + 0.31), tall = 0.35 + 0.65 * hh;
         if (vLay > tall * (0.25 + 0.75 * cov) || cov < 0.12 + 0.75 * hsh(id * 0.021 + 0.7) || length(f) > 0.66 - 0.34 * vLay) discard;
+        if (uKind > 0.5 && hsh(id * 0.031 + 0.13) > 1.0 - uGrey) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.21, 0.195, 0.18), 0.38);
         diffuseColor.rgb *= (0.42 + 0.75 * vLay) * (0.75 + 0.5 * hh);`);
   };
   m.customProgramCacheKey = () => 'fur';
@@ -779,7 +814,7 @@ const _eyes = {};
 function eyeTex(A, hex) {
   const im = A.img && A.img.eye; if (_eyes[hex]) return _eyes[hex]; const c = canvas(512, 512), g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#e9e3da'; g.fillRect(0, 0, 512, 512);
   if (im) { g.drawImage(im, 0, 0, 512, 512); const d = g.getImageData(0, 0, 512, 512), p = d.data, k = hexToRgb(hex);
-    for (let i = 0; i < p.length; i += 4) { const r0 = p[i], g0 = p[i + 1], b0 = p[i + 2], sat = r0 > 0 ? 1 - Math.min(g0, b0) / r0 : 0, dark = r0 < 150 ? 1 : 0, w = clamp((sat - 0.35) * 4, 0, 1) * dark; if (w > 0) { const l = r0 / 105; p[i] = lerp(r0, clamp(k[0] * l * 1.25, 0, 255), w); p[i + 1] = lerp(g0, clamp(k[1] * l * 1.25, 0, 255), w); p[i + 2] = lerp(b0, clamp(k[2] * l * 1.25, 0, 255), w); } else { p[i] = r0 * 0.70; p[i + 1] = g0 * 0.665; p[i + 2] = b0 * 0.64; } }
+    for (let i = 0; i < p.length; i += 4) { const r0 = p[i], g0 = p[i + 1], b0 = p[i + 2], sat = r0 > 0 ? 1 - Math.min(g0, b0) / r0 : 0, dark = r0 < 150 ? 1 : 0, w = clamp((sat - 0.35) * 4, 0, 1) * dark; if (w > 0) { const l = r0 / 105; p[i] = lerp(r0, clamp(k[0] * l * 1.25, 0, 255), w); p[i + 1] = lerp(g0, clamp(k[1] * l * 1.25, 0, 255), w); p[i + 2] = lerp(b0, clamp(k[2] * l * 1.25, 0, 255), w); } else { p[i] = r0 * 0.84; p[i + 1] = g0 * 0.80; p[i + 2] = b0 * 0.77; } }
     g.putImageData(d, 0, 0); }
   const t = tex(c); return (_eyes[hex] = t);
 }
@@ -939,6 +974,11 @@ function paintJersey(team, player, kit, W = 2048, H = 1024) {
   // jersey tag stays plain: team logos go on the shorts only
   { g.save(); g.translate(0.835 * W, vy(0.245)); g.fillStyle = kit.trim2; g.font = '600 26px Oswald, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(abbr, 0, -18); g.font = '500 16px Oswald, sans-serif'; g.fillText('BT26', 0, 18); g.restore(); }
   mg.fillStyle = '#888'; mg.fillRect(0.835 * W - 34, vy(0.245) - 52, 68, 104);
+  // (the hollows of the folds are a shade darker, the ridges a shade lighter: light doesn't get in there)
+  { const fh = fabricHeights(W >> 1, H >> 1), im = g.getImageData(0, 0, W, H), q = im.data, w2 = W >> 1; let mn = 0; for (let k = 0; k < fh.length; k += 97) mn += fh[k]; mn /= Math.ceil(fh.length / 97);
+    const soft = new Float32Array(fh.length), hh = H >> 1; for (let y = 0; y < hh; y++) for (let x = 0; x < w2; x++) { let a = 0; for (let j = -4; j <= 4; j += 2) a += fh[y * w2 + (x + j + w2) % w2]; soft[y * w2 + x] = a / 5; }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = clamp(1 + (soft[(y >> 1) * w2 + (x >> 1)] - mn) * 0.032, 0.84, 1.07), o = (y * W + x) * 4; q[o] *= k; q[o + 1] *= k; q[o + 2] *= k; }
+    g.putImageData(im, 0, 0); }
   const map = tex(c, true);
   // ---- normal map: fabric holes + folds + raised twill lettering
   const NW = W >> 1, NH = H >> 1, md = mg.getImageData(0, 0, NW, NH).data;
@@ -973,8 +1013,8 @@ function fabricHeights(W, H) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const hole = ((x % 5) - 2) ** 2 + (((y + (Math.floor(x / 5) % 2) * 2.5) % 5) - 2.5) ** 2 < 2.2 ? -0.35 : 0;
     // (creases: long, bent, sharper at the top than in the hollows; tighter towards the waist)
-    const vv = y / H, wx = x * 1024 / W, wy = y * 512 / H, bend = vnoise2(wx * 0.010, wy * 0.008) * 5.0, a1 = vnoise2(wx * 0.020 + bend, wy * 0.0065 + bend * 0.3), a2 = vnoise2(wx * 0.042 - bend * 0.7 + 9, wy * 0.016 + 4 + bend * 0.4);
-    const ridge = (q) => Math.pow(1 - Math.abs(2 * q - 1), 2.2), edgeW = ss(0, 40, x) * ss(W, W - 40, x), k = 0.55 + 0.75 * ss(0.45, 0.95, vv);
+    const vv = y / H, wx = x * 1024 / W, wy = y * 512 / H, bend = vnoise2(wx * 0.008, wy * 0.006) * 2.2, a1 = vnoise2(wx * 0.021 + bend, wy * 0.0042 + bend * 0.2), a2 = vnoise2(wx * 0.050 - bend * 0.5 + 9, wy * 0.011 + 4 + bend * 0.3);
+    const ridge = (q) => Math.pow(1 - Math.abs(2 * q - 1), 2.2), edgeW = ss(0, 40, x) * ss(W, W - 40, x), k = 0.30 + 0.95 * ss(0.42, 0.95, vv);
     h[y * W + x] = hole + (ridge(a1) * 5.2 + ridge(a2) * 2.0) * k * edgeW + hash2(x, y) * 0.08;
   }
   return (_fabH[key] = h);
@@ -1141,6 +1181,8 @@ function ik2Plane(ath, up, lo, end, target, pole, rest) {
   basisQuat(d2, f2, rest.d2, rest.f2, _qa).multiply(rest.q2); setW(lo, _qa);
 }
 
+const LIMB = [['Spine', 6, 30], ['Spine1', 6, 30], ['Spine2', 6, 30], ['Neck', 7, 26], ['Head', 8, 26]];
+for (const s of ['Left', 'Right']) LIMB.push([s + 'Shoulder', 8, 32], [s + 'Arm', 15, 40], [s + 'ForeArm', 17, 42], [s + 'Hand', 16, 34], [s + 'UpLeg', 15, 60], [s + 'Leg', 19, 60], [s + 'Foot', 18, 60]);
 const HAIR_PARTS = { curly: ['hair_curly'], afro: ['hair_afro'], flow: ['hair_flow'], wavy: ['hair_wavy'],
   twists: ['hair_base', 'hair_twists'], twists_l: ['hair_base', 'hair_twists_l'], twists_up: ['hair_fadebase', 'hair_twists_up'],
   locs: ['hair_base', 'hair_locs'], braids: ['hair_base', 'hair_braids'], cornrows: ['hair_base'] };
@@ -1152,11 +1194,12 @@ function trimMaterial(params, trimA, trimB, kind, Cls = THREE.MeshStandardMateri
   m.onBeforeCompile = (sh) => {
     sh.uniforms.trimA = uA; sh.uniforms.trimB = uB; sh.uniforms.uSway = uSway;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float edge;\nvarying float vEdge;\nvarying float vBy;\nuniform vec3 uSway;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = edge; vBy = position.y; { float e0 = edge * 0.06; ' + (kind === 'jersey' ? 'transformed += normal * 0.0021 * (1.0 - smoothstep(0.0095, 0.0118, e0)) * smoothstep(0.0, 0.0022, e0 + 0.0008);' : 'transformed += normal * 0.0024 * step(0.9, position.y) * (1.0 - smoothstep(0.030, 0.034, e0));') + ' }' + (kind === 'shorts' ? '\ntransformed += uSway * smoothstep(0.84, 0.57, position.y);' : ''));
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = edge; vBy = position.y; { float e0 = edge * 0.06; ' + (kind === 'jersey' ? 'transformed += normal * 0.0021 * (1.0 - smoothstep(0.0095, 0.0118, e0)) * smoothstep(0.0, 0.0022, e0 + 0.0008);' : 'transformed += normal * 0.0024 * step(0.9, position.y) * (1.0 - smoothstep(0.030, 0.034, e0));') + ' }' + (kind === 'shorts' ? '\ntransformed += uSway * smoothstep(0.84, 0.57, position.y);' : '\ntransformed += uSway * 0.55 * smoothstep(1.36, 1.20, position.y) * smoothstep(1.03, 1.12, position.y);'));
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 trimA; uniform vec3 trimB; varying float vEdge; varying float vBy;')
       .replace('#include <map_fragment>', '#include <map_fragment>\n float e = vEdge * 0.06;\n' + (kind === 'jersey' ?
         `float b1 = 1.0 - smoothstep(0.0085, 0.0100, e);
          float b2 = (1.0 - smoothstep(0.0128, 0.0140, e)) * smoothstep(0.0100, 0.0112, e);
+         if (vBy < 1.09) { b1 = 0.0; b2 = 0.0; }                                                 // (its hem is tucked in: no trim down there)
          diffuseColor.rgb = mix(diffuseColor.rgb, trimA, b1); diffuseColor.rgb = mix(diffuseColor.rgb, trimB, b2);
          float rib = 0.90 + 0.10 * sin(vMapUv.x * 1500.0 + vMapUv.y * 900.0); diffuseColor.rgb *= mix(1.0, rib, b1);                                    // (knit ribbing)
          float st = smoothstep(0.0010, 0.0004, abs(e - 0.0112)) + smoothstep(0.0009, 0.0004, abs(e - 0.0155)) * step(0.35, fract((vMapUv.x + vMapUv.y * 0.6) * 190.0)); diffuseColor.rgb *= 1.0 - 0.38 * clamp(st, 0.0, 1.0);      // (the seam, and its stitches)` :
@@ -1180,6 +1223,20 @@ const _SSS = `float sssNL = dot( geometryNormal, directLight.direction );
 // headshot-sampled tones carry studio warmth; pull saturation back so skin reads brown, not orange, under the court lights
 const _qAmp = new Q4();
 function skinTone(hex) { const c = new C3(hex), h = {}; c.getHSL(h, THREE.SRGBColorSpace); c.setHSL(h.h + 0.004, h.s * 0.80, h.l, THREE.SRGBColorSpace); return '#' + c.getHexString(THREE.SRGBColorSpace); }
+// the sky behind him catches the edges of a man: what lifts him off the background on a broadcast
+const RIM_FS = (k) => `#include <opaque_fragment>\n { float nv = saturate(dot(normalize(vViewPosition), normal)); float up = 0.35 + 0.65 * saturate(normal.y * 0.5 + 0.5); gl_FragColor.rgb += pow(1.0 - nv, 3.2) * up * (vec3(0.62, 0.72, 0.90) * 0.6 + diffuseColor.rgb) * ${k}; }`;
+// a tree's crown: clumps of leaves with the sky showing through between them, lighter on top
+function leafy(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLw;').replace('#include <project_vertex>', `vec3 lw0 = (modelMatrix * vec4(transformed, 1.0)).xyz; float bump = sin(lw0.x * 4.1 + lw0.z * 2.3) * sin(lw0.y * 4.7 + lw0.x * 1.9) * sin(lw0.z * 3.9 - lw0.y * 1.3); transformed += normal * bump * 0.34; vLw = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vLw; float lh(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.x) * p.y + p.z); }
+      float ln3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(lh(i), lh(i+vec3(1,0,0)), f.x), mix(lh(i+vec3(0,1,0)), lh(i+vec3(1,1,0)), f.x), f.y), mix(mix(lh(i+vec3(0,0,1)), lh(i+vec3(1,0,1)), f.x), mix(lh(i+vec3(0,1,1)), lh(i+vec3(1,1,1)), f.x), f.y), f.z); }`)
+      .replace('#include <map_fragment>', `float lf = ln3(vLw * 9.0) * 0.6 + ln3(vLw * 21.0) * 0.4; float edgeL = 1.0 - abs(dot(normalize(vViewPosition), normalize(vNormal))); if (lf < 0.26 + 0.42 * edgeL * edgeL) discard; diffuseColor.rgb *= 0.45 + 1.25 * lf;`);
+  };
+  m.customProgramCacheKey = () => 'leafy'; return m;
+}
+function rimLight(mat, k) { const prev = mat.onBeforeCompile.bind(mat), key = mat.customProgramCacheKey(); mat.onBeforeCompile = (sh, r) => { prev(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', RIM_FS(k)); }; mat.customProgramCacheKey = () => key + '|rim' + k; return mat; }
 function skinify(mat) {
   const prev = mat.onBeforeCompile.bind(mat), key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (sh, r) => { prev(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace(_LAMBERT, _SSS)); };
@@ -1214,13 +1271,19 @@ function skinMaterial(params, ink) {
       float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x), mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x), f.y),
                    mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x), mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x), f.y), f.z); }
+      // invented linework, never anyone's real tattoo: fine contours that thicken and thin, rows of small script, petals of
+      // short hatching, and a soft grey wash around them -- under the skin, so soft-edged and never quite black
+      float ln(float v, float w){ float f = fwidth(v); return 1.0 - smoothstep(w, w + f * 1.3, abs(fract(v) - 0.5)); }
       float inkPat(vec3 p){
-        // flowing contour linework + solid filled pieces + soft grey wash; widths anti-aliased with fwidth so it never speckles
-        float a = n3(p*24.0)*0.7 + n3(p*58.0)*0.3, a5 = a*5.0, w = fwidth(a5);
-        float lines = 1.0 - smoothstep(0.07, 0.07 + w * 1.5, abs(fract(a5) - 0.5));
-        float b = n3(p*15.0 + 11.0), fill = smoothstep(0.56, 0.56 + fwidth(b) * 2.0 + 0.004, b);
-        float c = n3(p*34.0 + 5.0), shade = smoothstep(0.42, 0.72, c) * 0.42;
-        return clamp(max(lines * 0.95, max(fill * 0.88, shade)), 0.0, 1.0); }`)
+        vec3 q = p + (vec3(n3(p * 13.0), n3(p * 13.0 + 7.0), n3(p * 13.0 + 19.0)) - 0.5) * 0.055;
+        float zone = n3(p * 11.0 + 2.0), a = n3(q * 19.0) * 0.75 + n3(q * 47.0) * 0.25;
+        float line = ln(a * 6.0, 0.035 + 0.075 * n3(p * 60.0));
+        float ang = atan(q.y - 1.40, q.z), u = abs(q.x) * 62.0 + 0.6 * sin(ang * 3.0), row = fract(u), sc = smoothstep(0.24, 0.30, row) * (1.0 - smoothstep(0.62, 0.68, row));
+        float script = sc * step(0.42, n3(vec3(ang * 26.0, floor(u) * 3.1, row * 5.0)));
+        float hatch = ln(dot(q, vec3(190.0, 120.0, 160.0)) + a * 5.0, 0.10) * smoothstep(0.50, 0.62, n3(q * 27.0 + 5.0));
+        float wash = smoothstep(0.38, 0.75, n3(q * 21.0 + 9.0)) * 0.34;
+        float s1 = smoothstep(0.54, 0.60, zone), s2 = smoothstep(0.36, 0.30, zone);
+        return clamp(max(max(line * (1.0 - s1) * 0.85, script * s1 * 0.8), max(hatch * s2 * 0.7, wash)), 0.0, 1.0); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       { vec3 b = vBind; float ax = abs(b.x);
         float sparse = smoothstep(0.40, 0.52, n3(b*9.0 + 3.0));
@@ -1228,11 +1291,11 @@ function skinMaterial(params, ink) {
         float armReg = step(1.31, b.y);
         float wv = (n3(b*42.0) - 0.5) * 0.05, axw = ax + wv; float upper = smoothstep(0.195, 0.225, axw) * (1.0 - smoothstep(0.40, 0.43, axw)), fore = smoothstep(0.44, 0.47, axw) * (1.0 - smoothstep(0.66, 0.685, axw));
         float arm = armReg * (cov > 2.5 ? (upper + fore) : cov > 1.5 ? (upper + fore * sparse) : cov > 0.5 ? upper * sparse : 0.0);
-        float tor = step(1.28, b.y) * step(b.y, 1.47) * step(ax, 0.20) * (uInk.z > 1.5 ? 1.0 : uInk.z > 0.5 ? sparse : 0.0);
+        float tor = step(1.28, b.y) * (1.0 - smoothstep(1.375, 1.425, b.y + (n3(b * 34.0) - 0.5) * 0.05)) * step(ax, 0.20) * (uInk.z > 1.5 ? 1.0 : uInk.z > 0.5 ? sparse : 0.0);
         float legs = step(0.18, b.y) * step(b.y, 0.56) * (uInk.w > 1.5 ? 1.0 : uInk.w > 0.5 ? sparse : 0.0);
         float neck = step(1.44, b.y) * step(b.y, 1.58) * step(ax, 0.07) * (uNeck > 1.5 ? 1.0 : uNeck > 0.5 ? sparse : 0.0);
         float k = clamp(max(max(arm, tor), max(legs, neck)), 0.0, 1.0) * inkPat(b);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.16, 0.17, 0.21), k * 0.92); }`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.22, 0.25, 0.30), k * 0.80); }`);
   };
   m.customProgramCacheKey = () => 'skin-ink';
   return m;
@@ -1252,7 +1315,7 @@ const seeded = (str) => { let h = 2166136261; for (const c of str) { h ^= c.char
 class Athlete {
   constructor(player, team, kit, A, opt = {}) {
     this.p = player; this.team = team; this.kit = kit;
-    const look = { ...player.look, skin: skinTone(player.look.skin) }, lo = opt.lowDetail, rnd = seeded(player.id);
+    const look = { ...player.look, skin: skinTone(player.look.skin), grey: ss(35, 42, player.age || 26) * 0.09 }, lo = opt.lowDetail, rnd = seeded(player.id);
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body);
     this.armature = new THREE.Object3D(); this.armature.scale.setScalar(0.01); this.body.add(this.armature);
     this.bones = A.rig.bones.map(b => { const o = new THREE.Bone(); o.name = b.name; o.position.fromArray(b.t); o.quaternion.fromArray(b.r); return o; });
@@ -1309,6 +1372,9 @@ class Athlete {
       if (raw.near) p = applyDisp({ n: raw.n, pos: p, near: raw.near }, disp);
       else if (raw.mor) { const d = name === 'human' ? disp : shapeOf(raw, W); p = new Float32Array(p); for (let i = 0; i < d.length; i++) p[i] += d[i]; }
       if (BULKED.has(name)) p = bulkPositions({ ...raw, pos: p }, A.rig, bulk);
+      // (the neck: an athlete's, not a wrestler's)
+      if (name === 'human') { p = new Float32Array(p); for (let i = 0; i < p.length; i += 3) { const y = p[i + 1], w = ss(1.490, 1.535, y) * ss(1.592, 1.555, y) * ss(0.100, 0.070, Math.abs(p[i])); if (w > 0) { p[i] *= 1 - 0.125 * w; p[i + 2] = -0.012 + (p[i + 2] + 0.012) * (1 - 0.07 * w); } } }
+      if (name === 'human') p = tuckSkin(raw, p);
       if (side) { raw = sideOnly({ ...raw, pos: p }, side); p = raw.pos; }
       const cloth = name === 'jersey' || name === 'shorts';
       if (cloth) p = drape(raw, p, name);
@@ -1319,10 +1385,10 @@ class Athlete {
     };
     // ---------- materials
     const skin = new C3(look.skin).multiplyScalar(1 - 0.16 * ss(0.30, 0.62, skL));
-    const skinP = { roughness: 0.64, metalness: 0, specularIntensity: 0.7, clearcoat: 0.05, clearcoatRoughness: 0.55, sheen: 0.35, sheenRoughness: 0.55, sheenColor: new C3(0xc8664a).multiplyScalar(0.35) };
+    const skinP = { roughness: 0.56, metalness: 0, specularIntensity: 0.85, clearcoat: 0.26, clearcoatRoughness: 0.42, sheen: 0.18, sheenRoughness: 0.55, sheenColor: new C3(0xc8664a).multiplyScalar(0.35) };
     const pores = A.pores || (A.pores = poresNormal());
-    this.mSkin = photoSkin(skinify(skinMaterial({ color: skin, map: skL < 0.30 ? A.skinD : A.skinL, normalMap: pores, normalScale: new THREE.Vector2(0.16, 0.16), ...skinP }, look.ink)), look); this.mHead = this.mSkin;
-    this.mEye = new THREE.MeshPhysicalMaterial({ map: eyeTex(A, look.iris || '#3b2416'), roughness: 0.35, clearcoat: 0.55, clearcoatRoughness: 0.06, envMapIntensity: 0.28 });
+    this.mSkin = photoSkin(skinify(skinMaterial({ color: skin, map: skL < 0.30 ? A.skinD : A.skinL, normalMap: pores, normalScale: new THREE.Vector2(0.16, 0.16), ...skinP }, look.ink)), look); this.mHead = this.mSkin; rimLight(this.mSkin, '0.16');
+    this.mEye = new THREE.MeshPhysicalMaterial({ map: eyeTex(A, look.iris || '#3b2416'), roughness: 0.35, clearcoat: 0.55, clearcoatRoughness: 0.06, envMapIntensity: 0.16 });
     const hairs = (tile, col, a) => { const m = new THREE.MeshStandardMaterial({ color: col, alphaMap: A.brows, transparent: true, depthWrite: false, roughness: 0.9, side: THREE.DoubleSide, opacity: a, polygonOffset: true, polygonOffsetFactor: -2 }); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vAlphaMapUv = vec2((uv.x + ' + tile + '.0) * 0.25, uv.y);'); }; m.customProgramCacheKey = () => 'hairs' + tile; return m; };
     this.mBrow = hairs(look.brow === 'light' ? 1 : look.brow === 'thick' ? 0 : 2, new C3(look.hc).multiplyScalar(0.9), look.brow === 'light' ? 0.8 : 1); this.mLash = hairs(3, '#0b0807', 1);
     this.mHair = new THREE.MeshPhysicalMaterial({ map: paintHair(look.hc, look.hair), roughness: 0.74, sheen: 0.45, sheenRoughness: 0.5, sheenColor: new C3(look.hc).offsetHSL(0, 0, 0.12), specularIntensity: 0.6 });
@@ -1331,11 +1397,12 @@ class Athlete {
     const CL = 0xd2d2d2; this.mJersey = trimMaterial({ color: CL, side: THREE.DoubleSide, map: jt.map, roughness: 0.78, normalMap: jt.normal, normalScale: new THREE.Vector2(0.7, 0.7), sheen: 0.35, sheenRoughness: 0.6, sheenColor: new C3(kit.body).offsetHSL(0, 0, 0.2) }, kit.trim, kit.trim2, 'jersey', THREE.MeshPhysicalMaterial);
     const sheenC = new C3(kit.body).offsetHSL(0, 0, lum(kit.body) > 0.6 ? 0 : 0.25);
     this.mShorts = trimMaterial({ color: CL, side: THREE.DoubleSide, map: paintShorts(team, player, kit), roughness: 0.42, normalMap: fab.shorts, normalScale: new THREE.Vector2(0.35, 0.35), sheen: 0.9, sheenRoughness: 0.35, sheenColor: sheenC }, kit.trim, kit.trim2, 'shorts', THREE.MeshPhysicalMaterial);
+    rimLight(this.mJersey, '0.14'); rimLight(this.mShorts, '0.14');
     const light = lum(kit.body) > 0.5, teamC = light ? kit.text : kit.body;
     const combos = [['#f3f3f1', teamC], ['#18181a', teamC], [teamC, '#f3f3f1'], ['#18181a', '#f3f3f1']];
     const sc = combos[Math.floor(rnd() * combos.length)];
     const soleC = sc[0] === '#18181a' && rnd() < 0.5 ? '#202022' : '#f2f2f0';
-    this.mShoe = new THREE.MeshPhysicalMaterial({ map: paintShoe(sc[0], sc[1], soleC, lo ? 512 : 1024, lo ? 256 : 512), roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.5 });
+    this.mShoe = new THREE.MeshPhysicalMaterial({ color: 0xb9b9bd, map: paintShoe(sc[0], sc[1], soleC, lo ? 512 : 1024, lo ? 256 : 512), roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.5 });
     const g = look.gear || {};
     const sockC = g.socks || (light || rnd() < 0.55 ? '#f1f1ef' : '#151517');
     this.mSock = new THREE.MeshStandardMaterial({ color: sockC, roughness: 0.92, normalMap: A.knit || (A.knit = knitNormal()), normalScale: new THREE.Vector2(0.6, 0.6) });
@@ -1364,7 +1431,7 @@ class Athlete {
     const bodyG = this.meshes[0].geometry, furs = [], HH = HAIRS[look.hair] || HAIRS.short, BB = BEARDK[look.beard] || BEARDK.none, dk = lum(look.hc) < 0.06 ? 1 : 0.25;
     if (HH[1]) furs.push([furGeo(hum, (x, y, z) => hairAt(x, y, z, look.hairline || 0), lo ? 4 : HH[1] < 0.003 ? 5 : 11), look.hc, HH[1], 0, look.hairline || 0, 1, dk]);
     if (BB[1]) { const bk = BEARDS[look.beard]; furs.push([furGeo(hum, (x, y, z) => beardAt(x, y, z, bk), lo ? 4 : BB[1] > 0.015 ? 16 : 9), look.bc || look.hc, BB[1], bk, 0, 0, dk]); }
-    for (const [F, col, len, kind, rec, tp, cu] of furs) { if (!F.keep.length) continue; const [gg, mt] = furMesh(F, bodyG, col, len, kind, rec, tp, cu), m = new THREE.SkinnedMesh(gg, mt); m.name = 'fur'; m.bind(this.skeleton, new M4()); m.frustumCulled = false; this.body.add(m); this.meshes.push(m); }
+    for (const [F, col, len, kind, rec, tp, cu] of furs) { if (!F.keep.length) continue; const [gg, mt] = furMesh(F, bodyG, col, len, kind, rec, tp, cu, look.grey), m = new THREE.SkinnedMesh(gg, mt); m.name = 'fur'; m.bind(this.skeleton, new M4()); m.frustumCulled = false; this.body.add(m); this.meshes.push(m); }
     this.sweat = 0;
 
     // ---------- animation
@@ -1407,6 +1474,17 @@ class Athlete {
       const T = p.clone(); T.x = lerp(p.x, f.lk.x, f.lw); T.z = lerp(p.z, f.lk.z, f.lw); const q = wq(ft, new Q4()), a = wp(up, new V3()), k = wp(kn, new V3()), pole = k.clone().sub(a.clone().lerp(p, 0.5)); if (pole.lengthSq() < 1e-5) continue;
       ik2(up, kn, ft, T, pole); setW(ft, q);
     }
+  }
+  // a body has weight: no joint gets from one pose to the next in a single picture. Whatever the moves, the reaching and the
+  // arm-round-the-body rules ask for, each joint swings there no faster than a real one can, and settles instead of stopping dead
+  follow(dt, I) {
+    const pq = this._pq || (this._pq = {}), rp = this.root.position, moved = !this._pp || Math.hypot(rp.x - this._pp.x, rp.z - this._pp.z) > 1.2; (this._pp = this._pp || new V3()).copy(rp);
+    const quick = I.play || I.y > 0.02 ? 1.35 : 1;
+    for (const [n, lim, soft] of LIMB) {
+      const b = this.B[n]; if (!b) continue; let q = pq[n]; if (!q || moved) { q = pq[n] = q || new Q4(); q.copy(b.quaternion); continue; }
+      const ang = q.angleTo(b.quaternion); if (ang > 1e-4) q.slerp(b.quaternion, Math.min(1 - Math.exp(-soft * dt), lim * quick * dt / ang)); b.quaternion.copy(q);
+    }
+    this.root.updateMatrixWorld(true);
   }
   // no arm goes through the chest: wherever a move (or the ball) puts a hand, elbow or forearm inside the body, it's brought round
   clearArms(I, fx, fz, lx, lz) {
@@ -1599,6 +1677,7 @@ class Athlete {
       }
     }
     this.clearArms(I, fx, fz, lx, lz);
+    this.follow(dt, I);
     // ---- shorts hem sway: lags behind the body's motion, settles with a spring
     { const sw = this.mShorts.userData.sway; if (sw) {
       const c = Math.cos(I.yaw), sn = Math.sin(I.yaw);
@@ -1607,7 +1686,7 @@ class Athlete {
       this.swv = this.swv || new V3(); this.swp = this.swp || new V3();
       this.swv.x += ((tx - this.swp.x) * 140 - this.swv.x * 9) * dt; this.swv.z += ((tz - this.swp.z) * 140 - this.swv.z * 9) * dt;
       this.swv.y += ((ty - this.swp.y) * 120 - this.swv.y * 8) * dt;
-      this.swp.addScaledVector(this.swv, dt); sw.copy(this.swp);
+      this.swp.addScaledVector(this.swv, dt); sw.copy(this.swp); if (this.mJersey.userData.sway) this.mJersey.userData.sway.copy(this.swp);
     } }
     // ---- fingers (grip / spread / fist), thumb curls less
     const FG = I.fingers || {};
@@ -2228,7 +2307,7 @@ function backBayHouse(B, f, cx, rnd, detail, w = 6.6) {
   if (rnd() < 0.55) {   // magnolia in the front garden
     const tx = cx + (sx > cx ? -1.6 : 1.6), th = 2.2 + rnd() * 0.8, [x, z] = f.at(tx, 1.9);
     B.put('trunk', new THREE.CylinderGeometry(0.09, 0.14, th, 6), x, th / 2, z);
-    for (let k = 0; k < 4; k++) B.put('leaf', new THREE.IcosahedronGeometry(1.1 + rnd() * 0.6, 1), x + (rnd() - 0.5) * 1.8, th + rnd() * 1.4, z + (rnd() - 0.5) * 1.6, rnd() * 3, 1, 0.8, 1);
+    for (let k = 0; k < 4; k++) B.put('leaf', new THREE.IcosahedronGeometry(1.1 + rnd() * 0.6, 3), x + (rnd() - 0.5) * 1.8, th + rnd() * 1.4, z + (rnd() - 0.5) * 1.6, rnd() * 3, 1, 0.8, 1);
   }
 }
 // a row of houses along local x from x0 to x1, snapped to a 6.6 m lot grid
@@ -2417,7 +2496,7 @@ class World {
       garden: new THREE.MeshStandardMaterial({ color: 0x0b0d09, roughness: 1 }),
       walk: new THREE.MeshStandardMaterial({ color: 0x3b2018, roughness: 0.55, metalness: 0.05 }),
       curb: new THREE.MeshStandardMaterial({ color: 0x45434a, roughness: 0.7 }),
-      leaf: new THREE.MeshStandardMaterial({ color: 0x0a120b, roughness: 1 }),
+      leaf: leafy(new THREE.MeshStandardMaterial({ color: 0x0a120b, roughness: 1, side: THREE.DoubleSide })),
       trunk: new THREE.MeshStandardMaterial({ color: 0x0d0907, roughness: 1 }),
       pickets: picketMaterial(),
       stone: decoMaterial({ ink: 0x120706, haze: 0x6a200f, far: 0.10, hazeH: 22, up: 0x5a240a, upH: 18, win: [3.0, 4.2], winS: [0.16, 0.26], winD: 0.10, winK: 1.1, seed: 2 }),
@@ -3722,7 +3801,14 @@ class Game {
     const L = this.ballers;
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j];
-      const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz), min = 0.36 * a.s + 0.36 * b.s;
+      const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz), tight = a.y > 0 || b.y > 0 || a.burst || b.burst || a.fin || b.fin || a.spin || b.spin, min = 0.36 * (a.s + b.s);
+      // (two men have shoulders and feet: chest to chest there's room between them, and they ease apart rather than snap)
+      const room = tight ? min : 0.50 * (a.s + b.s);
+      if (d < room && d > min) {
+        const nx = dx / d, nz = dz / d, push = (room - d) * (1 - Math.exp(-9 * dt)), wa = 0.5 + 0.3 * (r01(b.r.str) - r01(a.r.str));
+        a.pos.x -= nx * push * wa; a.pos.z -= nz * push * wa; b.pos.x += nx * push * (1 - wa); b.pos.z += nz * push * (1 - wa);
+        for (const [p, s] of [[a, 1], [b, -1]]) { const vn = (p.vel.x * nx + p.vel.z * nz) * s; if (vn > 0) { const k = Math.min(1, 7 * dt); p.vel.x -= nx * vn * s * k; p.vel.z -= nz * vn * s * k; p.bump = Math.min(1, (p.bump || 0) + vn * dt * 2.2); } }
+      }
       if (d < min && d > 1e-4) {
         const nx = dx / d, nz = dz / d, push = min - d;
         const wa = 0.5 + 0.3 * (r01(b.r.str) - r01(a.r.str));
@@ -3892,6 +3978,7 @@ class Game {
     const sp = Math.hypot(b.vel.x, b.vel.z);
     const W = (x, y, z) => a.toWorld(x, y, z);
     const runLean = 0.13 * ss(4.2, 7.2, sp);
+    b.bump = damp(b.bump || 0, 0, 5, dt);
     if (this.phase === 'intro' || this.phase === 'over') {
       I.look = null; I.hands = null;
       if (b.celebT > 0) this.celebratePose(b, I, dt);
@@ -3979,7 +4066,7 @@ class Game {
       const hi = opp.dribSide > 0 ? 'R' : 'L';
       const hy = 1.18 - 0.25 * I.crouch;
       I.hands = { L: { pos: W(0.44, hy + wave, 0.24), w: close, pole: a.dirToWorld(1, -0.5, -0.5) }, R: { pos: W(-0.44, hy - wave, 0.24), w: close, pole: a.dirToWorld(-1, -0.5, -0.5) } };
-      I.hands[hi] = { pos: W(hi === 'L' ? 0.2 : -0.2, 1.85 - 0.2 * I.crouch, 0.3), w: close * 0.8 };
+      I.hands[hi] = { pos: W(hi === 'L' ? 0.32 : -0.32, 1.80 - 0.2 * I.crouch, 0.42), w: close * 0.8 };
       if (b.reachT > 0) { b.reachT -= dt; I.hands.R = { pos: B.p.clone(), w: 1 }; I.lean = 0.25; }
       I.look = opp.pos.clone().setY(1.2);
       I.noRun = dist < 3; I.gait = 'def';
@@ -3992,7 +4079,7 @@ class Game {
     I.sweat = clamp(0.3 + this.time / 300, 0, 0.85);   // (under the lights they glisten from tip-off, like 2K)
     if (b.y <= 0.001 && st !== 'shoot') I.lean = (I.lean || 0) + runLean * (1 - 0.6 * (I.crouch || 0));
     if (b.y <= 0.001 && st !== 'shoot' && st !== 'stumble') {
-      I.lean = (I.lean || 0) + 0.16 * (b.accF || 0); I.side = (I.side || 0) - 0.14 * (b.accS || 0);
+      I.lean = (I.lean || 0) + 0.16 * (b.accF || 0) - 0.09 * (b.bump || 0); I.side = (I.side || 0) - 0.14 * (b.accS || 0);
       if (b.plant) { const k = Math.sin(Math.PI * clamp(b.plant.t, 0, 1)); I.crouch = Math.max(I.crouch || 0, 0.42 * k); I.side -= b.plant.side * 0.16 * k; I.stance = Math.max(I.stance || 0, 0.6 * k); }
     }
     a.update(dt, I);
@@ -4783,7 +4870,7 @@ function updateCamera(dt, t) {
       const all = g.ballers, x0 = Math.min(bp.x, ...all.map(b => b.pos.x)), x1 = Math.max(bp.x, ...all.map(b => b.pos.x)), wide = Math.min(port ? 2.6 : 2.2, Math.max(0, (x1 - x0) / Math.max(0.6, aspect) - (g.n > 1 ? 2.2 : 1.4))), air = clamp((bp.y - 2.4) / 2.2, 0, 1), deep = clamp((near - 3) / 6, 0, 1);
       const m = g.n > 1 ? (x0 + x1) / 2 * 0.55 + fx * 0.45 : fx;
       lookT = new V3(m * 0.78, 1.26 + 0.55 * air + (innerHeight < 520 ? 0.12 : 0), Math.max(near - 1.5, near * 0.55));
-      posT = new V3(m * 0.92 + (u.pos.x - c.pos.x) * 0.1, port ? 3.5 : 2.05 + 0.25 * air + 0.2 * deep, near + (port ? 5.6 : 4.1) + wide * 0.85 + air * 0.9 + (g.n - 1) * 0.4);
+      posT = new V3(m * 0.92 + (u.pos.x - c.pos.x) * 0.1, port ? 3.5 : 2.05 + 0.25 * air + 0.2 * deep, near + (port ? 5.2 : 3.7) + wide * 0.85 + air * 0.9 + (g.n - 1) * 0.4);
       k = 4;
     }
     if (g.phase === 'over') { const a = t * 0.25; const w = g.ballers[g.winner * g.n]; lookT = new V3(w.pos.x, 1.4, w.pos.z); posT = new V3(w.pos.x + Math.sin(a) * 5, 2.6, w.pos.z + Math.cos(a) * 5); k = 1.5; }
@@ -4804,10 +4891,13 @@ function updateCamera(dt, t) {
 }
 
 // ---------------------------------------------------------------- loop
-let last = performance.now();
+let last = performance.now(); const clk = { beat: 1 / 60, debt: 0 };
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
+  const raw = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
+  // (a screen shows pictures evenly; the time between two calls isn't even. The steady beat is what moves the players, and the
+  // small debt that leaves is paid back a little at a time -- a real hitch is followed straight away)
+  clk.beat += 0.08 * (raw - clk.beat); clk.debt += raw; let dt = Math.abs(raw - clk.beat) > 0.012 ? raw : clk.beat; dt += clamp(clk.debt - dt, -0.0012, 0.0012); clk.debt = clamp(clk.debt - dt, -0.02, 0.02); dt = clamp(dt, 0.001, 0.05);
   const t = now / 1000 - t0;
   if (mode === 'loading') return;
   const inp = input.poll();
@@ -4823,7 +4913,8 @@ function frame(now) {
         if (intro.t >= 6.6) { intro = null; input.enabled = true; game.startCheck(game.offense); }
       }
       hud.lastInp = inp;
-      game.update(dt * game.timeK(), inp);
+      // (a slow computer: two short steps instead of one long one, so nothing jumps)
+      if (dt > 0.034) { game.update(dt * 0.5 * game.timeK(), inp); game.update(dt * 0.5 * game.timeK(), { ...inp, shootDown: false, cross: false, stepback: false, spin: false, pause: false, pass: false, skill: false }); } else game.update(dt * game.timeK(), inp);
     }
   }
   const wdt = game && mode === 'play' && !paused ? dt * game.timeK() : dt;

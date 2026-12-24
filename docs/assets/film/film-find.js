@@ -20,6 +20,16 @@
 (function (root) {
   "use strict";
   var W = 640, NB = 8;
+  // the same maths, compiled (film-fast.js): several times quicker. FN: which picture's lines its memory holds
+  var FA = root.BAFast || null, FN = 0, FP = null, FH = 0;
+  function mem(p, n) { return new Float32Array(FA.memory.buffer, p, n); }
+  function court(P) { if (FP === P && FH === FA.memory.buffer.byteLength) return; FP = P; FH = FA.memory.buffer.byteLength; var a = mem(FA.points(), P.length * 5); for (var i = 0; i < P.length; i++) for (var j = 0; j < 5; j++) a[i * 5 + j] = P[i][j]; }
+  function fastLines(rgba, h, people, top) {
+    var y0 = Math.max(0, Math.min(h - 40, (top || 0) | 0) & ~3), at = FA.room(h); if (!at) { FA = null; return lines(rgba, h, people, top); }
+    FP = null; new Uint8Array(FA.memory.buffer, at, W * h * 4).set(rgba); var n = Math.min(400, (people || []).length), o = mem(FA.out(), 4 * n + 4); for (var i = 0; i < n; i++) for (var j = 0; j < 4; j++) o[i * 4 + j] = people[i][j];
+    FA.lines(h, n, y0); return { w: W, h: h, cw: W >> 2, ch: h >> 2, top: y0, fast: ++FN, q: false };
+  }
+  function mine(L, P) { if (L.fast !== FN) throw new Error("another picture's lines"); court(P); return true; }
 
   // ------------------------------------------------------------------ the lines of the court, as points with directions
   function model(C) {
@@ -59,6 +69,7 @@
   // rgba: a W x h picture. people: boxes in its own pixels (their edges aren't the floor's).
   // top: the first row worth looking at (once the court's found, the stands above it are skipped).
   function lines(rgba, h, people, top) {
+    if (FA) return fastLines(rgba, h, people, top);
     var w = W, n = w * h, G = new Float32Array(n), i, j, x, y, b, y0 = Math.max(0, Math.min(h - 40, (top || 0) | 0) & ~3);
     for (i = y0 * w, j = i * 4; i < n; i++, j += 4) G[i] = 0.35 * rgba[j] + 0.5 * rgba[j + 1] + 0.15 * rgba[j + 2];
     var g = new Float32Array(n);
@@ -134,6 +145,7 @@
   }
   var KD = Math.PI / NB;
   // how well the court, seen this way, lies on the picture's lines (0..1), counting each line on its own too
+  function scoreAt(P, v, L) { if (!L.fast) return score(P, homog(v, L.w, L.h), L, false, 1); mine(L, P); mem(FA.out(), 7).set(v); return FA.score1(P.length, L.h, 0, 1); }
   function score(P, H, L, coarse, step, detail) {
     var s = 0, ws = 0, w = L.w, h = L.h, k = coarse ? 0.25 : 1, mw = coarse ? L.cw : w, maps = coarse ? L.coarse : L.fine, per = detail ? {} : null, tot = 0;
     for (var i = 0; i < P.length; i += step) {
@@ -156,6 +168,7 @@
   }
 
   function refine(P, v, L, prior, wide) {
+    if (L.fast) { mine(L, P); var o = mem(FA.out(), 11); o.set(v); o[7] = prior ? prior.back : 0; o[8] = prior ? prior.up : 0; o[9] = prior ? prior.side : 0; o[10] = prior ? prior.sd : 0; var fs = FA.refine(P.length, L.h, wide ? 1 : 0); return { v: Array.from(mem(FA.out(), 7)), s: fs }; }
     // coordinate search with shrinking steps (the score is bumpy: no derivatives)
     var st = wide ? [2.4, 2.0, 0.045 * v[2], 4, 2.2, 1.5, 0.006] : [0.8, 0.7, 0.014 * v[2], prior ? 0.6 : 1.5, prior ? 0.35 : 0.9, prior ? 0.4 : 0.8, 0.002];
     var pen = function (x) {
@@ -185,7 +198,15 @@
   function search(P, L, prior, near) {
     var cams = prior ? [[prior.back, prior.up, prior.side]] : [[74, 24, 0], [74, 36, 0], [96, 27, 0], [92, 40, 0], [112, 36, 0], [112, 48, 0], [135, 50, 0]];
     var H0 = [], top = [];
-    cams.forEach(function (c) {
+    if (L.fast) {
+      mine(L, P); if (L.q !== true) { FA.quarter(L.h); L.q = true; }
+      cams.forEach(function (c) {
+        mem(FA.out(), 9).set([c[0], c[1], c[2], near ? near[2] * 0.8 : 34, near ? near[2] * 1.26 : 100, near ? near[0] - 13 : -42, near ? near[0] + 13 : 42, near ? near[1] - 6 : -28, near ? near[1] + 6 : 14]);
+        var n = FA.grid(P.length, L.h), o = mem(FA.out(), n * 4), cut = top.length >= 160 ? top[159].s : 0;
+        for (var i = 3; i < n * 4; i += 4) if (o[i] > cut) top.push({ v: [o[i - 3], o[i - 2], o[i - 1], c[0], c[1], c[2], 0], s: o[i] });
+        top.sort(function (a, b) { return b.s - a.s; }); if (top.length > 160) top.length = 160;
+      });
+    } else cams.forEach(function (c) {
       for (var span = near ? near[2] * 0.8 : 34; span < (near ? near[2] * 1.26 : 100); span *= 1.075) for (var gx = near ? near[0] - 13 : -42; gx <= (near ? near[0] + 13 : 42); gx += span / 26) for (var gy = near ? near[1] - 6 : -28; gy <= (near ? near[1] + 6 : 14); gy += span / 30) {
         var v = [gx, gy, span, c[0], c[1], c[2], 0], s = score(P, homog(v, L.w, L.h), L, true, 4);
         if (top.length < 160 || s > top[top.length - 1].s) { top.push({ v: v, s: s }); if (top.length > 700) { top.sort(function (a, b) { return b.s - a.s; }); top.length = 160; } }
@@ -229,7 +250,7 @@
   // hold on to a camera that was shown (clicked), even where the gym's lines are faint: its place is known for good
   Finder.prototype.place = function (v, L, fixed) {
     this.prior = { back: v[3], up: v[4], side: v[5], sd: 5 }; this.trust = true; this.fixed = !!fixed;
-    var r = L ? refine(this.P, v, L, this.prior, true) : { v: v, s: 0 }, s0 = L ? score(this.P, homog(v, L.w, L.h), L, false, 1) : 0;
+    var r = L ? refine(this.P, v, L, this.prior, true) : { v: v, s: 0 }, s0 = L ? scoreAt(this.P, v, L) : 0;
     if (r.s < s0 + 0.02) r = { v: v, s: s0 };
     this.v = r.v; this.s = r.s; this.bad = 0; this.tries = 0; this.usual = Math.max(0.2, r.s); this.prior = { back: r.v[3], up: r.v[4], side: r.v[5], sd: 3 }; this.locked = true;
     if (this.fixed) this.still = r.v.slice();
@@ -240,7 +261,7 @@
   // L: lines() of this frame. motion: the picture's own motion since the last (an affine in this picture's pixels) or null.
   // -> { H: floor feet -> picture (W x h pixels), s } or null
   Finder.prototype.step = function (L, cut, moved) {
-    if (this.still) { this.s = score(this.P, homog(this.still, L.w, L.h), L, false, 1); this.v = this.still; return { H: homog(this.still, L.w, L.h), s: Math.max(0.5, this.s) }; }   // (a camera on a tripod: it never moves)
+    if (this.still) { this.s = scoreAt(this.P, this.still, L); this.v = this.still; return { H: homog(this.still, L.w, L.h), s: Math.max(0.5, this.s) }; }   // (a camera on a tripod: it never moves)
     if (cut && !this.trust) this.reset();
     if (this.v) {
       var from = moved ? this.shift(moved, L) : this.v, r = refine(this.P, from, L, this.prior, false), usual = this.usual || 0.6;
