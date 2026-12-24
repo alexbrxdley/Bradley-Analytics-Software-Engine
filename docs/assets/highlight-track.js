@@ -23,7 +23,7 @@
 
   function engineJs() {
     if (window.BATrack) return Promise.resolve(window.BATrack);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=10"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=11"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
   }
   var ready0 = null;
   function worker() { if (ready0) { var w = ready0; ready0 = null; return w.catch(function () { return worker(); }); } return engineJs().then(function (T) { return T.liveEngine({ fps: 10 }); }); }
@@ -34,13 +34,13 @@
   var had = false;
   function fetchAhead() {
     if (had || !supported() || (navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || "")))) return; had = true;
-    ["ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.jsep.mjs", "models/ba-players.onnx", "ort/ort-wasm-simd-threaded.jsep.wasm", "models/jersey-48.onnx"].reduce(function (p, f) { return p.then(function () { return fetch(BASE + f, { priority: "low" }).then(function (r) { return r.arrayBuffer(); }).catch(function () {}); }); }, Promise.resolve());
+    ["ort/ort.webgpu.min.js", "ort/ort-wasm-simd-threaded.jsep.mjs", "engine.html?v=1", "models/ba-players-d.onnx", "ort/ort-wasm-simd-threaded.jsep.wasm", "models/jersey-48.onnx"].reduce(function (p, f) { return p.then(function () { return fetch(BASE + f, { priority: "low" }).then(function (r) { return r.arrayBuffer(); }).catch(function () {}); }); }, Promise.resolve());
   }
 
   // ------------------------------------------------------------ the picture: the shared tab, cut to the video
   function capture(el) {
     var fr0 = el.querySelector("iframe"), tg = (fr0 && fr0.parentElement) || el; tg.style.isolation = "isolate"; tg.style.transformStyle = "flat";
-    var opts = { video: { frameRate: { ideal: 30, max: 30 } }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", monitorTypeSurfaces: "exclude" };
+    var opts = { video: { frameRate: { ideal: 24, max: 30 } }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", monitorTypeSurfaces: "exclude" };
     return navigator.mediaDevices.getDisplayMedia(opts).then(function (stream) {
       var track = stream.getVideoTracks()[0];
       var set = track.getSettings ? track.getSettings() : {};
@@ -54,7 +54,7 @@
       if (!(window.RestrictionTarget && track.restrictTo)) return { stream: stream, track: track, how: "none", target: target };
       return RestrictionTarget.fromElement(target).then(function (t) { return track.restrictTo(t); }).then(function () { return "element"; }).catch(function () { return "none"; })
         // (no bigger than the tracker looks at: a whole 4K screen handed over thirty times a second is what makes a page crawl)
-        .then(function (how) { var W = how === "element" ? [1280, 720] : [1920, 1200]; return (track.applyConstraints ? track.applyConstraints({ width: { max: W[0] }, height: { max: W[1] }, frameRate: { ideal: 30, max: 30 } }).catch(function () {}) : Promise.resolve()).then(function () { return how; }); })
+        .then(function (how) { var W = how === "element" ? [1280, 720] : [1920, 1200]; return (track.applyConstraints ? track.applyConstraints({ width: { max: W[0] }, height: { max: W[1] }, frameRate: { ideal: 24, max: 24 } }).catch(function () {}) : Promise.resolve()).then(function () { return how; }); })
         .then(function (how) { return { stream: stream, track: track, how: how, target: target }; });
     });
   }
@@ -217,17 +217,17 @@
       var U = m.U ? m.U.map(function (q) { return [Math.round(q[0] * k), Math.round(q[1] * k), q[2]]; }) : null;
       s.rec.push([Math.round(tv * 100) / 100, P, keep, N, m.cut ? 1 : 0, F, B, H, Rm, U]);
       if (s.board) s.board.push({ t: tv, P: P, T: keep, N: N, F: F, B: B, H: H, R: Rm, U: U, cut: !!m.cut });
-      if (performance.now() - s.lastUp > 40000) upload(s);
+      if (performance.now() - s.lastUp > 20000) upload(s);
     };
   }
   // tracked while it's indexed (indexer.html, on your own computer): the same tracker over that page's player, kept for everyone
   // o: { video, crop, target, canvas, clock, playing, vid, info } -> Promise of { stop(), stats() }
   function along(o) {
-    var s = { vid: o.vid, rec: [], lastUp: performance.now(), info: o.info };
+    var s = { vid: o.vid, rec: [], lastUp: performance.now(), info: o.info, dur: o.dur };
     s.names = rosters(o.info).then(function (R) { s.name = R ? namer(R) : null; return R && Object.keys(R[0]).length && Object.keys(R[1]).length ? [Object.keys(R[0]), Object.keys(R[1])] : null; });
     return engineJs().then(function (T) {
       return T.live({ video: o.video, canvas: o.canvas, crop: o.crop ? function () { return o.playing() ? o.crop() : null; } : null, place: null, fps: 10, badge: false, later: s.names, clock: o.clock, colors: { A: "#F5D370", B: "#DDE3EA" }, name: function (n, t) { return s.name ? s.name(n, t) : null; }, onResult: keeper(s, o.clock, o.playing) });
-    }).then(function (L) { return { stop: function () { upload(s, true); L.stop(); }, stats: function () { return Object.assign({ kept: s.kept || 0 }, L.stats()); } }; });
+    }).then(function (L) { return { stop: function () { L.stop(); return upload(s, true); }, stats: function () { return Object.assign({ kept: s.kept || 0, minutes: s.minutes || 0, err: s.err || null }, L.stats()); } }; });
   }
   function go(s, r) {
     if (S !== s) return;
@@ -257,7 +257,7 @@
     // (the two teams in gold and silver: a broadcast's light and its floor make a jersey's own colour unreliable to read)
     // (what it finds is kept with the video's own time, and shared: anyone who opens this video later -- a phone too --
     // sees the players tracked straight away, drawn from it, with no work on their device)
-    var M = window.BAMini; s.vid = M && M.vid && M.vid(); s.rec = []; s.lastUp = performance.now();
+    var M = window.BAMini; s.vid = M && M.vid && M.vid(); s.dur = function () { return M.dur ? M.dur() : 0; }; s.rec = []; s.lastUp = performance.now();
     var record = keeper(s, function () { return M.time(); }, function () { return M.playing() && !el.classList.contains("float"); });
     return T.live({ video: s.video, canvas: s.cv, crop: s.how !== "element" ? crop : null, part: part, place: place, wide: true, fps: 10, badge: true, later: s.names, colors: { A: "#F5D370", B: "#DDE3EA" }, name: function (n, t) { return s.name ? s.name(n, t) : null; }, onResult: record })
       .then(function (L) { if (S !== s) { if (L) L.stop(); return; } s.live = L; board(s.info, function (n, t) { return s.name ? s.name(n, t) : null; }).then(function (b) { if (S !== s) { if (b) b.close(); return; } s.board = b; }); (function keep() { if (S !== s) return; placeOver(s.cv, target); s.raf = requestAnimationFrame(keep); })(); });
@@ -266,19 +266,52 @@
   var got = {}, known = {};
   function dataFor(vid) {
     if (!vid) return Promise.resolve(null);
-    if (!got[vid]) got[vid] = fetch("/track/" + encodeURIComponent(vid)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { return d && d.frames && d.frames.filter(function (q) { return q[1] && q[1].length >= 4; }).length > 40 ? d : null; }).catch(function () { return null; }).then(function (d) { known[vid] = d; return d; });
+    if (!got[vid]) got[vid] = fetch("/track/" + encodeURIComponent(vid)).then(function (r) { return r.ok ? r.json() : null; }).then(function (ix) {
+      var ks = ix && ix.parts ? Object.keys(ix.parts) : []; if (!ks.length || !window.DecompressionStream) return null;
+      return Promise.all(ks.map(function (k) { return fetch("/track/" + encodeURIComponent(vid) + "/" + k).then(function (r) { return r.ok ? r.blob() : null; }).then(function (bl) { return bl && new Response(bl.stream().pipeThrough(new DecompressionStream("gzip"))).json(); }).catch(function () { return null; }); })).then(function (P) {
+        P = P.filter(function (q) { return q && Array.isArray(q.frames); }); var home = {}, fr = [];
+        // (the home team is "A" for everyone. Which team that is may only have been worked out part of the way through a viewing)
+        P.forEach(function (q) { if (q.home === "A" || q.home === "B") home[q.sess] = q.home; });
+        P.forEach(function (q) { var f = clean(q.frames); fr = fr.concat(home[q.sess] === "B" ? f.map(swap) : f); });
+        fr.sort(function (x, y) { return x[0] - y[0]; }); numbersThrough(fr); return { fw: 1000, fh: Math.max(200, Math.min(2000, P.length ? +P[0].fh || 562 : 562)), frames: fr, dur: ix.dur || 0 };
+      });
+    }).then(function (d) { return d && d.frames.filter(function (q) { return q[1].length >= 4; }).length > 40 ? d : null; }).catch(function () { return null; }).then(function (d) { known[vid] = d; return d; });
     return got[vid];
   }
+  // (what comes from the store is only ever numbers in their places: anything else is left out)
+  function clean(frames) {
+    var ok = function (a, n) { return Array.isArray(a) && a.length === n && a.every(function (v) { return typeof v === "number" && isFinite(v); }) ? a : null; };
+    return frames.slice(0, 4000).filter(function (f) { return Array.isArray(f) && f[0] >= 0 && f[0] < 36000 && Array.isArray(f[1]); }).map(function (f) {
+      var P = f[1].slice(0, 14).filter(function (p) { return ok(p, 5); }), T = {}, N = {}, F = {}, s = f[2] || {}, n = f[3] || {}, w = f[5] || {};
+      P.forEach(function (p) { var id = p[0]; if (/^[AB?]$/.test(s[id])) T[id] = s[id]; if (/^\d{1,2}$/.test(n[id])) N[id] = String(n[id]); if (ok(w[id], 2)) F[id] = w[id]; });
+      return [f[0], P, T, N, f[4] ? 1 : 0, F, ok(f[6], 4), ok(f[7], 9), Array.isArray(f[8]) ? f[8].slice(0, 2).map(function (r) { return ok(r, 3); }) : null, Array.isArray(f[9]) ? f[9].slice(0, 4).filter(function (u) { return ok(u, 3); }) : null];
+    });
+  }
+  // a player's number, read at any moment he was followed, is his from the first picture to the last of that stretch
+  function numbersThrough(fr) {
+    var run = {}, all = [];
+    fr.forEach(function (f) { f[1].forEach(function (p) { var id = p[0], r = run[id]; if (!r || f[0] - r.t > 3) { r = run[id] = { v: {}, L: [] }; all.push(r); } r.t = f[0]; r.L.push(f); r.id = id; var n = f[3][id]; if (n) r.v[n] = (r.v[n] || 0) + 1; }); });
+    all.forEach(function (r) { var k = Object.keys(r.v).sort(function (a, b) { return r.v[b] - r.v[a]; }); if (k.length && r.v[k[0]] >= 3 && r.v[k[0]] > 1.5 * (r.v[k[1]] || 0)) r.n = k[0]; });
+    // (never two of a team with one number: the one it was really read on in that picture keeps it)
+    all.forEach(function (r) { if (!r.n) return; r.L.forEach(function (f) { var tm = f[2][r.id], id; for (id in f[3]) if (+id !== r.id && f[3][id] === r.n && f[2][id] === tm) return; f[3][r.id] = r.n; }); });
+  }
+  function swap(f) { var T = {}; Object.keys(f[2]).forEach(function (id) { T[id] = f[2][id] === "A" ? "B" : f[2][id] === "B" ? "A" : f[2][id]; }); f = f.slice(); f[2] = T; return f; }
+  // sent a minute of the video at a time, packed here (the server only puts it away: worker/src/track.js), as each minute is over
   function upload(s, last) {
-    s.lastUp = performance.now();
-    if (!s.vid || s.rec.length < 20) return;
-    var frames = s.rec; s.rec = []; s.kept = (s.kept || 0) + frames.filter(function (f) { return f[1].length >= 4; }).length;
-    // (the home team is always "A" in what's kept, whoever tracked it)
-    if (s.home === "B") frames = frames.map(function (f) { var T = {}; Object.keys(f[2]).forEach(function (id) { T[id] = f[2][id] === "A" ? "B" : f[2][id] === "B" ? "A" : f[2][id]; }); f = f.slice(); f[2] = T; return f; });
-    var body = JSON.stringify({ fw: 1000, fh: s.fh || 562, frames: frames });
-    if (body.length > 5e6) return;
-    delete got[s.vid]; delete known[s.vid];
-    try { fetch("/track/" + encodeURIComponent(s.vid), { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: last && body.length < 60000 }).catch(function () {}); } catch (e) {}
+    s.lastUp = performance.now(); if (!s.vid || !s.rec.length || !window.CompressionStream) return s.up || Promise.resolve();
+    var by = {}, now = Math.floor(s.rec[s.rec.length - 1][0] / 60), rest = [];
+    s.rec.forEach(function (f) { var k = Math.floor(f[0] / 60); if (k === now && !last) rest.push(f); else (by[k] || (by[k] = [])).push(f); }); s.rec = rest;
+    Object.keys(by).forEach(function (k) {
+      var fr = by[k], seen = fr.filter(function (f) { return f[1].length >= 4; }).length; if (fr.length < 10 || seen < 5) return;
+      var send = function (tries) {
+        return new Response(new Blob([JSON.stringify({ fw: 1000, fh: s.fh || 562, home: s.home || null, sess: s.idBase || 0, frames: fr })]).stream().pipeThrough(new CompressionStream("gzip"))).blob().then(function (z) {
+          return fetch("/track/" + encodeURIComponent(s.vid) + "/" + k, { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Seen": String(seen), "X-Dur": String(Math.round((s.dur && s.dur()) || 0)) }, body: z, keepalive: !!last && z.size < 60000 });
+        }).then(function (r) { if (r.ok) { s.kept = (s.kept || 0) + seen; s.minutes = (s.minutes || 0) + 1; s.err = null; delete got[s.vid]; delete known[s.vid]; } else throw new Error("the server said " + r.status); })
+          .catch(function (e) { s.err = String(e && e.message || e); if (tries > 0) return new Promise(function (r) { setTimeout(r, 2500); }).then(function () { return send(tries - 1); }); });
+      };
+      s.up = (s.up || Promise.resolve()).then(function () { return send(2); });
+    });
+    return s.up || Promise.resolve();
   }
   // how much of the video it covers (0..1): from 2 s gaps
   function coverage(d, dur) {
@@ -338,7 +371,7 @@
       return start(el, onStop, info).then(function () { return "live"; });
     });
   }
-  window.BAHLTrack = { begin: begin, warm: warm, fetchAhead: fetchAhead, whole: function (vid) { return dataFor(vid).then(full); }, along: along, shared: function (vid) { return dataFor(vid).then(function (d) { return !!d; }); },
+  window.BAHLTrack = { begin: begin, kept: function (vid) { return fetch("/track/" + encodeURIComponent(vid), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }, warm: warm, fetchAhead: fetchAhead, whole: function (vid) { return dataFor(vid).then(full); }, along: along, shared: function (vid) { return dataFor(vid).then(function (d) { return !!d; }); },
     look: function () { return window.BATrack ? window.BATrack.look : null; }, engine: engineJs, supported: supported, start: start, stop: stop,
     state: function () { return R ? { how: "shared", players: R.rp ? R.rp.players() : 0 } : S ? Object.assign({ how: S.how }, S.live ? S.live.stats() : {}) : null; },
     on: function () { return !!S || !!R; } };

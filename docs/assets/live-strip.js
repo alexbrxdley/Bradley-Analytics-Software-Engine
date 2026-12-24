@@ -3450,7 +3450,7 @@
   // device, a phone too), otherwise tracked live on a computer -- and saved, so the next viewer gets it straight away
   function trackTools(app) {
     return '<b class="ls-track-k">BRADLEY VIDEO TRACKING SOFTWARE</b><label class="ls-track-sw" aria-label="Track the players"><input type="checkbox"><i></i></label>' +
-      '<span class="ls-look">' + [["rings", "Rings + numbers"], ["names", "Names"], ["trails", "Trails"], ["spacing", "Spacing"]].map(function (k) { return '<button type="button" class="ls-look-c" data-k="' + k[0] + '">' + k[1] + "</button>"; }).join("") + "</span>" +
+      '<span class="ls-look">' + [["rings", "Outlines + numbers"], ["names", "Names"], ["trails", "Trails"], ["spacing", "Spacing"]].map(function (k) { return '<button type="button" class="ls-look-c" data-k="' + k[0] + '">' + k[1] + "</button>"; }).join("") + "</span>" +
       '<small class="ls-track-msg"></small>';
   }
   function remember(on) { try { if (on) localStorage.setItem("ba.track", "1"); else localStorage.removeItem("ba.track"); } catch (e) {} }

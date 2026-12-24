@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Bradley Video Tracking Software: engine room</title>
+<script>
+/* Finding the players is far quicker when the processor's cores share it, and a browser only lets them on a page that stands
+   apart from others. The website can't (YouTube's player, the photos and the ads are other people's), so the tracker's own
+   workers start in here: an unseen page of its own, which asks to stand apart (docs/_headers: Document-Isolation-Policy).
+   ba-track.js and film.js ask for a worker by name and are given a line straight to it; where the browser doesn't offer this
+   (Safari, Firefox, an old Chrome) they start the worker themselves, as before.
+   in:  { type: "worker", url, id } + a MessagePort      out: { type: "room", iso } once */
+"use strict";
+var W = {};
+addEventListener("message", function (e) {
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.type === "end") { if (W[e.data.id]) { W[e.data.id].terminate(); delete W[e.data.id]; } return; }
+  if (e.data.type !== "worker" || !/^film-(worker|lock|det)\.js(\?|$)/.test(e.data.url)) return;
+  var p = e.ports[0], w = W[e.data.id] = new Worker(e.data.url);
+  // (its answers and what it's sent go straight on: pictures are handed over, never copied)
+  w.onmessage = function (m) { var t = []; hand(m.data, t); p.postMessage(m.data, t); };
+  w.onerror = function (er) { p.postMessage({ __err: String(er.message || "worker") }); };
+  p.onmessage = function (m) { var t = m.ports.slice(); hand(m.data, t); w.postMessage(m.data, t); };
+});
+function hand(d, t) { if (!d || typeof d !== "object") return; for (var k in d) { var v = d[k]; if (!v || typeof v !== "object") continue; if (typeof ImageBitmap !== "undefined" && v instanceof ImageBitmap) t.push(v); else if (v instanceof ArrayBuffer) t.push(v); else if (typeof MessagePort !== "undefined" && v instanceof MessagePort && t.indexOf(v) < 0) t.push(v); } }
+parent.postMessage({ type: "room", iso: !!self.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined" }, location.origin);
+</script>

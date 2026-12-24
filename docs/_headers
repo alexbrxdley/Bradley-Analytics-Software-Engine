@@ -7,3 +7,9 @@
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
 /dashboard/pyodide.json
   Cache-Control: no-cache
+# The video tracker's engine room (docs/assets/film/engine.html): a page that stands apart, so its workers may use more
+# than one processor core. Only that page: the rest of the site is served exactly as before.
+/assets/film/engine
+  Document-Isolation-Policy: isolate-and-credentialless
+/assets/film/engine.html
+  Document-Isolation-Policy: isolate-and-credentialless

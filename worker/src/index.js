@@ -79,7 +79,8 @@ export default {
     }
     if (url.pathname.startsWith("/track/")) {
       if (req.method === "POST" && !h["Access-Control-Allow-Origin"] && req.headers.get("Origin") && req.headers.get("Origin") !== url.origin) return json({ error: "origin not allowed" }, 403, h);
-      const [status, body, extra] = await handleTrack(req, env, url, ctx);
+      const [status, body, extra] = await handleTrack(req, env, url);
+      if (body instanceof Response) { const r = new Response(body.body, { status, headers: body.headers }); for (const q in h) r.headers.set(q, h[q]); return r; }
       return json(body, status, { ...h, ...(extra || {}) });
     }
     if (url.pathname.startsWith("/games/")) {

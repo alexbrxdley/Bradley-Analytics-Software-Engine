@@ -58,13 +58,13 @@
   </div>
 </div>
 <script src="assets/hl-index.js?v=3"></script>
-<script src="assets/highlight-track.js?v=10"></script>
+<script src="assets/highlight-track.js?v=11"></script>
 <script>
 (function () {
   "use strict";
   var $ = function (s) { return document.querySelector(s); };
   var games = [], done = {}, queue = [], running = false, paused = false, cap = null, cur = null, tries = {}, hidPause = false;
-  var yt = $("#yt"), info = { t: 0, at: 0, state: -1, dur: 0, rate: 1 };
+  var asked = false, yt = $("#yt"), info = { t: 0, at: 0, state: -1, dur: 0, rate: 1 };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function say(t) { $("#state").textContent = t; }
 
@@ -77,6 +77,15 @@
       .filter(function (x) { return x.vid; }).sort(function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : 0; });
     draw();
   }); }
+  // ---- the tracking kept so far: how much of each video has it (0..1)
+  var trk = {};
+  function tracked(vid) { if (trk[vid] != null) return Promise.resolve(trk[vid]); return BAHLTrack.kept(vid).then(function (d) { var n = d && d.parts ? Object.keys(d.parts).length : 0; return (trk[vid] = !n ? 0 : d.dur ? Math.min(1, n * 60 / d.dur) : 0.5); }); }
+  // indexed before, but its players never kept: tracked now (the newest first), once everything new is indexed
+  function untracked() {
+    if (!$("#track").checked || !window.BAHLTrack) return Promise.resolve(null);
+    var L = games.filter(function (x) { return done[x.vid] && !(tries["t" + x.vid] >= 2); }).slice(0, 60), i = 0;
+    return (function look() { var x = L[i++]; if (!x) return null; return tracked(x.vid).then(function (c) { return c < 0.6 ? { g: x.g, vid: x.vid, day: x.day, teams: x.teams, title: x.title, only: true } : look(); }); })();
+  }
   refresh();
   // keep going: every 3 minutes, any video posted since is added to the line (the NBA's videos are found by the site
   // every few minutes: data/highlights.json) -- and the computer is kept awake while this tab is open
@@ -162,17 +171,19 @@
     if (paused || !cap) { running = false; return; }
     if (document.hidden) { hidPause = paused = true; running = false; say("Waiting: bring this tab to the front and indexing goes on."); return; }
     var item = queue.shift();
-    if (!item) { running = false; cur = null; draw(); say($("#auto").checked ? "All done. Waiting for the next video: it's indexed as soon as the NBA posts it (leave this tab open, in front)." : "All done."); return; }
-    running = true; cur = item; tries[item.vid] = (tries[item.vid] || 0) + 1; draw();
+    if (!item) { running = false; cur = null; draw(); if ($("#auto").checked && !asked) { asked = true; untracked().then(function (x) { asked = false; if (x && !running && !paused) { queue.push(x); next(); } }); } say($("#auto").checked ? "All done. Waiting for the next video: it's indexed as soon as the NBA posts it (leave this tab open, in front)." : "All done."); return; }
+    running = true; cur = item; { var tk = (item.only ? "t" : "") + item.vid; tries[tk] = (tries[tk] || 0) + 1; } draw();
     say("Indexing " + item.teams.join(" at ") + "…");
     load(item.vid);
-    var S = window.__hlS = BAHLIndex.session({ video: cap.video, crop: crop, clock: clock, playing: function () { return info.state === 1; }, vid: item.vid, onProgress: function (p) {
-      say("Indexing " + item.teams.join(" at ") + " · " + Math.round(p.t) + "s" + (info.dur ? " of " + Math.round(info.dur) + "s" : "") + " · " + p.cuts + " cuts · " + p.reads + " clock readings" + (p.box ? "" : " · finding the score bug"));
+    var S = item.only ? null : window.__hlS = BAHLIndex.session({ video: cap.video, crop: crop, clock: clock, playing: function () { return info.state === 1; }, vid: item.vid, onProgress: function (p) {
+      say("Indexing " + item.teams.join(" at ") + " · " + Math.round(p.t) + "s" + (info.dur ? " of " + Math.round(info.dur) + "s" : "") + " · " + p.cuts + " cuts · " + p.reads + " clock readings" + (p.box ? "" : " · finding the score bug") + kept());
     } });
-    var TR = null, ov = $("#ov");
+    var TR = null, ov = $("#ov"), slowAt = 0, pace0 = 1;
+    // (said out loud: whether the tracking is really being kept)
+    function kept() { if (!$("#track").checked) return ""; if (!TR) return " · players: starting"; var q = TR.stats(); return q.err ? " · PLAYERS NOT SAVED (" + q.err + ")" : " · players: " + (q.players || 0) + " now, " + (q.minutes || 0) + " min saved"; }
     if ($("#track").checked && window.BAHLTrack && BAHLTrack.along) {
       var fit = function () { var st = $("#stage"); ov.style.left = st.offsetLeft + "px"; ov.style.top = st.offsetTop + "px"; ov.style.width = st.offsetWidth + "px"; ov.style.height = st.offsetHeight + "px"; }; fit();
-      BAHLTrack.along({ video: cap.video, crop: cap.how === "none" ? crop : null, canvas: ov, clock: clock, playing: function () { return info.state === 1 && !paused; }, vid: item.vid, info: { away: item.teams[0], home: item.teams[1] } })
+      BAHLTrack.along({ video: cap.video, crop: cap.how === "none" ? crop : null, canvas: ov, clock: clock, playing: function () { return info.state === 1 && !paused; }, dur: function () { return info.dur; }, vid: item.vid, info: { away: item.teams[0], home: item.teams[1] } })
         .then(function (t) { if (cur !== item) t.stop(); else TR = t; }).catch(function () {});
     }
     var t0 = performance.now(), lastT = -1, stuck = 0;
@@ -181,11 +192,16 @@
       var t = clock(), over = info.state === 0 || (info.dur && t >= info.dur - 0.4);
       if (Math.abs(t - lastT) < 0.01 && info.state !== 1) stuck++; else stuck = 0;
       lastT = t;
+      if (item.only) say("Tracking the players in " + item.teams.join(" at ") + " · " + Math.round(t) + "s" + (info.dur ? " of " + Math.round(info.dur) + "s" : "") + kept());
+      // (a computer that needs longer for each look: the video is played slower for it, so what's kept is as good)
+      if (TR && $("#track").checked && performance.now() - slowAt > 8000 && info.state === 1) { slowAt = performance.now(); var ev = (TR.stats().every || 0) / pace0, want = ev > 340 ? 0.5 : ev > 235 ? 0.75 : 1; if (want !== pace0) { pace0 = want; cmd("setPlaybackRate", [want]); } }
       if (info.state === 2 && !paused) cmd("playVideo");                       // (YouTube paused it: on it goes)
-      if (over || stuck > 90 || performance.now() - t0 > 40 * 60e3) {
+      if (over || stuck > 90 || performance.now() - t0 > 60 * 60e3) {
         clearInterval(iv);
         say("Reading the last bits and matching the plays to the play-by-play…");
-        window.__hlLast = S; if (TR) { TR.stop(); TR = null; }
+        window.__hlLast = S; var sent = TR ? TR.stop() : null, how = TR; TR = null;
+        if (sent) sent.then(function () { delete trk[item.vid]; var q = how.stats(); if (q.err) say("The players' tracking in " + item.teams.join(" at ") + " couldn't be saved: " + q.err); });
+        if (item.only) { (sent || Promise.resolve()).then(function () { setTimeout(next, 1500); }); return; }
         S.finish(item.g, info.dur || null).then(function (ix) {
           ix.vid = item.vid;
           show(ix, item);

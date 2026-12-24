@@ -129,7 +129,7 @@
   };
   Man.prototype.kind = function () {
     var l = this.lp, b = "A"; if (l.B > l[b]) b = "B"; if (l.ref > l[b]) b = "ref"; if (l.x > l[b]) b = "x";
-    if (this.team && this.team !== b && l[b] - l[this.team] < 6) return this.team;       // (he doesn't change shirts)
+    if (this.team && this.team !== b && l[b] - l[this.team] < (this.numIs && this.num[this.numIs] > 2 ? 16 : 6)) return this.team;       // (he doesn't change shirts)
     return b;
   };
   // how unlike him this one looks, beyond the jersey: hair and skin, legs and shoes, height (0 the same .. 3 a different man)
@@ -146,7 +146,7 @@
   // ------------------------------------------------------------------ the ten
   function Ten(o) { o = o || {}; this.fps = o.fps || 10; this.men = []; this.gone = []; this.next = 1; this.frame = 0; this.t = 0; this.clothes = new Clothes(); this.tracks = this.men; this.C = o.court || { L: 94, W: 50 }; this.allow = null; this.five = { A: {}, B: {} }; }
   // a different shot: the clothes stay known, everyone on the floor is found again
-  Ten.prototype.cut = function () { var g = this.gone; this.men.forEach(function (m) { if (m.hits >= 8) g.push(m); }); if (g.length > 2000) g.splice(0, g.length - 2000); this.men = this.tracks = []; };
+  Ten.prototype.cut = function () { this.cuts = (this.cuts || 0) + 1; var g = this.gone; this.men.forEach(function (m) { if (m.hits >= 8) g.push(m); }); if (g.length > 2000) g.splice(0, g.length - 2000); this.men = this.tracks = []; };
   // no real court under them (a floor worked out from their sizes): its edges aren't known, so nobody's put off it
   Ten.prototype.loosen = function (on) { if (!!this.clothes.loose === !!on) return; this.clothes.loose = !!on; if (on) { this.C0 = this.C; this.C = { L: 170, W: 110 }; } else this.C = this.C0 || this.C; };
   Ten.prototype.all = function () { return this.men.concat(this.gone); };
@@ -243,7 +243,7 @@
     // forgotten: a start that came to nothing; a man gone from the picture a long time
     this.men = this.tracks = this.men.filter(function (m) {
       var g = t - m.seenT; if (m.outT > 2.6 || (m.hits > 6 && (m.inN || 0) < 0.45 * m.hits)) return false;       // (standing off the court: not one of the ten)
-      var keep = m.hits < 3 ? g < 0.45 : m.team === "ref" ? g < 2.5 : g < (m.numIs || m.pinned ? 22 : 9);        // (known by his number: waited for longer)
+      var keep = m.hits < 3 ? g < 0.45 : m.team === "ref" ? g < 2.5 : g < (m.numIs || m.pinned ? 30 : 9);        // (known by his number: waited for longer)
       if (Math.abs(m.p[0]) > self.C.L / 2 + 9 || Math.abs(m.p[1]) > self.C.W / 2 + 9) keep = keep && g < 1.5;
       if (!keep && m.hits >= 3) { m.state = 3; self.gone.push(m); }
       return keep;
@@ -304,14 +304,53 @@
       var cost = L.map(function (m, i) { return names.map(function (n, j) {
         var v = m.num[n] || 0, known = five[n] != null && self.t - five[n] < 60, his = m.numIs === n && v >= 0.55, top = true; if (his) for (var o in m.num) if (o !== n && m.num[o] > v * 1.15) top = false;
         if (his && top) return 1.4 - Math.max(0.4, share[i][j]) - Math.min(1, v / 6) * 0.4 - 0.2;
-        return v < (known ? 0.55 : 1.1) || share[i][j] < (known ? 0.45 : 0.5) ? 9 : 1.5 - share[i][j] - Math.min(1, v / 6) * 0.4 - (known ? 0.06 : 0); }); });
+        return v < (known ? 0.45 : 0.8) || share[i][j] < (known ? 0.42 : 0.5) ? 9 : 1.5 - share[i][j] - Math.min(1, v / 6) * 0.4 - (known ? 0.06 : 0); }); });
       L.forEach(function (m) { m.numIs = null; });
       root.BAFilmTrack.hungarian(cost, 2).forEach(function (rc) { L[rc[0]].numIs = names[rc[1]]; out[L[rc[0]].id] = names[rc[1]]; });
       L.forEach(function (m) { if (m.numIs && m.num[m.numIs] > 1.6 && self.t - m.seenT < 1) five[m.numIs] = self.t; });
+      self.again(k, L, five, out);
       // (named by the coach: his, whatever the jersey seems to say)
       L.forEach(function (m) { if (!m.pinned) return; L.forEach(function (o) { if (o !== m && out[o.id] === m.pinned) { delete out[o.id]; o.numIs = null; } }); out[m.id] = m.numIs = m.pinned; });
     });
     return out;
+  };
+  // A number, once read, is his for as long as he's on the floor. Everything that tells him from his team mates is kept with the
+  // number -- hair, skin, sleeves, legs, shoes, height, and where he was -- so when the picture cuts away and comes back, or he comes
+  // out of a crowd as somebody new, he's known again before his jersey can be read. Only on a clear match: well ahead of the next
+  // best one, or the only man of a known five still without his number. A jersey read since always has the last word.
+  function apart(a, b) {
+    if (!a || !b) return null; var s = 0, w = 0;
+    if (a.head && b.head) { s += dl(a.head.lab, b.head.lab, 0.6) / 13; w++; }
+    if (a.legs && b.legs) { s += 0.8 * dl(a.legs.lab, b.legs.lab, 0.6) / 14; w += 0.8; }
+    if (a.torso && b.torso) { s += 0.3 * dl(a.torso.lab, b.torso.lab, 0.5) / 12; w += 0.3; }
+    if (a.h && b.h) { s += 0.9 * Math.abs(a.h - b.h) / 0.45; w += 0.9; }
+    return w > 1.5 ? s / w : null;
+  }
+  var AG = { near: 0.62, lead: 0.3, last: 1.1, on: true }; Ten.AG = AG;
+  Ten.prototype.again = function (k, L, five, out) {
+    var self = this, t = this.t, mem = this.known || (this.known = { A: {}, B: {} }), M = mem[k];
+    L.forEach(function (m) {
+      if (!m.numIs || !(m.num[m.numIs] > 1.6) || t - m.seenT > 0.4) return; m.guess = null;
+      var q = M[m.numIs] || (M[m.numIs] = { look: null, n: 0 }); q.t = t; q.p = m.p.slice(); q.at = self.cuts || 0;
+      if (m.nLook < 5 || !m.look) return; var a = q.n ? 0.05 : 1; q.n++;
+      if (!q.look) q.look = JSON.parse(JSON.stringify(m.look)); else { ["torso", "head", "legs", "pants"].forEach(function (z) { var o = m.look[z], w = q.look[z]; if (!o) return; if (!w) q.look[z] = { lab: o.lab.slice(), sd: o.sd }; else for (var i = 0; i < 3; i++) w.lab[i] += a * (o.lab[i] - w.lab[i]); }); if (m.look.h) q.look.h = q.look.h ? q.look.h + a * (m.look.h - q.look.h) : m.look.h; }
+    });
+    if (!AG.on) return;
+    var taken = {}; L.forEach(function (m) { if (m.numIs) taken[m.numIs] = 1; });
+    var all = Object.keys(M).filter(function (n) { return t - M[n].t < 150; }), free = all.filter(function (n) { return !taken[n]; }), U = L.filter(function (m) { return !m.numIs && m.nLook >= 4 && t - m.seenT < 1; });
+    U.forEach(function (m) { if (m.guess && (taken[m.guess] || free.indexOf(m.guess) < 0)) m.guess = null; });
+    if (!free.length || !U.length) return;
+    // (a jersey half read already speaks for or against)
+    var C = U.map(function (m) { return free.map(function (n) {
+      var q = M[n], d = apart(m.look, q.look); if (d == null) return 9;
+      if (q.at === (self.cuts || 0)) { var g = t - q.t, far = Math.hypot(m.p[0] - q.p[0], m.p[1] - q.p[1]) - 5 - 17 * g; if (far > 0) d += Math.min(4, far / 6); else if (g < 3) d -= 0.15; }
+      var v = m.num[n] || 0, o = 0; for (var z in m.num) if (z !== n) o = Math.max(o, m.num[z]); return d - Math.min(0.5, v * 0.6) + (o > v + 0.3 ? Math.min(3, 2 * (o - v)) : 0) - (m.guess === n ? 0.12 : 0); }); });
+    var five5 = all.length >= 5 && all.length - free.length === 4 && free.length === 1 && U.length === 1;
+    root.BAFilmTrack.hungarian(C, 3).forEach(function (rc) {
+      var i = rc[0], j = rc[1], c = C[i][j], nx = 9; free.forEach(function (n, z) { if (z !== j) nx = Math.min(nx, C[i][z]); }); U.forEach(function (m, z) { if (z !== i) nx = Math.min(nx, C[z][j]); });
+      var ok = five5 ? c < AG.last : c < AG.near && nx - c > AG.lead; var m = U[i]; if (ok) { m.gs = m.gn === free[j] ? (m.gs || 0) + 1 : 1; m.gn = free[j]; if (m.gs >= 2) m.guess = free[j]; } else { m.gs = 0; if (m.guess === free[j] && c > AG.near + 0.5) m.guess = null; }
+    });
+    var seen = {}; U.forEach(function (m) { if (m.guess && !seen[m.guess]) { seen[m.guess] = 1; out[m.id] = m.guess; } else m.guess = null; });
   };
   root.BAFilmTen = { Ten: Ten, Clothes: Clothes };
 })(typeof self !== "undefined" ? self : globalThis);

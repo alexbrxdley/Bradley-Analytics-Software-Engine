@@ -81,3 +81,22 @@ The worker now passes the media-time delta into the ball tracker. Three addition
 - Numbers: a number read stays with its player through crowds and missed looks (up to 22 s), and each lineup is remembered over a cut. After a cut he still has to show it again before it's drawn.
 - Measured on the two labelled clips, 2 processor cores, no graphics card. Film Room: 181 / 176 ms a picture before, 97 / 93 after; men found 86% / 97% before, 91% / 93% after; IDF1 73% / 94% before, 84% / 84% after; numbers right 93% / 99% before, 92% / 99% after. Live with no court found: men found 85% / 91%, numbers right 91% / 99% (nothing was drawn before). Runs vary by a few points: when the first looks take one man for a referee it can last a few seconds.
 - Not measured: the real YouTube page, a computer with a graphics card, Safari, Firefox.
+
+## Measured on the owner's own laptop (23 December 2026, third pass)
+
+A 6-core Lenovo with AMD graphics built into the processor (Windows, Chrome), through the Claude app's browser pane while it was hidden, so slower than in front:
+
+- One look at the players: 91 ms on the graphics chip, 300 to 500 ms on the processor with one core (the site isn't cross-origin isolated).
+- Blacktop: 42 to 89 ms a frame on High. 12 lights worked out for every pixel were the biggest cost.
+- 36 videos indexed that day, none with tracking kept.
+
+What changed:
+
+- `engine.html` + `docs/_headers`: the tracker's workers start in an unseen page served with `Document-Isolation-Policy: isolate-and-credentialless`, so several cores share one look (Chrome and Edge 137 or newer). Nothing else on the site is served differently. `Line` in `ba-track.js` falls back to a plain worker.
+- The processor is asked first, the graphics chip only when it takes under 14 ms: the chip has the video to draw. Two of three looks are at the band the players stand in (`band()`), cut on the finder's 32-pixel grid. `ba-players-s.onnx` (448 x 256, taught at that size) is the fallback for a slow computer.
+- While a video is tracked the page's looping decorations hold still (`calm`).
+- Square outlines (`paint.box`), their size steadied; the Film Room shows the real video playing evenly behind the tracker instead of one tracked picture at a time.
+- Numbers: `Ten.again()` keeps each numbered player's look (hair, skin, legs, height) and knows him again after a cut, only on a clear match. On the test cut, numbers shown rightly in the second second: 23% before, 44% after; wrong ones 0% (1% to 3% from the fifth second on, as before).
+- Shared tracking is kept a minute at a time, packed by the browser (`worker/src/track.js`, `trk4:`). The old way unpacked and rewrote the whole recording on each upload; most likely past a free Worker's 10 ms of computing, though the server's own logs weren't seen. The indexer now says how many minutes are saved, or why not, and goes back over indexed videos that have no tracking.
+- Live scores on the two labelled clips, 2 cores: men found 90% / 96%, IDF1 81% / 86%, numbers right 97% / 99%. Whole-picture looks: 92% / 94%, 83% / 90%, 99% / 99%.
+- Not measured: the new version on that laptop, the real YouTube page.

@@ -386,7 +386,7 @@
     box.querySelector(".bam-v").appendChild(na);
   }
 
-  var api = {
+  var api = { dur: function () { return info.dur || 0; },
     // A phone: the finished game's highlights player is made (hidden, paused) as soon as its button shows, so the tap on
     // the button only has to show it and start it -- the start then counts as the tap's own, and it plays at once.
     preload: function (o) {

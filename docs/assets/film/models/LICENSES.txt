@@ -11,5 +11,5 @@ its weights stored in half precision -- the sharper player detector the tracking
 ball.onnx: Bradley Analytics' own small basketball finder (a heat map of where the ball is), trained from scratch for the
 tracking engine on drawn basketballs over game pictures and a few hand-marked real ones.
 
-ba-players.onnx
+ba-players.onnx, ba-players-d.onnx, ba-players-s.onnx
   Ultralytics YOLO11n (https://github.com/ultralytics/ultralytics) fine-tuned here on basketball footage. License: AGPL-3.0.

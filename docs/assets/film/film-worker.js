@@ -15,7 +15,7 @@
 /* global ort, BAFilmTrack */
 "use strict";
 self.BA_FOLLOW_ONLY = true;
-self.importScripts("film-track.js?v=5", "film-fast.js?v=1", "film-find.js?v=4", "film-ten.js?v=4", "film-lock.js?v=2");
+self.importScripts("film-track.js?v=5", "film-fast.js?v=1", "film-find.js?v=4", "film-ten.js?v=5", "film-lock.js?v=2");
 
 var SW = 640, SH = 640;                          // the models' input size (640 x 384 for widescreen film: no bars to look at)
 var det = null, pose = null, backend = "", tracker = null, balls = null, usePose = false;
@@ -602,34 +602,32 @@ function onlyTeams(T) { var o = {}; for (var k in T) if (T[k] !== "ref") o[k] = 
 var LV = null, dets = [];
 function startDet(m, use) {
   return new Promise(function (res) {
-    var w = new Worker("film-det.js?v=3"), o = { w: w, busy: null };
+    var w = new Worker("film-det.js?v=4"), o = { w: w, busy: null };
     var to = setTimeout(function () { w.terminate(); res(null); }, 60000);
     w.onerror = function () { clearTimeout(to); res(null); };
     w.onmessage = function (e) {
       var r = e.data || {};
-      if (r.type === "ready") { clearTimeout(to); o.backend = r.backend; o.model = r.model; o.ms = r.ms; o.SW = r.SW; o.SH = r.SH; res(o); }
+      if (r.type === "ready") { clearTimeout(to); o.backend = r.backend; o.model = r.model; o.ms = r.ms; o.SW = r.SW; o.SH = r.SH; o.threads = r.threads || 1; res(o); }
       else if (r.type === "failed") { clearTimeout(to); w.terminate(); res(null); }
       else if (r.type === "found") { var sn = o.busy; o.busy = null; if (sn && r.people) o.ms = Math.round(0.8 * o.ms + 0.2 * r.ms); chain = chain.then(function () { return liveFound(sn, r).catch(function (er) { try { sn.bm.close(); } catch (e2) {} post({ type: "note", text: String(er && er.message || er) }); }); }); }
     };
-    w.postMessage({ type: "init", ortBase: m.ortBase, models: m.models, use: use, film: m.film ? (SW === 1024 ? "sharp" : "light") : null });
+    w.postMessage({ type: "init", ortBase: m.ortBase, models: m.models, w: m.w, h: m.h, use: use, film: m.film ? (SW === 1024 ? "sharp" : "light") : null });
   });
 }
 async function initLive(m) {
   fps = m.fps || 10;
   post({ type: "status", text: "Loading the player detector…" });
-  var gpu = null, cpu = null;
-  if (self.navigator && navigator.gpu && m.backend !== "wasm") gpu = await startDet(m, "webgpu");
-  var cores = (self.navigator && navigator.hardwareConcurrency) || 4;
-  // (the video and the page are drawn by the graphics card: only one that finds the players in a blink is asked to, or the video
-  // stutters; else the processor does it, beside them)
-  if (gpu && gpu.ms > (gpu.model === "sharp" ? 26 : 14)) { var slow = gpu; gpu = null; cpu = await startDet(m, "wasm"); if (cpu) slow.w.terminate(); else gpu = slow; }
-  else if (!gpu) cpu = await startDet(m, "wasm");
+  var gpu = null, cpu = null, cores = (self.navigator && navigator.hardwareConcurrency) || 4, can = self.navigator && navigator.gpu && m.backend !== "wasm";
+  // (the video and the page are drawn by the graphics card, so the processor is asked first: quick enough, and the card is never
+  // touched. Only where it's slow is the card tried, and kept only if it finds the players in a blink, or the video would stutter)
+  cpu = await startDet(m, "wasm");
+  if (can && (!cpu || cpu.ms > 70)) { gpu = await startDet(m, "webgpu"); if (gpu && cpu && gpu.ms > 14) { gpu.w.terminate(); gpu = null; } else if (gpu && cpu) { cpu.w.terminate(); cpu = null; } }
   if (!gpu && !cpu) throw new Error("The player detector couldn't start in this browser.");
   dets = [gpu || cpu]; SW = dets[0].SW; SH = dets[0].SH; backend = dets[0].backend;
   cv = new OffscreenCanvas(SW, SH); cx = cv.getContext("2d", { willReadFrequently: true });
   tracker = new BAFilmTrack.Tracker({ fps: fps }); balls = new BAFilmTrack.BallTracker(fps);
-  post({ type: "ready", backend: backend, model: dets[0].model, ms: dets[0].ms, live: true });
-  if (backend === "wasm") for (var i = 1, n = Math.max(1, Math.min(3, Math.floor(cores / 2) - 1)); i < n; i++) startDet(m, "wasm").then(function (o) { if (o) dets.push(o); });
+  post({ type: "ready", backend: backend, model: dets[0].model, ms: dets[0].ms, threads: dets[0].threads, live: true });
+  if (backend === "wasm" && dets[0].threads < 2) for (var i = 1, n = Math.max(1, Math.min(3, Math.floor(cores / 2) - 1)); i < n; i++) startDet(m, "wasm").then(function (o) { if (o) dets.push(o); });
   // (the jersey-number reader: small, on this worker, loaded behind)
   chain = chain.then(async function () {
     try { self.importScripts(m.ortBase + "ort.webgpu.min.js"); ort.env.wasm.wasmPaths = m.ortBase; ort.env.logLevel = "error"; ort.env.wasm.numThreads = 1; if (m.models.num) numNet = await ort.InferenceSession.create(m.models.num, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }); } catch (e) { numNet = null; }
@@ -748,16 +746,24 @@ async function liveFrame(m) {
   if (Hp || (LV.peopleT == null || m.t - LV.peopleT > 0.7 || m.t < LV.peopleT)) {
     var free = dets.filter(function (d) { return !d.busy; })[0];
     // (a few detectors take turns: evenly spaced, not all on the same moment)
-    var gap = Math.max(dets.length > 1 ? 0.6 * dets[0].ms / 1000 / dets.length : 0, (backend === "webgpu" ? [0.09, 0.18, 0.3, 0.45] : [0.05, 0.16, 0.3, 0.5])[EASE]); if (EASE > 1 && free && dets.filter(function (d) { return d.busy; }).length) free = null;
+    var gap = Math.max(dets.length > 1 ? 0.6 * dets[0].ms / 1000 / dets.length : 0, (backend === "webgpu" ? [0.09, 0.18, 0.3, 0.45] : [0.05, 0.16, 0.3, 0.5])[EASE], dets.length < 2 && dets[0].threads > 1 ? Math.min(0.3, 1.5 * dets[0].ms / 1000) : 0); if (EASE > 1 && free && dets.filter(function (d) { return d.busy; }).length) free = null;
     if (free && !(LV.sentT != null && m.t - LV.sentT < gap && m.t >= LV.sentT)) {
-      var lb = letterbox(bm), sn = { bm: bm, W: W, H: H, lb: lb, Hp: Hp, t: m.t, epoch: LV.epoch, M: [1, 0, 0, 0, 1, 0], v: Hp ? (got.loose ? A.lv : A.find.v).slice() : null, loose: !!(got && got.loose), lite: m.lite }, x = toFloats(lb.img);
-      free.busy = sn; LV.snaps.push(sn); LV.sentT = m.t; kept = true; free.w.postMessage({ type: "run", id: ++LV.seq, x: x }, [x.buffer]);
+      var lb = letterbox(bm), sn = { bm: bm, W: W, H: H, lb: lb, Hp: Hp, t: m.t, epoch: LV.epoch, M: [1, 0, 0, 0, 1, 0], v: Hp ? (got.loose ? A.lv : A.find.v).slice() : null, loose: !!(got && got.loose), lite: m.lite }, bd = sn.loose || !Hp ? [0, SH] : band(), x = toFloats(lb.img, bd[0], bd[1]);
+      free.busy = sn; LV.snaps.push(sn); LV.sentT = m.t; kept = true; free.w.postMessage({ type: "run", id: ++LV.seq, x: x, y0: bd[0], h: bd[1] }, [x.buffer]);
     }
   }
   if (!kept) bm.close();
   livePost(m, W, H, k, Hp, got, motion, cut || jump, diff, t0, t1);
 }
-function toFloats(img) { var d = img.data, n = SW * SH, f = new Float32Array(3 * n), q = 1 / 255; for (var i = 0, j = 0; i < n; i++, j += 4) { f[i] = d[j] * q; f[n + i] = d[j + 1] * q; f[2 * n + i] = d[j + 2] * q; } return f; }
+function toFloats(img, y0, h) { var d = img.data, n = SW * (h || SH), f = new Float32Array(3 * n), q = 1 / 255; for (var i = 0, j = (y0 || 0) * SW * 4; i < n; i++, j += 4) { f[i] = d[j] * q; f[n + i] = d[j + 1] * q; f[2 * n + i] = d[j + 2] * q; } return f; }
+// the men stand in one band of the picture; the stands above and the scorer's table and the captions below cost as much to search.
+// So most looks are at that band alone, as sharp as ever -- around everyone the last look found, with room to run and for the camera
+// to swing -- and every third one is at the whole picture, for whoever has come in at its edge. -> [first row, rows]
+function band() {
+  LV.whole = (LV.whole || 0) + 1; var B = LV.span; if (!B || B.n < 7 || dets[0].ms < 60 || LV.whole > 2 || Math.abs(LV.detT - B.t) > 0.05) { LV.whole = 0; return [0, SH]; }
+  var y0 = Math.max(0, Math.floor((B.y1 - 0.07 * SH) / 32) * 32), h = Math.min(SH, Math.ceil((B.y2 + 0.06 * SH) / 32) * 32) - y0;     // (cut on the finder's own grid, so everyone's outline comes out the same either way) if (h > 0.84 * SH) { LV.whole = 0; return [0, SH]; }
+  return [y0, h];
+}
 // a detector's answer: the men placed on the court at the moment of its picture
 async function liveFound(sn, r) {
   LV.snaps = LV.snaps.filter(function (s) { return s !== sn; });
@@ -787,6 +793,8 @@ async function liveFound(sn, r) {
     q.p[0] = X - q.v[0] * dt; q.p[1] = Y - q.v[1] * dt;
   });
   var men = A.ten.update(people, Hp, dt, W, H);
+  // (where they stand, top to bottom, in the finder's own picture)
+  var sp = { t: sn.t, n: 0, y1: 1e9, y2: 0 }; A.ten.men.forEach(function (q) { sp.n++; sp.y1 = Math.min(sp.y1, q.box[1] * lb.k + lb.oy); sp.y2 = Math.max(sp.y2, q.box[3] * lb.k + lb.oy); }); LV.span = sp;
   LV.look = { t: sn.t, men: A.ten.men.filter(function (q) { return q.last === A.ten.frame; }).map(function (q) { var b = q.box; return [SLOT0 + q.id, (b[0] + b[2]) / 2 / W, (b[1] + b[3]) / 2 / H, (b[2] - b[0]) / W, (b[3] - b[1]) / H]; }) };
   LV.people = people.filter(function (p) { return p.score > 0.3; }).map(function (p) { return { box: through(sn.M, p.box), score: p.score }; });
   // the ball
@@ -831,7 +839,7 @@ function livePost(m, W, H, k, Hp, got, motion, cut, diff, t0, t1) {
       P.push([id, Math.round(f[0] - w / 2), Math.round(f[1] - h), Math.round(f[0] + w / 2), Math.round(f[1]), Math.round(q.score * 100)]);
       // (the teams aren't told apart in the first moment: on the floor all the same, "?")
       T[id] = q.team === "A" || q.team === "B" ? q.team : !ten.clothes.c && Math.abs(q.p[0]) < 47.5 && Math.abs(q.p[1]) < 25.5 ? "?" : "ref";
-      if (T[id] !== "ref") { if (!got.loose) F[id] = [Math.round(X * 10) / 10, Math.round(Y * 10) / 10]; if (q.numIs && T[id] !== "?") N[id] = q.numIs; }
+      if (T[id] !== "ref") { if (!got.loose) F[id] = [Math.round(X * 10) / 10, Math.round(Y * 10) / 10]; if ((q.numIs || q.guess) && T[id] !== "?") N[id] = q.numIs || q.guess; }
     });
     if (!got.loose) {
     var CD = A.find.C, fh = Math.round(H * k);
@@ -852,7 +860,7 @@ function between(A, w, men, b, M) {
   men.forEach(function (q) {
     var o = null; w.was.forEach(function (z) { if (z.q === q) o = z; }); if (!o) return; var e = q.det.f || q.p, X = (o.p[0] + e[0]) / 2, Y = (o.p[1] + e[1]) / 2, f = pic(X, Y), hh = ((o.box[3] - o.box[1]) + (q.box[3] - q.box[1])) / 2, ww = ((o.box[2] - o.box[0]) + (q.box[2] - q.box[0])) / 2, id = SLOT0 + q.id;
     if (!isFinite(f[0] + f[1]) || f[0] < -ww || f[0] > w.W + ww || f[1] < 0 || f[1] - hh > w.H) return;
-    P.push([id, Math.round(f[0] - ww / 2), Math.round(f[1] - hh), Math.round(f[0] + ww / 2), Math.round(f[1]), Math.round(q.score * 100)]); T[id] = q.team === "A" || q.team === "B" ? q.team : "ref"; if (T[id] !== "ref") { F[id] = [Math.round(X * 10) / 10, Math.round(Y * 10) / 10]; if (q.numIs) N[id] = q.numIs; }
+    P.push([id, Math.round(f[0] - ww / 2), Math.round(f[1] - hh), Math.round(f[0] + ww / 2), Math.round(f[1]), Math.round(q.score * 100)]); T[id] = q.team === "A" || q.team === "B" ? q.team : "ref"; if (T[id] !== "ref") { F[id] = [Math.round(X * 10) / 10, Math.round(Y * 10) / 10]; if (q.numIs || q.guess) N[id] = q.numIs || q.guess; }
   });
   var B = null; if (w.b && b && w.motion && M) { var a = through(w.motion, [w.b[0], w.b[1], w.b[0], w.b[1]]), d = M[0] * M[4] - M[1] * M[3], x = b.x - M[2], y = b.y - M[5], c = [(M[4] * x - M[1] * y) / d, (-M[3] * x + M[0] * y) / d]; if (Math.hypot(a[0] - c[0], a[1] - c[1]) < 0.14 * w.W) B = [Math.round((a[0] + c[0]) / 2), Math.round((a[1] + c[1]) / 2), Math.round((w.b[2] + b.r) / 2), w.b[3] && b.seen ? 1 : 0, Math.round(50 * (w.b[4] + b.score))]; }
   var CD = A.find.C, fh = Math.round(w.H * k), rims = [-1, 1].map(function (sd) { var q = BAFilmFind.point(w.v, BAFilmFind.W, fh, sd * (CD.L / 2 - CD.rimIn), 0, 10); if (!q) return null; if (A.lens) { var z = BAFilmFind.bend(A.lens, BAFilmFind.W / 2, fh / 2, BAFilmFind.W / 2, q[0], q[1]); q = [z[0], z[1], q[2]]; } return q[0] / k > -60 && q[0] / k < w.W + 60 && q[1] / k > -60 ? [Math.round(q[0] / k * 10) / 10, Math.round(q[1] / k * 10) / 10, Math.round(7.5 * q[2] / k) / 10] : null; });
@@ -958,7 +966,7 @@ async function autoFrame(m) {
     tk(); var nm = A.ten.numbers();
     men.forEach(function (q) {
       var id = SLOT0 + q.id; P.push([id, Math.round(q.box[0]), Math.round(q.box[1]), Math.round(q.box[2]), Math.round(q.box[3]), Math.round(q.score * 100)]);
-      T[id] = q.team === "A" || q.team === "B" ? q.team : "ref"; if (T[id] !== "ref") { F[id] = [Math.round(q.p[0] * 10) / 10, Math.round(q.p[1] * 10) / 10]; if (nm[q.id]) { N[id] = nm[q.id]; q.numWas = nm[q.id]; } }
+      T[id] = q.team === "A" || q.team === "B" ? q.team : "ref"; if (T[id] !== "ref") { F[id] = [Math.round(q.p[0] * 10) / 10, Math.round(q.p[1] * 10) / 10]; if (nm[q.id]) { N[id] = nm[q.id]; if (q.numIs) q.numWas = q.numIs; } }
     });
     A.ten.men.forEach(function (q) { if (q.team === "A" || q.team === "B") { var c = q.look && q.look.torso; if (c) colorOf[q.id] = c; } });
     if (frameNo % 5 === 0 || !teamColor.A) {

@@ -218,7 +218,7 @@
   // the ten and the ball; the frame stays with him (his number, once it's read), else with the ball, gliding
   function frameIt(F, draw, who, g, prog) {
     var wide = draw.plays.filter(function (p) { var c = F.cuts[p.slot]; return c && !(p.box[2] / p.box[3] > 1) && c.v.videoWidth / c.v.videoHeight > 1; }); if (!wide.length || !window.Worker || !window.OffscreenCanvas) return Promise.resolve();
-    return script("/assets/film/ba-track.js?v=10", function () { return !!window.BATrack; }).then(function () { return within(window.BATrack.engine({ wide: true, fps: 5 }), 60000, null); }).then(function (E) {
+    return script("/assets/film/ba-track.js?v=11", function () { return !!window.BATrack; }).then(function () { return within(window.BATrack.engine({ wide: true, fps: 5 }), 60000, null); }).then(function (E) {
       if (!E) return; var i = 0, num = who.num, n = 0, tot = wide.reduce(function (s, p) { return s + Math.ceil(p.dur * 5) + 1; }, 0);
       var one = function (msg, tr) { return new Promise(function (res) { E.w.onmessage = function (e) { var m = e.data || {}; if (m.type === "result" || m.type === "error") res(m); }; E.w.postMessage(msg, tr || []); setTimeout(function () { res({}); }, 6000); }); };
       return wide.reduce(function (pr, p) {

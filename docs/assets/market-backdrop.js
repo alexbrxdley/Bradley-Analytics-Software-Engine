@@ -74,7 +74,7 @@
     (function loop(now) {
       if (!running || mine !== chain) return;
       requestAnimationFrame(loop);
-      if (now - last < 33) return;      // ~30 fps: the grid drifts under 0.2px per frame
+      if (now - last < 33 || document.documentElement.classList.contains("ba-calm")) return;      // ~30 fps: the grid drifts under 0.2px per frame (still while a video is tracked)
       last = now;
       t += 2;                            // two steps per drawn frame keeps the original drift speed
       draw();

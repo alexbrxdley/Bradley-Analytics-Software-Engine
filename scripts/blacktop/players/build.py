@@ -63,6 +63,12 @@ CT={'hw':T2(('head/head-scale-horiz-incr',.75)),'hl':T2(('head/head-scale-depth-
  'nw':T2(('nose/nose-scale-horiz-incr',.55),('nose/nose-flaring-incr',.4),('nose/nose-nostrils-width-incr',.3)),'nl':T2(('nose/nose-scale-vert-incr',.6),('nose/nose-scale-depth-incr',.35)),
  'lp':T2(('mouth/mouth-lowerlip-volume-incr',.6),('mouth/mouth-upperlip-volume-incr',.6),('mouth/mouth-upperlip-height-incr',.35),('mouth/mouth-lowerlip-height-incr',.35)),'br':T2(('eyebrows/eyebrows-trans-forward',.7),('eyebrows/eyebrows-trans-down',.3)),
  'fh':T2(('forehead/forehead-scale-vert-incr',.7)),'er':T2(('ears/*-ear-scale-incr',.6),('ears/*-ear-wing-incr',.4)),'fat':T2(('head/head-fat-incr',.5),('cheek/*-cheek-volume-incr',.5),('neck/neck-double-incr',.25)),
+ # the finer things people know a face by
+ 'fr':T2(('head/head-round',.8)),'fv':T2(('head/head-rectangular',.75)),'ft':T2(('head/head-invertedtriangular',.8)),'tm':T2(('forehead/forehead-temple-incr',.7)),
+ 'ey':T2(('eyes/*-eye-scale-incr',.6)),'eo':T2(('eyes/*-eye-height1-incr',.45),('eyes/*-eye-height2-incr',.6),('eyes/*-eye-height3-incr',.45)),'ew':T2(('eyes/*-eye-trans-out',.55)),'ec':T2(('eyes/*-eye-corner2-up',.7)),
+ 'nb':T2(('nose/nose-width1-incr',.55),('nose/nose-width2-incr',.6)),'nt':T2(('nose/nose-point-down',.6),('nose/nose-base-down',.25)),'nh':T2(('nose/nose-hump-incr',.6),('nose/nose-curve-convex',.25)),'np':T2(('nose/nose-point-width-incr',.6),('nose/nose-volume-incr',.35)),
+ 'mw':T2(('mouth/mouth-scale-horiz-incr',.65)),'mu':T2(('mouth/mouth-trans-up',.5)),'jd':T2(('chin/chin-jaw-drop-incr',.6)),'cj':T2(('chin/chin-triangle',.7),('chin/chin-width-incr',-.4)),
+ 'cv':T2(('cheek/*-cheek-volume-decr',.6),('cheek/*-cheek-inner-decr',.35)),'bu':T2(('eyebrows/eyebrows-trans-up',.6)),'ba':T2(('eyebrows/eyebrows-angle-up',.7)),
  'afr':.6*(tgt('macrodetails/african-male-young')-.6*tgt('macrodetails/caucasian-male-young')-.4*tgt('macrodetails/asian-male-young')),
  'age':T2(('head/head-age-incr',.5)),
  'big':(tgt('macrodetails/universal-male-young-maxmuscle-maxweight')-tgt('macrodetails/universal-male-young-maxmuscle-averageweight'))*.5,'thin':(tgt('macrodetails/universal-male-young-averagemuscle-minweight')-tgt('macrodetails/universal-male-young-maxmuscle-averageweight'))*.5}

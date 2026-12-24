@@ -13,13 +13,13 @@
       (from the video exactly as shown -- requestVideoFrameCallback), scaled down first, and when the tracker falls behind
       the slow extras are skipped. The video itself is never slowed, paused or touched.
    2. Smooth at the screen's own rate. The tracker answers a few to fifteen times a second; between its answers each
-      player's ring glides where he is going (an alpha-beta filter on his position, size and speed, carried forward to
+      player's outline glides where he is going (an alpha-beta filter on his position, size and speed, carried forward to
       the frame on screen -- the tracker's own delay taken out), so the rings stay under the players at 60 frames a second.
-   3. Only what's real. A ring shows once a player has been followed for a moment, fades in and out, and only the ten
+   3. Only what's real. His outline shows once a player has been followed for a moment, fades in and out, and only the ten
       on the floor get one (referees, benches and the crowd don't). A camera cut clears everything at once; a close-up
       or a replay angle (players too big for the game camera) hides the rings until the game camera is back.
-   4. One look. Each team's ring in its own jersey colour, his number (and name, when the rosters are known) over his
-      head, a soft glow on the floor, a fading trail where his feet have been, and each team's spacing on the floor
+   4. One look. A square outline around each player in his team's colour, his number (and name, when the rosters are known) over
+      his head, a fading trail where his feet have been, and each team's spacing on the floor
       (its shape, dashed). Each part can be turned off (BATrack.setLook), kept on this device.
 
    BATrack.live({ video, canvas, place, crop, wide, fps, onStatus })     track a playing <video> (or a stream in a <video>)
@@ -27,7 +27,7 @@
        -> Promise of { stop(), stats() }
    BATrack.replay({ video, canvas, data, place })                          draw a tracked file over its own video
        (video: anything with a currentTime -- a <video>, or the YouTube player's clock)
-   BATrack.paint                                                           the look: ring(), tag() (the Film Room uses it too)
+   BATrack.paint                                                           the look: box(), tag() (the Film Room uses it too)
    BATrack.Smoother                                                        the in-between motion (shared by both) */
 (function () {
   "use strict";
@@ -41,34 +41,23 @@
   }
   function rr(cx, x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
   var paint = {
-    // the ring on the floor under a player: (x1, y1, x2, y2) his box in canvas pixels
-    ring: function (cx, x1, y1, x2, y2, color, a, hot) {
-      var w = x2 - x1, cxm = (x1 + x2) / 2, cy = y2 - w * 0.03, rx = w * 0.66, ry = Math.max(3, w * 0.21), c = hexRgb(color);
-      var rgba = function (k) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + (k * a).toFixed(3) + ")"; };
-      cx.save();
-      // the glow on the floor
-      var g = cx.createRadialGradient(cxm, cy, 0, cxm, cy, rx * 1.25);
-      g.addColorStop(0, rgba(0.34)); g.addColorStop(0.55, rgba(0.16)); g.addColorStop(1, rgba(0));
-      cx.fillStyle = g; cx.beginPath(); cx.ellipse(cxm, cy, rx * 1.25, ry * 1.35, 0, 0, 6.2832); cx.fill();
-      // the ring, a darker edge under a bright one
-      var lw = Math.max(1.6, w * 0.055);
-      cx.lineWidth = lw + 2; cx.strokeStyle = "rgba(0,0,0," + (0.35 * a).toFixed(3) + ")";
-      cx.beginPath(); cx.ellipse(cxm, cy, rx, ry, 0, 0, 6.2832); cx.stroke();
-      cx.lineWidth = lw; cx.strokeStyle = rgba(hot ? 1 : 0.95);
-      cx.beginPath(); cx.ellipse(cxm, cy, rx, ry, 0, 0, 6.2832); cx.stroke();
-      // the bright arc in front (the ring catches the light)
-      cx.lineWidth = lw * 0.55; cx.strokeStyle = "rgba(255,255,255," + (0.55 * a).toFixed(3) + ")";
-      cx.beginPath(); cx.ellipse(cxm, cy, rx, ry, 0, 0.35, 2.8); cx.stroke();
+    // the square outline around a player: (x1, y1, x2, y2) his box in canvas pixels
+    box: function (cx, x1, y1, x2, y2, color, a, hot) {
+      var c = hexRgb(color), w = x2 - x1, h = y2 - y1, px = w * 0.07, py = h * 0.03, x = Math.round(x1 - px) + 0.5, y = Math.round(y1 - py) + 0.5, bw = Math.round(w + 2 * px), bh = Math.round(h + 2 * py), lw = Math.max(1.8, Math.min(4, w * 0.05)) * (hot ? 1.5 : 1);
+      cx.save(); cx.globalAlpha = a; cx.lineJoin = "miter";
+      if (hot) { cx.fillStyle = "rgba(" + c.join(",") + ",.16)"; cx.fillRect(x, y, bw, bh); }
+      cx.lineWidth = lw + 2.2; cx.strokeStyle = "rgba(0,0,0,.5)"; cx.strokeRect(x, y, bw, bh);        // (a dark edge, so it's clear on any floor)
+      cx.lineWidth = lw; cx.strokeStyle = "rgb(" + c.join(",") + ")"; cx.strokeRect(x, y, bw, bh);
       cx.restore();
     },
     // his number (or a name) over his head
     tag: function (cx, x1, y1, x2, text, color, a) {
       if (!text) return;
-      var w = x2 - x1, cxm = (x1 + x2) / 2, fs = Math.max(10, Math.min(20, w * 0.36)), c = hexRgb(color);
+      y1 -= (x2 - x1) * 0.06; var w = x2 - x1, cxm = (x1 + x2) / 2, fs = Math.max(11, Math.min(22, w * 0.36)), c = hexRgb(color);
       cx.save(); cx.globalAlpha = a;
       cx.font = "800 " + fs + "px Inter, Helvetica Neue, Helvetica, Arial, sans-serif";
       var tw = cx.measureText(text).width + fs * 0.9, th = fs * 1.4, ty = y1 - th - fs * 0.35;
-      cx.fillStyle = "rgba(10,10,12,.78)"; rr(cx, cxm - tw / 2, ty, tw, th, th / 2); cx.fill();
+      cx.fillStyle = "rgba(10,10,12,.82)"; rr(cx, cxm - tw / 2, ty, tw, th, Math.min(4, th / 4)); cx.fill();
       cx.lineWidth = Math.max(1, fs * 0.09); cx.strokeStyle = "rgb(" + c.join(",") + ")"; cx.stroke();
       cx.fillStyle = "#fff"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillText(text, cxm, ty + th / 2 + fs * 0.04);
       cx.restore();
@@ -149,8 +138,8 @@
       var A = self.A, B = self.B / dt;
       k.x = px + A * (x - px); k.vx += B * (x - px);
       k.y = py + A * (y - py); k.vy += B * (y - py);
-      k.w = pw + 0.45 * (w - pw); k.vw = (k.vw + 0.1 / dt * (w - pw)) * 0.8;
-      k.h = ph + 0.45 * (h - ph); k.vh = (k.vh + 0.1 / dt * (h - ph)) * 0.8;
+      k.w = pw + 0.22 * (w - pw); k.vw = 0;                                     // (his box doesn't swell and shrink with every swing of an arm)
+      k.h = ph + 0.3 * (h - ph); k.vh = 0;
       var vmax = Math.max(k.w, k.h) * 3;                       // (no one crosses the screen in a second)
       k.vx = Math.max(-vmax, Math.min(vmax, k.vx)); k.vy = Math.max(-vmax, Math.min(vmax, k.vy));
       k.t = t; k.last = t; k.seen++; k.team = team; if (N[id]) k.num = N[id];
@@ -246,7 +235,7 @@
       }
     });
     if (look.rings !== false) list.forEach(function (o) {
-      paint.ring(cx, X(o.box[0]), Y(o.box[1]), X(o.box[2]), Y(o.box[3]), colOf(o), o.a);
+      paint.box(cx, X(o.box[0]), Y(o.box[1]), X(o.box[2]), Y(o.box[3]), colOf(o), o.a);
     });
     if (opts.numbers !== false) list.forEach(function (o) {
       if (!o.num) return;
@@ -257,12 +246,51 @@
     if (opts.badge) paint.badge(cx, pl.x + 8, pl.y + 8, opts.live);
   }
 
+  // ------------------------------------------------------------------ the page rests while a video is tracked
+  // The page's gold shimmers, breathing dots and drifting grid are drawn by the same graphics chip as the video. While a video is
+  // being tracked they hold still, so all of it goes to the video; they go on as they were when it's over.
+  var calmN = 0, held = [], calmTick = 0;
+  function hold() {
+    if (!document.getAnimations) return;
+    document.getAnimations().forEach(function (a) { try { var fx = a.effect; if (a.playState !== "running" || !fx || !fx.getTiming || fx.getTiming().iterations !== Infinity || !a.animationName) return; a.pause(); held.push(a); } catch (e) {} });
+  }
+  function restPage(on) {
+    calmN = Math.max(0, calmN + (on ? 1 : -1)); document.documentElement.classList.toggle("ba-calm", calmN > 0);
+    if (calmN && !calmTick) { hold(); calmTick = setInterval(hold, 2000); }
+    if (!calmN && calmTick) { clearInterval(calmTick); calmTick = 0; held.splice(0).forEach(function (a) { try { if (a.playState === "paused") a.play(); } catch (e) {} }); }
+  }
+  // ------------------------------------------------------------------ the engine room
+  // The tracker's workers are started in an unseen page of their own (engine.html), where the browser lets several processor cores
+  // share one look at the players: three to four times quicker, with nothing changed on the website itself. A Line is used just like
+  // a Worker; where the engine room isn't offered (Safari, Firefox, an older Chrome) it simply is one.
+  var room = null, lineN = 0;
+  function engineRoom() {
+    if (room) return room;
+    return (room = new Promise(function (res) {
+      if (!document.body || !window.MessageChannel || !window.chrome || /[?&]noroom/.test(location.search)) return res(null);
+      var f = document.createElement("iframe"), over = false, end = function (r) { if (over) return; over = true; removeEventListener("message", on); if (!r) f.remove(); res(r); };
+      var on = function (e) { if (e.source === f.contentWindow && e.origin === location.origin && e.data && e.data.type === "room") end(e.data.iso ? f : null); };
+      addEventListener("message", on); f.style.cssText = "position:absolute;width:0;height:0;border:0;visibility:hidden"; f.setAttribute("aria-hidden", "true"); f.tabIndex = -1; f.title = "Video tracking engine"; f.src = BASE + "engine.html?v=1"; document.body.appendChild(f); setTimeout(function () { end(null); }, 4000);
+    }));
+  }
+  function Line(name) {
+    var self = this, wait = [], p = null, w = null, id = ++lineN, dead = false, frame = null; this.onmessage = null; this.onerror = null;
+    this.postMessage = function (m, tr) { if (dead) return; if (p) p.postMessage(m, tr || []); else if (w) w.postMessage(m, tr || []); else wait.push([m, tr || []]); };
+    this.terminate = function () { dead = true; if (w) w.terminate(); if (frame) frame.contentWindow.postMessage({ type: "end", id: id }, location.origin); if (p) p.close(); wait = []; };
+    engineRoom().then(function (f) {
+      if (dead) return;
+      if (f) { var ch = new MessageChannel(); frame = f; p = ch.port1; self.shared = true; p.onmessage = function (e) { if (dead) return; if (e.data && e.data.__err) { if (self.onerror) self.onerror(new Error(e.data.__err)); return; } if (self.onmessage) self.onmessage(e); }; f.contentWindow.postMessage({ type: "worker", url: name, id: id }, location.origin, [ch.port2]); }
+      else { w = new Worker(BASE + name); w.onmessage = function (e) { if (!dead && self.onmessage) self.onmessage(e); }; w.onerror = function (e) { if (!dead && self.onerror) self.onerror(e); }; }
+      wait.splice(0).forEach(function (q) { self.postMessage(q[0], q[1]); });
+    });
+  }
+
   // ------------------------------------------------------------------ the tracker (one per page, kept warm)
   var shared = null;
   function engine(o) {
     if (shared) return shared;
     shared = new Promise(function (res, rej) {
-      var w = new Worker(BASE + "film-worker.js?v=17");
+      var w = new Line("film-worker.js?v=18");
       var to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 90000);
       w.onerror = function () { clearTimeout(to); rej(new Error("The tracker couldn't load.")); };
       w.onmessage = function (e) {
@@ -284,15 +312,15 @@
   function liveEngine(o) {
     if (liveP) return liveP;
     liveP = new Promise(function (res, rej) {
-      var w = new Worker(BASE + "film-worker.js?v=17"), to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 120000);
+      var w = new Line("film-worker.js?v=18"), to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 120000);
       w.onerror = function () { clearTimeout(to); rej(new Error("The tracker couldn't load.")); };
       w.onmessage = function (e) {
         var m = e.data || {};
         if (m.type === "status" && o && o.onStatus) o.onStatus(m.text);
-        if (m.type === "ready") { clearTimeout(to); w.onmessage = null; res({ w: w, backend: m.backend, model: m.model, ms: m.ms }); }
+        if (m.type === "ready") { clearTimeout(to); w.onmessage = null; res({ w: w, backend: m.backend, model: m.model, ms: m.ms, threads: m.threads }); }
         else if (m.type === "error") { clearTimeout(to); w.terminate(); rej(new Error(m.text || "The tracker couldn't load.")); }
       };
-      w.postMessage({ type: "initlive", ortBase: BASE + "ort/", backend: o && o.backend, fps: (o && o.fps) || 10, models: { sharp: BASE + "models/yolo11s-1024.onnx", wide: BASE + "models/ba-players.onnx", num: BASE + "models/jersey-48.onnx" } });
+      w.postMessage({ type: "initlive", ortBase: BASE + "ort/", backend: o && o.backend, fps: (o && o.fps) || 10, models: { wide: BASE + "models/ba-players-d.onnx", small: BASE + "models/ba-players-s.onnx", num: BASE + "models/jersey-48.onnx" } });
     });
     liveP.catch(function () { liveP = null; });
     return liveP;
@@ -304,8 +332,8 @@
     var shot = null, usedN = -1, shotN = 0, timed = stream && !o.clock && !!video.requestVideoFrameCallback;
     function clock() { if (o.clock) return o.clock(); return stream ? performance.now() / 1000 : video.currentTime; }
     return liveEngine(o).then(function (E) {
-      if (stopped) return null;
-      st.backend = E.backend; st.model = E.model;
+      if (stopped) return null; restPage(true); var rested = true;
+      st.backend = E.backend; st.model = E.model; st.threads = E.threads; st.detMs = E.ms;
       E.w.postMessage({ type: "reset", fps: o.fps || 10, auto: true, live: true, rosters: o.rosters || null });
       if (o.later) o.later.then(function (R) { if (R && !stopped) E.w.postMessage({ type: "rosters", nums: R }); });
       E.w.onmessage = function (e) {
@@ -323,10 +351,10 @@
       };
       // between the answers: every new picture's thumbnail to film-lock.js, which keeps each ring on its man
       var lock = null, lockBusy = 0, lastL = 0;
-      try { lock = new Worker(BASE + "film-lock.js?v=2"); lock.onerror = function () { lock = null; }; lock.onmessage = function (e) { var d = e.data; if (d.pic) { lockBusy = 0; st.lk = Math.round(performance.now() - lastL); } if (!stopped) sm.seen(d); }; } catch (er) { lock = null; }
+      try { lock = new Line("film-lock.js?v=2"); lock.onerror = function () { lock = null; }; lock.onmessage = function (e) { var d = e.data; if (d.pic) { lockBusy = 0; st.lk = Math.round(performance.now() - lastL); } if (!stopped) sm.seen(d); }; } catch (er) { lock = null; }
       if (lock) { var ch = new MessageChannel(); lock.postMessage({ port: ch.port1 }, [ch.port1]); E.w.postMessage({ type: "paths", port: ch.port2 }, [ch.port2]); }
       function follow(t) {
-        var n = performance.now(); if (!lock || stopped || document.hidden || (lockBusy && n - lockBusy < 1500) || n - lastL < (ease > 1 ? 60 : 30) || !video.videoWidth || (o.part && o.part())) return;
+        var n = performance.now(); if (!lock || stopped || document.hidden || (lockBusy && n - lockBusy < 1500) || n - lastL < [30, 40, 60, 80][ease] || !video.videoWidth || (o.part && o.part())) return;
         var c = o.crop ? o.crop() : null; if (o.crop && !c) return; var sw = c ? c[2] : video.videoWidth, sh = c ? c[3] : video.videoHeight; if (sw < 40 || sh < 40) return;
         lockBusy = lastL = n;
         createImageBitmap(video, c ? c[0] : 0, c ? c[1] : 0, sw, sh, { resizeWidth: 320, resizeHeight: Math.round(sh * 160 / sw) * 2, resizeQuality: "low" }).then(function (b) { if (!lock) return b.close(); lock.postMessage({ bitmap: b, t: t }, [b]); }).catch(function () { lockBusy = 0; });
@@ -337,7 +365,7 @@
         if (o.clock && o.clock() === st.lastC) return; st.lastC = o.clock ? o.clock() : 0;
         if (!video.videoWidth) return;
         if (timed && (shotN === usedN || shot == null)) return;                // (nothing new to look at)
-        var nowG = performance.now(); if (nowG - lastG < [42, 75, 110, 160][ease]) return; lastG = nowG;
+        var nowG = performance.now(); if (nowG - lastG < [62, 85, 120, 170][ease]) return; lastG = nowG;
         var c = o.crop ? o.crop() : null;
         if (o.crop && !c) return;
         var sx = c ? c[0] : 0, sy = c ? c[1] : 0, sw = c ? c[2] : video.videoWidth, sh = c ? c[3] : video.videoHeight;
@@ -392,8 +420,8 @@
       }
       if (video.addEventListener) video.addEventListener("seeked", function () { sm.reset(); sm.cutT = null; });
       return {
-        stop: function () { stopped = true; if (lock) { lock.terminate(); lock = null; } cancelAnimationFrame(raf); if (vfc && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(vfc); var g = cv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); },
-        stats: function () { return { sent: st.sent, answered: st.got, ms: Math.round(st.ms), backend: st.backend, model: st.model, court: !!st.court, loose: !!(st.last && st.last.loose), every: st.last ? st.last.every : 0, ease: st.ease || 0, follow: st.lk || 0, pace: st.pace || 0, dets: st.last ? st.last.dets : 0, det: st.last ? st.last.det : 0, fast: st.last ? st.last.fast : 0, players: sm.at(clock()).length, closeup: sm.closeup >= 2 }; }
+        stop: function () { stopped = true; if (rested) { rested = false; restPage(false); } if (lock) { lock.terminate(); lock = null; } cancelAnimationFrame(raf); if (vfc && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(vfc); var g = cv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); },
+        stats: function () { return { sent: st.sent, answered: st.got, ms: Math.round(st.ms), backend: st.backend, model: st.model, threads: st.threads || 1, look: st.detMs || 0, court: !!st.court, loose: !!(st.last && st.last.loose), every: st.last ? st.last.every : 0, ease: st.ease || 0, follow: st.lk || 0, pace: st.pace || 0, dets: st.last ? st.last.dets : 0, det: st.last ? st.last.det : 0, fast: st.last ? st.last.fast : 0, players: sm.at(clock()).length, closeup: sm.closeup >= 2 }; }
       };
     });
   }
@@ -429,8 +457,8 @@
       raf = requestAnimationFrame(loop);
     }
     if (video.addEventListener) video.addEventListener("seeked", function () { sm.reset(); at = 0; last = -1; });
-    raf = requestAnimationFrame(loop);
-    return { stop: function () { stopped = true; cancelAnimationFrame(raf); var g = cv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); }, players: function () { return sm.at(last).length; } };
+    raf = requestAnimationFrame(loop); restPage(true); var rested = true;
+    return { stop: function () { stopped = true; if (rested) { rested = false; restPage(false); } cancelAnimationFrame(raf); var g = cv.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); }, players: function () { return sm.at(last).length; } };
   }
 
   // where a video's picture sits inside its box (object-fit: contain / cover), in the canvas's CSS pixels
@@ -442,5 +470,5 @@
     };
   }
 
-  window.BATrack = { live: live, replay: replay, engine: engine, liveEngine: liveEngine, paint: paint, Smoother: Smoother, placeOf: placeOf, draw: drawAll, look: LOOK, setLook: setLook };
+  window.BATrack = { live: live, calm: restPage, worker: function (name) { return new Line(name); }, replay: replay, engine: engine, liveEngine: liveEngine, paint: paint, Smoother: Smoother, placeOf: placeOf, draw: drawAll, look: LOOK, setLook: setLook };
 })();
