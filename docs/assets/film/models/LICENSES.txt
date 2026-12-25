@@ -13,3 +13,5 @@ tracking engine on drawn basketballs over game pictures and a few hand-marked re
 
 ba-players.onnx, ba-players-d.onnx, ba-players-s.onnx
   Ultralytics YOLO11n (https://github.com/ultralytics/ultralytics) fine-tuned here on basketball footage. License: AGPL-3.0.
+
+ball-2.onnx: ball.onnx (above) and a second small net of Bradley Analytics' own, trained from scratch the same way, joined in one file.

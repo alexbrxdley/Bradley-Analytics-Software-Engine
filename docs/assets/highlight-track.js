@@ -23,7 +23,7 @@
 
   function engineJs() {
     if (window.BATrack) return Promise.resolve(window.BATrack);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=11"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=12"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
   }
   var ready0 = null;
   function worker() { if (ready0) { var w = ready0; ready0 = null; return w.catch(function () { return worker(); }); } return engineJs().then(function (T) { return T.liveEngine({ fps: 10 }); }); }
@@ -115,7 +115,7 @@
   // far, and whether it went in -- so the result of a shot never rests on seeing the ball drop
   function official(info) {
     var M = window.BAMini, vid = M && M.vid && M.vid(); if (!vid || !info || !info.game) return Promise.resolve([]);
-    return new Promise(function (res, rej) { if (window.BAHLIndex) return res(); var sc = document.createElement("script"); sc.src = "/assets/hl-index.js?v=3"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); })
+    return new Promise(function (res, rej) { if (window.BAHLIndex) return res(); var sc = document.createElement("script"); sc.src = "/assets/hl-index.js?v=4"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); })
       .then(function () { return Promise.all([window.BAHLIndex.get(vid), info.game()]); }).then(function (r) {
         var ix = r[0], g = r[1] || {}; if (!ix || !ix.plays) return [];
         return ix.plays.filter(function (p) { return p.p && p.p[0]; }).map(function (p) {
@@ -126,7 +126,7 @@
       }).catch(function () { return []; });
   }
   function board(info, name) {
-    return new Promise(function (res) { if (window.BABoard) return res(); var sc = document.createElement("script"); sc.src = BASE + "ba-board.js?v=2"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); }).then(function () {
+    return new Promise(function (res) { if (window.BABoard) return res(); var sc = document.createElement("script"); sc.src = BASE + "ba-board.js?v=3"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); }).then(function () {
       var slot = document.querySelector(".ls-yt-slot"), host = slot && slot.parentNode; if (!host || !window.BABoard) return null;
       return window.BABoard.open(host, { name: name, title: info ? info.away + " at " + info.home : "highlights", official: official(info) });
     });
@@ -215,8 +215,11 @@
       var F = {}, sc2 = function (v) { return Math.round(v * k * 10) / 10; }; Object.keys(keep).forEach(function (id) { if (m.F && m.F[id]) F[id] = m.F[id]; });
       var B = m.B ? [sc2(m.B[0]), sc2(m.B[1]), sc2(m.B[2]), m.B[3]] : null, H = m.H ? m.H.map(function (v, z) { return z % 3 < 2 ? +(v / k).toPrecision(7) : v; }) : null, Rm = m.R ? m.R.map(function (r) { return r ? r.map(sc2) : null; }) : null;
       var U = m.U ? m.U.map(function (q) { return [Math.round(q[0] * k), Math.round(q[1] * k), q[2]]; }) : null;
-      s.rec.push([Math.round(tv * 100) / 100, P, keep, N, m.cut ? 1 : 0, F, B, H, Rm, U]);
-      if (s.board) s.board.push({ t: tv, P: P, T: keep, N: N, F: F, B: B, H: H, R: Rm, U: U, cut: !!m.cut });
+      var row = [Math.round(tv * 100) / 100, P, keep, N, m.cut ? 1 : 0, F, B, H, Rm, U], fr = { t: tv, P: P, T: keep, N: N, F: F, B: B, H: H, R: Rm, U: U, cut: !!m.cut };
+      s.rec.push(row); if (s.board) s.board.push(fr);
+      // (the ball's spots come a moment after their picture: put with it)
+      var at = s.byI || (s.byI = {}); at[m.i] = [row, fr]; delete at[m.i - 90];
+      if (m.late && at[m.late.i]) at[m.late.i][0][9] = at[m.late.i][1].U = m.late.L.map(function (q) { return [Math.round(q[0] * k), Math.round(q[1] * k), q[2]]; });
       if (performance.now() - s.lastUp > 20000) upload(s);
     };
   }
@@ -306,7 +309,7 @@
       var send = function (tries) {
         return new Response(new Blob([JSON.stringify({ fw: 1000, fh: s.fh || 562, home: s.home || null, sess: s.idBase || 0, frames: fr })]).stream().pipeThrough(new CompressionStream("gzip"))).blob().then(function (z) {
           return fetch("/track/" + encodeURIComponent(s.vid) + "/" + k, { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Seen": String(seen), "X-Dur": String(Math.round((s.dur && s.dur()) || 0)) }, body: z, keepalive: !!last && z.size < 60000 });
-        }).then(function (r) { if (r.ok) { s.kept = (s.kept || 0) + seen; s.minutes = (s.minutes || 0) + 1; s.err = null; delete got[s.vid]; delete known[s.vid]; } else throw new Error("the server said " + r.status); })
+        }).then(function (r) { if (r.ok) { s.kept = (s.kept || 0) + seen; s.minutes = (s.minutes || 0) + 1; s.err = null; delete got[s.vid]; delete known[s.vid]; } else return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.error || "the server said " + r.status); }); })
           .catch(function (e) { s.err = String(e && e.message || e); if (tries > 0) return new Promise(function (r) { setTimeout(r, 2500); }).then(function () { return send(tries - 1); }); });
       };
       s.up = (s.up || Promise.resolve()).then(function () { return send(2); });

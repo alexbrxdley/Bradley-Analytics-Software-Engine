@@ -100,3 +100,16 @@ What changed:
 - Shared tracking is kept a minute at a time, packed by the browser (`worker/src/track.js`, `trk4:`). The old way unpacked and rewrote the whole recording on each upload; most likely past a free Worker's 10 ms of computing, though the server's own logs weren't seen. The indexer now says how many minutes are saved, or why not, and goes back over indexed videos that have no tracking.
 - Live scores on the two labelled clips, 2 cores: men found 90% / 96%, IDF1 81% / 86%, numbers right 97% / 99%. Whole-picture looks: 92% / 94%, 83% / 90%, 99% / 99%.
 - Not measured: the new version on that laptop, the real YouTube page.
+
+## Christmas pass (25 December 2026)
+
+Measured on the live site from the owner's laptop first: the tracker took 10.6 s to start and picked the small finder; nothing had been saved since 24 December (KV's 1,000 writes a day were used up); on a computer without a fast graphics card the ball was never found at all, so passes, touches and shots stayed at zero.
+
+- Start: the processor's finder is timed by its best run, and the graphics chip is only tried when that is over 330 ms. 2.6 s here on two cores, with the full finder.
+- Storage: `worker/src/track.js` keeps tracking in Supabase (`supabase/schema-16.sql`: table `hl_track`, private bucket `hl-tracks`), KV as before when that isn't set up. A failed save says why.
+- The ball: `film-ball.js`, a worker of its own on the processor. `ball-2.onnx` is two nets that have to agree: the old `ball.onnx`, and a new one with a wider view trained on hand-checked spots, their look-alikes (heads, shoes, hands) and drawn balls. On 105 held-out pictures of one arena, 21 spots scored 0.5 or more and about 18 were the ball; the old net alone, on 52 of them, about 9 of 14. Placed in 25 of the 181 pictures of the two labelled clips after `ballPath()`, none before; short gaps are filled in. Needs more than three cores. Its answers arrive late, as `late: { i, L }`, for picture i.
+- `ballPath()` in `film-analytics.js` picks the ball's way through each shot of the game from every spot seen, the camera's motion taken out by the court. Heads and shoes still get in at times.
+- New stats: who guards whom and how closely, how open each shot was, how it came, what such a look usually brings, contests, paint touches, drives, points allowed, spacing. Film Room: "Defense & shot quality" and Matchups (CSV). Digital court: a line from each defender to his man, "On the ball", three columns, Matchups (CSV). Expected points are typical rates by distance moved by the defender's distance, not a fitted model. `film-analytics.test.js` checks them on a made-up play; the two labelled clips hold no complete shot to check them on.
+- Blacktop: 4v4 and 5v5 (pick-up players fill in: the game has only a few stars a team), the 3-point contest (`Contest`), faces that blink, smile, strain and shout (morphs `x_blink`, `x_smile`, `x_hard`, `x_open` and teeth, from MakeHuman's CC0 expression shapes), soft hair edges, jerseys that hang straight.
+- Live scores on the two labelled clips: men found 90% / 96%, IDF1 81% / 86%, numbers right 97% / 99%, the same as before.
+- Not measured: this version on that laptop, the real YouTube page, saving to the real Supabase.

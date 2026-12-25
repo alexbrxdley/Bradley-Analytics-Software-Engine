@@ -97,6 +97,7 @@ async function init(m) {
     } catch (e) { ocrDet = ocrRec = null; }
   }
   if (m.film) filmPool({ ortBase: m.ortBase, models: { sharp: m.models.detSharp, wide: m.models.detWide } }, backend === "webgpu" ? 1 : Math.max(1, Math.min(4, ((navigator && navigator.hardwareConcurrency) || 4) - 1)));
+  if (m.film && backend !== "webgpu" && !m.look2 && (((navigator && navigator.hardwareConcurrency) || 4) > 3 || /[?&]ball/.test(self.location.search))) startBall(m, 1);
   if (m.models.num) {
     try { numNet = await ort.InferenceSession.create(m.models.num, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }); } catch (e) { numNet = null; }
   }
@@ -489,7 +490,7 @@ function feedFilm() { while (FILM.wait.length) { var o = FILM.pool.filter(functi
 function lookAhead(m) {
   FILM.last = m.i; var each = FILM.pool.length ? FILM.pool.reduce(function (a, q) { return a + q.ms; }, 0) / FILM.pool.length / FILM.pool.length : 0;
   if (each > 60) FILM.half = true; if (FILM.half && FILM.pool.length && !FILM.was && m.i > 8 && !m.pads) { FILM.was = true; m.lb = letterbox(m.bitmap); m.skip = true; return; }
-  FILM.was = false; findIn(m);
+  FILM.was = false; findIn(m); if (BL.hands.length && auto && auto.find && auto.find.v) m.ballP = askBall(m.bitmap, 0, m.i % 3 === 0);
 }
 function findIn(m) {
   var bm = m.bitmap, lb = m.lb || letterbox(bm), W = bm.width, H = bm.height; m.lb = lb;
@@ -565,9 +566,31 @@ function ballLook(lb, q, Hp, A) {
   M[key] = (M[key] || 0) + 1; if (M[key] > 6) s *= 0.15;
   return s;
 }
-// our own ball finder (models/ball.onnx): a heat map of where a basketball is, over the whole picture at 1280 wide.
+// our own ball finder (models/ball-2.onnx): a heat map of where a basketball is, over the whole picture at 1280 wide.
 // Gives [x, y, how sure] for its best few spots, in the picture's own pixels.
 var ballNet = null, ballCv = null, ballCx = null;
+// ... and beside the tracking, on the processor (film-ball.js): BL.hands, one or two of them, each asked only when it's free
+var BL = { hands: [], id: 0, wait: [] };
+function startBall(m, n) {
+  if (!m.models.ball) return;
+  for (var i = 0; i < n; i++) (function () {
+    var w = new Worker("film-ball.js?v=1"), o = { w: w, busy: null };
+    w.onerror = function () { o.dead = true; if (o.busy) { var f = o.busy; o.busy = null; f([]); } };
+    w.onmessage = function (e) { var r = e.data || {}; if (r.type === "ready") { o.ms = r.ms; BL.hands.push(o); } else if (r.type === "failed") w.terminate(); else if (r.type === "found") { var f = o.busy; o.busy = null; if (r.ms) o.ms = r.ms; if (f) f(r.hits); var nx = BL.wait.shift(); if (nx) nx(); } };
+    w.postMessage({ type: "init", ortBase: m.ortBase, model: m.models.ball });
+  })();
+}
+// -> a promise of [[x, y, score]], or null when nobody is free (`queue`: wait for one, a few at most)
+function askBall(bm, top, queue) {
+  if (queue && BL.hands.length && !BL.hands.some(function (q) { return !q.busy && !q.dead; })) return BL.wait.length > 3 ? null : createImageBitmap(bm).then(function (c) { return new Promise(function (res) { BL.wait.push(function () { var p = askBall(c, top); if (!p) return res([]); p.then(function (h) { c.close(); res(h); }); }); }); });
+  var o = BL.hands.filter(function (q) { return !q.busy && !q.dead; })[0]; if (!o) return null;
+  return new Promise(function (res) { o.busy = res; createImageBitmap(bm).then(function (c) { o.w.postMessage({ type: "run", id: ++BL.id, bm: c, top: top || 0 }, [c]); }, function () { o.busy = null; res([]); }); });
+}
+// what the finder's spots are worth here: about a ball's size at that depth, the colour of one, over the court, not painted on it
+function ballBoxes(hits, lb, Hp, A, ppf, far) {
+  var br = 0.45 * ppf, L = hits.filter(function (q) { return !far || q[1] > far[1]; }).map(function (q) { return { box: [q[0] - br, q[1] - br, q[0] + br, q[1] + br], raw: q[2], score: q[2] }; });
+  L.forEach(function (q) { q.look = Math.min(1.25, ballLook(lb, q, Hp, A) / q.raw); q.score = Math.min(1, q.raw * q.look); }); return L.filter(function (q) { return q.score > 0.12; });
+}
 async function ballHits(bm, W, H) {
   var w = 1280, h = Math.min(960, Math.round(1280 * H / W / 32) * 32), k = W / w, kh = H / h;
   if (!ballCv || ballCv.height !== h) { ballCv = new OffscreenCanvas(w, h); ballCx = ballCv.getContext("2d", { willReadFrequently: true }); }
@@ -602,7 +625,7 @@ function onlyTeams(T) { var o = {}; for (var k in T) if (T[k] !== "ref") o[k] = 
 var LV = null, dets = [];
 function startDet(m, use) {
   return new Promise(function (res) {
-    var w = new Worker("film-det.js?v=4"), o = { w: w, busy: null };
+    var w = new Worker("film-det.js?v=5"), o = { w: w, busy: null };
     var to = setTimeout(function () { w.terminate(); res(null); }, 60000);
     w.onerror = function () { clearTimeout(to); res(null); };
     w.onmessage = function (e) {
@@ -621,12 +644,13 @@ async function initLive(m) {
   // (the video and the page are drawn by the graphics card, so the processor is asked first: quick enough, and the card is never
   // touched. Only where it's slow is the card tried, and kept only if it finds the players in a blink, or the video would stutter)
   cpu = await startDet(m, "wasm");
-  if (can && (!cpu || cpu.ms > 70)) { gpu = await startDet(m, "webgpu"); if (gpu && cpu && gpu.ms > 14) { gpu.w.terminate(); gpu = null; } else if (gpu && cpu) { cpu.w.terminate(); cpu = null; } }
+  if (can && (!cpu || cpu.ms > 330)) { gpu = await startDet(m, "webgpu"); if (gpu && cpu && gpu.ms > 14) { gpu.w.terminate(); gpu = null; } else if (gpu && cpu) { cpu.w.terminate(); cpu = null; } }
   if (!gpu && !cpu) throw new Error("The player detector couldn't start in this browser.");
   dets = [gpu || cpu]; SW = dets[0].SW; SH = dets[0].SH; backend = dets[0].backend;
   cv = new OffscreenCanvas(SW, SH); cx = cv.getContext("2d", { willReadFrequently: true });
   tracker = new BAFilmTrack.Tracker({ fps: fps }); balls = new BAFilmTrack.BallTracker(fps);
   post({ type: "ready", backend: backend, model: dets[0].model, ms: dets[0].ms, threads: dets[0].threads, live: true });
+  if (cores > 3 || /[?&]ball/.test(self.location.search)) startBall(m, 1);
   if (backend === "wasm" && dets[0].threads < 2) for (var i = 1, n = Math.max(1, Math.min(3, Math.floor(cores / 2) - 1)); i < n; i++) startDet(m, "wasm").then(function (o) { if (o) dets.push(o); });
   // (the jersey-number reader: small, on this worker, loaded behind)
   chain = chain.then(async function () {
@@ -752,8 +776,23 @@ async function liveFrame(m) {
       free.busy = sn; LV.snaps.push(sn); LV.sentT = m.t; kept = true; free.w.postMessage({ type: "run", id: ++LV.seq, x: x, y0: bd[0], h: bd[1] }, [x.buffer]);
     }
   }
+  // the ball, in its own time: this very picture, whenever its finder is free
+  if (Hp && !got.loose && EASE < 2) {
+    var fh0 = Math.round(H * k), fr = BAFilmFind.point(A.find.v, BAFilmFind.W, fh0, Math.max(-40, Math.min(40, A.find.v[0])), -A.find.C.W / 2, 20), P0 = askBall(bm, fr ? Math.max(0, Math.min(0.6, fr[1] / k / H)) : 0);
+    if (P0) { var bs = { t: m.t, i: m.i, epoch: LV.epoch, M: [1, 0, 0, 0, 1, 0], Hp: Hp, v: A.find.v.slice(), lb: { k: SW / W < SH / H ? SW / W : SH / H } }; LV.snaps.push(bs); (function (sn, lbb) { P0.then(function (hits) { chain = chain.then(function () { try { liveBall(sn, hits, lbb, W, H, k); } catch (er) {} }); }); })(bs, kept ? lb : letterbox(bm)); }
+  }
   if (!kept) bm.close();
   livePost(m, W, H, k, Hp, got, motion, cut || jump, diff, t0, t1);
+}
+// the ball finder's answer: every spot weighed, then the ball followed from the last answer to this one with the camera's own motion taken out
+function liveBall(sn, hits, lb, W, H, k) {
+  LV.snaps = LV.snaps.filter(function (s) { return s !== sn && s !== LV.ballSnap; });
+  if (sn.epoch !== LV.epoch || !auto) { LV.ballSnap = null; return; }
+  var A = auto, fh = Math.round(H * k), at = function (X, Y, Z) { var q = BAFilmFind.point(sn.v, BAFilmFind.W, fh, X, Y, Z); return q && [q[0] / k, q[1] / k, q[2] / k]; }, CD = A.find.C, mid = at(sn.v[0], sn.v[1], 4), far = at(Math.max(-40, Math.min(40, sn.v[0])), -CD.W / 2, 20), ppf = mid ? mid[2] : 10;
+  var L = ballBoxes(hits, lb, sn.Hp, A, ppf, far), was = LV.ballSnap, mo = null, dt = was ? sn.t - was.t : 0;
+  if (was && dt > 0 && dt < 1.5) { var b = sn.M, det = b[0] * b[4] - b[1] * b[3], inv = [b[4] / det, -b[1] / det, (b[1] * b[5] - b[4] * b[2]) / det, -b[3] / det, b[0] / det, (b[3] * b[2] - b[0] * b[5]) / det]; mo = after(inv, was.M); } else balls = new BAFilmTrack.BallTracker(fps);
+  LV.ball = balls.update(L.filter(function (q) { return q.score > (balls.p ? 0.26 : 0.42); }), mo, dt || 1 / fps); if (LV.ball) { LV.ball.t = sn.t; LV.ball.M = sn.M; }
+  LV.U = { i: sn.i, L: L.map(function (q) { return [(q.box[0] + q.box[2]) / 2, (q.box[1] + q.box[3]) / 2, q.score]; }) }; LV.ballSnap = sn; LV.snaps.push(sn);
 }
 function toFloats(img, y0, h) { var d = img.data, n = SW * (h || SH), f = new Float32Array(3 * n), q = 1 / 255; for (var i = 0, j = (y0 || 0) * SW * 4; i < n; i++, j += 4) { f[i] = d[j] * q; f[n + i] = d[j + 1] * q; f[2 * n + i] = d[j + 2] * q; } return f; }
 // the men stand in one band of the picture; the stands above and the scorer's table and the captions below cost as much to search.
@@ -802,7 +841,7 @@ async function liveFound(sn, r) {
   var CD = A.find.C, mid = at(sn.v[0], sn.v[1], 4), far = at(Math.max(-40, Math.min(40, sn.v[0])), -CD.W / 2, 20), ppf = mid ? mid[2] : 10;
   var bl = (r.balls || []).map(function (q) { return { box: un(q), score: q[4] }; }); bl.forEach(function (q) { q.score = ballLook(lb, q, Hp, A); });
   bl = bl.filter(function (q) { if (q.score <= 0.05) return false; var d = Math.max(q.box[2] - q.box[0], q.box[3] - q.box[1]); return d > 0.36 * ppf && d < 2 * ppf && (!far || q.box[3] > far[1]); });
-  LV.ball = balls.update(bl, null, dt); if (LV.ball) { LV.ball.t = sn.t; LV.ball.M = sn.M; }
+  if (!BL.hands.length) { LV.ball = balls.update(bl, null, dt); if (LV.ball) { LV.ball.t = sn.t; LV.ball.M = sn.M; } }
   // the numbers: whoever stands clear and big enough, the ones known least first
   if (numNet && t - LV.lookT > 90) {
     LV.lookT = t;
@@ -844,11 +883,13 @@ function livePost(m, W, H, k, Hp, got, motion, cut, diff, t0, t1) {
     if (!got.loose) {
     var CD = A.find.C, fh = Math.round(H * k);
     rims = [-1, 1].map(function (sd) { var q = BAFilmFind.point(A.find.v, BAFilmFind.W, fh, sd * (CD.L / 2 - CD.rimIn), 0, 10); return q && q[0] / k > -60 && q[0] / k < W + 60 && q[1] / k > -60 ? [Math.round(q[0] / k * 10) / 10, Math.round(q[1] / k * 10) / 10, Math.round(7.5 * q[2] / k) / 10] : null; });
-    var B = LV.ball; if (B && m.t - B.t < 0.35) { var z = through(B.M, [B.x, B.y, B.x, B.y]); b = [Math.round(z[0]), Math.round(z[1]), Math.round(B.r), B.seen ? 1 : 0, Math.round(B.score * 100)]; }
+    var B = LV.ball; if (B && m.t - B.t < 0.45) { var z = through(B.M, [B.x, B.y, B.x, B.y]); b = [Math.round(z[0]), Math.round(z[1]), Math.round(B.r), B.seen ? 1 : 0, Math.round(B.score * 100)]; }
     }
   }
+  // (the ball's spots belong to the picture they were found in, a moment ago: late = { i: that picture's number, L: [[x, y, score]] in its own pixels })
+  var US = null; if (LV.U && Hp && !got.loose) { US = LV.U.L.length ? { i: LV.U.i, L: LV.U.L.map(function (q) { return [Math.round(q[0]), Math.round(q[1]), Math.round(q[2] * 100)]; }) } : null; LV.U = null; }
   var side = A.ten.sideNow;
-  post({ type: "result", live: true, i: m.i, t: m.t, fw: W, fh: H, sent0: m.sent0, T: T, P: P, show: onlyTeams(T), N: N, F: F, R: rims, U: null, loose: got && got.loose ? 1 : 0, H: Hp && !got.loose ? Hp.map(function (v) { return +v.toPrecision(7); }) : null, colors: teamColor,
+  post({ type: "result", live: true, i: m.i, t: m.t, fw: W, fh: H, sent0: m.sent0, T: T, P: P, show: onlyTeams(T), N: N, F: F, R: rims, U: null, late: US, loose: got && got.loose ? 1 : 0, H: Hp && !got.loose ? Hp.map(function (v) { return +v.toPrecision(7); }) : null, colors: teamColor,
     home: side && A.ten.rosters ? (side.A === A.ten.rosters[0] ? "A" : "B") : null, B: b, look: Hp && LV.look && LV.look.t === LV.detT ? LV.look : null,
     M: motion ? motion.map(function (v, q) { return q === 2 || q === 5 ? Math.round(v * 100) / 100 : Math.round(v * 1e5) / 1e5; }) : null, cut: cut || (!Hp && A.lost === 1), court: Hp ? Math.round(got.s * 100) : 0, shot: A.shot,
     ms: Math.round(performance.now() - t0), fast: Math.round(t1 - t0), det: dets[0] ? dets[0].ms : 0, dets: dets.length, every: Math.round(LV.every * 1000), ran: LV.ran || 0 });
@@ -941,13 +982,14 @@ async function autoFrame(m) {
     var vv = A.find.v, fh = Math.round(H * k), at = function (X, Y, Z) { var q = BAFilmFind.point(vv, BAFilmFind.W, fh, X, Y, Z); if (!q) return q; var z = A.lens ? BAFilmFind.bend(A.lens, W / 2, H / 2, W / 2, q[0] / k, q[1] / k) : [q[0] / k, q[1] / k]; return [z[0], z[1], q[2] / k]; };
     var CD = A.find.C, mid = at(vv[0], vv[1], 4), far = at(Math.max(-40, Math.min(40, vv[0])), -CD.W / 2, 20), ppf = mid ? mid[2] : 10;
     // (live, under a playing video: the ball finder every third picture and no second look, so the page never lags)
+    if (m.ballP) { var hb = await m.ballP; U = ballBoxes(hb, lb, Hp, A, ppf, far); found.ball = U; U = U.length ? U.map(function (q) { return [Math.round((q.box[0] + q.box[2]) / 2), Math.round((q.box[1] + q.box[3]) / 2), Math.round(q.score * 100)]; }) : null; }
     if (ballNet && (backend === "webgpu" || m.look2) && !m.lite && (!m.live || frameNo % 3 === 0)) try {
       U = (await ballHits(bm, W, H)).filter(function (q) { return !far || q[1] > far[1]; });
       var br = 0.45 * ppf; U.forEach(function (q) { if (q[2] > 0.45) found.ball.push({ box: [q[0] - br, q[1] - br, q[0] + br, q[1] + br], score: q[2] * 0.8 }); });
       U = U.length ? U.map(function (q) { return [Math.round(q[0]), Math.round(q[1]), Math.round(q[2] * 100)]; }) : null;
     } catch (e) { ballNet = null; }
     if (!(found.ball.length && found.ball[0].score > 0.25) && !m.lite && !m.live && (backend === "webgpu" || m.look2)) found.ball = found.ball.concat(await ballCloser(bm, A, at, W, H));
-    found.ball.forEach(function (q) { q.score = ballLook(lb, q, Hp, A); });
+    if (!m.ballP) found.ball.forEach(function (q) { q.score = ballLook(lb, q, Hp, A); });
     found.ball = found.ball.filter(function (q) { return q.score > 0.05; }).filter(function (q) { var d = Math.max(q.box[2] - q.box[0], q.box[3] - q.box[1]); return d > 0.36 * ppf && d < 2 * ppf && (!far || q.box[3] > far[1]); });
     b = balls.update(found.ball, motion, jump ? 0 : dt);
     rims = [-1, 1].map(function (sd) { var q = at(sd * (CD.L / 2 - CD.rimIn), 0, 10); return q && q[0] > -60 && q[0] < W + 60 && q[1] > -60 ? [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, Math.round(7.5 * q[2]) / 10] : null; });

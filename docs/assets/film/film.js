@@ -1046,7 +1046,7 @@
     // the models were loaded while calibrating (the same worker): straight to tracking
     (job.pwInit ? job.pwInit.then(function () { return true; }, function () { return false; }) : Promise.resolve(false)).then(function (warm) {
       if (!job.running) return { type: "error" };
-      if (warm && job.pw) worker = job.pw; else { if (job.pw) try { job.pw.terminate(); } catch (e) {} worker = lineTo("film-worker.js?v=18"); warm = false; }
+      if (warm && job.pw) worker = job.pw; else { if (job.pw) try { job.pw.terminate(); } catch (e) {} worker = lineTo("film-worker.js?v=19"); warm = false; }
       job.pw = null; job.pwInit = null; job.pwProbe = null; job.worker = worker; worker.onmessage = onMsg;
       if (!warm) return ask(initMsg());
       job.backend = job.pwBackend; $(".trk-txt", w).textContent = "Tracking with the " + (job.backend === "webgpu" ? "graphics card (WebGPU)" : "processor (WebAssembly: slower)") + "…";
@@ -1355,14 +1355,14 @@
   // the tracker's start-up message (its models)
   function initMsg() {
     var u = function (f) { return new URL(BASE + f, location.href).href; };
-    return { type: "init", ortBase: u("ort/"), models: { det: u("models/yolo11n.onnx"), pose: u("models/yolo11n-pose.onnx"), ocrDet: u("models/ocr-det.onnx"), ocrRec: u("models/ocr-rec.onnx"), num: u("models/jersey-48.onnx"), ball: u("models/ball.onnx"), detSharp: u("models/yolo11s-1024.onnx"),
+    return { type: "init", ortBase: u("ort/"), models: { det: u("models/yolo11n.onnx"), pose: u("models/yolo11n-pose.onnx"), ocrDet: u("models/ocr-det.onnx"), ocrRec: u("models/ocr-rec.onnx"), num: u("models/jersey-48.onnx"), ball: u("models/ball-2.onnx"), detSharp: u("models/yolo11s-1024.onnx"),
       detWide: u("models/ba-players.onnx"), poseWide: u("models/yolo11n-pose-wide.onnx") }, wide: !(job.W && job.H && job.W / job.H < 1.3), film: true, usePose: !!job.meta.pose, fps: job.meta.fps };
   }
   // 2. Calibrate starts the tracker (its models load while the spots are clicked) and has it look at the frame shown:
   // the players on it, their teams and their numbers
   function probeWorker() {
     if (job.pw || job.imported || !window.Worker) return job.pwInit;
-    var pw = lineTo("film-worker.js?v=18"); job.pw = pw;
+    var pw = lineTo("film-worker.js?v=19"); job.pw = pw;
     job.pwInit = new Promise(function (res, rej) {
       pw.onmessage = function (e) {
         var m = e.data || {};
@@ -1633,11 +1633,11 @@
     var canEdit = s.created_by === me.id || team.role === "coach";
     var colA = (R.colors || {}).A || "#F5D370", colB = (R.colors || {}).B || "#8fb3ff";
     w.innerHTML = '<div class="fr-card fr-viewer"><div class="fr-vhead"><button class="fr-btn small ghost vw-close" type="button">&lsaquo; All film</button><div class="fr-vtitle"><b>' + esc(s.title) + '</b><span class="fr-note">' + esc(s.kind) + " · " + esc(s.played_on || "") + (s.opponent ? " · vs " + esc(s.opponent) : "") + "</span></div>" +
-      '<div class="fr-vact"><button class="fr-btn small ghost vw-tools-btn" type="button">' + (canEdit ? "Coach tools" : "Export") + "</button>" + (canEdit && !isHudl(s.video_url || (s.summary && s.summary.link) || "") ? '<button class="fr-btn small ghost vw-yt" type="button">' + (s.youtube_id ? "Change YouTube link" : "Add a YouTube link") + "</button>" : "") + (canEdit ? '<button class="fr-btn small danger vw-del" type="button">Delete</button>' : "") + "</div></div>" +
+      '<div class="fr-vact"><button class="fr-btn small ghost vw-tools-btn" type="button">' + (canEdit ? "Coach tools" : "Defense + export") + "</button>" + (canEdit && !isHudl(s.video_url || (s.summary && s.summary.link) || "") ? '<button class="fr-btn small ghost vw-yt" type="button">' + (s.youtube_id ? "Change YouTube link" : "Add a YouTube link") + "</button>" : "") + (canEdit ? '<button class="fr-btn small danger vw-del" type="button">Delete</button>' : "") + "</div></div>" +
       '<div class="fr-stage vw-stage"></div><div class="fr-timeline vw-tl"><span class="now"></span></div>' +
       '<div class="fr-legend"><span><i style="background:' + esc(colA) + '"></i>' + esc(teamName("A")) + '</span><span><i style="background:' + esc(colB) + '"></i>' + esc(teamName("B")) + '</span><span><i style="background:#ff8a2a"></i>ball</span><span><i style="background:#3fae5a"></i>made</span><span><i style="background:#ff8d80"></i>missed</span></div>' +
       // (coach tools: naming the players, fixing a shot the film got wrong, exporting -- out of the way until opened)
-      '<div class="vw-tools fr-hidden"><div class="fr-tabs">' + (canEdit ? '<button data-t="people">Players</button><button data-t="fix">Fix plays</button>' : "") + '<button data-t="export">Export</button></div>' +
+      '<div class="vw-tools fr-hidden"><div class="fr-tabs">' + (canEdit ? '<button data-t="people">Players</button><button data-t="fix">Fix plays</button>' : "") + '<button data-t="def">Defense &amp; shot quality</button><button data-t="export">Export</button></div>' +
       '<div class="vw-tab"></div><ul class="fr-events vw-ev fr-hidden"></ul></div>' +
       // the digital court: everyone on the floor now -- or, picking a team, every play it has run (the film pauses to look)
       '<div class="fr-k">Digital court <span class="vw-asof"></span></div><div class="vw-dc"><div class="fr-filter vw-dc-bar"><button data-m="live" class="on">On the floor now</button>' +
@@ -2017,6 +2017,7 @@
     $(".vw-ev", w).innerHTML = R.events.filter(function (e) { return /shot|turnover|rebound|steal/.test(e.type) || ((e.type === "pass" || e.type === "handoff") && e.assist); }).map(function (e) {
       var txt = e.type === "shot" ? nm[e.player] + (e.ft ? " free throw" : e.three ? " 3-pointer" : " " + (e.dist != null && e.dist < 6 ? "layup" : "2-pointer")) + (e.assistedBy ? " (assist " + nm[e.assistedBy] + ")" : "")
         : e.type === "rebound" ? nm[e.player] + (e.off ? " offensive" : " defensive") + " rebound" : e.type === "turnover" ? nm[e.player] + " turnover" : e.type === "steal" ? nm[e.player] + " steal" : nm[e.player] + " → " + nm[e.to] + " pass";
+      if (e.type === "shot" && !e.ft && (e.look || e.how)) txt += ", " + [e.look, e.how].filter(Boolean).join(", ");
       var ed = canEdit && e.type === "shot" ? '<span class="fr-edit"><button data-k="shot:' + e.f + '" data-a="made">' + (e.made ? "Missed?" : "Made?") + '</button><button data-k="shot:' + e.f + '" data-a="del">Not a shot</button></span>' : "";
       return '<li data-t="' + e.t + '"><span class="tm">' + fmtT(e.t) + "</span><span>" + esc(txt) + " <span class='fr-note'>" + esc(teamName(e.team)) + "</span>" + ed + "</span>" + (e.type === "shot" ? '<span class="' + (e.made ? "mk" : "ms") + '">' + (e.made ? "+" + e.pts : "miss") + "</span>" : "<span></span>") + "</li>";
     }).concat((R.attempts || []).map(function (e) {
@@ -2173,6 +2174,20 @@
       box.innerHTML = '<div class="fr-scroll"><table class="fr-tbl"><thead><tr><th>Player</th><th>Team</th><th>Min seen</th><th>Distance (mi)</th><th>Avg speed (mph)</th><th>Top speed (mph)</th><th>Sprints</th><th>With the ball (s)</th></tr></thead><tbody>' +
         players.slice().sort(function (a, b) { return b.box.dist_ft - a.box.dist_ft; }).map(function (p) { var b = p.box; return "<tr><td>" + esc(nm[p.id]) + "</td><td>" + esc(teamName(p.team)) + "</td><td>" + b.min.toFixed(1) + "</td><td>" + (b.dist_ft / 5280).toFixed(2) + "</td><td>" + b.avg_mph + "</td><td>" + b.top_mph + "</td><td>" + b.sprints + "</td><td>" + Math.round(b.poss_sec) + "</td></tr>"; }).join("") +
         "</tbody></table></div><p class='fr-note'>Distance and speed come from each player's spot on the floor, frame by frame (smoothed). A sprint: over 16 feet a second (about 11 mph).</p>";
+    } else if (k === "def") {
+      var G = R.defence;
+      if (!G) { box.innerHTML = '<p class="fr-note">Who guards whom needs the court found in the film.</p>'; return; }
+      var sh = R.events.filter(function (e) { return e.type === "shot" && !e.ft && e.value != null; }).concat((R.attempts || []).filter(function (e) { return e.value != null; }));
+      box.innerHTML = ["A", "B"].map(function (tm) {
+        var t = G.team[tm], ps = players.filter(function (p) { return p.team === tm && p.box.guarded > 3; }).sort(function (a, b) { return b.box.guarded - a.box.guarded; });
+        return "<h3>" + esc(teamName(tm)) + "</h3><p class='fr-note'>" + [t.shots ? t.shots + (t.shots === 1 ? " shot, " : " shots, ") + t.openPct + "% open (nearest defender 4 feet away or more), worth " + t.value + " points each on average" : "No shots seen", t.spacing ? "spacing " + t.spacing + " ft between men" : "", t.contests + " shots contested"].filter(Boolean).join(" · ") + "</p>" +
+          (ps.length ? '<div class="fr-scroll"><table class="fr-tbl"><thead><tr><th>Defender</th><th>Guarded most</th><th>Avg distance (ft)</th><th>Contests</th><th>His man\'s FG</th><th>Pts allowed</th><th>Paint touches</th><th>Drives</th></tr></thead><tbody>' + ps.map(function (p) {
+            var b = p.box, g = G.pairs.filter(function (x) { return x.d === p.id; })[0];
+            return "<tr><td>" + esc(nm[p.id]) + "</td><td>" + (g ? esc(nm[g.o]) + " (" + Math.round(g.sec) + " s)" : "–") + "</td><td>" + (b.d_ft == null ? "–" : b.d_ft) + "</td><td>" + b.contests + "</td><td>" + b.d_fgm + "-" + b.d_fga + "</td><td>" + b.d_pts + "</td><td>" + b.paint + "</td><td>" + b.drives + "</td></tr>"; }).join("") + "</tbody></table></div>" : "");
+      }).join("") + (sh.length ? '<h3>Every shot</h3><div class="fr-scroll"><table class="fr-tbl"><thead><tr><th>Shooter</th><th>Time</th><th>From (ft)</th><th>Look</th><th>Defender</th><th>How</th><th>Worth</th><th>Result</th></tr></thead><tbody>' + sh.sort(function (a, b) { return a.t - b.t; }).map(function (e) {
+        return '<tr data-t="' + e.t + '" style="cursor:pointer"><td>' + esc(nm[e.player]) + "</td><td>" + fmtT(e.t) + "</td><td>" + (e.dist == null ? "–" : Math.round(e.dist)) + (e.three ? " (3)" : "") + "</td><td>" + esc(e.look || "–") + "</td><td>" + (e.near != null ? esc(nm[e.near]) + ", " + e.open + " ft" : "–") + "</td><td>" + esc(e.how || "–") + "</td><td>" + e.value + "</td><td>" + (e.made == null ? "not seen" : e.made ? "made" : "missed") + "</td></tr>"; }).join("") + "</tbody></table></div>" : "") +
+        "<p class='fr-note'>Worked out from where everyone stands. \"Worth\" is what a shot from there, that open, usually brings: a way to compare looks, not this player's own percentage.</p>";
+      $$("tr[data-t]", box).forEach(function (r) { r.addEventListener("click", function () { if (view.seek) { view.seek(Math.max(0, +r.getAttribute("data-t") - 2)); scrollToEl($(".vw-stage")); } }); });
     } else if (k === "lineups") {
       box.innerHTML = ["A", "B"].map(function (tm) {
         var L = (R.lineups[tm] || []).slice(0, 12);
@@ -2181,7 +2196,7 @@
       }).join("");
     } else if (k === "export") {
       box.innerHTML = '<p class="fr-sub">The tracking as tables (the same layout SportsLabKit uses): every box in every frame, and every player\'s spot on the court in feet. Plus the events and the box score.</p>' +
-        '<div class="fr-top"><button class="fr-btn small ghost" data-x="bbox">Boxes (CSV)</button><button class="fr-btn small ghost" data-x="coords">Court spots (CSV)</button><button class="fr-btn small ghost" data-x="events">Events (CSV)</button><button class="fr-btn small ghost" data-x="box">Box score (CSV)</button><button class="fr-btn small ghost" data-x="json">Everything (JSON)</button></div>';
+        '<div class="fr-top"><button class="fr-btn small ghost" data-x="bbox">Boxes (CSV)</button><button class="fr-btn small ghost" data-x="coords">Court spots (CSV)</button><button class="fr-btn small ghost" data-x="events">Events (CSV)</button><button class="fr-btn small ghost" data-x="box">Box score (CSV)</button><button class="fr-btn small ghost" data-x="matchups">Matchups (CSV)</button><button class="fr-btn small ghost" data-x="json">Everything (JSON)</button></div>';
       $$("[data-x]", box).forEach(function (b) { b.addEventListener("click", function () { exportAs(b.getAttribute("data-x")); }); });
     }
   }
@@ -2191,8 +2206,9 @@
     if (kind === "bbox") text = FA.bboxCSV(d.frames, R);
     else if (kind === "coords") text = FA.coordsCSV(d.frames, R, { frames: d.frames, calib: d.calib, result: R });
     else if (kind === "events") text = ["time,type,player,team,to,made,points,x_ft,y_ft,three"].concat(R.events.map(function (e) { return [e.t != null ? e.t.toFixed(2) : "", e.type, q(nm[e.player]), e.team || "", q(nm[e.to] || ""), e.made == null ? "" : e.made ? 1 : 0, e.pts || "", e.x == null ? "" : e.x, e.y == null ? "" : e.y, e.three ? 1 : ""].join(","); })).concat((R.attempts || []).map(function (e) { return [e.t != null ? e.t.toFixed(2) : "", "shot (result not seen)", q(nm[e.player]), e.team || "", "", "", "", e.x, e.y, e.three ? 1 : ""].join(","); })).join("\n");
-    else if (kind === "box") text = ["player,number,team,min,pts,fgm,fga,fg3m,fg3a,ftm,fta,reb,oreb,dreb,ast,stl,tov,plus_minus,touches,passes,dist_ft,avg_mph,top_mph,sprints"].concat(R.players.filter(function (p) { return !p.minor; }).map(function (p) { var b = p.box; return [q(nm[p.id]), p.num || "", p.team, b.min, b.pts, b.fgm, b.fga, b.fg3m, b.fg3a, b.ftm, b.fta, b.reb, b.oreb, b.dreb, b.ast, b.stl, b.tov, b.pm, b.touches, b.passes, b.dist_ft, b.avg_mph, b.top_mph, b.sprints].join(","); })).join("\n");
-    else { text = JSON.stringify({ meta: d.meta, calib: d.calib, events: R.events, players: R.players.map(function (p) { var b = Object.assign({}, p.box); delete b.heat; return Object.assign({}, p, { box: b }); }), plays: R.plays, lineups: R.lineups, team: R.team, score: R.score }); type = "application/json"; ext = "json"; }
+    else if (kind === "matchups") text = ["defender,team,man,seconds,average_ft,shots,made,points"].concat((R.defence ? R.defence.pairs : []).map(function (g) { var dp = R.players.filter(function (p) { return p.id === g.d; })[0]; return [q(nm[g.d]), dp ? dp.team : "", q(nm[g.o]), g.sec, g.ft, g.fga, g.fgm, g.pts].join(","); })).join("\n");
+    else if (kind === "box") text = ["player,number,team,min,pts,fgm,fga,fg3m,fg3a,ftm,fta,reb,oreb,dreb,ast,stl,tov,plus_minus,touches,passes,dist_ft,avg_mph,top_mph,sprints,paint_touches,drives,contests,def_fga,def_fgm,def_pts,def_avg_ft,expected_pts"].concat(R.players.filter(function (p) { return !p.minor; }).map(function (p) { var b = p.box; return [q(nm[p.id]), p.num || "", p.team, b.min, b.pts, b.fgm, b.fga, b.fg3m, b.fg3a, b.ftm, b.fta, b.reb, b.oreb, b.dreb, b.ast, b.stl, b.tov, b.pm, b.touches, b.passes, b.dist_ft, b.avg_mph, b.top_mph, b.sprints, b.paint, b.drives, b.contests, b.d_fga, b.d_fgm, b.d_pts, b.d_ft, b.xpts].join(","); })).join("\n");
+    else { text = JSON.stringify({ meta: d.meta, calib: d.calib, events: R.events, players: R.players.map(function (p) { var b = Object.assign({}, p.box); delete b.heat; return Object.assign({}, p, { box: b }); }), plays: R.plays, lineups: R.lineups, defence: R.defence, team: R.team, score: R.score }); type = "application/json"; ext = "json"; }
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: type })); a.download = "Bradley Analytics Film - " + name + " - " + kind + "." + ext;
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
     function q(v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }

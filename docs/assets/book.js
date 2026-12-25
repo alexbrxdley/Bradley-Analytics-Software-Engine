@@ -99,7 +99,7 @@
         return '<button type="button" class="pf-th" role="option" aria-label="Page ' + (i + 1) + '" data-i="' + i + '"><img alt="" draggable="false" decoding="async"' + (local ? ' src="' + small(i) + '"' : '') + '></button>';
       }).join('');
       if (!local) { frame.src = frame.getAttribute('data-src'); for (var i = 0; i < pages.length; i++) want(i); }
-      measure(); setPage(0, 'init');
+      measure(); setPage(0, 'init'); if (book._baAutoReady) book._baAutoReady();
       if (local) for (var k = 0; k < pages.length; k++) want(k);
       var idle = window.requestIdleCallback || function (f) { setTimeout(f, 300); };
       idle(preloadAll);
@@ -107,5 +107,25 @@
     strip.addEventListener('click', function (e) { if (moved) { moved = false; return; } var b = e.target.closest('.pf-th'); if (b) setPage(+b.getAttribute('data-i'), 'tap'); });
     book.querySelectorAll('.pf-bk').forEach(function (b) { b.addEventListener('click', function () { setPage(page + (+b.getAttribute('data-step')), 'arrow'); }); });
     book.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') setPage(page + 1, 'arrow'); if (e.key === 'ArrowLeft') setPage(page - 1, 'arrow'); });
+
+    // turning by itself: once the book is on screen it turns a page every half second (back to the first after the
+    // last). Touch it in any way and it stops right there. Scroll away and back, and it goes on from the page it was on.
+    var AUTO_MS = 500, autoT = 0, touched = false, inView = false;
+    function autoOn() { return inView && !touched && !document.hidden && pages.length > 1; }
+    function tick() { autoT = 0; if (!autoOn()) return; setPage(page + 1 < pages.length ? page + 1 : 0, 'auto'); autoT = setTimeout(tick, AUTO_MS); }
+    function resume() { clearTimeout(autoT); autoT = autoOn() ? setTimeout(tick, AUTO_MS) : 0; }
+    function stopAuto() { touched = true; clearTimeout(autoT); autoT = 0; }
+    ['pointerdown', 'wheel', 'touchstart', 'keydown', 'focusin'].forEach(function (ev) { book.addEventListener(ev, stopAuto, { passive: true }); });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) {
+        es.forEach(function (en) {
+          var was = inView; inView = en.isIntersecting && en.intersectionRatio >= 0.5;
+          if (was && !inView) touched = false;             // (scrolled away: it'll turn again when you come back)
+          resume();
+        });
+      }, { threshold: [0, 0.5, 1] }).observe(book);
+    }
+    document.addEventListener('visibilitychange', resume);
+    book._baAutoReady = resume;
   }
   })();

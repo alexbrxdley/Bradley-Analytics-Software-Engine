@@ -217,7 +217,13 @@ html.br-open .br-fab { opacity: 0; pointer-events: none; }
 /* phones: while the radio is open, the page under it isn't drawn at all (it can't be seen), and the
    fast-repeating effects stay still -- so opening it, and everything after, is smooth */
 @media (pointer: coarse) {
-  html.br-open body > *:not(.br-stage):not(.br-fab):not(.bam):not(script):not(style) { display: none !important; }
+  /* (skipped, not removed: "display: none" made the phone throw away and rebuild the whole page -- every live window,
+     every picture -- each time the radio opened and closed, which is what froze it. content-visibility keeps the page as
+     it is and simply doesn't draw it, so opening and closing are instant.) */
+  html.br-open body > *:not(.br-stage):not(.br-fab):not(.bam):not(script):not(style) { content-visibility: hidden; pointer-events: none; }
+  .br-stage { contain: strict; }
+  .br-stage::before { animation: none; }
+  .br-row.now .x::after, .br-live-dot, .br-livepill i, .brx-vu i { animation: none !important; }
   .br-stage::before { background: radial-gradient(120% 90% at 50% 100%, #281a0c, #060606 60%); }
   .br-stage.talk .brx-cone-o, .br-stage.talk .brx-glow-o, .br-stage.talk .brx-onair { animation: none; }
   .br-top { box-shadow: none; }

@@ -290,7 +290,7 @@
   function engine(o) {
     if (shared) return shared;
     shared = new Promise(function (res, rej) {
-      var w = new Line("film-worker.js?v=18");
+      var w = new Line("film-worker.js?v=19");
       var to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 90000);
       w.onerror = function () { clearTimeout(to); rej(new Error("The tracker couldn't load.")); };
       w.onmessage = function (e) {
@@ -299,7 +299,7 @@
         if (m.type === "ready") { clearTimeout(to); w.onmessage = null; res({ w: w, backend: m.backend }); }
         else if (m.type === "error") { clearTimeout(to); rej(new Error(m.text || "The tracker couldn't load.")); }
       };
-      w.postMessage({ type: "init", ortBase: BASE + "ort/", models: { det: BASE + "models/yolo11n.onnx", detWide: BASE + "models/ba-players.onnx", num: BASE + "models/jersey-48.onnx", ball: BASE + "models/ball.onnx", detSharp: BASE + "models/yolo11s-1024.onnx" },
+      w.postMessage({ type: "init", ortBase: BASE + "ort/", models: { det: BASE + "models/yolo11n.onnx", detWide: BASE + "models/ba-players.onnx", num: BASE + "models/jersey-48.onnx", ball: BASE + "models/ball-2.onnx", detSharp: BASE + "models/yolo11s-1024.onnx" },
         wide: !o || o.wide !== false, usePose: false, fps: (o && o.fps) || 10 });
     });
     shared.catch(function () { shared = null; });
@@ -312,7 +312,7 @@
   function liveEngine(o) {
     if (liveP) return liveP;
     liveP = new Promise(function (res, rej) {
-      var w = new Line("film-worker.js?v=18"), to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 120000);
+      var w = new Line("film-worker.js?v=19"), to = setTimeout(function () { rej(new Error("The tracker took too long to load.")); }, 120000);
       w.onerror = function () { clearTimeout(to); rej(new Error("The tracker couldn't load.")); };
       w.onmessage = function (e) {
         var m = e.data || {};
@@ -320,7 +320,7 @@
         if (m.type === "ready") { clearTimeout(to); w.onmessage = null; res({ w: w, backend: m.backend, model: m.model, ms: m.ms, threads: m.threads }); }
         else if (m.type === "error") { clearTimeout(to); w.terminate(); rej(new Error(m.text || "The tracker couldn't load.")); }
       };
-      w.postMessage({ type: "initlive", ortBase: BASE + "ort/", backend: o && o.backend, fps: (o && o.fps) || 10, models: { wide: BASE + "models/ba-players-d.onnx", small: BASE + "models/ba-players-s.onnx", num: BASE + "models/jersey-48.onnx" } });
+      w.postMessage({ type: "initlive", ortBase: BASE + "ort/", backend: o && o.backend, fps: (o && o.fps) || 10, models: { wide: BASE + "models/ba-players-d.onnx", small: BASE + "models/ba-players-s.onnx", ball: BASE + "models/ball-2.onnx", num: BASE + "models/jersey-48.onnx" } });
     });
     liveP.catch(function () { liveP = null; });
     return liveP;

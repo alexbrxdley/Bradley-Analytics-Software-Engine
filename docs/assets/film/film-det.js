@@ -18,7 +18,8 @@ async function load(url, use, w, h) {
     var t = performance.now(), o = await s.run({ images: new ort.Tensor("float32", new Float32Array(3 * w * h), [1, 3, h, w]) });
     await o[s.outputNames[0]].getData(); ts.push(performance.now() - t);
   }
-  return { s: s, ms: med(ts.slice(use === "webgpu" ? 2 : 1)), w: w, h: h };
+  // (on the processor: its best run. The page is busiest just as the tracker starts, and a time taken then makes a quick computer look slow)
+  return { s: s, ms: use === "webgpu" ? med(ts.slice(2)) : Math.min.apply(null, ts), w: w, h: h };
 }
 async function init(m) {
   self.importScripts(m.ortBase + "ort.webgpu.min.js");

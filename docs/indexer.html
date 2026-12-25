@@ -57,13 +57,13 @@
     <div class="list" id="list"></div>
   </div>
 </div>
-<script src="assets/hl-index.js?v=3"></script>
-<script src="assets/highlight-track.js?v=11"></script>
+<script src="assets/hl-index.js?v=4"></script>
+<script src="assets/highlight-track.js?v=12"></script>
 <script>
 (function () {
   "use strict";
   var $ = function (s) { return document.querySelector(s); };
-  var games = [], done = {}, queue = [], running = false, paused = false, cap = null, cur = null, tries = {}, hidPause = false;
+  var games = [], done = {}, queue = [], running = false, paused = false, cap = null, cur = null, tries = {}, hidPause = false, saved = 0;
   var asked = false, yt = $("#yt"), info = { t: 0, at: 0, state: -1, dur: 0, rate: 1 };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function say(t) { $("#state").textContent = t; }
@@ -208,8 +208,8 @@
           if (ix.plays.length < 3) { say("Couldn't find the plays in " + item.teams.join(" at ") + " (no score bug?). Moving on."); return; }
           // (nothing matched: the score bug was never read -- kept out, so the site doesn't use a video it can't place)
           if (!ix.plays.some(function (p) { return p.ev; })) { say("Couldn't read the score bug in " + item.teams.join(" at ") + ", so nothing was saved. It's tried again later."); return; }
-          return BAHLIndex.save(ix).then(function (r) { done[item.vid] = { g: item.g, n: ix.plays.length, m: ix.plays.filter(function (p) { return p.ev; }).length, at: ix.at }; });
-        }).catch(function (e) { say("Couldn't save " + item.teams.join(" at ") + ": " + (e && e.message)); }).then(function () { setTimeout(next, 800); });
+          return BAHLIndex.save(ix).then(function (r) { done[item.vid] = { g: item.g, n: ix.plays.length, m: ix.plays.filter(function (p) { return p.ev; }).length, at: ix.at }; saved++; say("Saved " + item.teams.join(" at ") + ": " + ix.plays.length + " plays, ready in the app's stories."); });
+        }).catch(function (e) { say("Couldn't save " + item.teams.join(" at ") + ": " + (e && e.message) + ". It's tried again later."); return new Promise(function (r) { setTimeout(r, 6000); }); }).then(function () { setTimeout(next, 800); });
       }
     }, 250);
   }

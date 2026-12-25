@@ -419,6 +419,7 @@
 
     // ---- the ball: who has it
     var ball = frames.map(function (f) { return f.B ? { x: f.B[0], y: f.B[1], r: f.B[2], seen: !!f.B[3] } : null; });
+    var bp = ballPath(frames, fps); if (bp) ball = bp;
     // short gaps filled in (straight line): a ball hidden behind a player for a moment
     for (var i = 0; i < n; i++) if (!ball[i]) {
       var a0 = i - 1; while (a0 >= 0 && !ball[a0]) a0--;
@@ -486,6 +487,9 @@
           x: sp ? round(sp[0], 1) : null, y: sp ? round(sp[1], 1) : null, dist: dist != null ? round(dist, 1) : null, three: three, conf: round(shot.conf, 2) };
         e.pts = e.made ? (three ? 3 : 2) : 0;
         if (sp && !three && dist != null && dist > 13 && dist < 16.5 && Math.abs(sp[1]) < 3 && quietAround(players, shot.release, sg.p, fps)) { e.ft = true; e.pts = e.made ? 1 : 0; }
+        // how it came: straight off a pass, off the dribble, or at the end of a drive
+        var last = events[events.length - 1], held = (shot.release - sg.s) * dt, st0 = spotAt(shooter, sg.s, fps), far0 = st0 ? Math.hypot(st0[0] - rimX(C, side), st0[1]) : null;
+        if (!e.ft && sp) e.how = far0 != null && dist != null && far0 - dist > 9 && dist < 9 ? "drive" : held < 1.4 && last && (last.type === "pass" || last.type === "handoff") && last.to === sg.p ? "catch and shoot" : held < 1.4 && last && last.type === "rebound" && last.player === sg.p ? "putback" : dist != null && dist < 5 ? "at the rim" : "off the dribble";
         events.push(e); shotsByT.push(e);
         if (nx && !e.made) {                       // the rebound: whoever gets it next
           var gapR = (nx.s - shot.rimFrame) * dt;
@@ -551,6 +555,7 @@
       if (e.type === "pass" || e.type === "handoff") { b.passes++; if (box[e.to]) box[e.to].received++; }
     });
     segs.forEach(function (sg) { var b = box[sg.p]; if (b) { b.touches++; b.poss_sec += (sg.e - sg.s + 1) * dt; } });
+    var guard = hasCourt ? defence(poss, players, P, events.concat(attempts), segs, dirOf, box, fps, C, attempts) : null;
     // plus-minus and lineups: who was on the floor when each basket was scored
     var lineups = lineupStats(players, events, frames, fps);
     events.forEach(function (e) {
@@ -575,9 +580,84 @@
         return { id: pl.id, team: pl.team, name: pl.name, num: pl.num || null, numSure: !!pl.numSure, pieces: pl.pieces, frames: pl.pts.length, minor: pl.minor, box: box[pl.id],
           on: pl.pts.map(function (q) { return q.f; }) };
       }),
-      teamOf: teamOf, merges: merges, events: events, attempts: attempts, possessions: poss, score: score, team: teamTot, lineups: lineups, plays: plays, colors: colors,
+      teamOf: teamOf, merges: merges, events: events, attempts: attempts, possessions: poss, score: score, team: teamTot, lineups: lineups, plays: plays, defence: guard, colors: colors,
       hold: hold, rims: rimsAt.length ? true : false, Hs: Hs.map(function (h) { return h ? h.map(function (v) { return round(v, 7); }) : null; })
     };
+  }
+
+  // ---- the ball over the whole film. Every picture has a few spots that look like it (U: a head and a knee can too); the ball is
+  // the one that keeps going: of all the ways through a shot of the game, the one whose spots look most like a ball and move most
+  // like one, the camera's own motion taken out. Null when the film has no such spots (an older one): the live tracker's ball stands.
+  function ballPath(frames, fps) {
+    var n = frames.length, seen = 0; frames.forEach(function (f) { if (f.U && f.U.length) seen++; }); if (seen < 8) return null;
+    var hs = []; frames.forEach(function (f, i) { if (i % 5 === 0) (f.P || []).forEach(function (p) { hs.push(p[4] - p[2]); }); }); var tall = median(hs) || 100, ft = tall / 6.4, r = 0.42 * ft;
+    var worth = function (s) { s = Math.max(0.03, Math.min(0.97, s / 100)); return Math.log(s / (1 - s)) + 0.75; }, G = Math.max(3, Math.round(fps * 0.9)), C = [], D = [], B = [], shot = 0, sh = [], inv = [];
+    // (the camera stands still and turns: two pictures' courts, laid on each other, carry any point of one into the other)
+    var over = function (i, q, u) { var a = frames[i].H, b = inv[q]; if (!a || !b) return [u[0], u[1]]; var w = a[6] * u[0] + a[7] * u[1] + a[8], X = (a[0] * u[0] + a[1] * u[1] + a[2]) / w, Y = (a[3] * u[0] + a[4] * u[1] + a[5]) / w, z = b[6] * X + b[7] * Y + b[8]; return [(b[0] * X + b[1] * Y + b[2]) / z, (b[3] * X + b[4] * Y + b[5]) / z]; };
+    frames.forEach(function (f, i) { if (i && f.cut) shot++; sh.push(shot); C.push(f.U || []); inv.push(f.H ? inv3(f.H) : null); });
+    for (var i = 0; i < n; i++) { D.push([]); B.push([]); C[i].forEach(function (u, j) {
+      var w = worth(u[2]), best = w, from = null;
+      for (var g = 1; g <= G; g++) { var q = i - g; if (q < 0 || sh[q] !== sh[i]) break; if (!C[q].length) continue; var hr = over(i, q, u); for (var z = 0; z < C[q].length; z++) {
+        var dtq = Math.max(1 / fps, frames[i].t - frames[q].t), v = Math.hypot(hr[0] - C[q][z][0], hr[1] - C[q][z][1]) / ft / dtq; if (v > 62) continue;      // (feet a second: a hard pass is ~50)
+        var s = D[q][z] + w - (v / 34) * (v / 34) * 0.8 - 0.9 * dtq; if (s > best) { best = s; from = [q, z]; } } }
+      D[i].push(best); B[i].push(from); }); }
+    var all = [], used = {}, out = new Array(n).fill(null), taken = new Array(n).fill(false); for (i = 0; i < n; i++) D[i].forEach(function (s, j) { all.push([s, i, j]); }); all.sort(function (a, b) { return b[0] - a[0]; });
+    for (var a = 0; a < all.length && all[a][0] > 1.6; a++) {
+      var path = [], c = [all[a][1], all[a][2]]; while (c && !used[c[0] + "," + c[1]]) { path.push(c); c = B[c[0]][c[1]]; }
+      var top = 0; path.forEach(function (p) { top = Math.max(top, C[p[0]][p[1]][2]); }); if (top < 46) continue;      // (somewhere along the way it has to look like nothing else)
+      var gain = all[a][0] - (c ? D[c[0]][c[1]] : 0); if (gain < 1.6 || path.length < 2) continue; var lo = path[path.length - 1][0], hi = path[0][0], clash = false; for (i = lo; i <= hi; i++) if (taken[i]) clash = true; if (clash) continue;
+      path.forEach(function (p) { used[p[0] + "," + p[1]] = 1; var u = C[p[0]][p[1]]; if (u[2] < 36) return; out[p[0]] = { x: u[0], y: u[1], r: r, seen: true }; }); for (i = lo; i <= hi; i++) taken[i] = true;
+    }
+    return out;
+  }
+
+  // ---- the defence: who guards whom, how open every shot is, and what a shot like it is worth
+  // Expected points of a shot: how often one from there goes in (typical rates by distance), moved by how close the nearest
+  // defender was. A yardstick to compare looks with, not this player's own percentage.
+  function shotValue(e) {
+    if (e.ft) return 0.75; if (e.dist == null) return null;
+    var p = e.three ? 0.36 : e.dist < 4 ? 0.62 : e.dist < 10 ? 0.44 : 0.41;
+    if (e.open != null) p += e.open < 2 ? -0.10 : e.open < 4 ? -0.05 : e.open < 6 ? 0 : 0.04;
+    return round(p * (e.three ? 3 : 2), 2);
+  }
+  function openLabel(ft) { return ft == null ? "" : ft < 2 ? "smothered" : ft < 4 ? "contested" : ft < 6 ? "open" : "wide open"; }
+  function defence(poss, players, P, events, segs, dirOf, box, fps, C, attempts) {
+    var men = players.filter(function (p) { return !p.minor && (p.team === "A" || p.team === "B"); }), pairs = {}, step = Math.max(1, Math.round(fps / 5)), team = { A: Z(), B: Z() };
+    function Z() { return { shots: 0, open: 0, value: 0, spacing: 0, sn: 0, contests: 0 }; }
+    men.forEach(function (p) { var b = box[p.id]; b.guarded = 0; b.d_fga = 0; b.d_fgm = 0; b.d_pts = 0; b.contests = 0; b.d_ft = null; b.paint = 0; b.drives = 0; b.xpts = 0; b._d = [0, 0]; });
+    // each possession: every defender's man is the one he stays nearest to through it, one man each
+    poss.forEach(function (q) {
+      var D = men.filter(function (p) { return p.team !== q.team; }), O = men.filter(function (p) { return p.team === q.team; }), L = [];
+      if (q.s == null || q.e == null || (q.e - q.s) / fps < 1.5) return;
+      D.forEach(function (d) { O.forEach(function (o) {
+        var s = 0, n = 0; for (var f = q.s; f <= q.e; f += step) { var a = d.at[f], b = o.at[f]; if (a && b && a.s && b.s && isFinite(a.s[0] + a.s[1] + b.s[0] + b.s[1])) { s += Math.min(25, Math.hypot(a.s[0] - b.s[0], a.s[1] - b.s[1])); n++; } }
+        if (n >= 4) L.push([s / n, n, d.id, o.id]);
+      }); });
+      L.sort(function (x, y) { return x[0] - y[0]; }); var uD = {}, uO = {}; q.guard = {};
+      L.forEach(function (l) { if (uD[l[2]] || uO[l[3]] || l[0] > 14) return; uD[l[2]] = uO[l[3]] = 1; q.guard[l[3]] = l[2]; var k = l[2] + ">" + l[3], g = pairs[k] || (pairs[k] = { d: l[2], o: l[3], sec: 0, ft: 0, fga: 0, fgm: 0, pts: 0 }), sec = l[1] * step / fps; g.ft += l[0] * sec; g.sec += sec; var bx = box[l[2]]; bx._d[0] += l[0] * sec; bx._d[1] += sec; });
+      // the offence's spacing: how far apart its men stand, on average
+      for (var f2 = q.s; f2 <= q.e; f2 += step * 3) { var S = O.map(function (o) { return o.at[f2] && o.at[f2].s; }).filter(Boolean); if (S.length < 4) continue; var sm = 0, c = 0; S.forEach(function (a, i) { S.slice(i + 1).forEach(function (b) { sm += Math.hypot(a[0] - b[0], a[1] - b[1]); c++; }); }); team[q.team].spacing += sm / c; team[q.team].sn++; }
+    });
+    events.forEach(function (e) {
+      var tried = attempts.indexOf(e) >= 0;                          // (a shot whose result wasn't seen: how open he was, still)
+      if ((e.type !== "shot" && !tried) || e.ft || e.deleted) return; var sh = P[e.player]; if (!sh) return; var sp = spotAt(sh, e.f, fps); if (!sp) return;
+      var best = null, bd = 1e9, seen = 0; men.forEach(function (d) { if (d.team === e.team) return; var s = d.at[e.f] ? d.at[e.f].s : spotAt(d, e.f, Math.min(3, fps)); if (!s) return; seen++; var r = Math.hypot(s[0] - sp[0], s[1] - sp[1]); if (r < bd) { bd = r; best = d; } });
+      // (with most of the defence out of the picture, nobody near him means nothing)
+      if (best && (seen >= 3 || bd < 4)) { e.open = round(bd, 1); e.look = openLabel(bd); e.near = best.id; }
+      e.value = shotValue(e); var b = box[e.player], T = team[e.team]; if (b && !tried && e.value != null) b.xpts = round(b.xpts + e.value, 2); T.shots++; if (e.value != null) T.value += e.value; if (e.open >= 4) T.open++;
+      var q = poss.filter(function (x) { return x.team === e.team && e.f >= x.s - 2 && e.f <= x.e + fps * 1.5; })[0], g = (q && q.guard && q.guard[e.player]) || (bd < 6 && best ? best.id : null);
+      if (e.open < 4 && best) { box[best.id].contests++; team[best.team].contests++; }
+      if (g != null && box[g]) { e.guardedBy = g; if (tried) return; box[g].d_fga++; if (e.made) { box[g].d_fgm++; box[g].d_pts += e.pts; } var pr = pairs[g + ">" + e.player]; if (pr) { pr.fga++; if (e.made) { pr.fgm++; pr.pts += e.pts; } } }
+    });
+    // with the ball: into the paint, and driven there
+    segs.forEach(function (sg) {
+      var pl = P[sg.p], b = box[sg.p]; if (!pl || !b || b.paint == null) return; var inn = false, far = 0, near = 1e9;
+      for (var f = sg.s; f <= sg.e; f++) { var p = pl.at[f]; if (!p || !p.s) continue; var side = p.s[0] < 0 ? -1 : 1, d = Math.hypot(p.s[0] - rimX(C, side), p.s[1]); if (Math.abs(p.s[0]) > C.L / 2 - 19 && Math.abs(p.s[1]) < C.lane / 2) inn = true; if (d > far && near > 1e8) far = d; if (far > 18 && d < 10) near = d; }
+      if (inn) b.paint++; if (near < 1e8) b.drives++;
+    });
+    men.forEach(function (p) { var b = box[p.id]; b.guarded = round(b._d[1], 1); b.d_ft = b._d[1] > 3 ? round(b._d[0] / b._d[1], 1) : null; delete b._d; });
+    ["A", "B"].forEach(function (k) { var t = team[k]; t.value = t.shots ? round(t.value / t.shots, 2) : null; t.openPct = t.shots ? round(100 * t.open / t.shots) : null; t.spacing = t.sn ? round(t.spacing / t.sn, 1) : null; delete t.sn; });
+    return { team: team, pairs: Object.keys(pairs).map(function (k) { var g = pairs[k]; return { d: g.d, o: g.o, sec: round(g.sec, 1), ft: round(g.ft / g.sec, 1), fga: g.fga, fgm: g.fgm, pts: g.pts }; }).filter(function (g) { return g.sec >= 3; }).sort(function (a, b) { return b.sec - a.sec; }) };
   }
 
   function vividHex(c) {
@@ -1090,6 +1170,6 @@
   function csvq(s) { s = String(s == null ? "" : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
 
   root.BAFilmAnalytics = { alignment: alignment, spotAt: spotAt, COURTS: COURTS, court: court, landmarks: landmarks, homography: homography, apply: apply, inv3: inv3, reproj: reproj,
-    frameHomographies: frameHomographies, analyze: analyze, rimX: rimX, isThree: isThree, bboxCSV: bboxCSV, coordsCSV: coordsCSV, kmeans: kmeans,
+    frameHomographies: frameHomographies, analyze: analyze, ballPath: ballPath, rimX: rimX, isThree: isThree, bboxCSV: bboxCSV, coordsCSV: coordsCSV, kmeans: kmeans,
     colorHist: colorHist, alignment: alignment, pathDist: pathDist };
 })(typeof self !== "undefined" ? self : this);

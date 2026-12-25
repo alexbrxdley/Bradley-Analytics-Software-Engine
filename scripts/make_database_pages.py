@@ -973,8 +973,30 @@ def guess_player_data(db, site, po_res, champs, standings, tslug):
                 rows_out.append([p["name"], s, tabbr, conf.get((tid, s), ""), pos or "", r[AGE] or 0, gp,
                                  round(pts, 1), round(pg.get("REB") or 0, 1), round(pg.get("AST") or 0, 1),
                                  1 if star else 0, depth, pid, tslug.get(tid) or "", target])
+        # each of those players' whole career, for the game: his first season's start year, his last season's end year,
+        # every team he played for in order (traded mid-season: both), and the one he played the most seasons for
+        careers = {}
+        for pid in {r[12] for r in rows_out}:
+            p = db.players.get(pid)
+            if not p:
+                continue
+            seq, seasons_at = [], {}
+            for x in sorted((x for x in (p.get("rs") or []) if x[ABBR] != "TOT"), key=lambda x: x[SEASON]):
+                key = (int(x[TID] or 0), x[SEASON])
+                if key not in db.team_names:
+                    continue
+                ab = db.team_names[key][1]
+                teams.setdefault(ab, db.team_names[key][0])
+                if ab not in seq:
+                    seq.append(ab)
+                seasons_at.setdefault(ab, set()).add(x[SEASON])
+            allseasons = sorted(season_rows(p).keys())
+            if not seq or not allseasons:
+                continue
+            main = max(seq, key=lambda a: (len(seasons_at[a]), -seq.index(a)))
+            careers[pid] = [int(allseasons[0][:4]), int(allseasons[-1][:4]) + 1, seq, main]
         out = {"fields": ["name", "season", "team", "conf", "pos", "age", "gp", "pts", "reb", "ast", "allstar", "playoffs", "pid", "tslug", "target"],
-               "teams": teams, "rows": rows_out, "built": time.strftime("%Y-%m-%d")}
+               "teams": teams, "rows": rows_out, "careers": careers, "built": time.strftime("%Y-%m-%d")}
         os.makedirs(os.path.join(site, "data"), exist_ok=True)
         with open(os.path.join(site, "data", "guess-player.json"), "w", encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False, separators=(",", ":"))

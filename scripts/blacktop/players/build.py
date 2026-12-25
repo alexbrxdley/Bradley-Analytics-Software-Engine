@@ -58,6 +58,12 @@ def T2(*a):
     for n,w in a:
         for m in([n.replace('*',s) for s in 'lr'] if '*' in n else [n]):d+=w*tgt(m)
     return d
+def EX(*a):
+    d=np.zeros_like(C0)
+    for n,w in a:
+        for m in([n.replace('*',s) for s in('left','right')] if '*' in n else [n]):
+            for e in('african','caucasian'):d+=.5*w*tgt(f'expression/units/{e}/{m}')
+    return d
 CT={'hw':T2(('head/head-scale-horiz-incr',.75)),'hl':T2(('head/head-scale-depth-incr',.7)),'fl':T2(('head/head-scale-vert-incr',.6),('chin/chin-height-incr',.35)),
  'jw':T2(('chin/chin-bones-incr',.8),('chin/chin-width-incr',.4),('head/head-square',.25)),'ch':T2(('chin/chin-prominent-incr',.6),('chin/chin-width-incr',.3)),'ck':T2(('cheek/*-cheek-bones-incr',.9)),
  'nw':T2(('nose/nose-scale-horiz-incr',.55),('nose/nose-flaring-incr',.4),('nose/nose-nostrils-width-incr',.3)),'nl':T2(('nose/nose-scale-vert-incr',.6),('nose/nose-scale-depth-incr',.35)),
@@ -71,6 +77,9 @@ CT={'hw':T2(('head/head-scale-horiz-incr',.75)),'hl':T2(('head/head-scale-depth-
  'cv':T2(('cheek/*-cheek-volume-decr',.6),('cheek/*-cheek-inner-decr',.35)),'bu':T2(('eyebrows/eyebrows-trans-up',.6)),'ba':T2(('eyebrows/eyebrows-angle-up',.7)),
  'afr':.6*(tgt('macrodetails/african-male-young')-.6*tgt('macrodetails/caucasian-male-young')-.4*tgt('macrodetails/asian-male-young')),
  'age':T2(('head/head-age-incr',.5)),
+ # his face in play, moved live by the game: a blink, a smile, the strain of a finish, a shout
+ 'x_blink':EX(('eye-*-closure',1.)),'x_smile':EX(('mouth-corner-puller',1.),('mouth-retraction',.35),('mouth-part-later',.28),('eye-*-slit',.35)),
+ 'x_hard':EX(('eyebrows-*-down',1.),('eye-*-slit',.7),('nose-*-elevation',.6),('mouth-retraction',.7),('mouth-part-later',.45)),'x_open':EX(('mouth-open',.62),('eyebrows-*-up',.6)),
  'big':(tgt('macrodetails/universal-male-young-maxmuscle-maxweight')-tgt('macrodetails/universal-male-young-maxmuscle-averageweight'))*.5,'thin':(tgt('macrodetails/universal-male-young-averagemuscle-minweight')-tgt('macrodetails/universal-male-young-maxmuscle-averageweight'))*.5}
 PN=list(CT);MO={k:G(P0+CT[k],ref=(P0+CT[k] if k in('big','thin') else P0))-G0 for k in PN}
 for k in PN:
@@ -157,7 +166,7 @@ band('kneesleeve',lambda x,y,z:(y>.36)&(y<.72),lambda V:np.minimum(V[:,1]-.43,.6
 band('socks',lambda x,y,z:(y>.0)&(y<.40),lambda V:np.minimum(V[:,1]-.055,.255-V[:,1]),.0055)
 hb=lambda V:(lambda yc:.021-AX(V[:,1]-yc))(1.722-.028*ss(.06,-.10,V[:,2]));band('headband',lambda x,y,z:(y>1.62)&(AX(x)<.13),hb,.0065)
 # ------- what shows of him: under the cloth, inside the shoes and behind the lips there's nothing
-c=G0[bF].mean(1);hid=(dj(c)>.026)&(c[:,1]>1.02)|((c[:,1]<1.03)&(c[:,1]>.635)&(AX(c[:,0])<.35))|(c[:,1]<.075)
+c=G0[bF].mean(1);hid=(dj(c)>np.where(c[:,1]>1.36,.060,.026))&(c[:,1]>1.02)|((c[:,1]<1.03)&(c[:,1]>.635)&(AX(c[:,0])<.35))|(c[:,1]<.075)
 hv=G0;inner=(AX(c[:,0])<.035)&(c[:,1]>1.555)&(c[:,1]<1.66)&(c[:,2]<.045)&(AX(c[:,0])<.03)&(c[:,2]>-.03)
 tF=tri(bt);keep=~(hid|inner);bK=bF[keep];tK=tF[keep]
 key,inv=np.unique(np.stack([bK.ravel(),tK.ravel()],1),axis=0,return_inverse=True);F=inv.reshape(-1,3)
@@ -176,6 +185,16 @@ def prox(name,path,npz,extra=None):
     add(name,b[key[:,0]],inv.reshape(-1,3),Wp[key[:,0]],None,None,tx[key[:,1]],{k:(G(P0,ev(P0+CT[k]),Wp,P0)-G(P0,ev(P0),Wp,P0))[key[:,0]] for k in PN if k not in('big','thin')})
 prox('eyes',DD+'eyes/high-poly/high-poly.mhclo',DD+'eyes/high-poly/high-poly.npz')
 prox('lashes',DD+'eyelashes/eyelashes01/eyelashes01.mhclo',DD+'eyelashes/eyelashes01/eyelashes01.npz')
+_t=glob.glob(DD+'teeth/teeth_base/*.mhclo')[0];prox('teeth',_t,_t[:-5]+'npz')
+def teeth():
+    """only what shows between the lips, few triangles; how white each point is goes in `edge` (a tooth, or the gum)"""
+    import fast_simplification as fsm;p=parts['teeth'];im=cv2.cvtColor(cv2.imread(DD+'teeth/materials/teeth.png'),cv2.COLOR_BGR2RGB)/255.;h,w=im.shape[:2]
+    c=im[np.clip(((1-p['uv'][:,1])*h).astype(int),0,h-1),np.clip((p['uv'][:,0]*w).astype(int),0,w-1)];white=np.clip((c[:,1]/np.maximum(c[:,0],.05)-.55)/.3,0,1)
+    f=p['F'][p['V'][p['F']][:,:,2].min(1)>.052];q,inv=np.unique(p['V'].round(6),axis=0,return_inverse=True);inv=inv.ravel();a=np.zeros(len(q));a[inv]=np.arange(len(inv));f=inv[f];us=np.unique(f);mp=np.zeros(len(q),int);mp[us]=np.arange(len(us))
+    v,g=fsm.simplify(q[us].astype(np.float32),mp[f].astype(np.int32),target_reduction=.62,agg=3);n=cKDTree(p['V']).query(v)[1];nv=len(v)
+    t=np.linspace(0,2*np.pi,17)[:16];disc=np.concatenate([[[0,1.594,.050]],np.stack([.036*np.cos(t),1.594+.031*np.sin(t),.050-.006*np.cos(t)**2],1)]);dF=np.array([[nv,nv+1+i,nv+1+(i+1)%16] for i in range(16)]);z=np.zeros((17,3))      # (the dark at the back of the mouth)
+    add('teeth',np.concatenate([v.astype(float),disc]),np.concatenate([g.astype(int),dF]),np.concatenate([p['W'][n],np.repeat(p['W'][n][:1],17,0)]),np.concatenate([white[n],np.zeros(17)]),None,None,{k:np.concatenate([d[n],z+(0 if k[:2]=='x_' else d[n].mean(0))]) for k,d in p['mor'].items()});print('teeth',len(v),len(g),'white',white.mean().round(2))
+teeth()
 for k,n in(('brow_a',9),('brow_b',10),('brow_c',12)):
     q=glob.glob(DD+f'eyebrows/eyebrow{n:03d}/*.npz')[0];prox(k,q[:-3]+'mhclo',q)
 import mh;_g=mh.GA;mh.GA='/tmp/keepassets/';old,oh=mh.athlete();mh.GA=_g

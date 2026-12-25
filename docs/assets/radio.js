@@ -448,10 +448,11 @@
     stage.classList.remove("closing");
     stage.classList.add("open");
     document.documentElement.classList.add("br-open");
-    listSig = ""; paint();
-    // (the list of plays and the stations are filled once the radio has finished opening, so the opening stays smooth)
-    setTimeout(function () { loadStations(); startDial(); }, 120);
-    setTimeout(function () { if (stage.classList.contains("open")) { paintList(); follow(true); } }, 480);
+    listSig = "";
+    // (everything else waits until the radio has finished opening, one piece per frame, so the tap itself is instant)
+    requestAnimationFrame(function () { requestAnimationFrame(function () { if (stage.classList.contains("open")) paint(); }); });
+    setTimeout(function () { loadStations(); startDial(); }, TOUCH ? 520 : 120);
+    setTimeout(function () { if (stage.classList.contains("open")) { paintList(); follow(true); } }, TOUCH ? 620 : 480);
   }
   // following the call in the list
   var hold = { over: false, at: 0, auto: 0, t: null };

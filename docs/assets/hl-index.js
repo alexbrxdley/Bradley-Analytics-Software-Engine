@@ -530,7 +530,9 @@
   function list() { return fetch("/hlidx/list", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }); }
   function save(ix) {
     delete cache[ix.vid];
-    return fetch("/hlidx/" + encodeURIComponent(ix.vid), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ix) }).then(function (r) { return r.json(); });
+    // (a save the server refused throws, so the indexer never marks a video done that wasn't really kept)
+    return fetch("/hlidx/" + encodeURIComponent(ix.vid), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ix) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { if (!r.ok || !b.ok) throw new Error(b.error || "the server said " + r.status); return b; }); });
   }
 
   window.BAHLIndex = { session: session, get: get, list: list, save: save, parseBug: parseBug, kindOf: kindOf, weight: weight, _match: match };

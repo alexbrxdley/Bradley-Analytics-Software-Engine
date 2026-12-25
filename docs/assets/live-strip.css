@@ -933,11 +933,11 @@ a.ls-tk::after { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .ba-reel-gen.pill { animation: none; } }
 
 /* the post button on each live game window (next to its save button): post it to Community (assets/community.js) */
-.ls-post { flex: 0 0 auto; box-sizing: border-box; width: 21px; height: 21px; padding: 3.5px; margin: -4px 2px -4px auto; border: 1px solid rgba(170,170,170,.45); border-radius: 50%;
+.ls-post { flex: 0 0 auto; box-sizing: border-box; width: 21px; height: 21px; padding: 3.5px; margin: -4px 0 -4px auto; border: 1px solid rgba(170,170,170,.45); border-radius: 50%;
   background: none; cursor: pointer; display: inline-grid; place-items: center; }
 .ls-post svg { width: 100%; height: 100%; display: block; fill: none; stroke: #F5D370; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
 @media (hover: hover) { .ls-post:hover { border-color: rgba(245,211,112,.8); } }
-.ls-title-row .ls-post + .ls-save { margin-left: 4px; }
+.ls-title-row .ls-post + .ls-save { margin-left: -4px; }   /* (right beside the save button: 4px apart) */
 .ls-post.busy { opacity: .5; }
 /* the Reel Generator's reel, ready: watch it, save it, or post it to Community */
 .rg-done { text-align: center; }
