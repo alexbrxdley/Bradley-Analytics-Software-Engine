@@ -24501,6 +24501,63 @@
    ],
    "title": "WARRIORS at CLIPPERS | FULL GAME HIGHLIGHTS | December 23, 2026"
   },
+  "401910187": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "LARRUMC",
+     "id": "3TXpP-8nMsg",
+     "title": "Portland Trail Blazers vs Washington Wizards Full Game Highlights - December 26, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "PAUCHOKMC",
+     "id": "G_UPsfAZAj0",
+     "title": "Washington Wizards vs Portland Trail Blazers Full Game Highlights | Dec 26, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "Blazers Uprise",
+     "id": "HrG2NsiWZUk",
+     "title": "Portland Trail Blazers vs Washington Wizards Recap | Reaction | Highlights | Postgame"
+    }
+   ],
+   "blocked": [],
+   "day": "20261226",
+   "id": "_0eeoKoweXI",
+   "published": "2026-12-26T21:14:18+00:00",
+   "teams": [
+    "POR",
+    "WSH"
+   ],
+   "title": "TRAIL BLAZERS at WIZARDS | FULL GAME HIGHLIGHTS | December 26, 2026"
+  },
   "401937079": {
    "allowed": [
     "AR",
@@ -25927,5 +25984,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-26T12:52:53+00:00"
+ "updated": "2026-12-26T21:21:05+00:00"
 }
