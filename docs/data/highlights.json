@@ -725,6 +725,120 @@
    ],
    "title": "HEAT at CELTICS | FULL GAME HIGHLIGHTS | December 25, 2026"
   },
+  "401909099": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "8QzjzSM3zB0",
+     "title": "Los Angeles Lakers vs Philadelphia 76ers Full Game Highlights - December 25, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Tech With Babor",
+     "id": "YAEePnNa3MU",
+     "title": "Los Angeles Lakers vs Philadelphia 76ers Full Game Highlights 25 Dec 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Sky Sport DE",
+     "id": "2-rfb12Lf34",
+     "title": "NBA Highlights | Los Angeles Lakers vs. Philadelphia 76ers - Game Highlights | Sky Sport"
+    }
+   ],
+   "blocked": [],
+   "day": "20261225",
+   "id": "QKiTnGirLyQ",
+   "published": "2026-12-26T01:08:51+00:00",
+   "teams": [
+    "PHI",
+    "LAL"
+   ],
+   "title": "76ERS at LAKERS | FULL GAME HIGHLIGHTS | December 25, 2026"
+  },
+  "401909100": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Tech With Babor",
+     "id": "ru0VPk7Egko",
+     "title": "Minnesota Timberwolves vs Oklahoma City Thunder Full Game Highlights 25 Dec 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "rQqTppWgtF4",
+     "title": "Oklahoma City Thunder vs Minnesota Timberwolves Full Game Highlights - December 25, 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Oklahoma City Thunder",
+     "id": "qNf5Z9o-dRY",
+     "title": "OKC Thunder at Minnesota Timberwolves | Game Highlights | December 25, 2026"
+    }
+   ],
+   "blocked": [],
+   "day": "20261225",
+   "id": "z2m7bPGC6eE",
+   "published": "2026-12-26T03:53:49+00:00",
+   "teams": [
+    "OKC",
+    "MIN"
+   ],
+   "title": "THUNDER at TIMBERWOLVES | FULL GAME HIGHLIGHTS | December 25, 2026"
+  },
   "401909277": {
    "allowed": [
     "AR",
@@ -25755,5 +25869,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-26T00:10:29+00:00"
+ "updated": "2026-12-26T06:06:27+00:00"
 }
