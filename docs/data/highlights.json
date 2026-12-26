@@ -89,7 +89,8 @@
   "20261221",
   "20261222",
   "20261223",
-  "20261224"
+  "20261224",
+  "20261225"
  ],
  "games": {
   "401909088": {
@@ -838,6 +839,63 @@
     "MIN"
    ],
    "title": "THUNDER at TIMBERWOLVES | FULL GAME HIGHLIGHTS | December 25, 2026"
+  },
+  "401909101": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "tuYbNHG8LTA",
+     "title": "Golden State Warriors vs Denver Nuggets Full Game Highlights - December 25, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Tech With Babor",
+     "id": "m4ZrVCnykjc",
+     "title": "Golden State Warriors vs Denver Nuggets Full Game Highlights 25 Dec 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "NBC Bay Area",
+     "id": "YKEntUbDpS0",
+     "title": "Watch highlights of the Warriors\u2019 116-108 Christmas Day loss to the Nuggets"
+    }
+   ],
+   "blocked": [],
+   "day": "20261225",
+   "id": "IScVljQGVzg",
+   "published": "2026-12-26T06:20:37+00:00",
+   "teams": [
+    "DEN",
+    "GS"
+   ],
+   "title": "NUGGETS at WARRIORS | FULL GAME HIGHLIGHTS | December 25, 2026"
   },
   "401909277": {
    "allowed": [
@@ -25869,5 +25927,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-26T06:06:27+00:00"
+ "updated": "2026-12-26T12:52:53+00:00"
 }
