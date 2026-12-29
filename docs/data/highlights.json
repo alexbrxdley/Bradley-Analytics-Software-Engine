@@ -92,7 +92,8 @@
   "20261224",
   "20261225",
   "20261226",
-  "20261227"
+  "20261227",
+  "20261228"
  ],
  "games": {
   "401909088": {
@@ -25606,6 +25607,234 @@
    ],
    "title": "GRIZZLIES at LAKERS | FULL GAME HIGHLIGHTS | December 27, 2026"
   },
+  "401910207": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Tasnim Tonni Voice",
+     "id": "ylFbHz378lg",
+     "title": "Toronto Raptors vs New Orleans Pelicans Full Game Highlights - December 28, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "svhje3_Btgg",
+     "title": "Toronto Raptors vs New Orleans Pelicans Full Game Highlights - December 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Tasnim Tonni Voice",
+     "id": "p6NMgjgSJ5Q",
+     "title": "Toronto Raptors vs New Orleans Pelicans Game 4th Highlights - December 28, 2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261228",
+   "id": "FBU8gL_wagc",
+   "published": "2026-12-29T03:17:54+00:00",
+   "teams": [
+    "NO",
+    "TOR"
+   ],
+   "title": "PELICANS at RAPTORS | FULL GAME HIGHLIGHTS | December 28, 2026"
+  },
+  "401910208": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "MAI TH\u1eca N\u00d5",
+     "id": "GPa3JV12lK8",
+     "title": "Boston Celtics vs Cleveland Cavaliers Full Game Highlights - Dec 28,2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "Tasnim Tonni Voice",
+     "id": "7ZZZgt6jsV4",
+     "title": "Cleveland Cavaliers vs Boston Celtics Full Game Highlights - December 28, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "Gv5Sc1zhse0",
+     "title": "Boston Celtics vs Cleveland Cavaliers Full Game Highlights - December 28, 2026 | NBA Season"
+    }
+   ],
+   "blocked": [],
+   "day": "20261228",
+   "id": "OQNqbLw-ufE",
+   "published": "2026-12-29T03:57:24+00:00",
+   "teams": [
+    "CLE",
+    "BOS"
+   ],
+   "title": "CAVALIERS at CELTICS | FULL GAME HIGHLIGHTS | December 28, 2026"
+  },
+  "401910209": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "XLE16rtpV58",
+     "title": "Golden State Warriors vs Phoenix Suns Full Game Highlights - December 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Tasnim Tonni Voice",
+     "id": "3S11XNYEtpg",
+     "title": "Golden State Warriors vs Phoenix Suns Full Game Highlights - December 28, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "Tasnim Tonni Voice",
+     "id": "73GB2At5-cU",
+     "title": "Golden State Warriors vs Phoenix Suns Game 1st+2nd Highlights - December 28, 2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261228",
+   "id": "jdubmMyv2v4",
+   "published": "2026-12-29T04:51:31+00:00",
+   "teams": [
+    "GS",
+    "PHX"
+   ],
+   "title": "WARRIORS at SUNS | FULL GAME HIGHLIGHTS | December 28, 2026"
+  },
+  "401910210": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "r3kRIklGvXU",
+     "title": "Denver Nuggets vs Minnesota Timberwolves Full Game Highlights - December 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Sky Sport DE",
+     "id": "fislEAPnXKI",
+     "title": "\ud83c\udfc0 NBA Highlights | Denver Nuggets @ Minnesota Timberwolves | Sky Sport"
+    },
+    {
+     "blocked": [],
+     "channel": "Denver Nuggets",
+     "id": "uv860NUgHhQ",
+     "title": "Nikola Joki\u0107 32 Points | Game Highlights DEN vs. MIN"
+    }
+   ],
+   "blocked": [],
+   "day": "20261228",
+   "id": "2gYxDCWaUQs",
+   "published": "2026-12-29T06:25:52+00:00",
+   "teams": [
+    "MIN",
+    "DEN"
+   ],
+   "title": "TIMBERWOLVES at NUGGETS | FULL GAME HIGHLIGHTS | December 28, 2026"
+  },
   "401937079": {
    "allowed": [
     "AR",
@@ -27032,5 +27261,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-28T20:48:29+00:00"
+ "updated": "2026-12-29T11:19:22+00:00"
 }
