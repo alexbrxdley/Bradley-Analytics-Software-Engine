@@ -2,9 +2,8 @@
 layout: null
 ---
 <!doctype html>
-<!-- Bradley Analytics, the app. The same page runs three ways: in a phone's browser at bradley-analytics.com/app/ ("Add
-     to Home Screen" makes it an app icon), inside the store apps (app-native/: Capacitor opens this page), and on a
-     computer for checking it. It is built from the website itself, so updating the website updates the app:
+<!-- Bradley Analytics, the app: the App Store and Google Play apps (app-native/) open this page. It isn't a page of the
+     website: a browser that opens it is sent to the home page. Updating it here updates the app, with no new review:
        Home       the logo's splash, the name (its menu: Personal Dashboard, your teams, Create / Join), game stories, the
                   date bar, the tape, the featured game with HIGHLIGHTS and REEL GENERATOR, its live windows (the website's
                   own, assets/live-strip.js), MORE LIVE GAMES, and the Database search
@@ -13,6 +12,8 @@ layout: null
      Website pages shown in the app hide their own menu and footer (assets/inapp.js). -->
 <html lang="en"><head>
 <meta charset="utf-8">
+<!-- only the App Store / Google Play app opens this page: anyone else goes to the website (?preview=1: a look at it on a computer) -->
+<script>(function(){var p=/[?&]preview=1/.test(location.search);try{if(p)sessionStorage.setItem("ba:preview","1");p=p||sessionStorage.getItem("ba:preview");}catch(e){}if(!p&&!/BradleyAnalyticsApp/.test(navigator.userAgent)&&!window.Capacitor)location.replace("/");})();</script>
 <base href="/">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Bradley Analytics</title>
@@ -21,12 +22,13 @@ layout: null
 <!-- Dark, Light or the device's own (assets/theme.js) -->
 <script src="/assets/theme.js?v=2"></script>
 <script src="/assets/logos.js?v=1"></script>
+<script src="/assets/in-store-app.js?v=1"></script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Bradley Analytics">
 <meta name="robots" content="noindex">
-<link rel="manifest" href="app/manifest.webmanifest">
+<link rel="manifest" href="ba-app/manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <link rel="icon" type="image/png" href="favicon-32x32.png?v=2">
 <link rel="preconnect" href="https://site.api.espn.com" crossorigin>
@@ -34,27 +36,27 @@ layout: null
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&text=Bradley%20Radio&display=swap" rel="stylesheet">
-<link rel="preload" as="fetch" crossorigin href="app/coin.webp?v=1">
+<link rel="preload" as="fetch" crossorigin href="ba-app/coin.webp?v=1">
 <link rel="preload" as="image" href="assets/ba-logo-962-under.webp">
 <link rel="preload" as="image" href="assets/ba-logo-962-ball.webp">
 <link rel="preload" as="image" href="assets/ba-logo-962-letters.webp">
 <link rel="stylesheet" href="assets/live-strip.css?v=55">
 <link rel="stylesheet" href="assets/account.css?v=11">
-<link rel="stylesheet" href="assets/community.css?v=3">
+<link rel="stylesheet" href="assets/community.css?v=4">
 <link rel="stylesheet" href="assets/radio.css?v=12">
-<link rel="stylesheet" href="app/app.css?v=15">
+<link rel="stylesheet" href="ba-app/app.css?v=16">
 <script>
   window.BA_PUSH = { worker: "{{ site.push_worker_url }}", key: "{{ site.push_public_key }}" };
   window.BA_SB = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}", google: "{{ site.google_client_id }}" };
 </script>
 </head>
 <body class="booting">
-  <!-- the opening: the logo as a real 3D object, drawn live by the graphics chip in a thread of its own (app/coin.js), so
+  <!-- the opening: the logo as a real 3D object, drawn live by the graphics chip in a thread of its own (ba-app/coin.js), so
        it never waits for the rest of the app to start. If a phone can't, its last picture stands in. -->
-  <div class="splash" id="splash" aria-hidden="true"><div class="sp-logo" id="sp-logo"><img class="sp-still" src="app/splash.webp?v=2" alt=""></div></div>
+  <div class="splash" id="splash" aria-hidden="true"><div class="sp-logo" id="sp-logo"><img class="sp-still" src="ba-app/splash.webp?v=2" alt=""></div></div>
   <script>
     (function () {
-      var sp = document.getElementById("splash"), box = document.getElementById("sp-logo"), on = true, done = false, TEX = new URL("app/coin.webp?v=1", document.baseURI).href;
+      var sp = document.getElementById("splash"), box = document.getElementById("sp-logo"), on = true, done = false, TEX = new URL("ba-app/coin.webp?v=1", document.baseURI).href;
       try { on = JSON.parse(localStorage.getItem("baapp:splash") || "true") !== false; } catch (e) {}
       try { if (sessionStorage.getItem("baapp:opened")) on = false; sessionStorage.setItem("baapp:opened", "1"); } catch (e) {}
       function end() { if (done) return; done = true; sp.classList.add("out"); setTimeout(function () { sp.remove(); document.body.classList.remove("booting"); if (w) w.terminate(); }, 420); }
@@ -64,7 +66,7 @@ layout: null
       function canvas() { var c = document.createElement("canvas"); c.className = "sp-film"; var o = box.querySelector("canvas"); if (o) o.remove(); box.appendChild(c); return c; }
       var size = Math.min(960, Math.round((box.clientWidth || 390) * Math.min(3, window.devicePixelRatio || 1)));
       function here() {                                        // (on the page itself: a browser without OffscreenCanvas)
-        var s = document.createElement("script"); s.src = "app/coin.js?v=1"; s.onerror = still;
+        var s = document.createElement("script"); s.src = "ba-app/coin.js?v=1"; s.onerror = still;
         s.onload = function () { window.BACoin(canvas(), size, TEX, function (m) { if (m === "fail") still(); else tell(m); }); };
         document.head.appendChild(s);
       }
@@ -75,7 +77,7 @@ layout: null
       var c = canvas();
       if (window.Worker && c.transferControlToOffscreen) {
         try {
-          w = new Worker("app/coin.js?v=1");
+          w = new Worker("ba-app/coin.js?v=1");
           w.onmessage = function (e) { if (e.data === "fail") { w.terminate(); w = null; here(); } else tell(e.data); };
           w.onerror = function () { w = null; here(); };
           var o = c.transferControlToOffscreen(); w.postMessage({ canvas: o, size: size, tex: TEX }, [o]);
@@ -85,7 +87,7 @@ layout: null
     })();
   </script>
 
-  <!-- the wallpaper (app/wallpaper.js): lit by the phone's tilt -->
+  <!-- the wallpaper (ba-app/wallpaper.js): lit by the phone's tilt -->
   <div class="bg" aria-hidden="true"><canvas id="wall"></canvas><div class="bg-shade"></div></div>
 
   <!-- the top: a round glass button each side, the name in the middle (its menu), over its own frosted layer -->
@@ -163,10 +165,11 @@ layout: null
     </div>
     <h2 class="h">Alerts</h2>
     <div class="card set glass">
+      <div id="set-native"></div>
       <div class="set-row"><span>Alerts while the app is open</span><button class="toggle" id="set-alerts" type="button" aria-pressed="true"><i></i></button></div>
       <div class="set-row"><span>Live score bubble for your team</span><button class="toggle" id="set-bubble" type="button" aria-pressed="true"><i></i></button></div>
       <div class="set-col"><span>Which alerts</span><div class="al-types" id="set-types"></div></div>
-      <p class="note">For your teams: the ones picked in your alert settings above, else your Personal Dashboard&rsquo;s. Alerts on the lock screen come with the App Store and Google Play app.</p>
+      <p class="note">For your teams: the ones picked in your alert settings above, else your Personal Dashboard&rsquo;s.</p>
     </div>
     <h2 class="h">More from Bradley Analytics</h2>
     <div class="tiles">
@@ -209,12 +212,13 @@ layout: null
   <script src="assets/radio.js?v=14" defer></script>
   <script src="assets/award-races.js?v=2" defer></script>
   <script src="assets/account.js?v=10" defer></script>
-  <script src="assets/community.js?v=4" defer></script>
-  <script src="assets/alert-rules.js?v=5"></script>
-  <script src="app/wallpaper.js?v=4"></script>
-  <script src="app/widgets.js?v=3"></script>
+  <script src="assets/community.js?v=5" defer></script>
+  <script src="assets/alert-rules.js?v=6"></script>
+  <script src="ba-app/wallpaper.js?v=4"></script>
+  <script src="ba-app/widgets.js?v=4"></script>
   <script src="assets/hl-index.js?v=5"></script>
-  <script src="app/app.js?v=15"></script>
+  <script src="ba-app/app.js?v=16"></script>
+  <script src="ba-app/native.js?v=1"></script>
   <script src="assets/live-strip.js?v=64"></script>
   <script src="assets/highlight-track.js?v=14" defer></script>
   <script src="assets/reel-generator.js?v=15" defer></script>

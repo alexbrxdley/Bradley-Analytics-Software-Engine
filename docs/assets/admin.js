@@ -11,7 +11,7 @@
   var PAGES = { "/": "Home", "/games.html": "Games", "/todays-play.html": "Daily Play", "/fantasy-draft.html": "82-0 Fantasy Draft",
     "/gm-challenge.html": "GM Daily Challenge", "/guess-the-analytics.html": "Analytics Quiz", "/guess-the-player.html": "Guess the Player", "/nba-krillion.html": "NBA Krillion", "/portfolio.html": "Portfolio",
     "/consulting.html": "Consulting", "/overview.html": "Website Overview and Coding", "/author.html": "Author", "/account.html": "Account",
-    "/app-game.html": "App: game", "/app/": "App" };
+    "/app-game.html": "App: game", "/ba-app/": "App", "/app/": "App (old page)" };
   function pageName(p) { return PAGES[p] || (/^\/games\//.test(p) ? "Blacktop" : p); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function n(x) { return Number(x || 0).toLocaleString(); }

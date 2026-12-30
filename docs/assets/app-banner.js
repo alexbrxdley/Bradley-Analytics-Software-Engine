@@ -15,7 +15,7 @@
   if (!IOS && !AND) return;
   var html = document.documentElement;
   if (html.classList.contains("ba-inapp") || window.Capacitor || navigator.standalone ||
-      (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || /^\/app(\/|$)/.test(location.pathname)) return;
+      (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || /^\/ba-app(\/|$)/.test(location.pathname)) return;
   try { if (window.self !== window.top) return; } catch (e) { return; }
   try { if (Date.now() < (+localStorage.getItem(KEY) || 0)) return; } catch (e) {}
 

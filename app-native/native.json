@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "scheme": "bradleyanalytics",
+  "background": "#070707",
+  "iosOrientations": ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],
+  "iosBackgroundModes": ["audio"],
+  "iosPush": true,
+  "iosWidgets": "BAWidgets",
+  "iosPermissions": {
+    "NSCameraUsageDescription": "Take a photo or a video to post in Community or to use in the Film Room.",
+    "NSMicrophoneUsageDescription": "Records sound with a video you film for Community or the Film Room.",
+    "NSPhotoLibraryUsageDescription": "Choose a photo or a video to post in Community or to use in the Film Room.",
+    "NSPhotoLibraryAddUsageDescription": "Saves reels and charts you make to your photos.",
+    "NSMotionUsageDescription": "Tilts the wallpaper and the gold shine as you tilt your phone."
+  },
+  "androidPermissions": ["POST_NOTIFICATIONS", "CAMERA", "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "WAKE_LOCK"],
+  "androidPip": true,
+  "androidPushIcon": "ic_stat_ba",
+  "androidWidgets": ["Live", "Chance", "Shots", "Race", "Highlight"]
+}

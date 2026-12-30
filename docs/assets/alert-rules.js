@@ -52,7 +52,7 @@
   ];
   var MINE_ONLY = { score: 1, soon: 1, run: 1 };
   function fold(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z ]/g, "").trim(); }
-  function teamLogo(t) { return (window.BALogos && BALogos.tri(t)) || (t === "BOS" ? CELTICS_LOGO : "https://a.espncdn.com/i/teamlogos/nba/500/" + String(t).toLowerCase() + ".png"); }
+  function teamLogo(t) { return (root.BALogos && root.BALogos.tri(t)) || (t === "BOS" ? CELTICS_LOGO : "https://a.espncdn.com/i/teamlogos/nba/500/" + String(t).toLowerCase() + ".png"); }
   function nyParts(now) {
     var d = new Date(now || Date.now()), o = {};
     try { new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(d).forEach(function (p) { o[p.type] = p.value; }); }

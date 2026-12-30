@@ -1,7 +1,7 @@
 {
   "name": "Bradley Analytics",
   "short_name": "Bradley Analytics",
-  "id": "/app/",
+  "id": "/ba-app/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

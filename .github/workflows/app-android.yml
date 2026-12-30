@@ -1,0 +1,66 @@
+# Bradley Analytics for Android: makes the file Google Play asks for (app-release.aab). No Android Studio needed.
+# To run it: Actions > Android app > Run workflow. When it's done, open that run and download the file under Artifacts.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD   the key that signs your app (keep a copy somewhere safe)
+#   GOOGLE_SERVICES_JSON   optional: Firebase's google-services.json, for notifications while the app is closed
+name: Android app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: app-native
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYPASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the secrets
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$KEYPASS" ]; then echo "::error::Add the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD repository secrets first."; exit 1; fi
+          printf '%s' "$KEYSTORE" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/upload.jks"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install
+        run: |
+          keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass "$KEYPASS" > /dev/null || { echo "::error::The key and its password don't match: copy both secrets again."; exit 1; }
+          npm install --no-audit --no-fund
+      - name: Notifications (Firebase), if they're switched on
+        env:
+          GOOGLE: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE" ]; then printf '%s' "$GOOGLE" > "$RUNNER_TEMP/google-services.json"; echo "Notifications while the app is closed: on"
+          else npm uninstall @capacitor/push-notifications --no-audit --no-fund; echo "::notice::No GOOGLE_SERVICES_JSON secret: this version only has the reminders kept on the phone."; fi
+      - name: Build
+        run: |
+          build() {
+            rm -rf android && npx cap add android && node tools/native_setup.mjs android $1 || return 1
+            if [ -f "$RUNNER_TEMP/google-services.json" ]; then cp "$RUNNER_TEMP/google-services.json" android/app/; fi
+            (cd android && chmod +x gradlew && ./gradlew --no-daemon bundleRelease assembleRelease -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" -Pandroid.injected.signing.store.password="$KEYPASS" -Pandroid.injected.signing.key.alias=upload -Pandroid.injected.signing.key.password="$KEYPASS") > build.log 2>&1
+          }
+          if ! build ""; then
+            grep -E "error:|e: |FAILURE|What went wrong" -A2 build.log | head -40
+            echo "::warning::The widgets and the small video window didn't build, so this version goes out without them. Send the lines above to Claude."
+            build --plain || { grep -E "error:|e: |What went wrong" -A3 build.log | head -40; exit 1; }
+          fi
+          mkdir -p out && cp android/app/build/outputs/bundle/release/app-release.aab out/ && cp android/app/build/outputs/apk/release/app-release.apk "out/try-it-on-your-phone.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bradley-Analytics-Android
+          path: app-native/out/

@@ -1,0 +1,85 @@
+# Bradley Analytics for iPhone: GitHub builds it on one of its own Macs and sends it to App Store Connect (TestFlight). No Mac needed.
+# To run it: Actions > iPhone app > Run workflow. Ten minutes or so later it's in App Store Connect > TestFlight.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   APPLE_TEAM_ID   developer.apple.com > Account > Membership details > Team ID
+#   ASC_ISSUER_ID, ASC_KEY_ID, ASC_KEY_P8   App Store Connect > Users and Access > Integrations > App Store Connect API
+#                   (a Team key with the Admin role; ASC_KEY_P8 is the whole text of the .p8 file)
+name: iPhone app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: app-native
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the secrets
+        run: |
+          for n in TEAM ISSUER KEY_ID KEY_P8; do if [ -z "${!n}" ]; then echo "::error::A repository secret is missing: APPLE_TEAM_ID, ASC_ISSUER_ID, ASC_KEY_ID and ASC_KEY_P8 are all needed ($n is empty)."; exit 1; fi; done
+          mkdir -p "$RUNNER_TEMP/k" && printf '%s\n' "$KEY_P8" > "$RUNNER_TEMP/k/key.p8"
+          grep -q "BEGIN PRIVATE KEY" "$RUNNER_TEMP/k/key.p8" || { echo "::error::ASC_KEY_P8 must be the whole text of the .p8 file, from -----BEGIN PRIVATE KEY----- to -----END PRIVATE KEY-----."; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The newest Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
+          xcodebuild -version
+          ruby -e 'require "xcodeproj"' 2>/dev/null || gem install xcodeproj --no-document || sudo gem install xcodeproj --no-document
+      - name: Build
+        run: |
+          npm install --no-audit --no-fund
+          project() { rm -rf ios build && npx cap add ios && node tools/native_setup.mjs ios $1 && ruby tools/ios_widgets.rb $2; }
+          archive() { xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination "generic/platform=iOS" -archivePath build/App.xcarchive archive CODE_SIGNING_ALLOWED=NO > build.log 2>&1; }
+          problems() { grep -E "error:|\*\* ARCHIVE" build.log | sort -u | head -30; }
+          project "" BAWidgets || exit 1
+          if ! archive; then
+            problems
+            echo "::warning::The Home Screen widgets didn't build, so this version goes out without them. Send the lines above to Claude."
+            project --plain "" && { archive || { problems; exit 1; }; }
+          fi
+          APP=build/App.xcarchive/Products/Applications/App.app
+          if [ -f build/App.entitlements ]; then
+            # (what the app may use, like notifications, is written in here; Apple's own signature goes on in the next step)
+            find "$APP/Frameworks" "$APP/PlugIns" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" -o -name "*.appex" \) -exec codesign -f -s - {} \; 2>/dev/null || true
+            codesign -f -s - --entitlements build/App.entitlements --generate-entitlement-der "$APP"
+          fi
+      - name: Sign it and send it to App Store Connect
+        run: |
+          cat > build/export.plist <<X
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string>
+          <key>signingStyle</key><string>automatic</string><key>teamID</key><string>$TEAM</string>
+          <key>manageAppVersionAndBuildNumber</key><false/><key>uploadSymbols</key><true/>
+          </dict></plist>
+          X
+          if xcodebuild -exportArchive -archivePath build/App.xcarchive -exportPath build/out -exportOptionsPlist build/export.plist -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/k/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" > export.log 2>&1; then
+            echo "Sent. Look in App Store Connect > your app > TestFlight in about fifteen minutes (build $BUILD_NUMBER)."
+          else
+            grep -iE "error|failed|not found|permission" export.log | sort -u | head -30
+            echo "::error::Apple didn't take it. Usual reasons: the app isn't made in App Store Connect yet, the key isn't Admin, or an agreement is waiting at developer.apple.com/account."
+            exit 1
+          fi
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/k"

@@ -2,6 +2,7 @@
 <!-- Dark, Light or the device's own (assets/theme.js): first, so a page never flashes the other one -->
 <script src="assets/theme.js?v=2"></script>
 <script src="assets/logos.js?v=1"></script>
+<script src="assets/in-store-app.js?v=1"></script>
 <!-- inside the app (app/): the page as one of the app's screens, no menu bar or footer (assets/inapp.js) -->
 <script src="assets/inapp.js?v=1"></script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -16,7 +17,7 @@
 <link rel="stylesheet" href="assets/pages.css?v=14">
 <script>window.BA_PUSH = { worker: "{{ site.push_worker_url }}", key: "{{ site.push_public_key }}" };</script>
 <script src="assets/top-tape.js?v=6" defer></script>
-<script src="assets/alert-rules.js?v=5" defer></script>
+<script src="assets/alert-rules.js?v=6" defer></script>
 <script src="assets/notify.js?v=11" defer></script>
 <script src="assets/mini-player.js?v=21" defer></script>
 <script src="assets/book-preload.js?v=2" defer></script>

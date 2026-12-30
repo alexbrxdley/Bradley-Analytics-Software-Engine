@@ -481,7 +481,7 @@
   function community() {
     try { if (window.top !== window && window.top.BACommunity) return Promise.resolve(window.top.BACommunity); } catch (e) {}
     if (window.BACommunity) return Promise.resolve(window.BACommunity);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=4"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=5"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
   }
 
   window.BAReel = { button: button, eligible: eligible, _gather: gather, _film: filmFrom, _cut: cutTo, _clipper: clipper, _ready: ready, _frame: frameIt, _sound: soundtrack, _record: record, _encode: encodeFast };

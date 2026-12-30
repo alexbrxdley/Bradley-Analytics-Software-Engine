@@ -1,7 +1,7 @@
 /* The site's service worker: it shows the live game alerts (assets/notify.js) and, when the notification server in
    worker/ is set up, receives them while the site is closed. It doesn't cache anything: pages always load fresh. */
 // (the alert rules' score card drawing: assets/alert-rules.js)
-try { importScripts("assets/alert-rules.js?v=5"); } catch (e) {}
+try { importScripts("assets/alert-rules.js?v=6"); } catch (e) {}
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) { e.waitUntil(self.clients.claim()); });
 
@@ -75,7 +75,7 @@ self.addEventListener("notificationclick", function (e) {
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
     // the app open (bradley-analytics.com/app/): it shows the game, or plays the highlights, itself
     for (var k = 0; k < list.length; k++) {
-      if (/\/app\/?(\?|#|$)/.test(new URL(list[k].url).pathname + "") && "focus" in list[k]) {
+      if (/\/ba-app\/?(\?|#|$)/.test(new URL(list[k].url).pathname + "") && "focus" in list[k]) {
         list[k].postMessage({ type: "ba-alert-open", url: url });
         return list[k].focus();
       }

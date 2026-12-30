@@ -9,6 +9,7 @@
 //   /shorts            the stories' single highlights, found every few minutes (src/shorts.js)
 //   /hlidx/...         the Highlight Index: each highlight video's plays (src/hlidx.js)
 //   /track/<videoId>   shared tracking of a YouTube highlight video (src/track.js)
+//   /native/..., /widget   the App Store and Google Play app's notifications and Home Screen widgets (src/native.js)
 //   /props/bet         Betting Props: a bet of your points on a game, checked against ESPN's odds (src/props.js)
 //   every minute (cron): read ESPN's scoreboard, work out the alerts (src/alerts.js) and push each subscriber the ones
 //                        they asked for.
@@ -26,6 +27,7 @@ import { handleProps, settleProps } from "./props.js";
 import { handleTrack } from "./track.js";
 import { handleHlidx } from "./hlidx.js";
 import { handleShorts, findShorts } from "./shorts.js";
+import { register, unregister, sendNative, nativeEvents, widget, NATIVE_KINDS } from "./native.js";
 
 const SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=";
 const KINDS = KIND_LIST.map((k) => k[0]);
@@ -75,6 +77,7 @@ export default {
       return json(body, status, h);
     }
     if (url.pathname === "/shorts") { const [status, body, extra] = await handleShorts(env); return json(body, status, { ...h, ...extra }); }
+    if (url.pathname === "/widget" && req.method === "GET") { const [status, body, extra] = await widget(url, env); return json(body, status, { ...h, ...(extra || {}) }); }
     if (url.pathname.startsWith("/hlidx/")) {
       if (req.method === "POST" && !h["Access-Control-Allow-Origin"] && req.headers.get("Origin") && req.headers.get("Origin") !== url.origin) return json({ error: "origin not allowed" }, 403, h);
       const [status, body, extra] = await handleHlidx(req, env, url);
@@ -100,6 +103,8 @@ export default {
     if (!h["Access-Control-Allow-Origin"]) return json({ error: "origin not allowed" }, 403, h);
     let body;
     try { body = await req.json(); } catch { return json({ error: "bad json" }, 400, h); }
+    if (url.pathname === "/native/register") { const [status, out] = await register(body, env, cleanPrefs, idOf); return json(out, status, h); }
+    if (url.pathname === "/native/unregister") { const [status, out] = await unregister(body, env, idOf); return json(out, status, h); }
     if (url.pathname === "/subscribe") {
       if (!validSub(body.subscription)) return json({ error: "bad subscription" }, 400, h);
       const sub = { endpoint: body.subscription.endpoint, keys: { p256dh: body.subscription.keys.p256dh, auth: body.subscription.keys.auth } };
@@ -133,6 +138,7 @@ export async function run(env, fetchImpl = fetch, now = Date.now()) {
   let seen = JSON.parse(before);
   if (seen._day !== day) seen = { _day: day, inj: seen.inj, injx: seen.injx, tx: seen.tx, hl: seen.hl, recap: seen.recap, remind: seen.remind, nt: seen.nt };
   const events = detect(sb, seen);
+  try { events.push(...nativeEvents(sb, seen)); } catch {}       // (these two kinds only go to the app: see below)
   // every 10 minutes: the injury report and transactions, and new highlights (small files the site's GitHub Action keeps)
   if (now - (seen.nt || 0) >= 10 * 60e3) {
     seen.nt = now;
@@ -159,7 +165,16 @@ export async function run(env, fetchImpl = fetch, now = Date.now()) {
       if (!rec) return;
       const list = events.slice();
       if (yesterday) { const r = recapFor(yesterday, rec.prefs); if (r) list.push(r); }
-      const mine = list.filter((m) => allowed(m, rec.prefs)).slice(0, 6);
+      const app = rec.native, teams = (rec.prefs || {}).teams || [];
+      const mine = list.filter((m) => NATIVE_KINDS.includes(m.kind) ? app && rec.prefs.types[m.kind] !== false && m.teams.some((t) => teams.includes(t)) : allowed(m, rec.prefs)).slice(0, 6);
+      if (app) {
+        for (const m of mine) {
+          const status = await sendNative(app, m, env, fetchImpl).catch(() => 0);
+          if (status === 410) { await env.ALERTS.delete(k.name); return; }                      // the app was deleted from that phone
+          if (status === 200) sent++;
+        }
+        return;
+      }
       for (const m of mine) {
         const pic = pictureFor(m, rec.prefs);
         const status = await sendPush(rec.subscription, { title: m.title, body: m.body, tag: m.tag, url: m.url, img: pic.img, imgs: pic.imgs, round: !!m.round, ring: m.ring || "", card: m.card || null }, opts).catch(() => 0);

@@ -89,7 +89,7 @@
     if (!S.tilt) return;
     if (!force && performance.now() - (T.last || 0) < 1500) return;
     T.b0 = null;
-    if (needsAsk()) { if (get("motionOK", false)) askMotion(); return; }
+    if (needsAsk()) { if (get("motionOK", false) || window.Capacitor) askMotion(); return; }
     if (listening) { removeEventListener("deviceorientation", onOrient); listening = false; }
     listen();
   }
@@ -104,7 +104,7 @@
       if (T.last) { put("motionOK", true); return; }
       // allowed before, or asked before: no box again -- the first touch quietly asks the phone, which only shows its
       // own question if it has forgotten the answer
-      if (get("motionOK", false) || get("motionAsked", false)) {
+      if (get("motionOK", false) || get("motionAsked", false) || window.Capacitor) {
         var once = function () { askMotion(); removeEventListener("touchend", once, true); };
         addEventListener("touchend", once, true); return;
       }
@@ -253,7 +253,7 @@
       if ((tab === "games" || tab === "community") && url) { if (current === tab) ensureFrame(tab, url); else go(tab, { url: url }); return; }
       if (current !== tab) go(tab);
     },
-    pageChanged: pageChanged, external: external, open: openFull, igIcon: igIcon, toast: toast,
+    openAlert: openAlert, prefs: alertPrefs, teams: function () { return alertPrefs().teams; }, pageChanged: pageChanged, external: external, open: openFull, igIcon: igIcon, toast: toast,
     // (something was posted to Community from anywhere in the app: the Community tab shows it)
     posted: function () { try { var f = frameOf("community"); if (f && f.contentWindow.BACommunity) f.contentWindow.BACommunity.refresh(); } catch (e) {} }
   };
@@ -759,7 +759,7 @@
     sg.addEventListener("click", function (e) { var el = e.target.closest(".hs-it"); if (el) open(items[+el.getAttribute("data-i")]); });
   })();
 
-  // ------------------------------------------------------------ Personal Dashboard: your widgets (app/widgets.js), your teams and players
+  // ------------------------------------------------------------ Personal Dashboard: your widgets (ba-app/widgets.js), your teams and players
   var editing = false;
   if (!S.players) S.players = get("players", []);
   if (!S.wsize) S.wsize = get("wsize", {});                // (a widget made wide, or small, by you)
@@ -1089,5 +1089,5 @@
   loadHL();
   setInterval(function () { if (!document.hidden) loadHL(); }, 60e3);
   motionPrompt();
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("app/sw.js").catch(function () {});
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("ba-app/sw.js").catch(function () {});
 })();

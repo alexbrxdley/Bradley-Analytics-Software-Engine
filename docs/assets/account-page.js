@@ -40,6 +40,7 @@
         '<img class="acct-brand" src="assets/footer-icon.png" alt="" onerror="this.remove()">' +
         '<h2>Join Bradley Analytics</h2>' +
         '<p class="acct-sub">Get your own @username for every leaderboard, a profile with all your game stats, your teams, and your alert settings on every device.</p>' +
+        (window.BA_STORE_APP ? '<p class="acct-sub">Made your account with Google? Tap &ldquo;Forgot your password?&rdquo; below to set a password for the app.</p>' : "") +
         '<div class="acct-gbox"></div>' +
         '<div class="acct-or"><span>or with email</span></div>' +
         '<div class="acct-tabs"><button type="button" data-m="in" class="on">Sign in</button><button type="button" data-m="up">Create account</button></div>' +
@@ -189,7 +190,24 @@
         '</b> and a password' + (isGoogle ? " (your account was made with Google, so set a password first)" : "") + '.</p>' +
         '<form class="acct-form acct-pwform"><label>' + (isGoogle ? "Choose a password" : "New password") + '<input type="password" name="pw" autocomplete="new-password" minlength="8" required></label>' +
         '<button type="submit" class="acct-btn">Save password</button><p class="acct-msg" aria-live="polite"></p></form></div>') +
-      '<div class="acct-card acct-row"><button type="button" class="acct-btn acct-ghost acct-out">Sign out</button></div>';
+      '<div class="acct-card acct-row"><button type="button" class="acct-btn acct-ghost acct-out">Sign out</button></div>' +
+      '<div class="acct-card acct-delcard" id="delete"><h3>Delete account</h3><p class="acct-sub">Removes your account, profile, posts, comments, saved scores and any team you created. It can&rsquo;t be undone.</p>' +
+        '<button type="button" class="acct-btn acct-ghost acct-del">Delete my account</button><p class="acct-msg" aria-live="polite"></p></div>';
+    (function () {
+      var card = app.querySelector(".acct-delcard"), b = card.querySelector(".acct-del"), dm = card.querySelector(".acct-msg"), sure = false, back = 0;
+      b.addEventListener("click", function () {
+        if (!sure) { sure = true; b.textContent = "Yes, delete it for good"; msg(dm, "Tap again to delete everything.", true); back = setTimeout(function () { sure = false; b.textContent = "Delete my account"; msg(dm, ""); }, 8000); return; }
+        clearTimeout(back); b.disabled = true; msg(dm, "Deleting…");
+        var c = A.client, id = A.user().id;
+        Promise.all(["avatars", "community"].map(function (bk) {           // your pictures and videos first
+          return c.storage.from(bk).list(id, { limit: 1000 }).then(function (r) { var f = (r.data || []).map(function (x) { return id + "/" + x.name; }); return f.length ? c.storage.from(bk).remove(f) : null; }).catch(function () {});
+        })).then(function () { return c.rpc("delete_my_account"); }).then(function (r) {
+          if (r.error) throw r.error;
+          msg(dm, "Your account is deleted.");
+          return c.auth.signOut({ scope: "local" }).catch(function () {}).then(function () { setTimeout(function () { location.reload(); }, 1200); });
+        }).catch(function (e) { b.disabled = false; sure = false; b.textContent = "Delete my account"; msg(dm, "That didn't work: " + ((e && e.message) || "try again") + ".", true); });
+      });
+    })();
 
     // the password (for signing in with your @username)
     var pwf = app.querySelector(".acct-pwform");

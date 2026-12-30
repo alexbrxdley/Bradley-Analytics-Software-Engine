@@ -3,10 +3,14 @@
   "appName": "Bradley Analytics",
   "webDir": "www",
   "backgroundColor": "#070707",
+  "appendUserAgent": "BradleyAnalyticsApp/1",
+  "zoomEnabled": false,
   "server": {
-    "url": "https://www.bradley-analytics.com/app/",
-    "allowNavigation": ["www.bradley-analytics.com", "bradley-analytics.com", "bradleyanalytics.streamlit.app", "*.espn.com", "*.espncdn.com", "*.nba.com", "www.youtube-nocookie.com", "www.youtube.com"]
+    "url": "https://www.bradley-analytics.com/ba-app/",
+    "errorPath": "index.html",
+    "allowNavigation": ["www.bradley-analytics.com"]
   },
-  "ios": { "contentInset": "never", "allowsLinkPreview": false, "scrollEnabled": true },
-  "android": { "allowMixedContent": false }
+  "ios": { "contentInset": "never", "allowsLinkPreview": false, "scrollEnabled": true, "preferredContentMode": "mobile" },
+  "android": { "allowMixedContent": false },
+  "plugins": { "PushNotifications": { "presentationOptions": ["badge", "sound", "banner", "list"] } }
 }

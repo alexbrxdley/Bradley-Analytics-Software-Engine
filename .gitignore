@@ -9,3 +9,11 @@ streamlit/.streamlit/secrets.toml
 secrets.toml
 
 .venv/
+
+# the store app, built by GitHub (Actions: iPhone app, Android app)
+/app-native/node_modules/
+/app-native/ios/
+/app-native/android/
+/app-native/build/
+/app-native/out/
+/app-native/package-lock.json

@@ -13,7 +13,7 @@
 (function () {
   "use strict";
   if (window.BACommunity) return;
-  var CSS = "assets/community.css?v=3";
+  var CSS = "assets/community.css?v=4";
   // (words that open with a quotation mark: the mark hangs outside them)
   function hang(h) { return h.replace(/^\s*(\u201c|&quot;|\u2018)/, '<i class="hq">$1</i>'); }
   function css() { if (!document.querySelector('link[href^="assets/community.css"],link[href^="/assets/community.css"]')) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/" + CSS; document.head.appendChild(l); } }
@@ -97,7 +97,7 @@
         var text = String(o.text || "").trim(), name = String(o.title || "").trim() || text.split("\n")[0] || KIND[o.kind] || "Post";
         return c.from("community_posts").insert({ kind: o.kind || "text", name: name.slice(0, 120), description: text ? text.slice(0, 1000) : null,
           image_url: urls[0], video_url: urls[1], game_id: o.game_id ? String(o.game_id).slice(0, 20) : null, meta: o.meta || null,
-          source: o.source || (document.documentElement.classList.contains("ba-inapp") || /^\/app/.test(location.pathname) ? "App" : "Website") }).select("id").single();
+          source: o.source || (document.documentElement.classList.contains("ba-inapp") || /^\/ba-app/.test(location.pathname) ? "App" : "Website") }).select("id").single();
       }).then(function (r) {
         if (r.error) throw r.error;
         try { if (window.top !== window && window.top.BAApp && window.top.BAApp.posted) window.top.BAApp.posted(); else if (window.BAApp && window.BAApp.posted) window.BAApp.posted(); } catch (e) {}
@@ -200,12 +200,12 @@
     }
     function card(p) {
       var media = "";
-      if (p.video_url) media = '<div class="cm-media"><video src="' + esc(p.video_url) + '"' + (p.image_url ? ' poster="' + esc(p.image_url) + '"' : "") + ' playsinline controls preload="metadata"></video></div>';
+      if (p.video_url) media = '<div class="cm-media"><video src="' + esc(p.video_url) + '"' + (p.image_url ? ' poster="' + esc(p.image_url) + '"' : "") + ' playsinline controls autopictureinpicture preload="metadata"></video></div>';
       else if (p.image_url) media = '<div class="cm-media"><img alt="" loading="lazy" src="' + esc(p.image_url) + '"></div>';
       var showName = p.kind !== "text" || (p.description && p.name && p.description.indexOf(p.name) !== 0);
       return '<article class="cm-card cm-post-c" data-id="' + esc(p.id) + '"><header>' + av(p.user, 36) + '<div class="cm-who">' + userLink(p.user) +
         '<small>' + esc(KIND[p.kind] || "") + " &middot; " + esc(ago(p.created)) + (p.source ? " &middot; " + esc(p.source) : "") + "</small></div>" +
-        (p.mine ? '<button type="button" class="cm-ic cm-menu" aria-label="More">' + ICON.more + "</button>" : "") + "</header>" +
+        '<button type="button" class="cm-ic cm-menu" aria-label="More">' + ICON.more + "</button>" + "</header>" +
         (showName ? '<h3 class="cm-name">' + esc(p.name) + "</h3>" : "") + media +
         (p.description ? '<p class="cm-text-b">' + hang(esc(p.description)) + "</p>" : "") +
         '<footer><button type="button" class="cm-ic cm-like' + (p.liked ? " on" : "") + '" aria-label="Like">' + ICON.heart + "<span>" + (p.likes || "") + "</span></button>" +
@@ -271,10 +271,30 @@
         return;
       }
       if (e.target.closest(".cm-menu")) {
-        if (!confirmDelete(art)) return;
+        if (p.mine) confirmDelete(art); else flagMenu(art, p);
         return;
       }
     });
+    // a tap on someone else's post's ... : report it, or block them
+    var WHY = ["Spam", "Harassment or hate", "Nudity or violence", "Something else"];
+    function report(row) { return client().then(function (c) { return c.from("community_reports").insert(row); }).then(function (r) { if (r.error && r.error.code !== "23505") throw r.error; }); }
+    function flagMenu(art, p) {
+      var ex = art.querySelector(".cm-del"); if (ex) { ex.remove(); return; }
+      if (!me()) { toast('<a href="/account.html">Sign in</a> to report or block'); return; }
+      var d = document.createElement("div"), who = p.user && p.user.username; d.className = "cm-del cm-flag";
+      d.innerHTML = '<button type="button" class="cm-btn ghost" data-r>Report post</button>' + (who ? '<button type="button" class="cm-btn ghost" data-b>Block @' + esc(who) + "</button>" : "") + '<button type="button" class="cm-btn ghost" data-c>Cancel</button>';
+      art.querySelector("header").after(d);
+      function away(keep, note) { items = items.filter(keep); draw(); toast(note); }
+      d.addEventListener("click", function (e) {
+        var b = e.target.closest("button"); if (!b) return;
+        if (b.hasAttribute("data-c")) { d.remove(); return; }
+        if (b.hasAttribute("data-r")) { d.innerHTML = WHY.map(function (w) { return '<button type="button" class="cm-btn ghost" data-w="' + w + '">' + w + "</button>"; }).join("") + '<button type="button" class="cm-btn ghost" data-c>Cancel</button>'; return; }
+        b.disabled = true;
+        (b.hasAttribute("data-w") ? report({ post_id: p.id, reason: b.getAttribute("data-w") }).then(function () { away(function (x) { return x.id !== p.id; }, "Reported. You won&rsquo;t see it again"); })
+          : client().then(function (c) { return c.rpc("block_user", { u: who }); }).then(function (r) { if (r.error) throw r.error; away(function (x) { return !x.user || x.user.username !== who; }, "Blocked @" + esc(who)); }))
+          .catch(function (er) { b.disabled = false; toast(esc(friendly(er))); });
+      });
+    }
     // a tap on your post's ... : "Delete post", then a second tap to be sure
     function confirmDelete(art) {
       var ex = art.querySelector(".cm-del");
@@ -303,7 +323,7 @@
       var paint = function (rows) {
         box.innerHTML = (rows.length ? rows.map(function (m) {
           return '<div class="cm-c" data-cid="' + esc(m.id) + '">' + av(m.user, 26) + '<div><span>' + userLink(m.user) + " " + esc(m.body) + "</span><small>" + esc(ago(m.created)) +
-            (m.mine || m.on_mine ? ' &middot; <button type="button" class="cm-cdel">Delete</button>' : "") + "</small></div></div>";
+            (m.mine || m.on_mine ? ' &middot; <button type="button" class="cm-cdel">Delete</button>' : "") + (m.mine || !me() ? "" : ' &middot; <button type="button" class="cm-cdel cm-crep">Report</button>') + "</small></div></div>";
         }).join("") : '<p class="cm-note">No comments yet.</p>') +
           (me() ? '<form class="cm-reply"><input maxlength="500" placeholder="Add a comment…" enterkeyhint="send"><button type="submit" class="cm-btn">Send</button></form>'
                 : '<p class="cm-note"><a href="/account.html">Sign in</a> to comment.</p>');
@@ -320,6 +340,7 @@
         box.querySelectorAll(".cm-cdel").forEach(function (b) {
           b.addEventListener("click", function () {
             var cid = b.closest(".cm-c").getAttribute("data-cid");
+            if (b.classList.contains("cm-crep")) { b.disabled = true; report({ comment_id: cid, reason: "Comment" }).then(function () { toast("Reported. You won&rsquo;t see it again"); return get(); }).catch(function (er) { b.disabled = false; toast(esc(friendly(er))); }); return; }
             client().then(function (c) { return c.from("community_comments").delete().eq("id", cid); }).then(function () {
               p.comments = Math.max(0, (p.comments || 1) - 1); art.querySelector(".cm-com span").textContent = p.comments || ""; return get();
             });

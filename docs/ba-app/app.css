@@ -371,7 +371,7 @@ html.acc-holo .brand, html.acc-holo .sp-name { background-image: linear-gradient
 /* (the name's menu open: it comes over the floating highlights player) */
 html.app-menu .bam.float { z-index: 25 !important; }
 
-/* ---------------------------------------------------------- widgets (app/widgets.js) */
+/* ---------------------------------------------------------- widgets (ba-app/widgets.js) */
 .wg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 12px; }
 .wg { padding: 12px; border-radius: 22px; min-width: 0; overflow: hidden; }
 .wg > * { min-width: 0; max-width: 100%; } .wg small, .wg b, .wg .wg-note { overflow-wrap: anywhere; }
@@ -529,3 +529,11 @@ html.app-menu .bam.float { z-index: 25 !important; }
   box-shadow: inset 0 1px 0 rgba(255,255,255,.22) !important; }
 .brand { filter: none !important; text-shadow: none !important; }
 .al-ban { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: linear-gradient(180deg, #232326, #141416) !important; }
+
+/* Android's small window over other apps: only the video */
+html.ba-pip body > *:not(.bam):not(.story) { visibility: hidden !important; }
+html.ba-pip .bam { position: fixed !important; inset: 0 !important; left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important; border: 0 !important; border-radius: 0 !important; transform: none !important; }
+html.ba-pip .bam .bam-bar, html.ba-pip .bam .bam-ui, html.ba-pip .bam-e { display: none !important; }
+html.ba-pip .bam .bam-v { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
+html.ba-pip .story-bars, html.ba-pip .story-top, html.ba-pip .story-foot, html.ba-pip .st-snd { display: none !important; }
+#set-native .set-row span { display: flex; flex-direction: column; } #set-native small { color: var(--mute); font-size: 11.5px; margin-top: 2px; }

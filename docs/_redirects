@@ -5,3 +5,6 @@
 /krillion /nba-krillion 301
 /guess /guess-the-player 301
 /stats /database 301
+/app / 302
+/app/ / 302
+/app/* / 302

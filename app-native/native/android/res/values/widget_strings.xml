@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w_live">Live Game</string><string name="w_live_d">Your team\'s score, clock and chance to win</string>
+    <string name="w_chance">Win Chance</string><string name="w_chance_d">The chance to win, all through the game</string>
+    <string name="w_shots">Shot Map</string><string name="w_shots_d">Where your team is shooting from tonight</string>
+    <string name="w_race">Playoff Race</string><string name="w_race_d">Your team and the teams right around it</string>
+    <string name="w_highlight">Latest Highlight</string><string name="w_highlight_d">Your team\'s newest one: tap to watch</string>
+</resources>
