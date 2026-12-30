@@ -14,8 +14,8 @@
 // (so playing every day counts); for 82-0 Fantasy Draft it keeps each player's best record. Like the dashboard's Community Uploads, every result can also be saved to
 // the GitHub repo (branch GITHUB_BRANCH, default "community-data") when GITHUB_TOKEN and GITHUB_REPO are set as
 // secrets: games/<game>/<day>/<id>.json.
-const GAMES = { "todays-play": 100, "gm-challenge": 100, "fantasy-draft": 82, "guess-the-analytics": 100, "guess-the-player": 80 };
-const SUMS = { "todays-play": true, "gm-challenge": true, "guess-the-analytics": true };   // the rest keep the best
+const GAMES = { "todays-play": 100, "gm-challenge": 100, "fantasy-draft": 82, "guess-the-analytics": 100, "guess-the-player": 80, "nba-krillion": 500 };
+const SUMS = { "todays-play": true, "gm-challenge": true, "guess-the-analytics": true, "nba-krillion": true };   // the rest keep the best
 // 82-0: every team you post stays on the boards (as many as you like), each its own row
 const MULTI = { "fantasy-draft": true };
 // Today's Play also has a board for each matchup: "todays-play~<ESPN game id>" (that day only)

@@ -20,7 +20,13 @@
 <meta name="theme-color" content="#0d0d0d">
 <meta name="color-scheme" content="dark">
 <style>html, body { background-color: #0d0d0d; }</style>
-<title>Bradley Analytics Software Engine</title>
+<title>Bradley Analytics | Free NBA Stats, Live Games, Shot Charts &amp; Basketball Games</title>
+<meta name="description" content="Free NBA stats for every player and team since 1946, live NBA games with play-by-play and Bradley Radio, shot charts, advanced analytics, and NBA games like 82-0, Guess the Player and Blacktop.">
+<link rel="canonical" href="https://www.bradley-analytics.com/">
+<meta property="og:title" content="Bradley Analytics | Free NBA Stats, Live Games &amp; Shot Charts">
+<meta property="og:description" content="Free NBA stats for every player and team since 1946, live NBA games, shot charts, advanced analytics and NBA games.">
+<meta property="og:image" content="https://www.bradley-analytics.com/assets/icon-512.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Bradley Analytics","alternateName":["Bradley Analytics Software Engine","bradley-analytics.com"],"url":"https://www.bradley-analytics.com/","potentialAction":{"@type":"SearchAction","target":"https://www.bradley-analytics.com/database?q={search_term_string}","query-input":"required name=search_term_string"}},{"@type":"Organization","name":"Bradley Analytics","url":"https://www.bradley-analytics.com/","logo":"https://www.bradley-analytics.com/assets/icon-512.png","sameAs":["https://www.instagram.com/bradleyanalytics/"]}]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site.css?v=23">
@@ -74,6 +80,28 @@
     50% { filter: drop-shadow(0 0 .5px rgba(255,243,196,.9)) drop-shadow(0 0 1.8px rgba(212,175,55,.65)) drop-shadow(0 0 4px rgba(245,211,112,.35)); }
   }
   @media (prefers-reduced-motion: reduce) { .hero-go h1, .hero-go p.hero-lines { animation: none; } }
+  /* The search bar between the title and the line under it (assets/home-search.js) */
+  .hs-wrap { position: relative; z-index: 6; max-width: 620px; margin: 6px auto 20px; text-align: left; }
+  .hs-bar { position: relative; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 20px; border-radius: 999px; background: rgba(212,175,55,.03); cursor: text;
+    box-shadow: 0 0 14px rgba(212,175,55,.3), 0 0 26px rgba(212,175,55,.1), inset 0 0 14px rgba(212,175,55,.08); animation: hsGlow 3.2s ease-in-out infinite; }
+  .hs-bar:before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+    background: linear-gradient(135deg, #B8860B, #F5D370 50%, #B8860B); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude; }
+  @keyframes hsGlow { 50% { box-shadow: 0 0 18px rgba(245,211,112,.46), 0 0 30px rgba(212,175,55,.16), inset 0 0 18px rgba(212,175,55,.12); } }
+  .hs-bar svg { width: 21px; height: 21px; color: #F5D370; flex: none; }
+  #hs-q { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: #fff; font: 400 18px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; caret-color: #F5D370; }
+  #hs-ph { position: absolute; left: 53px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #8D877D; font: 400 18px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; white-space: nowrap; }
+  #hs-ph:after { content: ""; display: inline-block; width: 1.5px; height: 20px; background: #F5D370; margin-left: 2px; vertical-align: -4px; animation: hsBlink 1s steps(1) infinite; }
+  @keyframes hsBlink { 50% { opacity: 0; } }
+  #hs-sg { position: absolute; left: 12px; right: 12px; top: calc(100% + 10px); border-radius: 14px; overflow: hidden; border: 1px solid #2a2823; background: #0f0f0d; display: none;
+    box-shadow: 0 18px 40px rgba(0,0,0,.6); }
+  #hs-sg.on { display: block; }
+  #hs-sg .it { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; color: #ececea; font: 400 15px/1.2 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  #hs-sg .it small { color: #8D877D; margin-left: auto; font-size: 12px; }
+  #hs-sg .it .k { font: 700 9.5px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .12em; color: #D4AF37; width: 44px; flex: none; }
+  #hs-sg .it.on, #hs-sg .it:hover { background: #1a1913; }
+  @media (max-width: 640px) { .hs-bar { height: 50px; padding: 0 16px; } #hs-q, #hs-ph { font-size: 16px; } #hs-ph { left: 47px; } }
+  @media (prefers-reduced-motion: reduce) { .hs-bar { animation: none; } }
   .chart-section {
     padding: 20px 24px 60px 24px;
   }
@@ -271,6 +299,14 @@
   <div class="hero-section">
     <div class="hero-go" role="link" tabindex="0" aria-label="Go to the live dashboard" onclick="baToDashboard();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();baToDashboard();}">
     <h1 class="bq-scroll-fade">Bradley Analytics<br class="bq-mobile-break"> <span class="bq-gold-anim">Software Engine</span></h1>
+    </div>
+    <!-- The search: players and teams; picking one opens it in the dashboard below (assets/home-search.js) -->
+    <div class="hs-wrap bq-scroll-fade" id="home-search">
+      <div class="hs-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="hs-q" type="text" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search players and teams" aria-controls="hs-sg" aria-autocomplete="list"><span id="hs-ph" aria-hidden="true"></span></div>
+      <div id="hs-sg" role="listbox"></div>
+    </div>
+    <div class="hero-go" role="link" tabindex="0" aria-label="Go to the live dashboard" onclick="baToDashboard();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();baToDashboard();}">
     <p class="bq-scroll-fade hero-lines"><span>The #1 NBA basketball intelligence database and analytics software engine</span> <span>built in Python and R, transforming data into professional visualizations.</span></p>
     </div>
   </div>
@@ -365,7 +401,9 @@
       var f = document.getElementById('ba-dashboard-iframe');
       // (a link to the dashboard on one of its sections: /?dash=My+Team#dashboard)
       var open = new URLSearchParams(location.search).get('dash');
-      function load() { f.src = f.getAttribute('data-src') + '&page=Home' + (open ? '&open=' + encodeURIComponent(open) : '') + '&v=' + Date.now().toString(36); }
+      function load(db) { f.src = f.getAttribute('data-src') + '&page=Home' + (open ? '&open=' + encodeURIComponent(open) : '') + (db ? '&db=' + encodeURIComponent(db) : '') + '&v=' + Date.now().toString(36); }
+      // (the search at the top: opens a player's or a team's page in the dashboard, then goes down to it)
+      window.baDashOpen = function (db) { started = true; load(db); baToDashboard(); };
       // (started once the page itself has finished loading and the browser is idle -- or at once when the dashboard is
       // close to the screen or asked for -- so starting Python never makes the top of the page stutter)
       var started = false;
@@ -475,7 +513,8 @@
     </div>
   </div>
   </section>
-  <script src="assets/book.js?v=2" defer></script>
+  <script src="assets/book.js?v=3" defer></script>
+<script src="assets/home-search.js?v=1" defer></script>
 
   <!-- The Film Room tracking the Celtics: big, right under the Book (plays by itself, silently, while it's on screen) -->
   <section class="ba-film-home bq-scroll-fade" aria-label="The Film Room tracking a Celtics game">
@@ -560,10 +599,10 @@
       });
     })();
   </script>
-  <script src="assets/live-strip.js?v=59"></script>
+  <script src="assets/live-strip.js?v=60"></script>
   <script src="assets/highlight-track.js?v=12" defer></script>
   <script src="assets/reel-generator.js?v=12" defer></script>
-  <script src="assets/film/film-live.js?v=8" defer></script>
+  <script src="assets/film/film-live.js?v=9" defer></script>
   <script src="assets/award-races.js?v=2"></script>
   <script src="assets/live-boards.js?v=5"></script>
   <script src="assets/instagram.js?v=6" defer></script>

@@ -569,3 +569,14 @@ html.bq-js-ready .page-content .gm-back, html.bq-js-ready .page-content :is(.gm-
 }
 .pf-gold-link:hover { filter: drop-shadow(0 0 6px rgba(212, 175, 55, .45)); }
 @media (prefers-reduced-motion: reduce) { .pf-gold-link { animation: none; } }
+
+/* The games page: the cards in one row that slides by itself, like the live game windows (assets/games-strip.js) */
+.gc-strip { position: relative; }
+.gc-viewport { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: #3a362e transparent; -webkit-overflow-scrolling: touch;
+  padding: 6px 2px 14px; outline: none; }
+.gc-viewport::-webkit-scrollbar { height: 6px; }
+.gc-viewport::-webkit-scrollbar-thumb { background: #3a362e; border-radius: 3px; }
+.gc-track { display: flex; align-items: stretch; gap: 18px; width: max-content; }
+.gc-track .game-card { width: 320px; flex: 0 0 320px; }
+.page-content a.gc-card:hover { transform: translateY(-3px); }
+@media (max-width: 540px) { .gc-track .game-card { width: 270px; flex-basis: 270px; } .gc-track { gap: 14px; } }

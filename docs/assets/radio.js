@@ -69,7 +69,7 @@
   function pickVoice() {
     if (!synth) return null;
     var vs = (synth.getVoices() || []).filter(function (x) { return /^en([-_]|$)/i.test(x.lang || ""); });   // (English only: never Spanish)
-    var want = [/Andrew.*Natural/i, /Guy.*Natural/i, /Christopher.*Natural/i, /Eric.*Natural/i, /Roger.*Natural/i, /Steffan.*Natural/i, /Brian.*Natural/i,
+    var want = [/Andrew.*(Natural|Multilingual)/i, /Brian.*(Natural|Multilingual)/i, /(Evan|Nathan|Tom|Aaron)\s*\((Premium|Enhanced)/i, /Andrew.*Natural/i, /Guy.*Natural/i, /Christopher.*Natural/i, /Eric.*Natural/i, /Roger.*Natural/i, /Steffan.*Natural/i, /Brian.*Natural/i,
       /Google UK English Male/i, /^Daniel/i, /^Alex$/i, /^Aaron/i, /^Evan/i, /^Tom$/i, /Microsoft (Guy|Andrew|Christopher|Davis|David|Mark)/i, /Google US English/i];
     for (var i = 0; i < want.length; i++) {
       var v = vs.filter(function (x) { return want[i].test(x.name); })[0];
@@ -146,10 +146,20 @@
   }
   function say(text, done) {
     if (!synth || !st.on) { if (done) done(); return; }
-    var u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.lang = voice ? voice.lang : "en-US";
-    u.rate = /!/.test(text) ? 1.14 : 1.07; u.pitch = 0.9; u.volume = Math.max(0, Math.min(1, st.vol));
+    // the call is said in parts, the way a play-by-play man says it: the build-up level ("Tatum, pulls up from 26..."),
+    // the payoff up and quicker ("BANG! Got it!"), the score settled ("Celtics 98, Wizards 93.")
+    var parts = String(text).replace(/\.\.\.\s*/g, "\u0001").replace(/([!?])\s+(?=[A-Z])/g, "$1\u0001").split("\u0001").map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!parts.length) parts = [String(text)];
+    var us = parts.map(function (part, k) {
+      var u = new SpeechSynthesisUtterance(part), loud = /!/.test(part) || /\b[A-Z]{3,}\b/.test(part), score = /\d+, .+ \d+\.|tied|all square|apiece/i.test(part);
+      if (voice) u.voice = voice;
+      u.lang = voice ? voice.lang : "en-US";
+      u.rate = loud ? 1.17 : score ? 1.04 : k === 0 && parts.length > 1 ? 1.1 : 1.07;
+      u.pitch = loud ? 1.08 : score ? 0.88 : 0.94;
+      u.volume = Math.max(0, Math.min(1, st.vol));
+      return u;
+    });
+    var first = us[0], lastU = us[us.length - 1];
     // (a phone that won't let it talk yet says nothing at all -- no error: after a moment it asks for a tap instead of
     // sitting silent; the tap starts the sound and it says this again)
     var started = false, dog = setTimeout(function () {
@@ -157,17 +167,57 @@
       try { synth.cancel(); } catch (e) {}
       talking = false; needTap = true; queue.unshift(text); paint();
     }, TOUCH ? 2600 : 6000);
-    u.onstart = function () { started = true; clearTimeout(dog); talking = true; needTap = false; paint(); };
-    u.onend = function () { clearTimeout(dog); if (!started && needTap) return; talking = false; paint(); if (done) done(); };
-    u.onerror = function (e) {
+    first.onstart = function () { started = true; clearTimeout(dog); talking = true; needTap = false; crowd.duck(true); paint(); };
+    lastU.onend = function () { clearTimeout(dog); if (!started && needTap) return; talking = false; crowd.duck(false); paint(); if (done) done(); };
+    us.forEach(function (u) { u.onerror = function (e) {
       clearTimeout(dog);
       if (needTap && !started) return;
-      talking = false;
+      talking = false; crowd.duck(false);
       if (e && /not-allowed/.test(e.error || "")) { needTap = true; queue.unshift(text); }
       paint();
-      if (done && !needTap) done();
-    };
-    synth.speak(u);
+      if (done && !needTap && u === lastU) done();
+      else if (e && /interrupted|canceled/.test(e.error || "")) {}
+    }; });
+    us.forEach(function (u) { synth.speak(u); });
+  }
+
+  // ---------------------------------------------------------------- the arena: a crowd under the call
+  // A live crowd made right here (no recordings): a low murmur all game, a roar for a basket (bigger for a three, a dunk,
+  // a block, a lead change), a groan for a miss, a whistle-quiet hush at a timeout. It sits under the voice and dips
+  // while the announcer talks, so the call is always clear. The radio's volume sets both.
+  var crowd = (function () {
+    var bed = null, bedG = null, roarG = null, ducked = false;
+    function build() {
+      var c = audio(); if (!c || bed) return c;
+      var len = c.sampleRate * 4, buf = c.createBuffer(2, len, c.sampleRate);
+      for (var ch = 0; ch < 2; ch++) { var d = buf.getChannelData(ch), last = 0; for (var i = 0; i < len; i++) { var w = Math.random() * 2 - 1; last = (last + 0.035 * w) / 1.035; d[i] = last * 3.2; } }
+      var mk = function (lo, hi) { var s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = 0.9 + Math.random() * 0.2;
+        var b = c.createBiquadFilter(); b.type = "bandpass"; b.frequency.value = Math.sqrt(lo * hi); b.Q.value = 0.7; s.connect(b); s.start(); return b; };
+      bedG = c.createGain(); bedG.gain.value = 0; roarG = c.createGain(); roarG.gain.value = 0;
+      mk(250, 1400).connect(bedG); mk(500, 2600).connect(roarG); mk(180, 900).connect(roarG);
+      // (a slow swell, so the murmur breathes like a real building)
+      var lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 0.012; lfo.connect(lg); lg.connect(bedG.gain); lfo.start();
+      bedG.connect(c.destination); roarG.connect(c.destination); bed = true;
+      level(); return c;
+    }
+    function base() { return st.on && !st.paused ? 0.045 * Math.max(0, Math.min(1, st.vol)) : 0; }
+    function level() { if (!bedG) return; var c = audio(); bedG.gain.setTargetAtTime(base() * (ducked ? 0.6 : 1), c.currentTime, 0.4); }
+    function react(kind) {
+      var c = build(); if (!c || !roarG || !st.on || st.paused) return;
+      var v = Math.max(0, Math.min(1, st.vol)), peak = { big: 0.34, make: 0.2, miss: 0.08, ooh: 0.12 }[kind] || 0, dur = { big: 3.2, make: 2.2, miss: 1.1, ooh: 1.4 }[kind] || 1, t = c.currentTime;
+      roarG.gain.cancelScheduledValues(t); roarG.gain.setValueAtTime(roarG.gain.value, t);
+      roarG.gain.linearRampToValueAtTime(peak * v, t + (kind === "big" ? 0.25 : 0.18)); roarG.gain.setTargetAtTime(0, t + 0.4, dur / 3);
+    }
+    return { start: function () { build(); level(); }, stop: function () { if (bedG) { var c = audio(); bedG.gain.setTargetAtTime(0, c.currentTime, 0.3); roarG.gain.setTargetAtTime(0, c.currentTime, 0.2); } },
+      duck: function (on) { ducked = on; level(); }, level: level, react: react };
+  })();
+  // what the crowd does for a play
+  function crowdFor(p, prevLead) {
+    var txt = String(p[3]);
+    if (p[4] > 0) crowd.react(/three point|dunk|alley oop/i.test(txt) || p[4] >= 3 ? "big" : /free throw/i.test(txt) ? "miss" : "make");
+    else if (/blocks/i.test(txt)) crowd.react("big");
+    else if (/misses .*(three point|dunk|layup)/i.test(txt)) crowd.react("ooh");
+    else if (/steals/i.test(txt)) crowd.react("make");
   }
   function pump() {
     if (talking || needTap || st.paused) return;
@@ -176,6 +226,7 @@
     if (st.follow && plays.length - pos > 5) { pos = plays.length - 3; say("Catching up to the action.", pump); return; }
     var i = pos++;
     cur = i; st.last = plays[i][0]; save(); markNow();
+    crowd.start(); crowdFor(plays[i]);
     say(spoken(plays[i], i), pump);
   }
 
@@ -415,7 +466,7 @@
       // the volume slider
       var vr = stage.querySelector(".brx-vol input");
       vr.value = Math.round(st.vol * 100);
-      vr.addEventListener("input", function () { st.vol = +vr.value / 100; paintVol(); });
+      vr.addEventListener("input", function () { st.vol = +vr.value / 100; paintVol(); crowd.level(); });
       vr.addEventListener("change", function () { save(); staticBurst(80); });
       // the list follows the play being read -- unless you're looking through it (pointing at it, scrolling it):
       // three seconds after you stop, it follows again
@@ -570,7 +621,7 @@
       var b = Math.max(0, (cur < 0 ? plays.length - 1 : cur) - 1);
       if (plays[b]) playFrom(b);
     } else if (what === "pause") {
-      st.paused = !st.paused; save();
+      st.paused = !st.paused; save(); crowd.level();
       if (st.paused && synth) { synth.cancel(); talking = false; } else pump();
       paint();
     } else if (what === "live") {
@@ -605,7 +656,7 @@
     }).catch(function () {});
   }
   function off() {
-    st.on = false; save();
+    st.on = false; save(); crowd.stop();
     if (synth) synth.cancel();
     stopCarrier();
     clearTimeout(timer); queue = []; talking = false; pos = null;

@@ -24,4 +24,4 @@ supabase_anon_key: ""
 # Filled in by the "Publish site" job from the repo's GOOGLE_CLIENT_ID secret; without it, sign-in goes through Supabase.
 google_client_id: ""
 
-include: [_headers]
+include: [_headers, _redirects]

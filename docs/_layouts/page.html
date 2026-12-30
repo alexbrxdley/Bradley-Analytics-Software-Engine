@@ -19,7 +19,13 @@
 <meta name="theme-color" content="#0d0d0d">
 <meta name="color-scheme" content="dark">
 <style>html, body { background-color: #0d0d0d; }</style>
-<title>{{ page.title }} - Bradley Analytics Software Engine</title>
+<title>{% if page.seo_title %}{{ page.seo_title }}{% else %}Bradley Analytics | {{ page.title }}{% endif %}</title>
+<meta name="description" content="{{ page.description | default: site.description | escape }}">
+<link rel="canonical" href="https://www.bradley-analytics.com{{ page.url | replace: '.html', '' | replace: '/index', '/' }}">
+<meta property="og:title" content="{% if page.seo_title %}{{ page.seo_title }}{% else %}Bradley Analytics | {{ page.title }}{% endif %}">
+<meta property="og:description" content="{{ page.description | default: site.description | escape }}">
+<meta property="og:image" content="https://www.bradley-analytics.com/assets/icon-512.png">
+<meta property="og:type" content="website">
 <style>
   /* First-paint safety net for elements the markup already tags with the
      scroll-fade classes. The main pre-hide rules (which also cover code

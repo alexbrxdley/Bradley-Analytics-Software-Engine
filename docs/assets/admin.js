@@ -9,7 +9,7 @@
   var A = window.BAAccount;
   var GAMES = { "todays-play": "Daily Play", "fantasy-draft": "82-0 Fantasy Draft", "gm-challenge": "GM Daily Challenge", "guess-the-analytics": "Analytics Quiz", "guess-the-player": "Guess the Player" };
   var PAGES = { "/": "Home", "/games.html": "Games", "/todays-play.html": "Daily Play", "/fantasy-draft.html": "82-0 Fantasy Draft",
-    "/gm-challenge.html": "GM Daily Challenge", "/guess-the-analytics.html": "Analytics Quiz", "/guess-the-player.html": "Guess the Player", "/portfolio.html": "Portfolio",
+    "/gm-challenge.html": "GM Daily Challenge", "/guess-the-analytics.html": "Analytics Quiz", "/guess-the-player.html": "Guess the Player", "/nba-krillion.html": "NBA Krillion", "/portfolio.html": "Portfolio",
     "/consulting.html": "Consulting", "/overview.html": "Website Overview and Coding", "/author.html": "Author", "/account.html": "Account",
     "/app-game.html": "App: game", "/app/": "App" };
   function pageName(p) { return PAGES[p] || (/^\/games\//.test(p) ? "Blacktop" : p); }

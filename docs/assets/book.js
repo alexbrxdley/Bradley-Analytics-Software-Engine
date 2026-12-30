@@ -46,11 +46,17 @@
       })();
     }
     var showing = -1;
+    var putN = 0;
     function put(src, fade) {                                // the page on screen: a cross-fade, or (while scrubbing) straight away
+      var n = ++putN;
       if (!fade) { shots[front].src = src; shots[front].classList.add('on'); shots[1 - front].classList.remove('on'); return; }
-      var back = 1 - front;
-      shots[back].src = src; shots[back].classList.add('on'); shots[front].classList.remove('on');
-      front = back;
+      // (the hidden picture gets the new page and is shown only once it's drawn -- so it never flashes the page it held
+      // before, two pages back)
+      var back = 1 - front, im = shots[back];
+      im.classList.remove('on');
+      im.src = src;
+      var swap = function () { if (n !== putN) return; im.classList.add('on'); shots[1 - back].classList.remove('on'); front = back; };
+      if (im.decode) im.decode().then(swap, swap); else swap();
     }
     function show(i, fade) {
       showing = i;
@@ -112,18 +118,26 @@
     // last). Touch it in any way and it stops right there. Scroll away and back, and it goes on from the page it was on.
     var AUTO_MS = 500, autoT = 0, touched = false, inView = false;
     function autoOn() { return inView && !touched && !document.hidden && pages.length > 1; }
-    function tick() { autoT = 0; if (!autoOn()) return; setPage(page + 1 < pages.length ? page + 1 : 0, 'auto'); autoT = setTimeout(tick, AUTO_MS); }
+    function tick() {
+      autoT = 0; if (!autoOn()) return;
+      var next = page + 1 < pages.length ? page + 1 : 0;
+      if (!ready[next]) { bigImg(next); autoT = setTimeout(tick, 120); return; }      // (waits for the next page, never shows a half one)
+      setPage(next, 'auto'); autoT = setTimeout(tick, AUTO_MS);
+    }
     function resume() { clearTimeout(autoT); autoT = autoOn() ? setTimeout(tick, AUTO_MS) : 0; }
     function stopAuto() { touched = true; clearTimeout(autoT); autoT = 0; }
-    ['pointerdown', 'wheel', 'touchstart', 'keydown', 'focusin'].forEach(function (ev) { book.addEventListener(ev, stopAuto, { passive: true }); });
+    ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) { book.addEventListener(ev, stopAuto, { passive: true }); });
+    // (a wheel counts only when it turns the strip sideways -- scrolling down the page with the mouse over the book
+    // isn't touching it)
+    strip.addEventListener('wheel', function (e) { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) stopAuto(); }, { passive: true });
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(function (es) {
         es.forEach(function (en) {
-          var was = inView; inView = en.isIntersecting && en.intersectionRatio >= 0.5;
+          var was = inView, need = Math.min(0.5, (window.innerHeight * 0.5) / Math.max(1, en.boundingClientRect.height)); inView = en.isIntersecting && en.intersectionRatio >= need - 0.01;   // (a tall book on a big screen: half the screen's worth showing is enough)
           if (was && !inView) touched = false;             // (scrolled away: it'll turn again when you come back)
           resume();
         });
-      }, { threshold: [0, 0.5, 1] }).observe(book);
+      }, { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1] }).observe(book);
     }
     document.addEventListener('visibilitychange', resume);
     book._baAutoReady = resume;

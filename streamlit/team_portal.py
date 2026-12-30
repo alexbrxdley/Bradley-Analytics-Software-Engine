@@ -1011,6 +1011,33 @@ def _film_trackers(st, team):
         _lineup_tracker(st, team, frames)
 
 
+SMART_CART = "https://smart-cart-app.com/app/"
+SMART_CART_LOGO = "https://smart-cart-app.com/app/assets/logo.svg"
+
+
+def fitness_page(st, team):
+    """Fitness: Smart Cart (smart-cart-app.com/app) inside the dashboard -- meal plans for your goal, the cheapest groceries
+    for them, and calories and protein tracked. Each person signs in to (or makes) their own Smart Cart account inside the
+    window; it stays signed in. The heading: the Smart Cart logo, "Fitness", and POWERED BY (logo) SMART CART in grey --
+    beside it on a computer, on the line under it on a phone."""
+    import streamlit.components.v1 as components
+    st.markdown(CSS, unsafe_allow_html=True)
+    logo = html.escape(SMART_CART_LOGO)
+    st.markdown(f'''<style>
+.sc-fit-h{{display:flex;align-items:center;flex-wrap:wrap;gap:6px 22px;margin:0 0 4px}}
+.sc-fit-h h1{{display:flex;align-items:center;gap:14px;margin:0;padding:0;font-size:2.6rem;line-height:1.1}}
+.sc-fit-h h1 img{{width:46px;height:auto;flex:none}}
+.sc-fit-pw{{display:flex;align-items:center;gap:7px;font:700 13px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.08em;color:#8e8e8e;text-transform:uppercase}}
+.sc-fit-pw img{{width:15px;height:auto}}
+@media (max-width:640px){{.sc-fit-h{{flex-direction:column;align-items:flex-start}}}}
+.sc-fit-note{{color:#9b958b;font-size:13px;margin:6px 0 12px}} .sc-fit-note a{{color:#F5D370}}
+</style>
+<div class="sc-fit-h"><h1><img src="{logo}" alt="">Fitness</h1><div class="sc-fit-pw">Powered by <img src="{logo}" alt=""> Smart Cart</div></div>
+<div class="sc-fit-note">Meal plans for your goal, the cheapest groceries for them, and your calories and protein, tracked. Sign in to your Smart Cart account below (or make one in a minute). <a href="{SMART_CART}" target="_blank" rel="noopener">Open Smart Cart in its own tab &rsaquo;</a></div>''', unsafe_allow_html=True)
+    components.html(f'''<iframe src="{SMART_CART}" title="Smart Cart" allow="camera; clipboard-write; web-share"
+  style="width:100%;height:880px;border:0;border-radius:22px;background:#fff;box-shadow:0 14px 40px rgba(0,0,0,.45)"></iframe>''', height=900)
+
+
 def calendar_page(st, team):
     """Calendar: assignments' due dates, games and practices. (Built out later; for now the month view and the two
     buttons that add it to Google Calendar or Apple Calendar.)"""

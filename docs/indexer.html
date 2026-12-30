@@ -139,7 +139,24 @@
   }
 
   // ---- this tab, cut to the player
+  // (automatic runs, scripts/auto_index.py: the browser's own screencast of this page is handed in picture by picture
+  //  -- window.__hlFrame(jpeg) -- and becomes the "shared tab": the same pictures sharing the tab would give)
+  function feed() {
+    var cv = document.createElement("canvas"), cx = cv.getContext("2d"), busy = false;
+    cv.width = innerWidth; cv.height = innerHeight; cx.fillRect(0, 0, cv.width, cv.height);
+    window.__hlFrame = function (b64) {
+      if (busy) return false; busy = true;
+      var im = new Image(); im.src = "data:image/jpeg;base64," + b64;
+      return im.decode().then(function () {
+        if (cv.width !== im.naturalWidth || cv.height !== im.naturalHeight) { cv.width = im.naturalWidth; cv.height = im.naturalHeight; }
+        cx.drawImage(im, 0, 0); busy = false; return true;
+      }, function () { busy = false; return false; });
+    };
+    var stream = cv.captureStream(30), v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = stream; v.play().catch(function () {});
+    return Promise.resolve({ stream: stream, video: v, how: "none" });
+  }
   function share() {
+    if (window.__hlFeedMode) return feed();
     var opts = { video: { frameRate: { ideal: 30, max: 30 } }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", monitorTypeSurfaces: "exclude" };
     return navigator.mediaDevices.getDisplayMedia(opts).then(function (stream) {
       var track = stream.getVideoTracks()[0], how = Promise.resolve("none");
@@ -171,7 +188,7 @@
     if (paused || !cap) { running = false; return; }
     if (document.hidden) { hidPause = paused = true; running = false; say("Waiting: bring this tab to the front and indexing goes on."); return; }
     var item = queue.shift();
-    if (!item) { running = false; cur = null; draw(); if ($("#auto").checked && !asked) { asked = true; untracked().then(function (x) { asked = false; if (x && !running && !paused) { queue.push(x); next(); } }); } say($("#auto").checked ? "All done. Waiting for the next video: it's indexed as soon as the NBA posts it (leave this tab open, in front)." : "All done."); return; }
+    if (!item) { running = false; cur = null; draw(); if ($("#auto").checked && $("#track").checked && !asked) { asked = true; untracked().then(function (x) { asked = false; if (x && !running && !paused) { queue.push(x); next(); } }); } say($("#auto").checked ? "All done. Waiting for the next video: it's indexed as soon as the NBA posts it (leave this tab open, in front)." : "All done."); return; }
     running = true; cur = item; { var tk = (item.only ? "t" : "") + item.vid; tries[tk] = (tries[tk] || 0) + 1; } draw();
     say("Indexing " + item.teams.join(" at ") + "…");
     load(item.vid);
@@ -233,6 +250,20 @@
   });
   $("#rate").addEventListener("change", function () { cmd("setPlaybackRate", [speed()]); });
   $("#track").addEventListener("change", function () { cmd("setPlaybackRate", [speed()]); });
+
+  // ---- automatic: indexer.html?auto=1 is opened by .github/workflows/index-highlights.yml on a computer in the cloud
+  //      (Chrome started so that sharing this tab is allowed by itself). It indexes every video not done yet, newest
+  //      first, at 1.5x, and keeps going with each new one; window.__hlAuto tells the workflow how it's going.
+  if (/[?&]auto=1\b/.test(location.search)) {
+    $("#track").checked = false; $("#rate").value = "1.5"; $("#auto").checked = true;
+    window.__hlAuto = function () { return { state: $("#state").textContent, running: running, queue: queue.length, saved: saved, cur: cur && cur.vid, games: games.length, done: Object.keys(done).length }; };
+    (function go(n) {
+      if (!games.length) { if (n < 60) setTimeout(function () { go(n + 1); }, 1000); return; }
+      queue = games.filter(function (x) { return !done[x.vid] && (tries[x.vid] || 0) < 2; });
+      (cap ? Promise.resolve(cap) : share()).then(function (c) { cap = c; $("#start").disabled = true; $("#pause").disabled = false; if (!running) next(); })
+        .catch(function (e) { say("AUTO: couldn't share the tab: " + (e && (e.name + " " + e.message))); });
+    })(0);
+  }
 })();
 </script>
 </body>

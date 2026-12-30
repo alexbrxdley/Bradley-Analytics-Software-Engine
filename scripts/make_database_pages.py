@@ -837,7 +837,7 @@ def build(folder, site):
 
     # ---- the list of pages for search engines
     with open(os.path.join(site, "db", "sitemap.txt"), "w", encoding="utf-8") as f:
-        for main in ("", "database", "games", "todays-play", "fantasy-draft", "guess-the-player", "gm-challenge", "guess-the-analytics",
+        for main in ("", "database", "games", "todays-play", "fantasy-draft", "guess-the-player", "nba-krillion", "gm-challenge", "guess-the-analytics",
                      "betting-props", "portfolio", "consulting", "overview", "author", "players", "teams", "seasons", "draft"):      # the website's own pages
             if main == "" or os.path.exists(os.path.join(site, main + ".html")):
                 f.write(f"https://www.bradley-analytics.com/{main}\n")
@@ -892,6 +892,7 @@ def build(folder, site):
     except Exception as e:  # noqa: BLE001 -- (a list for downloading: never worth failing the build over)
         print("player-positions.csv:", e)
     guess_player_data(db, site, po_res, champs, standings, tslug)
+    krillion_data(db, site)
     fantasy_seasons(db, site)
     print(f"{pages.count} Database pages written in {time.time() - t0:.0f}s "
           f"({len(db.players)} players, {len(db.franchises)} teams, {len(db.season_list)} seasons).")
@@ -915,6 +916,70 @@ def _depth(text, won):
         return 0
     d = _ROUND_DEPTH.get(m.group(2), 1)
     return min(5, d + 1) if m.group(1) == "Won" else d
+
+
+# data/krillion.json: NBA Krillion (docs/assets/nba-krillion.js) -- every player, small: what the daily questions ask
+# about (teams, rings, awards, draft, school, country, height, career totals) and how well known he is (the less known,
+# the more a right answer is worth).
+#   players: [id, name, from, to, [franchise ids], rings, all-stars, mvps, [award codes], draft pick (0: undrafted /
+#             unknown), school, country, height (inches), career points, career games, seasons, position, popularity,
+#             [[franchise id, first season's year, last season's year] for each team]]
+#   teams: {franchise id: [name, abbr, 1 if it plays today]}
+AWARD_CODES = {"NBA Most Valuable Player": "mvp", "NBA Finals Most Valuable Player": "fmvp", "NBA Rookie of the Year": "roy",
+               "NBA Defensive Player of the Year": "dpoy", "NBA Sixth Man of the Year": "6moy", "NBA Most Improved Player": "mip",
+               "Olympic Gold Medal": "gold", "All-NBA": "allnba", "All-Defensive Team": "alldef", "NBA Clutch Player of the Year": "clutch"}
+
+
+def krillion_data(db, site):
+    try:
+        out, teams = [], {}
+        latest = db.season_list[-1] if db.season_list else ""
+        for tid, f in db.franchises.items():
+            teams[str(tid)] = [f["name"], f["abbr"], 1 if f["seasons"] and f["seasons"][-1] == latest else 0]
+        for pid, p in db.players.items():
+            rs = p.get("rs") or []
+            if not rs:
+                continue
+            tids, span = [], {}
+            for r in rs:
+                t = r[TID]
+                if t and str(int(t)) in teams:
+                    t, y = int(t), int(str(r[SEASON])[:4])
+                    if t not in tids:
+                        tids.append(t)
+                    a, b = span.get(t, (y, y))
+                    span[t] = (min(a, y), max(b, y))
+            aw = p.get("awards") or []
+            rings = sum(1 for a in aw if a[1] == "NBA Champion")
+            stars = sum(1 for a in aw if a[1] == "NBA All-Star")
+            mvps = sum(1 for a in aw if a[1] == "NBA Most Valuable Player")
+            codes = sorted({AWARD_CODES[a[1]] for a in aw if a[1] in AWARD_CODES})
+            info = p.get("info") or {}
+            try:
+                pick = int(info.get("draft_pick") or 0) if str(info.get("draft_round") or "") == "1" else 0
+            except ValueError:
+                pick = 0
+            try:
+                ft, inch = str(info.get("height") or "").split("-")
+                ht = int(ft) * 12 + int(inch)
+            except ValueError:
+                ht = 0
+            pts = int(sum(n(r[PTS]) or 0 for r in rs))
+            gp = int(sum(n(r[GP]) or 0 for r in rs))
+            seasons = len({r[SEASON] for r in rs})
+            # how well known: All-Star picks and MVPs most, then rings, points, years in the league, a recent career
+            pop = stars * 6 + mvps * 20 + rings * 2 + pts / 1500 + seasons * 0.8 + (len([a for a in aw if a[1] == "All-NBA"]) * 3)
+            if (p.get("to") or 0) >= 2015:
+                pop *= 1.35
+            out.append([int(pid), p.get("name"), p.get("from"), p.get("to"), tids, rings, stars, mvps, codes, pick,
+                        (info.get("school") or "")[:40], (info.get("country") or "")[:24], ht, pts, gp, seasons, (info.get("pos") or "")[:8], round(pop, 2),
+                        [[t, span[t][0], span[t][1]] for t in tids]])
+        os.makedirs(os.path.join(site, "data"), exist_ok=True)
+        with open(os.path.join(site, "data", "krillion.json"), "w", encoding="utf-8") as f:
+            json.dump({"players": out, "teams": teams}, f, ensure_ascii=False, separators=(",", ":"))
+        print("krillion.json:", len(out), "players")
+    except Exception as e:  # noqa: BLE001
+        print("krillion.json:", e)
 
 
 def guess_player_data(db, site, po_res, champs, standings, tslug):

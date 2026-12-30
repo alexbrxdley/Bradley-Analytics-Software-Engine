@@ -76,12 +76,22 @@
     var which = i === 0 ? "his 1st team" : ORD[i] + " of " + a.teams.length;
     return { c: t === a.main ? "g" : "y", t: t, logo: t, sub: t === a.main ? "main team · " + which : which };
   }
+  // the Team column: only the teams the two have both played for, in colour; none shared: all the guessed player's
+  // teams, without colour. Green when they're every team the answer played for; otherwise gold, "TEAM 2 OF 3".
+  function sharedTeams(p, a) {
+    var common = p.teams.filter(function (t) { return a.teams.indexOf(t) >= 0; });
+    if (!common.length) return { c: "n", logos: p.teams.map(function (t) { return { t: t, on: false }; }), sub: "no team in common" };
+    var all = common.length === a.teams.length, sub;
+    if (common.length === 1) sub = "team " + (a.teams.indexOf(common[0]) + 1) + " of " + a.teams.length;
+    else sub = common.length + " of his " + a.teams.length + " teams";
+    return { c: all ? "g" : "y", logos: common.map(function (t) { return { t: t, on: true }; }), sub: all && a.teams.length === 1 ? "his only team" : all ? "every team he played for" : sub };
+  }
   function compare(g, a) {
     var p = D.byId[g.pid], out = {};
     out.name = { c: g.pid === a.pid ? "g" : "n", t: p.name };
-    out.from = yearCell(g.from, a.from, a);
-    out.to = yearCell(g.to, a.to, a);
-    out.team = teamCell(g.team, a);
+    out.from = yearCell(p.from, a.from, a);
+    out.to = yearCell(p.to, a.to, a);
+    out.team = sharedTeams(p, a);
     var dn = p.teams.length - a.teams.length;
     out.nteams = dn === 0 ? { c: "g", t: p.teams.length } : { c: Math.abs(dn) === 1 ? "y" : "n", t: p.teams.length, arrow: dn > 0 ? "down" : "up" };
     var gp = posSet(p.posMain), ap = posSet(a.posMain), same = String(p.posMain).split("/")[0] === String(a.posMain).split("/")[0];
@@ -97,9 +107,24 @@
   var TRI_ESPN = { GSW: "GS", NYK: "NY", NOP: "NO", SAS: "SA", UTA: "UTAH", WAS: "WSH", PHO: "PHX", BKN: "BKN", NJN: "BKN", SEA: "OKC", VAN: "MEM", CHH: "CHA", NOH: "NO", NOK: "NO", WSB: "WSH", KCK: "SAC", SDC: "LAC" };
   function espnTri(t) { return TRI_ESPN[t] || t; }
   function logoImg(t) { return '<img class="gtp-logo" alt="" src="' + esc(B.logo(espnTri(t))) + '" onerror="this.style.display=\'none\'">'; }
+  function shape(logos) {
+    var n = logos.length, pts = [];
+    if (n === 1) pts = [[50, 50]];
+    else if (n === 2) pts = [[28, 50], [72, 50]];
+    else {
+      var ring = n >= 6 ? n - 1 : n, r = n >= 6 ? 36 : n === 3 ? 30 : 34;
+      for (var k = 0; k < ring; k++) { var ang = -Math.PI / 2 + k * 2 * Math.PI / ring + (ring === 4 ? Math.PI / 4 : 0); pts.push([50 + r * Math.cos(ang), 52 + r * Math.sin(ang)]); }
+      if (n >= 6) pts.push([50, 52]);
+    }
+    var sz = n === 1 ? 46 : n <= 2 ? 38 : n <= 4 ? 30 : n <= 6 ? 25 : 21;
+    return '<div class="gtp-shape" data-n="' + n + '">' + logos.map(function (l, k) {
+      return '<span class="gtp-sl' + (l.on ? " on" : "") + '" style="left:' + pts[k][0].toFixed(1) + "%;top:" + pts[k][1].toFixed(1) + "%;width:" + sz + "px;height:" + sz + 'px" title="' + esc(D.teams[l.t] || l.t) + '">' + logoImg(l.t) + "</span>";
+    }).join("") + "</div>";
+  }
   function cell(k, v, i, pid) {
     var inner;
-    if (k === "name") inner = '<img class="gtp-face" alt="" loading="lazy" src="' + esc(B.nbaFace(pid)) + '" onerror="this.style.visibility=\'hidden\'"><b>' + esc(v.t) + "</b>";
+    if (k === "team" && v.logos) inner = shape(v.logos) + (v.sub ? "<small>" + esc(v.sub) + "</small>" : "");
+    else if (k === "name") inner = '<img class="gtp-face" alt="" loading="lazy" src="' + esc(B.nbaFace(pid)) + '" onerror="this.style.visibility=\'hidden\'"><b>' + esc(v.t) + "</b>";
     else if (k === "team") inner = logoImg(v.logo) + "<b>" + esc(v.t) + "</b>" + (v.sub ? "<small>" + esc(v.sub) + "</small>" : "");
     else inner = "<b>" + esc(v.t) + "</b>" + (v.sub ? "<small>" + esc(v.sub) + "</small>" : "");
     return '<div class="gtp-c ' + v.c + (k === "name" ? " nm" : "") + '" style="animation-delay:' + (i * 70) + 'ms">' + inner + (v.arrow ? ARROW[v.arrow] : "") + "</div>";
@@ -145,14 +170,8 @@
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Hint <b>' + (HINTS - hints.length) + "</b></button>") +
       '<div class="gtp-count"><b>' + guesses.length + "</b> / " + MAX + " guesses</div></div></div>" +
       '<div class="gtp-hintpick" hidden></div>';
-    var input = done ? "" : '<div class="gtp-ask"><div class="gtp-search"><input class="gtp-q" type="text" placeholder="Type a player…" autocomplete="off" spellcheck="false" aria-label="A player">' +
-      '<div class="gtp-sugg" hidden></div></div><button type="button" class="gm-btn gtp-go" disabled>Guess</button></div>' +
-      // (after a player: his career, filled in -- the years and a team you think the answer played -- change any of them)
-      '<div class="gtp-career" hidden><div class="gtp-k">The answer\'s career: when did he play, and for which team?</div><div class="gtp-cf">' +
-      '<label><span>From</span><select class="gtp-from" aria-label="From (year)"></select></label><i>–</i>' +
-      '<label><span>To</span><select class="gtp-to" aria-label="To (year)"></select></label>' +
-      '<label class="gtp-tm"><span>A team he played for</span><select class="gtp-team" aria-label="A team"></select></label></div>' +
-      '<div class="gtp-chips gtp-tchips" aria-label="This player\'s teams"></div></div>';
+    var input = done ? "" : '<div class="gtp-ask"><div class="gtp-search"><input class="gtp-q" type="text" placeholder="Type a player, then pick him to guess…" autocomplete="off" spellcheck="false" aria-label="A player">' +
+      '<div class="gtp-sugg" hidden></div></div></div>';
     var end = "";
     if (done) {
       var tl = ANS.teams.map(function (t, i) { return '<span class="gtp-tl' + (t === ANS.main ? " main" : "") + '">' + logoImg(t) + "<b>" + esc(t) + "</b><small>" + ORD[i] + "</small></span>"; }).join("");
@@ -162,7 +181,7 @@
         '<div class="gm-row"><a class="gm-btn ghost" href="/players/' + esc(slugOf(ANS.name)) + '">His career</a>' +
         (mode === "practice" ? '<button type="button" class="gm-btn gtp-again">Another one</button>' : '<button type="button" class="gm-btn gtp-practice">Practice</button>') + "</div></div></div>";
     }
-    root.innerHTML = top + input + end + grid() + '<p class="gtp-legend"><i class="g"></i>Right <i class="y"></i>Close: in his career, a team he played for (the arrow: earlier or later) <i class="n"></i>Not it</p>';
+    root.innerHTML = top + input + end + grid() + '<p class="gtp-legend"><i class="g"></i>Right <i class="y"></i>Close: inside his career (the arrow: earlier or later), some of his teams <i class="n"></i>Not it</p>';
     root.classList.add("v2");
     bind();
   }
@@ -181,11 +200,9 @@
     var again = root.querySelector(".gtp-again"); if (again) again.addEventListener("click", function () { start("practice"); });
     var pr = root.querySelector(".gtp-practice"); if (pr) pr.addEventListener("click", function () { start("practice"); });
     var q = root.querySelector(".gtp-q"); if (!q) return;
-    var sug = root.querySelector(".gtp-sugg"), box = root.querySelector(".gtp-career"), go = root.querySelector(".gtp-go"), hi = -1, list = [];
-    var fromS = root.querySelector(".gtp-from"), toS = root.querySelector(".gtp-to"), teamS = root.querySelector(".gtp-team"), tchips = root.querySelector(".gtp-tchips");
+    var sug = root.querySelector(".gtp-sugg"), hi = -1, list = [];
     function show() {
       var t = B.fold(q.value).trim();
-      chosen = null; go.disabled = true; box.hidden = true;
       if (t.length < 2) { sug.hidden = true; return; }
       list = D.players.filter(function (p) { return p.fold.indexOf(t) >= 0; }).sort(function (a, b) {
         var as = a.fold.indexOf(t) === 0 || a.fold.indexOf(" " + t) >= 0 ? 0 : 1, bs = b.fold.indexOf(t) === 0 || b.fold.indexOf(" " + t) >= 0 ? 0 : 1;
@@ -193,40 +210,28 @@
       }).slice(0, 8);
       hi = list.length ? 0 : -1;
       sug.innerHTML = list.map(function (p, i) {
-        return '<button type="button" data-i="' + i + '" class="' + (i === hi ? "on" : "") + '"><img alt="" loading="lazy" src="' + esc(B.nbaFace(p.pid)) + '" onerror="this.style.visibility=\'hidden\'">' +
-          "<span>" + esc(p.name) + "<small>" + p.from + "–" + p.to + "</small></span></button>";
+        var was = guesses.some(function (g) { return g.pid === p.pid; });
+        return '<button type="button" data-i="' + i + '" class="' + (i === hi ? "on" : "") + (was ? " was" : "") + '"' + (was ? " disabled" : "") + '><img alt="" loading="lazy" src="' + esc(B.nbaFace(p.pid)) + '" onerror="this.style.visibility=\'hidden\'">' +
+          "<span>" + esc(p.name) + "<small>" + p.from + "–" + p.to + (was ? " · guessed" : "") + "</small></span></button>";
       }).join("") || '<div class="gtp-none">No player by that name (since 1979-80, 8+ points a game)</div>';
       sug.hidden = false;
     }
+    // picking a player is the guess: his own career (first and last year) and his teams are compared with the answer's
     function choose(p) {
-      chosen = p; q.value = p.name; sug.hidden = true;
-      fromS.innerHTML = yearOpts(p.from); toS.innerHTML = yearOpts(p.to); teamS.innerHTML = teamOpts(p.teams[0]);
-      tchips.innerHTML = p.teams.map(function (t, i) { return '<button type="button" class="gtp-chip' + (i === 0 ? " on" : "") + '" data-t="' + esc(t) + '">' + logoImg(t) + "<b>" + esc(t) + "</b><span>" + ORD[i] + " team</span></button>"; }).join("");
-      box.hidden = false; go.disabled = guesses.some(function (g) { return g.pid === p.pid && g.from === p.from && g.to === p.to && g.team === p.teams[0]; });
+      if (!p || guesses.some(function (g) { return g.pid === p.pid; })) return;
+      sug.hidden = true; q.value = "";
+      guesses.push({ pid: p.pid, from: p.from, to: p.to });
+      if (p.pid === ANS.pid || guesses.length >= MAX) finish(); else { save(); draw(); var nq = root.querySelector(".gtp-q"); if (nq) nq.focus(); }
     }
-    function changed() {
-      if (+fromS.value > +toS.value) toS.value = fromS.value;
-      tchips.querySelectorAll(".gtp-chip").forEach(function (c) { c.classList.toggle("on", c.getAttribute("data-t") === teamS.value); });
-      go.disabled = !chosen;
-    }
-    fromS.addEventListener("change", changed); toS.addEventListener("change", changed); teamS.addEventListener("change", changed);
-    tchips.addEventListener("click", function (e) { var c = e.target.closest(".gtp-chip"); if (!c) return; teamS.value = c.getAttribute("data-t"); changed(); });
     q.addEventListener("input", show);
     q.addEventListener("keydown", function (e) {
-      if (sug.hidden) { if (e.key === "Enter" && chosen && !go.disabled) go.click(); return; }
+      if (sug.hidden) return;
       var bs = sug.querySelectorAll("button");
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); hi = (hi + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length; bs.forEach(function (b, i) { b.classList.toggle("on", i === hi); }); }
       else if (e.key === "Enter" && hi >= 0 && list[hi]) { e.preventDefault(); choose(list[hi]); }
       else if (e.key === "Escape") sug.hidden = true;
     });
-    sug.addEventListener("click", function (e) { var b = e.target.closest("button[data-i]"); if (b) choose(list[+b.getAttribute("data-i")]); });
-    go.addEventListener("click", function () {
-      if (!chosen) return;
-      var g = { pid: chosen.pid, from: +fromS.value, to: +toS.value, team: teamS.value };
-      if (guesses.some(function (x) { return x.pid === g.pid && x.from === g.from && x.to === g.to && x.team === g.team; })) return;
-      guesses.push(g);
-      if (g.pid === ANS.pid || guesses.length >= MAX) finish(); else { save(); draw(); var nq = root.querySelector(".gtp-q"); if (nq) nq.focus(); }
-    });
+    sug.addEventListener("click", function (e) { var b = e.target.closest("button[data-i]:not([disabled])"); if (b) choose(list[+b.getAttribute("data-i")]); });
     q.focus({ preventScroll: true });
   }
   function save() { if (mode === "daily") B.store("gtp2:" + DAY, { g: guesses, done: done, h: hints }); }

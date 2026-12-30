@@ -563,3 +563,92 @@
   .gtp.v2 .gtp-grid { min-width: 0; }
   .gtp.v2 .gtp-row { grid-template-columns: repeat(6, 1fr); }
 }
+
+/* Guess the Player: the Team column as a shape -- one logo alone, two side by side, three a triangle, four a square,
+   five a pentagon, six or more a ring with one in the middle. Shared teams in colour; no team in common: all greyed */
+.gtp-shape { position: relative; width: 100%; max-width: 92px; aspect-ratio: 1; margin: 2px auto 0; }
+.gtp-sl { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; }
+.gtp-sl .gtp-logo { width: 100%; height: 100%; object-fit: contain; margin: 0; filter: grayscale(1) brightness(.8) opacity(.7); }
+.gtp-sl.on .gtp-logo { filter: drop-shadow(0 2px 4px rgba(0,0,0,.35)); }
+.gtp-c.n .gtp-shape { max-width: 84px; }
+.gtp-sugg button.was { opacity: .45; cursor: default; }
+@media (max-width: 640px) { .gtp-shape { max-width: 64px; } }
+
+/* ---------------------------------------------------------------- NBA Krillion */
+.kr { max-width: 640px; }
+.kr-loading { text-align: center; color: #a9a39a; padding: 40px 0; }
+.kr-head { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 18px; }
+.kr-tabs { margin: 0; }
+.kr-dots { display: flex; align-items: center; gap: 8px; }
+.kr-dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 700 12px/1 Helvetica Neue, Helvetica, Arial, sans-serif;
+  border: 1px solid #34302a; color: #8e887e; background: #121113; transition: all .3s ease; }
+.kr-dot.now { border-color: #D4AF37; color: #F5D370; box-shadow: 0 0 0 3px rgba(212,175,55,.15); }
+.kr-dot.ok { background: #1f6f3f; border-color: #2fb36b; color: #fff; }
+.kr-dot.hot { background: linear-gradient(135deg, #B8860B, #F5D370 50%, #D4AF37); border-color: #F5D370; color: #1a1405; }
+.kr-dot.miss { background: #2a1416; border-color: #6b2a30; color: #e07a83; }
+.kr-total { margin-left: 8px; font: 700 22px/1 Helvetica Neue, Helvetica, Arial, sans-serif; color: #F4F1EA; }
+.kr-total small { font-size: 12px; color: #8e887e; font-weight: 500; }
+.kr-card { position: relative; background: rgba(255,255,255,.015); border: 1px solid #23211d; border-radius: 16px; padding: 24px 20px 22px; text-align: center; }
+.kr-card.kr-in { animation: kr-in .45s cubic-bezier(.2,.8,.2,1); }
+@keyframes kr-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+.kr-qn { font: 700 10.5px/1.2 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #8e887e; }
+.kr-logos { display: flex; justify-content: center; gap: 14px; margin: 16px 0 4px; }
+.kr-logos img { width: 54px; height: 54px; object-fit: contain; }
+.kr-q { margin: 14px 0 18px; font: 400 15px/1.45 Helvetica Neue, Helvetica, Arial, sans-serif; color: #a9a39a; }
+.kr-q span { display: inline-block; margin-top: 6px; font-size: 21px; line-height: 1.3; color: #F4F1EA; }
+.kr-q b { color: #F5D370; font-weight: 700; }
+.kr-q.small { font-size: 14px; color: #C9C3B8; margin: 8px 0 12px; }
+.kr-in-wrap { position: relative; max-width: 420px; margin: 0 auto; }
+.kr-input { width: 100%; box-sizing: border-box; padding: 14px 16px; border-radius: 12px; border: 1px solid #3a352c; background: #0b0a0c; color: #F4F1EA; font-size: 16px; }
+.kr-input:focus { outline: none; border-color: #D4AF37; box-shadow: 0 0 0 3px rgba(212,175,55,.18); }
+.kr-sugg { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 5; background: #161417; border: 1px solid #34302a; border-radius: 12px; overflow: hidden; }
+.kr-sugg:empty { display: none; }
+.kr-sugg button { display: flex; justify-content: space-between; width: 100%; padding: 11px 14px; border: 0; background: none; color: #ECECEA; font-size: 15px; text-align: left; cursor: pointer; }
+.kr-sugg button small { color: #8e887e; }
+.kr-sugg button.sel, .kr-sugg button:hover { background: #221f1a; color: #F5D370; }
+.kr-tip { margin: 14px 0 0; font-size: 13px; color: #8e887e; }
+.kr-skip { margin-top: 10px; border: 0; background: none; color: #8e887e; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.kr-res { animation: kr-flip .55s cubic-bezier(.2,.8,.2,1); }
+@keyframes kr-flip { from { transform: perspective(900px) rotateX(-70deg); opacity: 0; } }
+.kr-res.miss { animation: kr-shake .5s ease; }
+@keyframes kr-shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.kr-you { display: flex; align-items: center; justify-content: center; gap: 10px; font: 700 18px/1.2 Helvetica Neue, Helvetica, Arial, sans-serif; color: #F4F1EA; }
+.kr-you img { width: 64px; height: 47px; object-fit: cover; object-position: top; border-radius: 10px; background: #1d1c21; }
+.kr-score { position: relative; margin: 10px auto 2px; display: flex; flex-direction: column; align-items: center; }
+.kr-num { font: 800 64px/1 Helvetica Neue, Helvetica, Arial, sans-serif; color: #F4F1EA; font-variant-numeric: tabular-nums; }
+.kr-res.hot .kr-num, .kr-end .kr-num { background: linear-gradient(135deg, #FFF0B8, #F5D370 45%, #B8860B); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.kr-res.ok .kr-num { color: #3ecf8e; }
+.kr-res.miss .kr-num { color: #e07a83; }
+.kr-score small { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: #8e887e; }
+.kr-score.pop { animation: kr-pop .4s cubic-bezier(.3,1.6,.5,1); }
+@keyframes kr-pop { 50% { transform: scale(1.18); } }
+.kr-score.big .kr-num { font-size: 84px; }
+.kr-spark { position: absolute; left: 50%; top: 32px; width: 7px; height: 7px; margin: -3px; border-radius: 50%; background: #F5D370; opacity: 0;
+  animation: kr-spark .9s ease-out forwards; pointer-events: none; }
+@keyframes kr-spark { 0% { opacity: 1; transform: translate(0,0) scale(1); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(.3); } }
+.kr-verdict { margin: 4px 0 12px; font: 700 15px/1.2 Helvetica Neue, Helvetica, Arial, sans-serif; color: #C9C3B8; }
+.kr-meter { height: 8px; max-width: 360px; margin: 0 auto; border-radius: 99px; background: #1d1b1f; overflow: hidden; }
+.kr-meter i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #2fb36b, #F5D370 70%, #ffef9e); }
+.kr-rank { margin: 12px 0 10px; font-size: 13.5px; color: #a9a39a; }
+.kr-rank b { color: #F4F1EA; }
+.kr-toph { margin-top: 6px; font: 700 10.5px/1.2 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #8e887e; }
+.kr-top { list-style: none; max-width: 360px; margin: 8px auto 0; padding: 0; text-align: left; }
+.kr-top li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-bottom: 1px solid #1f1d20; font-size: 14px; color: #C9C3B8;
+  opacity: 0; animation: kr-rise .4s ease forwards; }
+@keyframes kr-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.kr-top li:nth-child(1) { animation-delay: .5s } .kr-top li:nth-child(2) { animation-delay: .6s } .kr-top li:nth-child(3) { animation-delay: .7s }
+.kr-top li:nth-child(4) { animation-delay: .8s } .kr-top li:nth-child(5) { animation-delay: .9s }
+.kr-top li span { width: 18px; color: #6f6a62; font-size: 12px; }
+.kr-top li b { margin-left: auto; color: #8e887e; font-size: 12px; }
+.kr-top li.me { color: #F5D370; background: rgba(212,175,55,.08); border-radius: 8px; }
+.kr-rare { margin: 12px 0 0; font-size: 13px; color: #8e887e; }
+.kr-rare b { color: #F5D370; }
+.kr-next { margin-top: 18px; }
+.kr-sum { list-style: none; padding: 0; margin: 16px 0 18px; text-align: left; }
+.kr-sum li { display: grid; grid-template-columns: 1fr auto 40px; gap: 10px; align-items: center; padding: 10px 4px; border-bottom: 1px solid #1f1d20; font-size: 13.5px; }
+.kr-sq { color: #a9a39a; } .kr-sq b { color: #C9C3B8; font-weight: 600; }
+.kr-sa { color: #F4F1EA; font-weight: 600; text-align: right; }
+.kr-sum b { text-align: right; font-weight: 800; }
+.kr-sum b.hot { color: #F5D370; } .kr-sum b.ok { color: #3ecf8e; } .kr-sum b.miss { color: #e07a83; }
+@media (max-width: 540px) { .kr-q span { font-size: 18px; } .kr-num { font-size: 54px; } .kr-sum li { grid-template-columns: 1fr 36px; } .kr-sa { grid-column: 1; text-align: left; } }
+@media (prefers-reduced-motion: reduce) { .kr-card, .kr-top li, .kr-score.pop { animation: none !important; opacity: 1; } .kr-spark { display: none; } }

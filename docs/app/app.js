@@ -513,7 +513,7 @@
   });
   // ---- the stories, as on Instagram: each game is a story, and each PLAY of its highlights is one clip of it (the
   //      Highlight Index, assets/hl-index.js: every highlight video cut into its plays and matched to the play-by-play).
-  //      Tap the right side: the next play (after the last, the next game). The left side: the play before. Swipe
+  //      Tap the right half: the next play (after the last, the next game). The left half: the play before. Swipe
   //      sideways: the next / last game. Hold: slow motion. Swipe down: close.
   //      Each play is its own player, limited to just that play (YouTube's start and end), so a play is never a jump
   //      inside a long video. The next play and the one before are already loaded, buffered and waiting at their first
@@ -667,7 +667,7 @@
       if (gAt !== g || iAt !== c) return;
       if (nx) itemsOf(nx[0]).then(function () { if (gAt === g && iAt === c) make(nx[0], nx[1]); });
       if (pv) make(pv[0], pv[1]);
-    }, 350);
+    }, 60);                                                   // (the plays around it start loading right away)
     if (nx) keep[key(nx[0], nx[1])] = 1; if (pv) keep[key(pv[0], pv[1])] = 1;
     for (var k2 in POOL) if (!keep[k2]) drop(k2);
     if (!storyRaf) storyRaf = requestAnimationFrame(bars);
@@ -716,7 +716,8 @@
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) { hap(); openGame(dx < 0 ? gAt + 1 : gAt - 1, dx < 0 ? 1 : -1); return; }
       if (wasHeld || Math.abs(dx) > 12 || Math.abs(dy) > 12) return;
       hap();
-      step(e.clientX < innerWidth * 0.33 ? -1 : 1);           // (left third: back, the rest: next -- as on Instagram)
+      var r = $("#story .story-v").getBoundingClientRect(), mid = r.width > 0 ? r.left + r.width / 2 : innerWidth / 2;
+      step(e.clientX < mid ? -1 : 1);                         // (the left half: the play before; the right half: the next)
     }
     el.addEventListener("pointerup", function (e) { up(e, false); });
     el.addEventListener("pointercancel", function (e) { up(e, true); });

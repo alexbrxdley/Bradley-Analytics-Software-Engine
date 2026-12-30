@@ -1,0 +1,35 @@
+# Indexes the NBA highlight videos by itself: every game's highlight video is cut into its single plays and each play is
+# matched to the play-by-play (who, what, when) -- for the app's stories, the Reel Generator and the tracking.
+# Runs docs/indexer.html in Google Chrome on a virtual screen (scripts/auto_index.py). Each run works for up to ~5.5
+# hours, newest games first, and saves each video as it finishes, so every run picks up where the last one stopped
+# and, once the season so far is done, keeps up with each night's games. Nothing is downloaded: the video plays in
+# YouTube's embedded player and only numbers (where each play starts and ends) are kept.
+name: Index highlight videos
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: index-highlights
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Playwright
+        run: |
+          pip install playwright==1.49.1
+          python -m playwright install-deps chromium
+      - name: Index
+        run: xvfb-run -a --server-args="-screen 0 1600x1000x24" python scripts/auto_index.py 320

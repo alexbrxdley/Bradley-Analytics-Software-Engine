@@ -227,10 +227,11 @@ CATEGORIES = [
 MY_TEAM_NAMES = ("My Team", "My Player Profile", "My League")
 JOIN_CREATE = "Join/Create a Team"
 UPLOAD_DATA = "Upload Data"
-# what an open profile adds to the sidebar, above AI Search (Family & Friends: no Assignments)
-PROFILE_SECTIONS = ["Messages", "Assignments", "Film Room", "Calendar"]
+# what an open profile adds to the sidebar, above AI Search, in this order (Family & Friends: no Assignments); Fitness
+# is Smart Cart, inside the dashboard
+PROFILE_SECTIONS = ["Film Room", "Calendar", "Assignments", "Fitness", "Messages"]
 # a gold line above each of these pages, when it's in the list
-_DIVIDERS_ABOVE = ["Messages", "Search by Player", "Front Office", "Player Stats", "Tableau Dashboard"]
+_DIVIDERS_ABOVE = ["Film Room", "Search by Player", "Front Office", "Player Stats", "Tableau Dashboard"]
 
 
 def _nav_for(profile):
@@ -5387,6 +5388,8 @@ if _team_src is not None and category not in MY_TEAM_NAMES + ("Tableau Dashboard
         team_portal.upload_page(st, _upload_helpers(), _team_src)
     elif category == "Calendar":
         team_portal.calendar_page(st, _team_src)
+    elif category == "Fitness":
+        team_portal.fitness_page(st, _team_src)
     elif category == "Front Office" and (_team_src.get("kind") or "team") == "team":
         team_portal.front_office(st, _team_src)
     elif category in team_portal.EMPTY_SECTIONS or category == "Front Office":
