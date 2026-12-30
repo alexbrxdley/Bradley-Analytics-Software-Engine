@@ -1,6 +1,6 @@
 <nav class="site-nav">
   <div class="brand-dropdown">
-    <a class="site-brand brand-trigger" href="index.html"><img class="nav-glass-logo" src="assets/footer-icon.png" alt="" width="44" height="44"><span class="brand-text">Bradley Analytics</span></a>
+    <a class="site-brand brand-trigger" href="/"><img class="nav-glass-logo" src="assets/footer-icon.png" alt="" width="44" height="44"><span class="brand-text">Bradley Analytics</span></a>
   </div>
 
   <button class="ba-bell" type="button" aria-label="Live game notifications" title="Live game notifications" hidden>
@@ -8,7 +8,7 @@
   </button>
 
   <!-- your account (assets/account.js shows it once accounts are switched on: a person outline, or your initial) -->
-  <a class="ba-acct" href="account.html" aria-label="Your account" title="Sign in" hidden></a>
+  <a class="ba-acct" href="/account" aria-label="Your account" title="Sign in" hidden></a>
 
   <button class="hamburger-btn" onclick="document.querySelector('.nav-links').classList.toggle('nav-open')" aria-label="Toggle menu">
     <span></span>
@@ -17,19 +17,19 @@
   </button>
 
   <div class="nav-links">
-    <a href="index.html"{% if page.url == "/" or page.url == "/index.html" %} class="active"{% endif %}>Home</a>
+    <a href="/"{% if page.url == "/" or page.url == "/index.html" %} class="active"{% endif %}>Home</a>
     <span class="divider">|</span>
-    <a href="games.html"{% if page.title == "Games" or page.section == "games" %} class="active"{% endif %}>Games</a>
+    <a href="/games"{% if page.title == "Games" or page.section == "games" %} class="active"{% endif %}>Games</a>
     <span class="divider">|</span>
-    <a href="database.html"{% if page.title == "Database" %} class="active"{% endif %}>Database</a>
+    <a href="/database"{% if page.title == "Database" %} class="active"{% endif %}>Database</a>
     <span class="divider">|</span>
-    <a href="community.html"{% if page.title == "Community" %} class="active"{% endif %}>Community</a>
+    <a href="/community"{% if page.title == "Community" %} class="active"{% endif %}>Community</a>
     <span class="divider">|</span>
-    <a href="portfolio.html"{% if page.title == "Portfolio" or page.section == "portfolio" %} class="active"{% endif %}>Portfolio</a>
+    <a href="/portfolio"{% if page.title == "Portfolio" or page.section == "portfolio" %} class="active"{% endif %}>Portfolio</a>
     <span class="divider">|</span>
-    <a href="consulting.html"{% if page.title == "Consulting" %} class="active"{% endif %}>Consulting</a>
+    <a href="/consulting"{% if page.title == "Consulting" %} class="active"{% endif %}>Consulting</a>
     <span class="divider">|</span>
-    <a href="author.html"{% if page.title == "Author" %} class="active"{% endif %}>Author</a>
+    <a href="/author"{% if page.title == "Author" %} class="active"{% endif %}>Author</a>
   </div>
 </nav>
 

@@ -451,6 +451,6 @@
   var framed = true; try { framed = window.self !== window.top; } catch (e) {}
   if (was && was.vid && Date.now() - was.at < 30 * 60e3 && was.playing && !framed) {
     var go = function () { api.open({ vid: was.vid, title: was.title, start: was.t, anchor: null }); };
-    if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
+    if (document.body) (window.BAShown || function (f) { f(); })(go); else document.addEventListener("DOMContentLoaded", function () { (window.BAShown || function (f) { f(); })(go); });
   } else if (!framed) ss(KEY, null);
 })();

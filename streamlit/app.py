@@ -800,6 +800,19 @@ st.markdown(f"""
         background-clip: text;
         color: transparent;
     }}
+    /* A link that's a button is the website's gold button (docs/assets/look.css): still, one height, a touch brighter under
+       the mouse. (The shimmer above is for gold words; on a button it ran through the whole shape.) */
+    a.sc-fit-open, .tp-film a.go, .stMarkdown a.sc-fit-open, .stMarkdown .tp-film a.go {{
+        animation: none !important; background: linear-gradient(135deg, #C9A23A, #F5D370 50%, #FFF0B8) border-box !important;
+        -webkit-background-clip: border-box !important; background-clip: border-box !important;
+        color: #1a1408 !important; -webkit-text-fill-color: #1a1408 !important; text-decoration: none !important;
+        box-sizing: border-box; min-height: 44px; padding: 0 22px !important; border-radius: 999px !important; border: 0 !important;
+        display: inline-flex !important; align-items: center; justify-content: center;
+        font: 700 14.5px/1.1 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif !important; letter-spacing: 0 !important; white-space: nowrap;
+        transition: filter .18s ease, transform .12s ease;
+    }}
+    a.sc-fit-open:hover, .tp-film a.go:hover {{ filter: brightness(1.08); }}
+    a.sc-fit-open:active, .tp-film a.go:active {{ transform: scale(.975); }}
 
     /* Hide the default top toolbar (Deploy button, hamburger menu) */
     header[data-testid="stHeader"] {{
@@ -1766,15 +1779,10 @@ function bqMain(PW) {{
     function bqTape(vp) {{
         if (vp.__bqTape) return;
         vp.__bqTape = true;
-        const REDUCE = PW.matchMedia && PW.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        let pos = vp.scrollLeft, hovering = false, touching = false, holdEnd = 0, visible = true;
-        let waitUntil = PW.performance.now() + 2500;
-        const syncFrom = (ms) => {{ waitUntil = Math.max(waitUntil, PW.performance.now() + ms); pos = vp.scrollLeft; }};
-        vp.addEventListener('pointerenter', (e) => {{ if (e.pointerType === 'mouse') hovering = true; }});
-        vp.addEventListener('pointerleave', (e) => {{ if (e.pointerType === 'mouse') {{ hovering = false; pos = vp.scrollLeft; }} }});
-        vp.addEventListener('touchstart', () => {{ touching = true; }}, {{ passive: true }});
-        vp.addEventListener('touchend', () => {{ touching = false; syncFrom(3000); }}, {{ passive: true }});
-        vp.addEventListener('touchcancel', () => {{ touching = false; syncFrom(3000); }}, {{ passive: true }});
+        if (PW.IntersectionObserver) {{
+            const cardIO = new PW.IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('on', e.isIntersecting)), {{ threshold: 0.15 }});
+            vp.classList.add('io'); vp.querySelectorAll('.bt-card').forEach((c) => cardIO.observe(c));
+        }}
         let down = null, moved = false;                       // drag with the mouse
         vp.addEventListener('mousedown', (e) => {{
             if (e.button !== 0) return;
@@ -1790,33 +1798,12 @@ function bqMain(PW) {{
         PW.addEventListener('mouseup', () => {{
             if (!down) return;
             down = null;
-            if (moved) {{ PW.setTimeout(() => vp.classList.remove('dragging'), 0); pos = vp.scrollLeft; }}
+            if (moved) PW.setTimeout(() => vp.classList.remove('dragging'), 0);
         }});
-        if ('IntersectionObserver' in PW) {{
-            new PW.IntersectionObserver((es) => {{ visible = es[0].isIntersecting; }}, {{ threshold: 0.2 }}).observe(vp);
-        }}
-        function step(now) {{
-            if (!vp.isConnected) return;
-            const max = vp.scrollWidth - vp.clientWidth;
-            if (hovering || touching || down) pos = vp.scrollLeft;
-            else if (!REDUCE && visible && now >= waitUntil && max > 4) {{
-                if (holdEnd) {{
-                    if (now >= holdEnd) {{
-                        holdEnd = 0;
-                        vp.scrollTo({{ left: 0, behavior: 'smooth' }});
-                        waitUntil = now + 2600;
-                        pos = 0;
-                    }}
-                }} else {{
-                    if (Math.abs(vp.scrollLeft - Math.round(pos)) > 2) pos = vp.scrollLeft;   // moved by hand: carry on from there
-                    pos += 0.6;
-                    if (pos >= max) {{ pos = max; holdEnd = now + 2500; }}
-                    vp.scrollLeft = Math.round(pos);
-                }}
-            }}
-            PW.requestAnimationFrame(step);
-        }}
-        PW.requestAnimationFrame(step);
+        // (the slide itself: the website's own, assets/glide.js -- nothing on the page is laid out again while it moves)
+        const go = () => {{ PW.BAGlide(vp, {{ speed: 36, stop: () => !!down }}); }};
+        if (PW.BAGlide) go();
+        else if (PW.BA_DASH_VERSION) {{ const sc = parentDoc.createElement('script'); sc.src = '/assets/glide.js?v=1'; sc.onload = go; parentDoc.head.appendChild(sc); }}
     }}
     PW.setInterval(() => {{ parentDoc.querySelectorAll('.bt-wrap').forEach(bqTape); }}, 700);
     parentDoc.addEventListener('keydown', (e) => {{                // the tape's buttons and drawings open with Enter / Space too
@@ -2045,6 +2032,9 @@ function bqMain(PW) {{
     // and skipped, so the mutation observer below never re-triggers on our
     // own frames.
     function animateMetric(el) {{
+        // (the numbers whose digits roll -- Home's, My Team's -- are assets/roll.js's: two animations on one number left it at 0)
+        const box = el.closest('[data-testid="stMetric"]'), lab = box && box.querySelector('[data-testid="stMetricLabel"]');
+        if (PW.BARoll && lab && PW.BARoll.owns(lab.textContent.trim())) return;
         const node = metricTextNode(el);
         if (!node) return;
         const raw = node.nodeValue;

@@ -5,6 +5,9 @@
       var d = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).replace(/\D/g, "");
       var u = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=" + d, p = fetch(u, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
       p.catch(function () {}); (window.__baEarly = {})[u] = p;
+      var y = new Date(d.slice(0, 4) + "-" + d.slice(4, 6) + "-" + d.slice(6) + "T12:00:00Z"); y.setUTCDate(y.getUTCDate() - 1);
+      var v = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=" + y.toISOString().slice(0, 10).replace(/-/g, "");      // (last night's games: shown until tonight's first tip-off)
+      var q = fetch(v, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); q.catch(function () {}); window.__baEarly[v] = q;
     } catch (e) {}
   })();
 </script>

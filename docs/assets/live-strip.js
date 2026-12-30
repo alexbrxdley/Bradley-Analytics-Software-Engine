@@ -126,6 +126,7 @@
   function logoSrc(team) {
     var t = String((team && team.tri) || "").toUpperCase();
     if (FILM) return (team && team.logo) || "";        // (a film's teams: their own logo, or none)
+    var one = window.BALogos && BALogos.tri(t); if (one) return one;
     return TEAM_LOGO[t] || (team && team.logo) || logoFor(t);
   }
   function logoImg(team, size) {
@@ -536,7 +537,7 @@
       var value = pl.pointsAttempted === 3 || pl.pointsAttempted === 2 ? pl.pointsAttempted : (pl.scoreValue === 3 ? 3 : 2);
       if (pl.shootingPlay && !/free throw/i.test(type) && pl.pointsAttempted !== 1 && Math.abs(c.x) < 100 && Math.abs(c.y) < 100) {
         var X = Math.round((c.x - 25) * 10), Y = Math.round(c.y * 10), made = pl.scoringPlay ? 1 : 0;
-        shots.push([t, pid, side, X, Y, made, value, pl.period && pl.period.number, Date.parse(pl.wallclock || "") || 0]);     // (last: the time of day, to match a posted highlight to its play)
+        shots.push([t, pid, side, X, Y, made, value, pl.period && pl.period.number, Date.parse(pl.wallclock || "") || 0, pl.scoringPlay ? txt : ""]);     // (last: the time of day and the words, to match a posted highlight to its play)
         if (made && parts[1] && parts[1].athlete && /assist/i.test(pl.text || "")) {
           assists.push([String(parts[1].athlete.id), pid, side, X, Y, value]);
         }
@@ -1195,7 +1196,7 @@
   function community() {
     try { if (window.top !== window && window.top.BACommunity) return Promise.resolve(window.top.BACommunity); } catch (e) {}
     if (window.BACommunity) return Promise.resolve(window.BACommunity);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=3"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=4"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
   }
   function postCard(card, name, b) {
     if (b.classList.contains("busy")) return;
@@ -1630,9 +1631,11 @@
         state.pre = !!(g.pre && !opts.pre);
         state.key = opts.liveKey ? opts.liveKey(g, state.sub, state.mode) : null;
         if (state.pre) renderPregame(body, g);         // not tipped off yet: nothing to draw (unless the window can)
-        else take(opts.render(body, g, state.sub, card, state.mode));
+        else { var still = !!card._over; if (still) QUIET = true; try { take(opts.render(body, g, state.sub, card, state.mode)); } finally { if (still) QUIET = false; } }
         if (opts.onDrawn) opts.onDrawn();
+        if (card._over) { var ov = card._over; card._over = null; requestAnimationFrame(function () { ov.remove(); }); }
       }).catch(function () {
+        if (card._over) { card._over.remove(); card._over = null; }
         body.innerHTML = '<div class="ls-foot">This game couldn\'t be loaded right now.</div>';
       });
     }
@@ -3740,60 +3743,18 @@
     }, { passive: false });
   }
 
-  // ------------------------------------------------------------ auto-scroll
+  // ------------------------------------------------------------ auto-scroll (assets/glide.js: slides without the page being laid out again)
   function autoScroll(vp) {
-    if (REDUCE) return;
-    // Moves only while nobody is using it: a mouse over the cards stops it and it carries on the moment the mouse
-    // leaves; on a touch screen it stays still while a finger is on it (or a dropdown is open) and for 3 seconds
-    // after, then carries on.
-    var pos = vp.scrollLeft, hovering = false, touching = false, waitUntil = performance.now() + 2500, visible = true, holdEnd = 0;
-    function syncFrom(ms) { waitUntil = Math.max(waitUntil, performance.now() + ms); pos = vp.scrollLeft; }
-    vp.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") hovering = true; });
-    vp.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") { hovering = false; pos = vp.scrollLeft; } });
-    vp.addEventListener("touchstart", function () { touching = true; }, { passive: true });
-    vp.addEventListener("touchend", function () { touching = false; syncFrom(3000); }, { passive: true });
-    vp.addEventListener("touchcancel", function () { touching = false; syncFrom(3000); }, { passive: true });
-    var hadPicker = false;
-    root._toStart = function () { pos = 0; setTo = 0; holdEnd = 0; vp.scrollLeft = 0; };
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (es) { visible = es[0].isIntersecting; }, { threshold: 0.2 }).observe(vp);
-    }
-    // (the strip's length is measured when it changes, not every frame; whether a picker or a pinned tip is open, every
-    // few frames: reading them each frame forced the whole page to lay itself out 60 times a second)
-    var maxC = -1, frame = 0, pinned = false, setTo = Math.round(pos), byHand = false;
-    // (asking the strip where it is, every frame, made the browser lay the whole page out 60 times a second: a scroll that
-    // isn't this one's own is noticed by its event instead)
-    var own = 0;
-    vp.addEventListener("scroll", function () { if (own) own--; else byHand = true; }, { passive: true });
-    if (window.ResizeObserver) { var ro = new ResizeObserver(function () { maxC = -1; }); ro.observe(vp); if (vp.firstElementChild) ro.observe(vp.firstElementChild); }
-    (function step(now) {
-      if (root.classList.contains("ls-grid") || document.documentElement.classList.contains("br-open")) { requestAnimationFrame(step); return; }
-      if (document.documentElement.classList.contains("ls-noauto")) { byHand = true; requestAnimationFrame(step); return; }   // (the app's Personal Dashboard: auto-scroll off)     // (full screen: every window at once; the big radio open: the page holds still)
-      if (!visible && !holdEnd) { requestAnimationFrame(step); return; }
-      if (maxC < 0 || (frame & 63) === 0) maxC = vp.scrollWidth - vp.clientWidth;
-      var max = maxC;
-      if ((frame++ & 7) === 0) pinned = !!vp.querySelector(".ls-tip.pinned, .ls-inspecting");
-      var pickerOpen = !!(openPicker && vp.contains(openPicker)) || pinned;
-      if (pickerOpen) hadPicker = true;
-      else if (hadPicker) { hadPicker = false; if (!hovering) syncFrom(3000); }
-      if (hovering || touching || pickerOpen) byHand = true;
-      else if (visible && now >= waitUntil && max > 4) {
-        if (holdEnd) {
-          if (now >= holdEnd) {
-            holdEnd = 0;
-            vp.scrollTo({ left: 0, behavior: "smooth" });
-            waitUntil = now + 2600;
-            pos = 0; setTo = 0; byHand = true;
-          }
-        } else {
-          if (byHand) { byHand = false; pos = vp.scrollLeft; }     // moved by hand: carry on from there
-          pos += 0.7;
-          if (pos >= max) { pos = max; holdEnd = now + 2500; }
-          if (Math.round(pos) !== setTo) { setTo = Math.round(pos); own = 1; vp.scrollLeft = setTo; }
-        }
-      }
-      requestAnimationFrame(step);
-    })(performance.now());
+    if (REDUCE || !vp) return;
+    var H = document.documentElement.classList, go = function () {
+      if (vp._glide || !window.BAGlide) return;
+      vp._glide = window.BAGlide(vp, { stop: function () {
+        return root.classList.contains("ls-grid") || H.contains("br-open") || H.contains("ls-noauto") || !!(openPicker && vp.contains(openPicker)) || !!vp.querySelector(".ls-tip.pinned, .ls-inspecting");
+      } });
+    };
+    root._toStart = function () { if (vp._glide) vp._glide.start(); else vp.scrollLeft = 0; };
+    if (window.BAGlide) return go();
+    var sc = document.createElement("script"); sc.src = "/assets/glide.js?v=1"; sc.onload = go; document.head.appendChild(sc);
   }
 
   // ------------------------------------------------------------ one height for every window
@@ -3871,8 +3832,8 @@
   // ------------------------------------------------------------ build
   function build() {
     renderHeader();
-    var track = root.querySelector(".ls-track");
-    track.innerHTML = "";
+    var track = root.querySelector(".ls-track"), before = track.hasAttribute("data-before") ? Array.prototype.slice.call(track.children) : [];
+    track.removeAttribute("data-before"); track.innerHTML = "";
     function teamItems(g) { return [["home", logoImg(g.home, 14) + esc(g.home.name)], ["away", logoImg(g.away, 14) + esc(g.away.name)]]; }
     function teamFive(g, sub) { return (((g.live ? g.onNow : g.starters) || {})[sub === "away" ? "away" : "home"] || []).join("-"); }
     // (live: true by default -- each window follows a live game in place; clock: it also follows the game clock;
@@ -3904,6 +3865,9 @@
       makeWatchCard(),
     ];
     cards.forEach(function (c) { track.appendChild(c); });
+    // (what the page opened with -- the windows as you last saw them, or their empty frames -- lies over each window until
+    //  that window is drawn, so nothing is ever half there)
+    before.forEach(function (o, i) { var c = cards[i]; if (!c) return; var ov = el("div", "ls-over"); while (o.firstChild) ov.appendChild(o.firstChild); c.appendChild(ov); c._over = ov; setTimeout(function () { if (c._over === ov) { ov.remove(); c._over = null; } }, 9000); });
     if (window.IntersectionObserver) { var offIO = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.classList.toggle("ls-off", !e.isIntersecting); }); }, { rootMargin: "60px" }); cards.forEach(function (c) { offIO.observe(c); }); }
     renderTicker();
     if (tickerTrack()) tickerTrack().addEventListener("click", function (e) {
@@ -3947,6 +3911,16 @@
     root._hdrDays();
   }
 
+  // the first windows as they are when you leave, for the next time the page opens (index.html draws them before anything
+  // has loaded; the live ones take their place a moment later)
+  function keepLook() {
+    try {
+      var t = root.querySelector(".ls-track"); if (FILM || !t || root.classList.contains("ls-grid") || t.querySelector(".ls-over") || !t.querySelector(".ls-court") || document.documentElement.classList.contains("ls-full-on")) return;
+      var h = [].slice.call(t.children, 0, 6).map(function (c) { return [c.className.replace(/ ls-off| ls-inspecting/g, ""), c.innerHTML]; }), s = JSON.stringify({ at: Date.now(), w: innerWidth < 700 ? 0 : 1, h: t.style.getPropertyValue("--ls-card-h"), c: h });
+      if (s.length < 900000) localStorage.setItem("ba:strip", s);
+    } catch (e) {}
+  }
+  addEventListener("pagehide", keepLook); document.addEventListener("visibilitychange", function () { if (document.hidden) keepLook(); });
   function start(data) {
     if (!data || !data.games || !data.games.length) return false;
     index = data;
@@ -4154,6 +4128,6 @@
     if (!start(data)) throw new Error("no ESPN games");
   }).catch(function () {
     source = "static";
-    getJSON(BASE + "index.json").then(start).catch(function () { /* no data anywhere: the strip stays hidden */ });
+    getJSON(BASE + "index.json").then(function (d) { if (!start(d)) throw 0; }).catch(function () { root.hidden = true; });      // (no data anywhere)
   });
 })();

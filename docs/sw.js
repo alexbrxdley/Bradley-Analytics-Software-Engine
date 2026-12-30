@@ -1,7 +1,7 @@
 /* The site's service worker: it shows the live game alerts (assets/notify.js) and, when the notification server in
    worker/ is set up, receives them while the site is closed. It doesn't cache anything: pages always load fresh. */
 // (the alert rules' score card drawing: assets/alert-rules.js)
-try { importScripts("assets/alert-rules.js?v=4"); } catch (e) {}
+try { importScripts("assets/alert-rules.js?v=5"); } catch (e) {}
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) { e.waitUntil(self.clients.claim()); });
 

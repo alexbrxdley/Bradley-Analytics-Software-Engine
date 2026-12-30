@@ -57,17 +57,18 @@
       .then(function (d) { SINGLES[g.id] = ((d && d.items) || []).filter(function (c) { return String(c.g) === String(g.id); }); }).catch(function () {});
   }
   function fits(k, s) {
-    var d = dist(s[3], s[4]);
-    return k === "THREE" ? s[6] === 3 : k === "DUNK" || k === "POSTER" || k === "ALLEY-OOP" ? s[6] === 2 && d < 5 : k !== "BLOCK" && k !== "STEAL";
+    var d = dist(s[3], s[4]), x = s[9] || "";
+    return k === "THREE" ? s[6] === 3 : k === "ALLEY-OOP" ? /alley/i.test(x) || (!x && d < 5) : k === "DUNK" || k === "POSTER" ? (x ? /dunk/i.test(x) : s[6] === 2 && d < 5) : k === "AND-ONE" ? d < 27 : k !== "BLOCK" && k !== "STEAL" && k !== "ASSIST";
   }
   function singleMap(g) {
     var m = {}, made = (g.shots || []).filter(function (s) { return s[5]; });
     (SINGLES[g.id] || []).forEach(function (c) {
       var x = " " + String(c.x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, " ") + " ", at = Date.parse(c.at) + 6e4;
       var L = made.filter(function (s) {
-        if (!s[8] || !fits(c.k, s) || at - s[8] < 0 || at - s[8] > 15 * 6e4) return false;
+        if (!s[8] || !fits(c.k, s) || at - s[8] < 0 || at - s[8] > 22 * 6e4) return false;
         return nameOf(g, s[1]).split(/\s+/).some(function (w) { w = fold(w); return w.length > 2 && !/^(iii|jr|sr)$/.test(w) && x.indexOf(" " + w + " ") >= 0; });
       });
+      if (L.length > 1) L = L.filter(function (s) { return at - s[8] < 7 * 6e4; });          // (they post within minutes: the one just before)
       if (L.length === 1) { var key = L[0][0] + ":" + L[0][1]; if (!m[key]) m[key] = { vid: c.id, s: 0, e: c.d || 12, k: c.k === "DUNK" || c.k === "POSTER" ? "dunk" : c.k === "ALLEY-OOP" ? "oop" : "" }; }
     });
     return m;
@@ -383,7 +384,7 @@
     var close = function () { shade.remove(); };
     shade.addEventListener("click", function (e) { if (e.target === shade || e.target.closest(".rg-x")) close(); });
     var go = function (i) { close(); make(btn, g, list[i], files, ix, shade.querySelector(".rg-beat").checked); }, deck = shade.querySelector(".rg-cards"), dp = null; if (!deck) return;
-    script("/assets/depth.js?v=1", function () { return !!window.BADepth; }).then(function () { dp = window.BADepth(deck, { start: 0, onOpen: function (c, i) { go(i); } }); });
+    script("/assets/depth.js?v=2", function () { return !!window.BADepth; }).then(function () { dp = window.BADepth(deck, { start: 0, onOpen: function (c, i) { go(i); } }); });
     shade.querySelector(".rg-go").addEventListener("click", function () { go(dp ? dp.at() : 0); });
   }
   function clipEls(files) {
@@ -480,7 +481,7 @@
   function community() {
     try { if (window.top !== window && window.top.BACommunity) return Promise.resolve(window.top.BACommunity); } catch (e) {}
     if (window.BACommunity) return Promise.resolve(window.BACommunity);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=3"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=4"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
   }
 
   window.BAReel = { button: button, eligible: eligible, _gather: gather, _film: filmFrom, _cut: cutTo, _clipper: clipper, _ready: ready, _frame: frameIt, _sound: soundtrack, _record: record, _encode: encodeFast };

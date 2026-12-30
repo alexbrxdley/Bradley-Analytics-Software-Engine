@@ -6,6 +6,13 @@
 (function () {
   "use strict";
   if (window.BATheme) return;
+  // (a page can be got ready before it's clicked, see head-extra.html: sound, video and alerts wait until it's really shown)
+  window.BAShown = function (f) { if (document.prerendering) document.addEventListener("prerenderingchange", function () { f(); }, { once: true }); else f(); };
+  // from page to page (site.css, @view-transition): the menu keeps its place while the page under it changes
+  function navName(v) { var n = document.querySelector(".site-nav"); if (n) n.style.viewTransitionName = v; }
+  addEventListener("pageswap", function (e) { if (e.viewTransition) navName("ba-nav"); });
+  addEventListener("pagereveal", function (e) { if (!e.viewTransition) return; navName("ba-nav"); var off = function () { navName(""); }; e.viewTransition.finished.then(off, off); });
+  addEventListener("pageshow", function (e) { if (e.persisted) navName(""); });
   var R = document.documentElement, mq = window.matchMedia ? matchMedia("(prefers-color-scheme: light)") : { matches: false };
   var F = "invert(1) hue-rotate(180deg)", IN = false;
   try { IN = window.top !== window && !!window.parent.document.querySelector && !!window.parent.BATheme; } catch (e) {}

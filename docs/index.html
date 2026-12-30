@@ -32,7 +32,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Bradley Analytics","alternateName":["Bradley Analytics Software Engine","bradley-analytics.com"],"url":"https://www.bradley-analytics.com/","potentialAction":{"@type":"SearchAction","target":"https://www.bradley-analytics.com/database?q={search_term_string}","query-input":"required name=search_term_string"}},{"@type":"Organization","name":"Bradley Analytics","url":"https://www.bradley-analytics.com/","logo":"https://www.bradley-analytics.com/assets/icon-512.png","sameAs":["https://www.instagram.com/bradleyanalytics/"]}]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=25">
+<link rel="stylesheet" href="site.css?v=26">
 {% include head-extra.html %}
 <script>document.documentElement.classList.add('bq-js-ready');</script>
 <style>
@@ -338,6 +338,18 @@
     <div class="ls-hl" hidden></div>
     <div class="ls-viewport"><div class="ls-track"></div></div>
   </section>
+  <script>
+  // the live windows are there from the very first moment: as you last saw them, or as empty frames of the right size,
+  // until the live ones are drawn over them (assets/live-strip.js)
+  (function () {
+    var r = document.getElementById("live-strip"), t = r.querySelector(".ls-track"), k = null, sk = function (h) { return '<div class="ls-sk" style="height:' + h + 'px"></div>'; };
+    try { k = JSON.parse(localStorage.getItem("ba:strip") || "null"); } catch (e) {}
+    if (k && k.c && Date.now() - k.at < 2 * 864e5 && k.w === (innerWidth < 700 ? 0 : 1)) { if (k.h) t.style.setProperty("--ls-card-h", k.h); }
+    else k = { c: [["ls-card wide", ""], ["ls-card", ""], ["ls-card", ""], ["ls-card", ""], ["ls-card wide", ""]].map(function (c) { c[1] = sk(12) + sk(26) + sk(26) + '<div class="ls-sk" style="flex:1"></div>' + sk(70); return c; }) };
+    k.c.forEach(function (c) { var d = document.createElement("div"); d.className = c[0]; d.innerHTML = c[1]; t.appendChild(d); });
+    t.setAttribute("data-before", ""); r.hidden = false;
+  })();
+  </script>
 
   <!-- Live Leaderboards: the button under the live windows opens one big window -- Players (leaderboards, season
        averages) and Teams (leaderboards, season averages, standings), read live from ESPN (assets/live-boards.js). -->
@@ -520,7 +532,7 @@
   </div>
   </section>
   <script src="assets/book.js?v=4" defer></script>
-<script src="assets/home-search.js?v=3" defer></script>
+<script src="assets/home-search.js?v=4" defer></script>
 
   <!-- The Film Room tracking the Celtics: big, right under the Book (plays by itself, silently, while it's on screen) -->
   <section class="ba-film-home bq-scroll-fade" aria-label="The Film Room tracking a Celtics game">
@@ -605,15 +617,15 @@
       });
     })();
   </script>
-  <script src="assets/live-strip.js?v=63"></script>
+  <script src="assets/live-strip.js?v=64"></script>
   <script src="assets/highlight-track.js?v=14" defer></script>
-  <script src="assets/reel-generator.js?v=14" defer></script>
-  <script src="assets/film/film-live.js?v=12" defer></script>
+  <script src="assets/reel-generator.js?v=15" defer></script>
+  <script src="assets/film/film-live.js?v=13" defer></script>
   <script src="assets/award-races.js?v=2"></script>
-  <script src="assets/live-boards.js?v=5"></script>
+  <script src="assets/live-boards.js?v=6"></script>
   <script src="assets/instagram.js?v=6" defer></script>
-  <script src="assets/market-backdrop.js"></script>
-  <script src="assets/scroll-animations.js?v=3"></script>
+  <script src="assets/market-backdrop.js?v=2"></script>
+  <script src="assets/scroll-animations.js?v=4"></script>
 
 </body>
 </html>

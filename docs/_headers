@@ -3,8 +3,21 @@
 # address, named in pyodide.json (checked on every visit).
 /dashboard/pyodide/*
   Cache-Control: public, max-age=31536000, immutable
-/assets/fonts/*
-  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+# Scripts, styles and pictures: kept ten minutes, and after that shown at once while the browser checks for a newer one
+# behind the scenes. (Before, every page asked again for each of its forty files before it could draw: that wait was most of
+# a click on the menu. A changed script or style has a new ?v= number, so an update always shows straight away.)
+/assets/*
+  Cache-Control: public, max-age=600, stale-while-revalidate=2592000
+/site.css
+  Cache-Control: public, max-age=600, stale-while-revalidate=2592000
+/dashboard/streamlit.css
+  Cache-Control: public, max-age=600, stale-while-revalidate=2592000
+/dashboard/dashboard.css
+  Cache-Control: public, max-age=600, stale-while-revalidate=2592000
+/dashboard/bridge.js
+  Cache-Control: public, max-age=600, stale-while-revalidate=2592000
+/dashboard/rowpics.js
+  Cache-Control: public, max-age=600, stale-while-revalidate=2592000
 /dashboard/pyodide.json
   Cache-Control: no-cache
 # The video tracker's engine room (docs/assets/film/engine.html): a page that stands apart, so its workers may use more

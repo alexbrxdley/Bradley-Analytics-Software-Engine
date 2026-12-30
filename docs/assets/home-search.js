@@ -30,7 +30,7 @@
   // the row's picture: the team's logo, or the player's photo (a plain figure when the NBA has none of him)
   function pic(kind, id) {
     var none = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="15" r="7" fill="#5b554a"/><path d="M6 38c1-10 7-14 14-14s13 4 14 14z" fill="#5b554a"/></svg>');
-    return '<span class="pc ' + kind + '"><img alt="" loading="lazy" src="' + (kind === "t" ? "https://cdn.nba.com/logos/nba/" + id + "/global/L/logo.svg" : "https://cdn.nba.com/headshots/nba/latest/260x190/" + id + ".png") + '" onerror="this.onerror=null;this.src=\'' + none + '\'"></span>';
+    return '<span class="pc ' + kind + '"><img alt="" loading="lazy" src="' + (kind === "t" ? (window.BALogos && BALogos.id(id)) || "https://cdn.nba.com/logos/nba/" + id + "/global/L/logo.svg" : "https://cdn.nba.com/headshots/nba/latest/260x190/" + id + ".png") + '" onerror="this.onerror=null;this.src=\'' + none + '\'"></span>';
   }
   // (the list lives at the end of the page, over everything: the Instagram link, the live game windows...)
   document.body.appendChild(sg);

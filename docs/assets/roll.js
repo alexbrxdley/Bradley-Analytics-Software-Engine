@@ -1,7 +1,7 @@
 /* Rolling numbers: the digits turn to their new value when a number you're looking at changes.
    Put data-roll="some-name" on the element. The page keeps the last value it showed under each name, so a page that draws
    itself again (the games, the dashboard) still rolls from the old number to the new one. data-roll-in as well: the first
-   time, it rolls up from zero once it's on the screen. Numbers that never change never move. */
+   time, it rolls up from zero as it comes on the screen (the real number is always what's on the page underneath). Numbers that never change never move. */
 (function () {
   "use strict";
   if (window.BARoll) return;
@@ -22,10 +22,10 @@
     move.forEach(function (m, i) { m[0].style.transitionDelay = i * 40 + "ms"; m[0].style.transform = "translateY(" + -1.18 * m[1] + "em)"; });
     clearTimeout(el._rlT); el._rlT = setTimeout(function () { if (el.contains(box)) el.textContent = to; }, 1300);      // (then it's plain text again)
   }
-  function seen(el, f) { if (!window.IntersectionObserver) return f(); var o = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { o.disconnect(); f(); } }, { threshold: 0.6 }); o.observe(el); }
+  function seen(el, f) { if (!window.IntersectionObserver) return f(); var o = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { o.disconnect(); f(); } }, { threshold: 0.01 }); o.observe(el); }
   function look(el) {
     if (el.querySelector(".rl")) return; var k = el.getAttribute("data-roll"), t = el.textContent.trim(); if (!t) return;
-    if (!(k in last)) { last[k] = t; if (el.hasAttribute("data-roll-in") && !calm) { var zero = t.replace(/\d/g, "0"); el.textContent = zero; seen(el, function () { roll(el, zero, last[k]); }); } return; }
+    if (!(k in last)) { last[k] = t; if (el.hasAttribute("data-roll-in") && !calm) { seen(el, function () { if (el.isConnected && !el.querySelector(".rl")) roll(el, last[k].replace(/\d/g, "0"), last[k]); }); } return; }
     if (last[k] !== t) { var was = last[k]; last[k] = t; roll(el, was, t); }
   }
   // (the dashboard's own numbers: Home's three, and My Team's games and points a game)
@@ -42,6 +42,6 @@
     all(document.body);
     new MutationObserver(function (L) { L.forEach(function (m) { m.addedNodes.forEach(all); var t = m.type === "characterData" ? m.target.parentNode : m.target, e = t && t.closest && t.closest("[data-roll]"); if (e) look(e); }); }).observe(document.body, { childList: true, subtree: true, characterData: true });
   }
-  window.BARoll = { roll: roll };
+  window.BARoll = { roll: roll, owns: function (label) { return !!(window.BA_DASH_VERSION && DASH[label]); } };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();

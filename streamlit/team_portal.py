@@ -422,7 +422,7 @@ SECTIONS = {
 _IN_WINDOW = False
 WIN_CSS = """<style>
 .st-key-tp_win_cal,.st-key-tp_win_film,.st-key-tp_win_as,.st-key-tp_win_me,.st-key-tp_win_members{
-  border:1px solid #3A362E!important;border-radius:14px!important;padding:16px 18px!important;margin:0 0 18px!important;
+  border:1px solid #3A362E!important;border-radius:14px!important;padding:20px 24px!important;margin:0 0 8px!important;      /* (8 + the page's own 16 between blocks: 24 from one window to the next, every one of them) */
   background:rgba(255,255,255,.02)!important;box-shadow:none!important}
 .st-key-tp_win_as{max-height:680px;overflow:auto}
 .rf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
@@ -436,7 +436,7 @@ WIN_CSS = """<style>
   color:#F5D370;letter-spacing:.08em;text-transform:uppercase}
 .rf-im em{position:absolute;right:10px;top:8px;background:rgba(0,0,0,.7);border-radius:6px;padding:2px 7px;font:700 .78rem/1.4 Helvetica Neue,Helvetica,Arial,sans-serif;color:#fff;font-style:normal}
 .rf-t{padding:10px 12px 12px}.rf-t strong{display:block;color:#fff;font-size:.96rem;margin-bottom:3px}.rf-t small{color:#8D877D;font-size:.8rem}
-.tp-win-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px}
+.tp-win-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 8px}
 .tp-win-h span{font:500 1.5rem/1.2 "Playfair Display",serif;color:#fff}
 .tp-win-h a{font:700 .72rem/1 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#F5D370!important;
   text-decoration:none!important;cursor:pointer;white-space:nowrap}
@@ -491,10 +491,10 @@ def render(st, h, team):
                 _mine(st, h, team, frames, role)
     finally:
         _IN_WINDOW = False
-    st.markdown('<div id="mt-members" style="position:relative;top:-90px"></div>', unsafe_allow_html=True)
     with _window(st, "tp_win_members"):
         noun = "People" if (team.get("kind") == "player") else "Members"
-        st.markdown(f'<div class="tp-win-h"><span>{noun}</span></div>', unsafe_allow_html=True)
+        # (the place the header's "members" number scrolls to: inside the window, so it doesn't add a space of its own)
+        st.markdown(f'<div class="tp-win-h"><span id="mt-members" style="scroll-margin-top:110px">{noun}</span></div>', unsafe_allow_html=True)
         if role == "coach":
             _members(st, team)
         else:
@@ -1037,7 +1037,8 @@ def fitness_page(st, team):
 @media (max-width:640px){{.sc-fit-h{{align-items:center;gap:8px 14px}} .sc-fit-pw{{order:3;width:100%;top:0}} .sc-fit-h a.sc-fit-open{{top:0;padding:10px 16px}}}}
 </style>
 <div class="sc-fit-h"><h1><img src="{logo}" alt="">Fitness</h1><div class="sc-fit-pw">Powered by <img src="{logo}" alt=""> Smart Cart</div><a class="sc-fit-open" href="https://smart-cart-app.com/" target="_blank" rel="noopener">Open App</a></div>''', unsafe_allow_html=True)
-    components.html(f'''<iframe src="{SMART_CART}" title="Smart Cart" allow="camera; clipboard-write; web-share"
+    # (no margin round the window: its right edge is the Open App button's, its left edge the title's)
+    components.html(f'''<style>html,body{{margin:0;padding:0}}</style><iframe src="{SMART_CART}" title="Smart Cart" allow="camera; clipboard-write; web-share"
   style="width:100%;height:880px;border:0;border-radius:22px;background:#fff;box-shadow:0 14px 40px rgba(0,0,0,.45)"></iframe>''', height=900)
 
 

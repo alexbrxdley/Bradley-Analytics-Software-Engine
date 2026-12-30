@@ -9,7 +9,7 @@
   function load() {
     return asked || (asked = fetch("/db/index.json").then(function (r) { return r.json(); }).then(function (d) {
       map = {}; (d.p || []).slice().sort(function (a, b) { return a[4] - b[4]; }).forEach(function (x) { map[norm(x[1])] = "https://cdn.nba.com/headshots/nba/latest/260x190/" + x[0] + ".png"; });
-      (d.t || []).forEach(function (x) { map[norm(x[1])] = "https://cdn.nba.com/logos/nba/" + x[0] + "/global/L/logo.svg"; });
+      (d.t || []).forEach(function (x) { map[norm(x[1])] = (window.BALogos && BALogos.id(x[0])) || "https://cdn.nba.com/logos/nba/" + x[0] + "/global/L/logo.svg"; });
     }).catch(function () { asked = null; }));
   }
   function dress(o) {
@@ -17,7 +17,7 @@
     if (o.__rp === t && !!img === !!u) return; o.__rp = t;
     if (!u) { if (img) img.remove(); return; }
     if (!img) { img = new Image(); img.className = "rowpic"; img.alt = ""; img.decoding = "async"; img.onerror = function () { img.style.visibility = "hidden"; }; o.insertBefore(img, o.firstChild); }
-    img.style.visibility = ""; img.classList.toggle("logo", /logos/.test(u)); if (img.src !== u) img.src = u;
+    img.style.visibility = ""; img.classList.toggle("logo", /logos/i.test(u)); if (img.src !== u) img.src = u;
   }
   var due = 0;
   function look() { due = 0; var L = document.querySelectorAll('[role="listbox"] [role="option"], [data-testid="stSelectboxVirtualDropdown"] [role="option"]'); if (!L.length) return;

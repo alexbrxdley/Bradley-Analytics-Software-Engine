@@ -1,0 +1,51 @@
+/* One look for the whole site: the spaces between things, and the buttons. Loaded after every page's own styles.
+   Spaces:  8  12  16  24  32  48 px.  48 between sections, 32 under a page's title and its first words, 24 from a section's
+   title to what's in it, 16 between things that belong together. (A little less on a phone: 40 / 24 / 20 / 14.)
+   Buttons: gold (the one thing to do), dark (everything else) and small ones (filters). Same height, same corners, same
+   words' size; a mouse over one makes it a touch brighter, a press a touch smaller. Never an underline, never a shimmer. */
+:root { --gap-sec: 48px; --gap-top: 32px; --gap-title: 24px; --gap-in: 16px; --ink-2: #C9C3B8; --ink-3: #A9A39A; --ink-4: #8D877D; --line: #3A362E; --line-2: #2C2923; }
+@media (max-width: 800px) { :root { --gap-sec: 40px; --gap-top: 24px; --gap-title: 20px; --gap-in: 14px; } }
+
+/* ---------------------------------------------------------------- spaces */
+body .page-content > * { margin-block: 0; }
+body .page-content > :is(.pg-lede, .cm-intro) { margin-inline: auto; }
+body .page-content > * + * { margin-top: var(--gap-top); }
+body .page-content > * + section:is(.pg-section, .pf-section, .gm-board-sec) { margin-top: var(--gap-sec); }
+body .page-content > section.games-top { margin-top: var(--gap-top); }
+body .page-content > .acct-wrap + .acct-wrap { margin-top: var(--gap-in); }
+body .page-content > h1 + .pg-lede + .pf-overview-link { margin-top: var(--gap-in); }
+body .page-content > .acct-wrap .acct-card + .acct-card, body .acct-wrap > * + * { margin-top: var(--gap-in); }
+body :is(.pg-section, .pf-section) { padding-block: 0; }
+body :is(.pg-section, .pf-section) > :is(h2, .pg-section-title) { margin: 0 auto var(--gap-title); }
+body .pg-section > .pg-section-title:has(+ .pg-section-sub) { margin-bottom: 8px; }
+body .pg-section > .pg-section-sub { margin-block: 0 var(--gap-title); }
+body :is(.pg-section, .pf-section) > :is(h2, .pg-section-title, .pg-section-sub) + * { margin-top: 0; } body .pf-section .ba-insta { margin-block: 0; padding-block: 0; }
+body .legal h2 { margin: 32px 0 12px; } body .legal :is(p, ul) { margin: 0 0 12px; } body .legal ul li + li { margin-top: 6px; }
+body .site-footer { margin-top: var(--gap-sec); } body .page-content { padding-bottom: 0; }
+/* the home page: every block one step from the next, and as wide as the others */
+body > section.ls { margin: var(--gap-sec) auto 0; } body > section.lbx { margin: var(--gap-title) auto 0; padding-block: 0; }
+body > .chart-section { margin: var(--gap-sec) auto 0; padding-block: 0; } body > .chart-section .chart-frame { margin-block: 0; }
+body > section.ba-reel { margin: var(--gap-sec) auto 0; padding-block: 0; }
+body > section.ba-film-home, body > section.ba-insta-home { margin: var(--gap-sec) auto 0; padding-block: 0; max-width: 1148px; }
+body > section.ba-reels { margin: var(--gap-sec) auto 0; padding-block: 0; } body > #dashboard-instagram-wrap { margin-block: var(--gap-title) 0; }
+
+/* ---------------------------------------------------------------- buttons */
+body :is(.cs-go, .cs-send, .gm-btn, .rg-go, .ba-film-go, .acct-btn, .cm-btn, .cm-more, .fr-btn, .lbx-open, .back-games) {
+  box-sizing: border-box; min-height: 44px; padding: 0 22px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: 700 14.5px/1.1 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0; text-transform: none; text-align: center; text-decoration: none; cursor: pointer; animation: none;
+  transition: filter .18s ease, background-color .18s ease, border-color .18s ease, transform .12s ease; }
+body :is(.cs-go, .cs-send, .gm-btn, .rg-go, .ba-film-go, .acct-btn, .cm-btn, .cm-more, .fr-btn, .lbx-open, .back-games)[hidden] { display: none; }
+html body :is(.cs-go, .cs-send, .gm-btn:not(.ghost), .rg-go, .ba-film-go, .acct-btn:not(.acct-ghost), .cm-btn:not(.ghost):not(.danger), .fr-btn:not(.ghost)) {
+  border: 0; color: #1a1408 !important; -webkit-text-fill-color: #1a1408; background: linear-gradient(135deg, #C9A23A, #F5D370 50%, #FFF0B8) border-box !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; box-shadow: none; }
+html body :is(.gm-btn.ghost, .acct-btn.acct-ghost, .cm-btn.ghost, .cm-more, .fr-btn.ghost) {
+  border: 1px solid var(--line); color: #F4F1EA !important; -webkit-text-fill-color: #F4F1EA; background: #17150F !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; box-shadow: none; }
+@media (hover: hover) {
+  html body :is(.cs-go, .cs-send, .gm-btn:not(.ghost), .rg-go, .ba-film-go, .acct-btn:not(.acct-ghost), .cm-btn:not(.ghost), .fr-btn:not(.ghost)):not(:disabled):hover { filter: brightness(1.08); }
+  html body :is(.gm-btn.ghost, .acct-btn.acct-ghost, .cm-btn.ghost, .cm-more, .fr-btn.ghost, .lbx-open):not(:disabled):hover { border-color: #D4AF37; background-color: #201D15 !important; }
+}
+body :is(.cs-go, .cs-send, .gm-btn, .rg-go, .ba-film-go, .acct-btn, .cm-btn, .cm-more, .fr-btn, .lbx-open):not(:disabled):active { transform: scale(.975); }
+html body :is(.cs-go, .cs-send, .gm-btn, .rg-go, .ba-film-go, .acct-btn, .cm-btn, .cm-more, .fr-btn, .lbx-open, .game-card, .fo, .dp-c)::after:hover, html body a:is(.cs-go, .gm-btn, .ba-film-go, .acct-btn, .cm-btn, .fr-btn)::after { content: none !important; }
+/* where there's little room: filters, and buttons inside a tight row */
+body :is(.fd-re, .gmc-call, .gmc-grade, .pf3-acts) .gm-btn, body .pf3-acts .acct-btn, body .fr-btn.small, body .cm-tabs button { min-height: 36px; padding: 0 16px; font-size: 13px; }
+body .cm-tabs button { border-radius: 999px; font: 700 13px/1 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+body > section.ba-insta-home .ba-insta { max-width: none; width: 100%; margin-inline: 0; }

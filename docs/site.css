@@ -1134,3 +1134,14 @@ html.bq-no-transition *::after {
 /* a line that opens with a quotation mark: the mark hangs outside, so the words line up (Safari by itself; .hq elsewhere) */
 p, li, blockquote, h1, h2, h3 { hanging-punctuation: first; }
 .hq { display: inline-block; width: .46em; margin-left: -.46em; } @supports (hanging-punctuation: first) { .hq { display: inline; width: auto; margin-left: 0; } }
+
+/* from page to page: the menu stays where it is and the page under it melts into the next one (a fifth of a second) */
+@view-transition { navigation: auto; }
+/* (the menu gets its name only while the pages change, in theme.js: with it on all the time its glass has nothing to bend) */
+::view-transition-group(ba-nav) { z-index: 10; animation-duration: .2s; }
+::view-transition-old(ba-nav), ::view-transition-new(ba-nav) { animation-duration: .12s; }
+::view-transition-old(root) { animation: baOut .14s ease-out both; } ::view-transition-new(root) { animation: baIn .22s ease-out both; }
+@keyframes baOut { to { opacity: 0; } } @keyframes baIn { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+/* what's on the screen when a page opens is simply there (scroll-animations.js): only what you scroll to fades in */
+html.ba-opened .ba-now, html.ba-opened .ba-now * { transition: none !important; }

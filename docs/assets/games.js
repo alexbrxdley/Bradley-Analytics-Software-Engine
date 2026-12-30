@@ -33,7 +33,7 @@
     for (var i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
     return function () { h += 0x6D2B79F5; var t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
-  function logo(tri) { return tri === "BOS" ? CELTICS : "https://a.espncdn.com/i/teamlogos/nba/500/" + String(tri).toLowerCase() + ".png"; }
+  function logo(tri) { return (window.BALogos && BALogos.tri(tri)) || (tri === "BOS" ? CELTICS : "https://a.espncdn.com/i/teamlogos/nba/500/" + String(tri).toLowerCase() + ".png"); }
   function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
 
   // ------------------------------------------------------------ data

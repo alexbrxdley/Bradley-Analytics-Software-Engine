@@ -469,7 +469,7 @@
   function loadHL() {
     // (the site's server finds new ones every few minutes; the file published with the site is the spare)
     return fetch("/shorts").then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return fetch("data/shorts.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; }); })
-      .then(function (d) { CL = (d && d.items) || []; drawStories(); }).catch(function () {});
+      .then(function (d) { CL = (d && d.items) || []; drawStories(); setTimeout(warmUp, 2500); }).catch(function () {});
   }
   function cover(a, h, logoA, logoH) {
     var ca = (B.colors && B.colors[a]) || "#333", ch = (B.colors && B.colors[h]) || "#333";
@@ -557,6 +557,17 @@
     if (SLOT.length < 3) return aim(newPlayer(), g, c);
     var free = SLOT.filter(function (q) { return !isCur(q) && !q.f.classList.contains("on") && !(keep && keep[q.key]); })[0];
     return free ? aim(free, g, c) : null;
+  }
+  // (YouTube's player is fetched once while nothing else is going on, so the first story opens at once instead of after
+  //  two seconds; not on a slow or metered connection)
+  var warmed = false;
+  function warmUp() {
+    var c = navigator.connection || {}; if (warmed || !CL.length || c.saveData || /2g|3g/.test(c.effectiveType || "")) return; warmed = true;
+    ["https://www.youtube-nocookie.com", "https://i.ytimg.com", "https://www.google.com"].forEach(function (u) { var l = document.createElement("link"); l.rel = "preconnect"; l.href = u; document.head.appendChild(l); });
+    (window.requestIdleCallback || function (f) { setTimeout(f, 1500); })(function () {
+      var f = document.createElement("iframe"); f.setAttribute("aria-hidden", "true"); f.tabIndex = -1; f.style.cssText = "position:fixed;left:-9999px;top:0;width:200px;height:356px;border:0;visibility:hidden";
+      f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(CL[0].id) + "?controls=0&playsinline=1&rel=0"; document.body.appendChild(f); setTimeout(function () { f.remove(); }, 9000);
+    }, { timeout: 5000 });
   }
   function dropAll() { SLOT.forEach(function (P) { try { P.f.remove(); } catch (e) {} }); SLOT = []; }
   addEventListener("message", function (e) {
@@ -679,6 +690,11 @@
     dropAll(); put3(i, seenAll(s, seen) ? 0 : Math.max(0, s.c.findIndex(function (x) { return !seen[x.id]; })));
     setTimeout(function () { if (gAt < 0) { dropAll(); SL = []; } }, 2500);   // (it was a scroll, not a tap)
   });
+  ["l", "r"].forEach(function (k) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "st-ar " + k; b.setAttribute("aria-label", k === "l" ? "Last highlight" : "Next highlight"); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + (k === "l" ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7") + '"/></svg>';
+    b.addEventListener("click", function (e) { e.stopPropagation(); step(k === "l" ? -1 : 1); }); $("#story").appendChild(b);
+  });
+  document.addEventListener("keydown", function (e) { if (gAt < 0) return; if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); step(e.key === "ArrowLeft" ? -1 : 1); } else if (e.key === "Escape") closeStory(); });
   (function gestures() {                                     // tap, hold, swipe -- as on Instagram
     var el = $("#story"), x0 = null, y0 = 0, hold = null;
     el.addEventListener("pointerdown", function (e) {
@@ -727,12 +743,12 @@
       var t = norm(q.value.trim());
       if (!t || !idx) { sg.classList.remove("on"); sg.innerHTML = ""; return; }
       var teams = (idx.t || []).filter(function (x) { return norm(x[1]).indexOf(t) >= 0 || norm(x[3]) === t; }).slice(0, 3)
-        .map(function (x) { return { k: "TEAM", n: x[1], s: String(x[4]).slice(0, 4) + "-" + String(x[5]).slice(0, 4), p: "teams/" + x[2] }; });
+        .map(function (x) { return { k: "TEAM", id: x[0], n: x[1], s: String(x[4]).slice(0, 4) + "-" + String(x[5]).slice(0, 4), p: "teams/" + x[2] }; });
       var pl = [], ps = idx.p || [];
       for (var i = 0; i < ps.length && pl.length < 40; i++) { var x = ps[i]; if (!x[6]) continue; var n = norm(x[1]); if (n.indexOf(t) === 0 || n.indexOf(" " + t) >= 0) pl.push(x); }
       pl.sort(function (a, b) { return (norm(b[1]).indexOf(t) === 0) - (norm(a[1]).indexOf(t) === 0) || (b[5] - a[5]) || (b[4] - b[3]) - (a[4] - a[3]); });
-      items = teams.concat(pl.slice(0, 7).map(function (x) { return { k: "PLAYER", n: x[1], s: x[3] + "-" + (x[5] ? "present" : +x[4] + 1), p: "players/" + x[2] }; }));   // (Kobe: 1996-2016)
-      sg.innerHTML = items.map(function (it, i) { return '<button type="button" class="hs-it" data-i="' + i + '"><span class="k">' + it.k + "</span>" + esc(it.n) + "<small>" + esc(it.s) + "</small></button>"; }).join("");
+      items = teams.concat(pl.slice(0, 7).map(function (x) { return { k: "PLAYER", id: x[0], n: x[1], s: x[3] + "-" + (x[5] ? "present" : +x[4] + 1), p: "players/" + x[2] }; }));   // (Kobe: 1996-2016)
+      sg.innerHTML = items.map(function (it, i) { return '<button type="button" class="hs-it" data-i="' + i + '"><span class="k">' + it.k + '</span><span class="pc ' + (it.k === "TEAM" ? "t" : "p") + '"><img alt="" loading="lazy" src="' + ((it.k === "TEAM" && window.BALogos && BALogos.id(it.id)) || (it.k === "TEAM" ? "https://cdn.nba.com/logos/nba/" + it.id + "/global/L/logo.svg" : "https://cdn.nba.com/headshots/nba/latest/260x190/" + it.id + ".png")) + '" onerror="this.style.visibility=\'hidden\'"></span>' + esc(it.n) + "<small>" + esc(it.s) + "</small></button>"; }).join("");
       sg.classList.toggle("on", items.length > 0); sg.classList.toggle("glass", items.length > 0);
     }
     function open(it) { if (!it) return; q.blur(); BAApp.route("db", "/" + it.p); }
@@ -1071,7 +1087,7 @@
 
   // ------------------------------------------------------------ start
   loadHL();
-  setInterval(function () { if (!document.hidden) loadHL(); }, 5 * 60e3);
+  setInterval(function () { if (!document.hidden) loadHL(); }, 60e3);
   motionPrompt();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("app/sw.js").catch(function () {});
 })();

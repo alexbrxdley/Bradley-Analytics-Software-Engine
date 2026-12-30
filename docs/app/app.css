@@ -205,6 +205,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .hs-it:first-child { border-top: 0; }
 .hs-it small { color: #8D877D; margin-left: auto; font-size: 12px; }
 .hs-it .k { font: 700 9.5px/1 -apple-system, sans-serif; letter-spacing: .12em; color: var(--acc); width: 46px; flex: none; }
+.hs-it .pc { flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: rgba(255,255,255,.08); display: grid; place-items: center; margin: -5px 0; } .hs-it .pc img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; } .hs-it .pc.t { background: none; border-radius: 0; } .hs-it .pc.t img { object-fit: contain; }
 .hs-it:active { background: rgba(255,255,255,.06); }
 
 /* ---------------------------------------------------------- the footer: the logo | the gold Instagram logo */
@@ -336,7 +337,7 @@ html.acc-holo .brand, html.acc-holo .sp-name { background-image: linear-gradient
   radial-gradient(120% 60% at 100% 100%, color-mix(in srgb, var(--ch, #333) 55%, transparent), transparent 60%), #050505; }
 .story-v { position: relative; width: min(100vw, calc((100vh - var(--st) - var(--sb) - 150px) * 9 / 16)); width: min(100vw, calc((100svh - var(--st) - var(--sb) - 150px) * 9 / 16)); aspect-ratio: 9 / 16; border-radius: 14px;
   overflow: hidden; background: #000 center / cover no-repeat; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
-.story-v iframe { position: absolute; left: 0; top: -90px; width: 100%; height: calc(100% + 180px); border: 0; pointer-events: none; visibility: visible; opacity: .001; z-index: 0; }
+.story-v iframe { position: absolute; left: 0; top: -150px; width: 100%; height: calc(100% + 300px); border: 0; pointer-events: none; visibility: visible; opacity: .001; z-index: 0; }
 .story-v iframe.on { opacity: 1; z-index: 1; }
 .st-veil { position: absolute; inset: 0; background: none; z-index: 2; pointer-events: none; transition: opacity .35s ease .15s; pointer-events: none; }
 .story-v.live .st-veil { opacity: 0; }
@@ -503,7 +504,11 @@ html.app-menu .bam.float { z-index: 25 !important; }
 
 /* a play's caption under the video: what it was, who, when */
 .story-foot { position: relative; bottom: auto; margin-top: 18px; flex-direction: column; align-items: center; gap: 16px; }
-.st-cap { width: min(92vw, 640px); text-align: left; padding: 0 4px; }
+.st-cap { width: min(100vw - 24px, calc((100svh - var(--st) - var(--sb) - 150px) * 9 / 16)); text-align: left; padding: 0 4px; }
+/* on a computer: arrows beside the highlight (the keyboard's do the same) */
+.st-ar { display: none; } @media (hover: hover) and (min-width: 700px) { .st-ar { display: grid; place-items: center; position: absolute; top: calc(50% - 60px); z-index: 4; width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; transition: background .18s; }
+  .st-ar:hover { background: rgba(255,255,255,.28); } .st-ar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .st-ar.l { right: calc(50% + min(50vw, (100svh - 150px) * 9 / 32) + 18px); } .st-ar.r { left: calc(50% + min(50vw, (100svh - 150px) * 9 / 32) + 18px); } }
 .st-cap .st-k { display: inline-block; font: 800 11px/1 -apple-system, sans-serif; letter-spacing: .12em; padding: 5px 8px; border-radius: 6px; color: #111;
   background: linear-gradient(135deg, var(--acc1, #F5D370), var(--acc2, #B8860B)); margin-bottom: 8px; }
 .st-cap b { display: block; font: 800 22px/1.15 -apple-system, "Helvetica Neue", sans-serif; letter-spacing: -.01em; }

@@ -45,7 +45,7 @@
     return { on: !!p.on, mode: p.mode || "", types: types, teams: p.teams || [], players: p.players || [] };
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function logo(t) { return t === "BOS" ? CELTICS : "https://a.espncdn.com/i/teamlogos/nba/500/" + t.toLowerCase() + ".png"; }
+  function logo(t) { return (window.BALogos && BALogos.tri(t)) || (t === "BOS" ? CELTICS : "https://a.espncdn.com/i/teamlogos/nba/500/" + t.toLowerCase() + ".png"); }
   function fold(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]/g, "").trim(); }
   window.BANotifyDetect = detect;                      // (used by the tests)
 
@@ -403,5 +403,5 @@
     }
     if (/[?&]alerts=1/.test(location.search)) panel();
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { (window.BAShown || function (f) { f(); })(go); }); else (window.BAShown || function (f) { f(); })(go);
 })();

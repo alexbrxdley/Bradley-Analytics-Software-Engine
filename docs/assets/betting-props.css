@@ -55,9 +55,9 @@
 .bp-x { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #34303a; background: #141317; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .bp-sel > small { color: #8d877d; font-size: 11.5px; }
 .bp-stake { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
-.bp-stake input { width: 110px; height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid #3a352c; background: #0f0e11; color: #fff; font: 700 15px/1 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; }
+.bp-stake input { width: 110px; height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid #3A362E; background: #0f0e11; color: #fff; font: 700 15px/1 Inter, Helvetica Neue, Helvetica, Arial, sans-serif; }
 .bp-quick { display: flex; gap: 6px; flex-wrap: wrap; }
-.bp-quick button { height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid #3a352c; background: #141317; color: #ECECEA; font-weight: 700; font-size: 12px; cursor: pointer; }
+.bp-quick button { height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid #3A362E; background: #141317; color: #ECECEA; font-weight: 700; font-size: 12px; cursor: pointer; }
 .bp-err { color: #ff8a80; font-size: 12.5px; margin: 6px 0 0; } .bp-ok { color: #4fd08a; font-size: 12.5px; margin: 6px 0 0; }
 .bp-accept { margin-left: 6px; border: 1px solid #D4AF37; background: none; color: #F5D370; border-radius: 999px; padding: 3px 9px; font-size: 11.5px; cursor: pointer; }
 .bp-slip-f { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 13px; color: #cfc9bf; } .bp-slip-f b { color: #F5D370; }

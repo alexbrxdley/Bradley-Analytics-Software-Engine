@@ -1,19 +1,20 @@
 /* Keeps the site smooth.
    1. Every looping CSS animation (gold border shimmers, glows, breathing dots...) pauses while its element is off screen
       and starts again as it scrolls back in: the page stops repainting things nobody can see.
-   2. While the live game windows or the radio have the screen, the menu's glass stops bending what's behind it (that
-      lens is worked out again for every picture that moves under it), and the gold shimmer elsewhere holds still.
+   2. While the live game windows or the radio have the screen, <html class="ba-live">: the grid behind the page holds
+      still (assets/market-backdrop.js). Nothing here ever changes how anything looks: the menu's glass stays as it is.
    3. The page watches its own speed. If the screen falls behind for a couple of seconds (an older computer, many tabs),
-      the decoration steps aside -- <html class="ba-calm"> -- and the games, the plays and the radio get the time. */
+      the gold shimmers hold still -- <html class="ba-calm"> -- and the games, the plays and the radio get the time. */
 (function () {
   "use strict";
   var H = document.documentElement;
   var st = document.createElement("style");
   st.textContent = ".ba-offscreen,.ba-offscreen *,.ba-offscreen::before,.ba-offscreen::after{animation-play-state:paused!important}" +
-    "html.ba-live .site-nav.nav-glass.nav-lens::before,html.ba-calm .site-nav::before{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(14,14,16,.92)!important}" +
-    "html.ba-live .bq-gold-anim,html.ba-live .brand-text,html.ba-live .site-footer a,html.ba-calm .bq-gold-anim,html.ba-calm .brand-text,html.ba-calm .site-nav a,html.ba-calm .page-content a,html.ba-calm .site-footer a,html.ba-calm .hero-go h1,html.ba-calm .hero-go p,html.ba-calm .hs-bar::after,html.ba-calm .lbx-open,html.ba-calm .ls-rb-name{animation-play-state:paused!important}" +
-    "html.ba-calm *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}";
+    "html.ba-calm .bq-gold-anim,html.ba-calm .brand-text,html.ba-calm .site-nav a,html.ba-calm .page-content a,html.ba-calm .site-footer a,html.ba-calm .hero-go h1,html.ba-calm .hero-go p,html.ba-calm .hs-bar::after,html.ba-calm .lbx-open,html.ba-calm .ls-rb-name{animation-play-state:paused!important}";
+  // (the big radio covers the page: what's behind it holds still, in this page and in the dashboard inside it)
+  st.textContent += "html.br-open body>*:not(.br-stage):not(.br-fab),html.br-open body>*:not(.br-stage):not(.br-fab) *,html.ba-hold *{animation-play-state:paused!important}";
   (document.head || H).appendChild(st);
+  try { if (window.parent !== window && window.parent.document) setInterval(function () { H.classList.toggle("ba-hold", window.parent.document.documentElement.classList.contains("br-open")); }, 700); } catch (e) {}
   if (window.IntersectionObserver && document.getAnimations) {
     var seen = new WeakSet();
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.classList.toggle("ba-offscreen", !e.isIntersecting); }); }, { rootMargin: "60px 0px" });

@@ -52,13 +52,15 @@ def _svg(body, vb="-26 -6 52 46", flip=True):
     return f'<svg class="bt-svg" viewBox="{vb}" preserveAspectRatio="xMidYMid meet">{inner}</svg>'
 
 
+def _waves(dots, size, start, step):
+    """The dots in small groups that appear one group after another. (Each dot on its own was a separate animation: a few
+    hundred of them, worked out sixty times a second, were what made the live game windows above stutter.)"""
+    return "".join(f'<g class="bt-wave" style="--d:{start + k * step:.2f}s">{"".join(dots[k:k + size])}</g>' for k in range(0, len(dots), size))
+
+
 def _shot_chart():
-    dots = []
-    for i, (x, y, m) in enumerate(_SHOTS):
-        d = 0.2 + (i * 0.021)
-        col = GREEN_HI if m else MISS
-        dots.append(f'<circle class="bt-pop" cx="{x}" cy="{y}" r=".62" fill="{col}" style="--d:{d:.2f}s"/>')
-    return _svg(_court() + "".join(dots))
+    dots = [f'<circle cx="{x}" cy="{y}" r=".62" fill="{GREEN_HI if m else MISS}"/>' for x, y, m in _SHOTS]
+    return _svg(_court() + _waves(dots, 14, 0.2, 0.021))
 
 
 def _radar():
@@ -110,9 +112,7 @@ def _scatter():
         pts.append((x, y))
     out = ['<path d="M3 41H49M3 41V2" stroke="#777" stroke-width=".3"/>',
            '<path d="M30 2H49V20Z" fill="#D4AF37" fill-opacity=".13"/>']
-    for i, (x, y) in enumerate(pts):
-        out.append(f'<circle class="bt-pop" cx="{x:.1f}" cy="{y:.1f}" r=".95" fill="{GREEN_HI}" fill-opacity=".85" '
-                   f'style="--d:{0.15 + i * 0.05:.2f}s"/>')
+    out.append(_waves([f'<circle cx="{x:.1f}" cy="{y:.1f}" r=".95" fill="{GREEN_HI}" fill-opacity=".85"/>' for x, y in pts], 6, 0.15, 0.05))
     out.append('<path class="bt-draw" pathLength="1" d="M4 38.5L48 8" stroke="#F5D370" stroke-width=".45" fill="none" '
                'stroke-dasharray="1 .6" style="--d:2.7s"/>')
     hx, hy = max(pts, key=lambda p: p[0] - p[1])
@@ -157,18 +157,17 @@ def _lineups():
 
 def _shots_by_area():
     cx, cy, r = -15.0, 16.0, 6.5
-    dots = []
+    dots, lit = [], []
     for i, (x, y, m) in enumerate(_SHOTS):
         inside = (x - cx) ** 2 + (y - cy) ** 2 <= r * r
         if inside:
-            dots.append(f'<circle class="bt-lit" cx="{x}" cy="{y}" r=".72" fill="{GREEN_HI if m else "#e5e7eb"}" '
-                        f'style="--d:{2.2 + (i % 17) * 0.06:.2f}s"/>')
+            lit.append(f'<circle cx="{x}" cy="{y}" r=".72" fill="{GREEN_HI if m else "#e5e7eb"}"/>')
         else:
             dots.append(f'<circle cx="{x}" cy="{y}" r=".5" fill="#5b5b5b" opacity=".55"/>')
     circle = (f'<path class="bt-draw" pathLength="1" d="M{cx} {cy + r}A{r} {r} 0 1 1 {cx} {cy - r}A{r} {r} 0 1 1 {cx} {cy + r}" '
               f'fill="none" stroke="#F5D370" stroke-width=".6" style="--d:.5s"/>'
               f'<circle class="bt-fill" cx="{cx}" cy="{cy}" r="{r}" fill="{GOLD}" style="--d:1.6s"/>')
-    return _svg(_court() + "".join(dots) + circle)
+    return _svg(_court() + "".join(dots) + _waves(lit, 5, 2.2, 0.05).replace("bt-wave", "bt-wave lit") + circle)
 
 
 def _passing():
@@ -192,14 +191,17 @@ def _passing():
 def _onoff():
     rnd = random.Random(9)
     nodes = _ring(14, 15.5, cx=-3)
-    out = []
+    out, lines = [], []
     for a in range(14):
         for b in range(a + 1, 14):
             if rnd.random() < 0.3:
                 (x1, y1), (x2, y2) = nodes[a], nodes[b]
                 v = rnd.uniform(-1, 1)
-                out.append(f'<path class="bt-flick" d="M{x1:.1f} {y1:.1f}L{x2:.1f} {y2:.1f}" stroke="{_edge_color(v)}" '
-                           f'stroke-width="{0.2 + abs(v) * 0.4:.2f}" style="--d:{rnd.uniform(0, 4):.2f}s"/>')
+                rnd.uniform(0, 4)
+                lines.append(f'<path d="M{x1:.1f} {y1:.1f}L{x2:.1f} {y2:.1f}" stroke="{_edge_color(v)}" '
+                             f'stroke-width="{0.2 + abs(v) * 0.4:.2f}"/>')
+    for k in range(5):
+        out.append(f'<g class="bt-flick" style="--d:{k * 0.8:.1f}s">{"".join(lines[k::5])}</g>')
     for k, (x, y) in enumerate(nodes):
         on = k % 3 != 1
         out.append(f'<circle class="bt-pulse" cx="{x:.1f}" cy="{y:.1f}" r="1.7" fill="#111" '
@@ -272,6 +274,11 @@ _CSS = """
 /* every window's animation runs on one 10 s loop: draw in, hold, fade, start over */
 .bt-pop, .bt-bar, .bt-draw, .bt-ring, .bt-lit, .bt-fill, .bt-grow { animation-duration: 10s; animation-iteration-count: infinite;
   animation-delay: var(--d, 0s); animation-fill-mode: both; transform-box: fill-box; transform-origin: center; }
+.bt-wave { animation: btWave 10s linear var(--d, 0s) infinite both; } .bt-wave.lit { animation-name: btWaveLit; }
+@keyframes btWave { 0% { opacity: 0; } 3% { opacity: 1; } 72% { opacity: 1; } 80%, 100% { opacity: 0; } }
+@keyframes btWaveLit { 0% { opacity: .2; } 4% { opacity: 1; } 60% { opacity: 1; } 72%, 100% { opacity: .2; } }
+/* only the drawings you can see move (app.py's bqTape marks them) */
+.bt-wrap.io .bt-card:not(.on) .bt-svg * { animation-play-state: paused !important; }
 .bt-pop { animation-name: btPop; }
 @keyframes btPop { 0% { opacity: 0; transform: scale(0); } 4% { opacity: 1; transform: scale(1.35); } 7% { transform: scale(1); }
   70% { opacity: 1; } 78%, 100% { opacity: 0; } }
@@ -293,11 +300,11 @@ _CSS = """
 .bt-grow { animation-name: btGrow; transform-origin: 0 0; transform-box: view-box; }
 @keyframes btGrow { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 14% { transform: scale(1.06) rotate(0); opacity: 1; }
   18% { transform: scale(1); } 70% { opacity: 1; } 80%, 100% { opacity: 0; transform: scale(1); } }
-.bt-flick { fill: none; stroke-opacity: .2; animation: btFlick 4s ease-in-out var(--d, 0s) infinite both; }
-@keyframes btFlick { 0%, 100% { stroke-opacity: .15; } 50% { stroke-opacity: .95; } }
+.bt-flick { fill: none; opacity: .2; animation: btFlick 4s ease-in-out var(--d, 0s) infinite both; }
+@keyframes btFlick { 0%, 100% { opacity: .15; } 50% { opacity: .95; } }
 .bt-pulse { animation: btPulse 4.2s ease-in-out var(--d, 0s) infinite both; transform-box: fill-box; transform-origin: center; }
 @keyframes btPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.3); } }
-@media (prefers-reduced-motion: reduce) { .bt-pop, .bt-bar, .bt-draw, .bt-ring, .bt-lit, .bt-fill, .bt-grow, .bt-flick,
+@media (prefers-reduced-motion: reduce) { .bt-pop, .bt-wave, .bt-bar, .bt-draw, .bt-ring, .bt-lit, .bt-fill, .bt-grow, .bt-flick,
   .bt-pulse { animation: none !important; } }
 @media (max-width: 640px) { .bt-head span.sub { display: none; } .bt-card { width: 236px; flex-basis: 236px; } .bt-svg { height: 168px; } }
 /* the hidden Streamlit buttons the windows' buttons press */

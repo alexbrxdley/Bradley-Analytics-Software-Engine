@@ -13,7 +13,7 @@
 (function () {
   "use strict";
   if (window.BACommunity) return;
-  var CSS = "assets/community.css?v=2";
+  var CSS = "assets/community.css?v=3";
   // (words that open with a quotation mark: the mark hangs outside them)
   function hang(h) { return h.replace(/^\s*(\u201c|&quot;|\u2018)/, '<i class="hq">$1</i>'); }
   function css() { if (!document.querySelector('link[href^="assets/community.css"],link[href^="/assets/community.css"]')) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/" + CSS; document.head.appendChild(l); } }
@@ -239,6 +239,14 @@
       filt = b.getAttribute("data-k"); el.querySelectorAll(".cm-tabs button").forEach(function (x) { x.classList.toggle("on", x === b); }); draw(); haptic();
     });
     function byId(id) { return items.filter(function (p) { return p.id === id; })[0]; }
+    // (two quick taps on a post's picture or words: a like, with the heart where you tapped)
+    var tapAt = 0, tapOn = null;
+    list.addEventListener("click", function (e) {
+      var art = e.target.closest(".cm-post-c"); if (!art || e.target.closest("button, a, input, textarea, video, .cm-thread")) return;
+      var n = performance.now(); if (tapOn !== art || n - tapAt > 320) { tapOn = art; tapAt = n; return; } tapOn = null;
+      var b = art.querySelector(".cm-like"); if (b && !b.classList.contains("on")) b.click(); if (!me()) return;
+      var r = art.getBoundingClientRect(), h = document.createElement("i"); h.className = "cm-bigheart"; h.innerHTML = ICON.heart; h.style.left = e.clientX - r.left + "px"; h.style.top = e.clientY - r.top + "px"; art.appendChild(h); setTimeout(function () { h.remove(); }, 750);
+    });
     list.addEventListener("click", function (e) {
       var art = e.target.closest(".cm-post-c"); if (!art) return;
       var p = byId(art.getAttribute("data-id")); if (!p) return;

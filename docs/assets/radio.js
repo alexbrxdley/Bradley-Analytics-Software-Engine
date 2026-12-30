@@ -976,5 +976,5 @@ queue.push({ i: ["pre_0"], t: (g0.away.name || g0.away.tri) + " and " + (g0.home
     if (st.paused) { paint(); poll(); return; }
     poll(); paint();
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", resume); else resume();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { (window.BAShown || function (f) { f(); })(resume); }); else (window.BAShown || function (f) { f(); })(resume);
 })();

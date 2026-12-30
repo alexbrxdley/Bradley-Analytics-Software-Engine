@@ -40,6 +40,7 @@
   }
   function getJSON(u) { return fetch(u, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); }
   function logoOf(tri, href) {
+    var one = window.BALogos && BALogos.tri(tri); if (one) return one;
     if (String(tri).toUpperCase() === "BOS") return CELTICS;
     return href || (tri ? "https://a.espncdn.com/i/teamlogos/nba/500/" + String(tri).toLowerCase() + ".png" : "");
   }

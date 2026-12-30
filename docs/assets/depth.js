@@ -34,6 +34,13 @@
       if (!drag.d) { if (Math.abs(dx) < 7) return; if (Math.abs(e.clientY - drag.y) > Math.abs(dx)) { drag = null; return; } }
       drag.d = dx; var off = -dx / (cards[0].offsetWidth * 0.72); if (at + off < 0 || at + off > n - 1) off *= 0.3; lay(off, true);
     });
+    // a trackpad's (or a sideways wheel's) scroll: the cards follow it, and the nearest one settles in the middle
+    var slid = 0, slideT = 0;
+    box.addEventListener("wheel", function (e) {
+      var dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX; if (Math.abs(dx) <= Math.abs(e.shiftKey ? 0 : e.deltaY)) return; e.preventDefault();
+      slid += dx * (e.deltaMode ? 30 : 1) / (cards[0].offsetWidth * 0.72); slid = Math.max(-at - 0.25, Math.min(n - 1 - at + 0.25, slid)); lay(slid, true);
+      clearTimeout(slideT); slideT = setTimeout(function () { var k = Math.round(slid) || (Math.abs(slid) > 0.18 ? (slid > 0 ? 1 : -1) : 0); slid = 0; go(at + k); }, 110);
+    }, { passive: false });
     function up(e) { if (!drag || e.pointerId !== drag.id) return; var g = drag; drag = null; if (!g.d) return; muted = Date.now() + 80; var fast = Math.abs(g.d) / Math.max(1, e.timeStamp - g.t) > 0.4, off = -g.d / (cards[0].offsetWidth * 0.72); go(at + (Math.round(off) || (fast ? (g.d < 0 ? 1 : -1) : 0))); }
     addEventListener("pointerup", up); addEventListener("pointercancel", up);
     box.addEventListener("dragstart", function (e) { e.preventDefault(); });

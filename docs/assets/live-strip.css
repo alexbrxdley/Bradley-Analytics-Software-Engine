@@ -28,8 +28,8 @@
 
 /* ticker: every game, clickable -- "(logo) BOS 73 – 37 NYK (logo) (dot) 3rd 7:37" */
 .ls-ticker { overflow: hidden; border-top: 1px solid #2a2721; border-bottom: 1px solid #2a2721; background: rgba(10,10,9,.7);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
-          mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); margin-bottom: 12px; }
+  -webkit-mask-image: linear-gradient(90deg, transparent, rgba(0,0,0,.08) .8%, rgba(0,0,0,.3) 1.8%, rgba(0,0,0,.65) 3%, rgba(0,0,0,.92) 4.4%, #000 5.5%, #000 94.5%, rgba(0,0,0,.92) 95.6%, rgba(0,0,0,.65) 97%, rgba(0,0,0,.3) 98.2%, rgba(0,0,0,.08) 99.2%, transparent);
+          mask-image: linear-gradient(90deg, transparent, rgba(0,0,0,.08) .8%, rgba(0,0,0,.3) 1.8%, rgba(0,0,0,.65) 3%, rgba(0,0,0,.92) 4.4%, #000 5.5%, #000 94.5%, rgba(0,0,0,.92) 95.6%, rgba(0,0,0,.65) 97%, rgba(0,0,0,.3) 98.2%, rgba(0,0,0,.08) 99.2%, transparent); margin-bottom: 12px; }
 .ls-ticker-track { display: flex; align-items: center; width: max-content; animation: lsTick 70s linear infinite; }
 /* it stops only while a mouse is over it (a touch screen's "hover" would stick after a tap, so there the script holds
    it still for 3 seconds after a touch instead) */
@@ -79,6 +79,10 @@
   background: linear-gradient(160deg, #1b1916 0%, #0c0b0a 80%); border: 1px solid #2c2923; display: flex;
   flex-direction: column; gap: 9px; position: relative; color: #ECECEA; font-family: "Roboto Condensed Numbers", Helvetica Neue, Helvetica, Arial, sans-serif; }
 .ls-card.wide { width: 360px; flex-basis: 360px; }
+/* the windows' height before the first one is drawn (then assets/live-strip.js measures it), and what lies over a window until it's drawn */
+.ls-track { --ls-card-h: 451px; }
+.ls-over { position: absolute; inset: 0; z-index: 6; box-sizing: border-box; padding: inherit; border-radius: inherit; background: linear-gradient(160deg, #1b1916 0%, #0c0b0a 80%); display: flex; flex-direction: column; gap: 9px; overflow: hidden; pointer-events: none; }
+.ls-sk { border-radius: 8px; background: #24211c; animation: lsSk 1.6s ease-in-out infinite alternate; } @keyframes lsSk { to { opacity: .45; } }
 .ls-card:hover { border-color: rgba(212,175,55,.55); }
 .ls-card-top { display: flex; flex-direction: column; align-items: stretch; gap: 7px; }
 .ls-title { font: 700 10.5px/1.2 "Roboto Condensed Numbers", Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #a9a39a;
@@ -111,10 +115,10 @@
 .ls-foot { color: #8D877D; font-size: 11.5px; line-height: 1.35; }
 
 /* scoreboard */
-.ls-team { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 15px; color: #cfc8ba; }
+.ls-team { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 15px; color: #C9C3B8; }
 .ls-team .tri { display: inline-flex; align-items: center; gap: 8px; }
 .ls-team .tri i { width: 10px; height: 10px; border-radius: 3px; }
-.ls-team .sc { font: 700 30px/1 "Roboto Condensed Numbers", Helvetica Neue, Helvetica, Arial, sans-serif; color: #cfc8ba; font-variant-numeric: tabular-nums; }
+.ls-team .sc { font: 700 30px/1 "Roboto Condensed Numbers", Helvetica Neue, Helvetica, Arial, sans-serif; color: #C9C3B8; font-variant-numeric: tabular-nums; }
 .ls-team.win, .ls-team.win .sc { color: #fff; }
 .ls-qtable { width: 100%; border-collapse: collapse; font: 11px/1.4 "Roboto Condensed Numbers", Helvetica Neue, Helvetica, Arial, sans-serif; color: #bdb6a8; }
 .ls-qtable th { color: #7d776c; font-weight: 400; text-align: center; padding: 1px 2px; }
@@ -994,7 +998,7 @@ a.ls-tk::after { display: none !important; }
 .dp > .dp-c { position: absolute !important; left: 50%; top: 6px; margin: 0 !important; transition: transform .55s cubic-bezier(.2,.8,.2,1); transform-style: preserve-3d; cursor: pointer; }
 .dp > .dp-c::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #050505; opacity: var(--dim, 0); transition: opacity .4s; pointer-events: none; z-index: 5; }
 .dp-nav { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 6px 0 0; color: #a9a39a; font: 500 14px/1 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; } .dp-nav[hidden] { display: none; }
-.dp-a { width: 44px; height: 44px; border-radius: 50%; border: 1px solid #3a352b; background: #141312; color: #F5D370; display: grid; place-items: center; cursor: pointer; } .dp-a:disabled { opacity: .35; cursor: default; }
+.dp-a { width: 44px; height: 44px; border-radius: 50%; border: 1px solid #3A362E; background: #141312; color: #F5D370; display: grid; place-items: center; cursor: pointer; } .dp-a:disabled { opacity: .35; cursor: default; }
 .dp-a svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } .dp-n { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
 .rg-deck { margin: 4px -18px 10px; overflow: hidden; padding: 6px 0 4px; }
 .rg-card { width: 210px; height: 262px; padding: 0; border: 0; border-radius: 18px; background: linear-gradient(170deg, var(--tc, #333), #0c0b0d 72%); box-shadow: 0 0 0 1px rgba(245,211,112,.35), 0 18px 40px rgba(0,0,0,.5); color: #F4F1EA; text-align: left; overflow: hidden; font: 600 15px/1.2 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; }

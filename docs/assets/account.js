@@ -158,7 +158,7 @@
     NO: "New Orleans Pelicans", NY: "New York Knicks", OKC: "Oklahoma City Thunder", ORL: "Orlando Magic", PHI: "Philadelphia 76ers", PHX: "Phoenix Suns",
     POR: "Portland Trail Blazers", SAC: "Sacramento Kings", SA: "San Antonio Spurs", TOR: "Toronto Raptors", UTAH: "Utah Jazz", WSH: "Washington Wizards" };
   // team logos: ESPN's, except the Celtics' (2kratings' current logo, the rule everywhere on the site)
-  function teamLogo(tri) { return tri === "BOS" ? "https://www.2kratings.com/wp-content/uploads/Boston-Celtics-Current-Logo.svg" : "https://a.espncdn.com/i/teamlogos/nba/500/" + String(tri).toLowerCase() + ".png"; }
+  function teamLogo(tri) { return (window.BALogos && BALogos.tri(tri)) || (tri === "BOS" ? "https://www.2kratings.com/wp-content/uploads/Boston-Celtics-Current-Logo.svg" : "https://a.espncdn.com/i/teamlogos/nba/500/" + String(tri).toLowerCase() + ".png"); }
   var LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js";
   var on = !!(URL_ && KEY && /^https:\/\//.test(URL_));
   var listeners = [], state = { user: null, profile: null, token: null };

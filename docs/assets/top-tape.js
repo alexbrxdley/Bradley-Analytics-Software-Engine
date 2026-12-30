@@ -41,7 +41,7 @@
     var cs = comp.competitors || [];
     function side(which) {
       var c = cs.filter(function (x) { return x.homeAway === which; })[0] || {}, t = c.team || {}, tri = TRI[t.abbreviation] || t.abbreviation || "";
-      return { tri: tri, score: c.score || "0", logo: tri === "BOS" ? CELTICS : (t.logo || (t.abbreviation ? "https://a.espncdn.com/i/teamlogos/nba/500/" + String(t.abbreviation).toLowerCase() + ".png" : "")), color: "", alt: "" };     // (the same team colours as the windows' tape)
+      return { tri: tri, score: c.score || "0", logo: (window.BALogos && BALogos.tri(tri)) || (tri === "BOS" ? CELTICS : t.logo || (t.abbreviation ? "https://a.espncdn.com/i/teamlogos/nba/500/" + String(t.abbreviation).toLowerCase() + ".png" : "")), color: "", alt: "" };     // (the same team colours as the windows' tape)
     }
     var g = { id: String(ev.id), when: comp.date || ev.date, state: ty.state || "pre", name: String(ty.name || ""), period: st.period, clock: st.displayClock || "",
       home: side("home"), away: side("away"), playoff: (ev.season || {}).type === 3 || /playoff|final/i.test(JSON.stringify(comp.notes || "")) };

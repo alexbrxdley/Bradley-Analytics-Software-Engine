@@ -86,6 +86,14 @@ Classes used:
   function startObservers() {
     observers.forEach((o) => o.disconnect());
     observers = [];
+    // (coming from another page of the site: everything already on the screen is there at once, and stays)
+    let own = false; try { own = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
+    if (own && !window.__baOpened) {
+      const root = document.documentElement, now = [...document.querySelectorAll('.bq-scroll-fade, .bq-scroll-border, .bq-feature-card, .bq-scroll-heading, .bq-scroll-list')].filter((el) => { const r = el.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; });
+      root.classList.add('ba-opened'); now.forEach((el) => el.classList.add('ba-now', 'bq-inview'));
+      requestAnimationFrame(() => requestAnimationFrame(() => { root.classList.remove('ba-opened'); now.forEach((el) => el.classList.remove('ba-now')); }));
+    }
+    window.__baOpened = true;
     makeObserver('bq-scroll-fade');
     makeObserver('bq-scroll-border');
     makeObserver('bq-feature-card');
