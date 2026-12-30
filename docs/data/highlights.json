@@ -93,7 +93,8 @@
   "20261225",
   "20261226",
   "20261227",
-  "20261228"
+  "20261228",
+  "20261229"
  ],
  "games": {
   "401909088": {
@@ -25862,6 +25863,29 @@
     "VE",
     "VN"
    ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "5yC4wE7L4xU",
+     "title": "Chicago Bulls vs Atlanta Hawks Full Game Highlights - December 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [
+      "CN",
+      "TW"
+     ],
+     "channel": "NBA Australia",
+     "id": "vU1OBf6Lcow",
+     "title": "The BEST Aussie Matchup in NBA History?! | Bulls vs Hawks Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "The Dixon Way",
+     "id": "iJ-kOcq2d_Y",
+     "title": "Chicago Bulls vs Atlanta Hawks | Live Play by Play Stream | #nba  #nbahighlights 12-29-26 \ud83c\udfc0\ud83d\udd25"
+    }
+   ],
    "blocked": [],
    "day": "20261229",
    "id": "RqsdIF_Kt9I",
@@ -25898,6 +25922,26 @@
     "US",
     "VE",
     "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "DarkVex Plays",
+     "id": "JDpLS4gmSvQ",
+     "title": "Charlotte Hornets vs Orlando Magic Full Game Highlights | Dec 29, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "AKNMCC",
+     "id": "7jeoTP1pR6I",
+     "title": "Orlando Magic vs Charlotte Hornets Full Game Highlights - December 29, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "nL9CgJ0HuaY",
+     "title": "Orlando Magic vs Charlotte Hornets Full Game Highlights - December 29, 2026 | NBA Season"
+    }
    ],
    "blocked": [],
    "day": "20261229",
@@ -26250,6 +26294,63 @@
     "SAC"
    ],
    "title": "76ERS at KINGS | FULL GAME HIGHLIGHTS | December 29, 2026"
+  },
+  "401910219": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "IM2nrW7PRq4",
+     "title": "Los Angeles Lakers vs Houston Rockets Full Game Highlights - December 29, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Sky Sport DE",
+     "id": "PTNVZJpLAoM",
+     "title": "\ud83c\udfc0 NBA Highlights | Houston Rockets @ Los Angeles Lakers | Sky Sport"
+    },
+    {
+     "blocked": [],
+     "channel": "Houston Rockets",
+     "id": "cESqOR4DpG8",
+     "title": "Houston Rockets Highlights vs. Los Angeles Lakers"
+    }
+   ],
+   "blocked": [],
+   "day": "20261229",
+   "id": "4G3BT_HMTNs",
+   "published": "2026-12-30T06:25:37+00:00",
+   "teams": [
+    "HOU",
+    "LAL"
+   ],
+   "title": "ROCKETS at LAKERS | FULL GAME HIGHLIGHTS | December 29, 2026"
   },
   "401937079": {
    "allowed": [
@@ -27677,5 +27778,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-30T06:18:20+00:00"
+ "updated": "2026-12-30T14:32:20+00:00"
 }
