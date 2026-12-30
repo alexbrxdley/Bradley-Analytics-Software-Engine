@@ -89,7 +89,11 @@
   "20261221",
   "20261222",
   "20261223",
-  "20261224"
+  "20261224",
+  "20261225",
+  "20261226",
+  "20261227",
+  "20261228"
  ],
  "games": {
   "401909088": {
@@ -610,6 +614,291 @@
     "SA"
    ],
    "title": "ROCKETS at SPURS | FULL GAME HIGHLIGHTS | October 23, 2026"
+  },
+  "401909097": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "3BoZkHHDy7U",
+     "title": "San Antonio Spurs vs New York Knicks Full Game Highlights - December 25, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "PAUCHOKMC",
+     "id": "T8SY8iNmK8A",
+     "title": "New York Knicks vs San Antonio Spurs Full Game Highlights | Dec 25, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "PAUCHOKMC",
+     "id": "Xd73lYVxLzU",
+     "title": "New York Knicks vs San Antonio Spurs Game 1st+2nd Highlights | Dec 25, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261225",
+   "id": "71V-iwNKNsQ",
+   "published": "2026-12-25T20:16:10+00:00",
+   "teams": [
+    "SA",
+    "NY"
+   ],
+   "title": "SPURS at KNICKS | FULL GAME HIGHLIGHTS | December 25, 2026"
+  },
+  "401909098": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "VsLFq1pOZfo",
+     "title": "Boston Celtics vs Miami Heat Full Game Highlights - December 25, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Tech With Babor",
+     "id": "1oS5SwUtUGA",
+     "title": "Boston Celtics vs Miami Heat Full Game Highlights 25 Dec 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Sky Sport DE",
+     "id": "XaoIxWwNfvM",
+     "title": "\ud83c\udfc0 NBA Highlights | Miami Heat @ Boston Celtics | Sky Sport"
+    }
+   ],
+   "blocked": [],
+   "day": "20261225",
+   "id": "NNoLVwN4LG4",
+   "published": "2026-12-25T22:18:39+00:00",
+   "teams": [
+    "MIA",
+    "BOS"
+   ],
+   "title": "HEAT at CELTICS | FULL GAME HIGHLIGHTS | December 25, 2026"
+  },
+  "401909099": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "8QzjzSM3zB0",
+     "title": "Los Angeles Lakers vs Philadelphia 76ers Full Game Highlights - December 25, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Tech With Babor",
+     "id": "YAEePnNa3MU",
+     "title": "Los Angeles Lakers vs Philadelphia 76ers Full Game Highlights 25 Dec 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Sky Sport DE",
+     "id": "2-rfb12Lf34",
+     "title": "NBA Highlights | Los Angeles Lakers vs. Philadelphia 76ers - Game Highlights | Sky Sport"
+    }
+   ],
+   "blocked": [],
+   "day": "20261225",
+   "id": "QKiTnGirLyQ",
+   "published": "2026-12-26T01:08:51+00:00",
+   "teams": [
+    "PHI",
+    "LAL"
+   ],
+   "title": "76ERS at LAKERS | FULL GAME HIGHLIGHTS | December 25, 2026"
+  },
+  "401909100": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Tech With Babor",
+     "id": "ru0VPk7Egko",
+     "title": "Minnesota Timberwolves vs Oklahoma City Thunder Full Game Highlights 25 Dec 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "rQqTppWgtF4",
+     "title": "Oklahoma City Thunder vs Minnesota Timberwolves Full Game Highlights - December 25, 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "Oklahoma City Thunder",
+     "id": "qNf5Z9o-dRY",
+     "title": "OKC Thunder at Minnesota Timberwolves | Game Highlights | December 25, 2026"
+    }
+   ],
+   "blocked": [],
+   "day": "20261225",
+   "id": "z2m7bPGC6eE",
+   "published": "2026-12-26T03:53:49+00:00",
+   "teams": [
+    "OKC",
+    "MIN"
+   ],
+   "title": "THUNDER at TIMBERWOLVES | FULL GAME HIGHLIGHTS | December 25, 2026"
+  },
+  "401909101": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "tuYbNHG8LTA",
+     "title": "Golden State Warriors vs Denver Nuggets Full Game Highlights - December 25, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Tech With Babor",
+     "id": "m4ZrVCnykjc",
+     "title": "Golden State Warriors vs Denver Nuggets Full Game Highlights 25 Dec 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "NBC Bay Area",
+     "id": "YKEntUbDpS0",
+     "title": "Watch highlights of the Warriors\u2019 116-108 Christmas Day loss to the Nuggets"
+    }
+   ],
+   "blocked": [],
+   "day": "20261225",
+   "id": "IScVljQGVzg",
+   "published": "2026-12-26T06:20:37+00:00",
+   "teams": [
+    "DEN",
+    "GS"
+   ],
+   "title": "NUGGETS at WARRIORS | FULL GAME HIGHLIGHTS | December 25, 2026"
   },
   "401909277": {
    "allowed": [
@@ -24215,6 +24504,1337 @@
    ],
    "title": "WARRIORS at CLIPPERS | FULL GAME HIGHLIGHTS | December 23, 2026"
   },
+  "401910187": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "LARRUMC",
+     "id": "3TXpP-8nMsg",
+     "title": "Portland Trail Blazers vs Washington Wizards Full Game Highlights - December 26, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "PAUCHOKMC",
+     "id": "G_UPsfAZAj0",
+     "title": "Washington Wizards vs Portland Trail Blazers Full Game Highlights | Dec 26, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "Blazers Uprise",
+     "id": "HrG2NsiWZUk",
+     "title": "Portland Trail Blazers vs Washington Wizards Recap | Reaction | Highlights | Postgame"
+    }
+   ],
+   "blocked": [],
+   "day": "20261226",
+   "id": "_0eeoKoweXI",
+   "published": "2026-12-26T21:14:18+00:00",
+   "teams": [
+    "POR",
+    "WSH"
+   ],
+   "title": "TRAIL BLAZERS at WIZARDS | FULL GAME HIGHLIGHTS | December 26, 2026"
+  },
+  "401910188": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "dWZwIlVuVrI",
+     "title": "Charlotte Hornets vs Atlanta Hawks Full Game Highlights - December 26, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Tech With Babor",
+     "id": "P0Gxu0_Xjnc",
+     "title": "Atlanta Hawks vs Charlotte Hornets Full Game Highlights 26 Dec 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "PAUCHOKMC",
+     "id": "Dc93vXbc99g",
+     "title": "Atlanta Hawks vs Charlotte Hornets Game 1st+2nd Highlights | Dec 26, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261226",
+   "id": "jw9p7UbDqVU",
+   "published": "2026-12-26T23:06:58+00:00",
+   "teams": [
+    "CHA",
+    "ATL"
+   ],
+   "title": "HORNETS at HAWKS | FULL GAME HIGHLIGHTS | December 26, 2026"
+  },
+  "401910189": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Indiana Pacers",
+     "id": "e9BIszjFJxU",
+     "title": "Pascal Siakam Scores 20 PTS to Lead Pacers to Tough Road Win Over Jazz | Full Game Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "SUKS4FUUdy4",
+     "title": "Indiana Pacers vs Utah Jazz Full Game Highlights - December 26, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "The Vantics",
+     "id": "MS0dVpJVjPk",
+     "title": "Pacers vs Jazz - Highlights (12.26.2026) #Shorts #NBAHighlights #Basketball"
+    }
+   ],
+   "blocked": [],
+   "day": "20261226",
+   "id": "fcqQCzqwxOo",
+   "published": "2026-12-27T01:01:32+00:00",
+   "teams": [
+    "IND",
+    "UTAH"
+   ],
+   "title": "PACERS at JAZZ | FULL GAME HIGHLIGHTS | December 26, 2026"
+  },
+  "401910190": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "zL_QNFT4NUs",
+     "title": "Brooklyn Nets vs New Orleans Pelicans Full Game Highlights - December 26, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "New Orleans Pelicans",
+     "id": "vSzV2FZzhCI",
+     "title": "Jeremiah Fears speeds past Trey Murphy III for the SLAM \ud83d\udd25 #pelicans #nets #highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "New Orleans Pelicans",
+     "id": "TiXk3no95ls",
+     "title": "Zion Williamson closes out 1st half with pair of buckets #pelicans #nets #highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261226",
+   "id": "Kyxi2ZmfGtw",
+   "published": "2026-12-27T01:54:47+00:00",
+   "teams": [
+    "NO",
+    "BKN"
+   ],
+   "title": "PELICANS at NETS | FULL GAME HIGHLIGHTS | December 26, 2026"
+  },
+  "401910191": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "GrTu4rPtgQc",
+     "title": "Toronto Raptors vs Orlando Magic Full Game Highlights - December 26, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Orlando Magic",
+     "id": "eCZZ4LfcMjQ",
+     "title": "FULL GAME HIGHLIGHTS: TORONTO RAPTORS VS. ORLANDO MAGIC 12.26.26"
+    },
+    {
+     "blocked": [],
+     "channel": "Tech With Babor",
+     "id": "ArG8uqAvTm0",
+     "title": "Orlando Magic vs Toronto Raptors Full Game Highlights 26 Dec 2026"
+    }
+   ],
+   "blocked": [],
+   "day": "20261226",
+   "id": "jvshclRakYY",
+   "published": "2026-12-27T02:53:27+00:00",
+   "teams": [
+    "TOR",
+    "ORL"
+   ],
+   "title": "RAPTORS at MAGIC | FULL GAME HIGHLIGHTS | December 26, 2026"
+  },
+  "401910192": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "guisalles",
+     "id": "FbD1zWTo5kE",
+     "title": "Detroit Pistons vs Chicago Bulls Full Game Highlights | Dec 26, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "dzyJcQGR3N0",
+     "title": "Detroit Pistons vs Chicago Bulls Full Game Highlights - December 26, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Tech With Babor",
+     "id": "ucJENw13doQ",
+     "title": "Chicago Bulls vs Detroit Pistons Full Game Highlights 26 Dec 2026"
+    }
+   ],
+   "blocked": [],
+   "day": "20261226",
+   "id": "PAxT9EJV5UQ",
+   "published": "2026-12-27T03:59:11+00:00",
+   "teams": [
+    "DET",
+    "CHI"
+   ],
+   "title": "PISTONS at BULLS | FULL GAME HIGHLIGHTS | December 26, 2026"
+  },
+  "401910193": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "NEfGQamRgFU",
+     "title": "Dallas Mavericks vs Phoenix Suns Full Game Highlights - December 26, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "The Vantics",
+     "id": "YrMXWbfIH04",
+     "title": "Suns vs Mavericks - Highlights (12.27.2026) #Shorts #NBAHighlights #Basketball"
+    }
+   ],
+   "blocked": [],
+   "day": "20261226",
+   "id": "QZ5JUqKW35U",
+   "published": "2026-12-27T03:57:45+00:00",
+   "teams": [
+    "PHX",
+    "DAL"
+   ],
+   "title": "SUNS at MAVERICKS | FULL GAME HIGHLIGHTS | December 26, 2026"
+  },
+  "401910194": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "QrS6vTlK7-8",
+     "title": "Los Angeles Clippers vs Memphis Grizzlies Full Game Highlights - December 26, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Tech With Babor",
+     "id": "d7aVfLL6_Dc",
+     "title": "Los Angeles Clippers vs Memphis Grizzlies Full Game Highlights 26 Dec 2026"
+    },
+    {
+     "blocked": [],
+     "channel": "The Vantics",
+     "id": "OC4Ad1JGkv0",
+     "title": "Grizzlies vs Clippers - Highlights (12.27.2026) #Shorts #NBAHighlights #Basketball"
+    }
+   ],
+   "blocked": [],
+   "day": "20261226",
+   "id": "IwC7gVRl1Zg",
+   "published": "2026-12-27T06:11:43+00:00",
+   "teams": [
+    "MEM",
+    "LAC"
+   ],
+   "title": "GRIZZLIES at CLIPPERS | FULL GAME HIGHLIGHTS | December 26, 2026"
+  },
+  "401910195": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "KACHOKMC",
+     "id": "a1jLFcsTT5w",
+     "title": "Houston Rockets vs Oklahoma City Thunder Full Game Highlights - December 27, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "S--ZqujsU-c",
+     "title": "Oklahoma City Thunder vs Houston Rockets Full Game Highlights - December 27, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Tech With Babor",
+     "id": "NIm4or_3Xek",
+     "title": "Houston Rockets vs Oklahoma City Thunder Full Game Highlights 27 Dec 2026"
+    }
+   ],
+   "blocked": [],
+   "day": "20261227",
+   "id": "HZxiPq0oLX0",
+   "published": "2026-12-27T23:14:39+00:00",
+   "teams": [
+    "OKC",
+    "HOU"
+   ],
+   "title": "THUNDER at ROCKETS | FULL GAME HIGHLIGHTS | December 27, 2026"
+  },
+  "401910196": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Markiz - zombie",
+     "id": "vRn1a5iKZZQ",
+     "title": "Cleveland Cavaliers vs Washington Wizards Full Game Highlights | Dec 27, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "2au7h1FaPHI",
+     "title": "Cleveland Cavaliers vs Washington Wizards Full Game Highlights - December 27, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "KACHOKMC",
+     "id": "mwzEiCj59Ag",
+     "title": "Cleveland Cavaliers vs Washington Wizards Game 2nd Highlights - December 27, 2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261227",
+   "id": "6zIS7QzvWIk",
+   "published": "2026-12-28T01:48:12+00:00",
+   "teams": [
+    "WSH",
+    "CLE"
+   ],
+   "title": "WIZARDS at CAVALIERS | FULL GAME HIGHLIGHTS | December 27, 2026"
+  },
+  "401910197": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "g5qZiDhyGdE",
+     "title": "Miami Heat vs Charlotte Hornets Full Game Highlights - December 27, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "KACHOKMC",
+     "id": "LIgexnRb1QE",
+     "title": "Miami Heat vs Charlotte Hornets Game 2nd Highlights - December 27, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "KACHOKMC",
+     "id": "zqxFfDJCip0",
+     "title": "Miami Heat vs Charlotte Hornets Game 1st+2nd Highlights - December 27, 2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261227",
+   "id": "EATx4YY06K4",
+   "published": "2026-12-28T02:00:04+00:00",
+   "teams": [
+    "CHA",
+    "MIA"
+   ],
+   "title": "HORNETS at HEAT | FULL GAME HIGHLIGHTS | December 27, 2026"
+  },
+  "401910198": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "KACHOKMC",
+     "id": "EmwPiS_hRsQ",
+     "title": "New York Knicks vs Brooklyn Nets Full Game Highlights - December 27, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "KICYnrf6ILE",
+     "title": "New York Knicks vs Brooklyn Nets Full Game Highlights - December 27, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Markiz - zombie",
+     "id": "rpCMQ8SA_64",
+     "title": "New York Knicks vs Brooklyn Nets Game 2nd Highlights | Dec 27, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261227",
+   "id": "Vb-1gsZCPd8",
+   "published": "2026-12-28T01:50:48+00:00",
+   "teams": [
+    "BKN",
+    "NY"
+   ],
+   "title": "NETS at KNICKS | FULL GAME HIGHLIGHTS | December 27, 2026"
+  },
+  "401910199": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "KACHOKMC",
+     "id": "jCQveIuWSFc",
+     "title": "Orlando Magic vs Milwaukee Bucks Full Game Highlights - December 27, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "-a5OgTZa2zs",
+     "title": "Milwaukee Bucks vs Orlando Magic Full Game Highlights - December 27, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Orlando Magic",
+     "id": "y2HKsvN7WY4",
+     "title": "FULL GAME HIGHLIGHTS: MILWAUKEE BUCKS VS. ORLANDO MAGIC 12.27.26"
+    }
+   ],
+   "blocked": [],
+   "day": "20261227",
+   "id": "NVrpLc-ofVU",
+   "published": "2026-12-28T01:42:39+00:00",
+   "teams": [
+    "MIL",
+    "ORL"
+   ],
+   "title": "BUCKS at MAGIC | FULL GAME HIGHLIGHTS | December 27, 2026"
+  },
+  "401910200": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "fJnvy4fX-5Q",
+     "title": "Utah Jazz vs Sacramento Kings Full Game Highlights - December 27, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Toon Recaps",
+     "id": "deZox4nXujU",
+     "title": "Nobody saw that finish coming | Utah Jazz vs Sacramento Kings | NBA Highlights \ud83c\udfc0"
+    },
+    {
+     "blocked": [],
+     "channel": "The Vantics",
+     "id": "lSIsnYjrPIk",
+     "title": "Jazz vs Kings - Highlights (12.27.2026) #Shorts #NBAHighlights #Basketball"
+    }
+   ],
+   "blocked": [],
+   "day": "20261227",
+   "id": "rgHIX5XOlx8",
+   "published": "2026-12-28T01:40:11+00:00",
+   "teams": [
+    "UTAH",
+    "SAC"
+   ],
+   "title": "JAZZ at KINGS | FULL GAME HIGHLIGHTS | December 27, 2026"
+  },
+  "401910201": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Markiz - zombie",
+     "id": "HQwPHdMDcRU",
+     "title": "Detroit Pistons vs Portland Trail Blazers Full Game Highlights | Dec 27, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "1dL4qwkV6og",
+     "title": "Detroit Pistons vs Portland Trail Blazers Full Game Highlights - December 27, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Portland Trail Blazers",
+     "id": "okNfoY2MckY",
+     "title": "Game Highlights: Portland Trail Blazers 97, Detroit Pistons 104 | Dec. 27, 2026"
+    }
+   ],
+   "blocked": [],
+   "day": "20261227",
+   "id": "0mYloJXTpYE",
+   "published": "2026-12-28T03:49:52+00:00",
+   "teams": [
+    "POR",
+    "DET"
+   ],
+   "title": "TRAIL BLAZERS at PISTONS | FULL GAME HIGHLIGHTS | December 27, 2026"
+  },
+  "401910202": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "KACHOKMC",
+     "id": "vvo2HzAqqUU",
+     "title": "San Antonio Spurs vs Atlanta Hawks Full Game Highlights - December 27, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "VwkBXuHNORo",
+     "title": "San Antonio Spurs vs Atlanta Hawks Full Game Highlights - December 27, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "The Vantics",
+     "id": "uQ88_PKrJFk",
+     "title": "Hawks vs Spurs - Highlights (12.28.2026) #Shorts #NBAHighlights #Basketball"
+    }
+   ],
+   "blocked": [],
+   "day": "20261227",
+   "id": "3DsdyNGYTAw",
+   "published": "2026-12-28T03:49:56+00:00",
+   "teams": [
+    "ATL",
+    "SA"
+   ],
+   "title": "HAWKS at SPURS | FULL GAME HIGHLIGHTS | December 27, 2026"
+  },
+  "401910203": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [],
+   "blocked": [],
+   "day": "20261227",
+   "id": "RwWGkJF5S_8",
+   "published": "2026-12-28T03:45:36+00:00",
+   "teams": [
+    "IND",
+    "DEN"
+   ],
+   "title": "PACERS at NUGGETS | FULL GAME HIGHLIGHTS | December 27, 2026"
+  },
+  "401910204": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "WBBF3Js9nN0",
+     "title": "Golden State Warriors vs Minnesota Timberwolves Full Game Highlights - December 27, 2026"
+    }
+   ],
+   "blocked": [],
+   "day": "20261227",
+   "id": "ho7P1UOvl8E",
+   "published": "2026-12-28T04:15:13+00:00",
+   "teams": [
+    "MIN",
+    "GS"
+   ],
+   "title": "TIMBERWOLVES at WARRIORS | FULL GAME HIGHLIGHTS | December 27, 2026"
+  },
+  "401910205": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "KACHOKMC",
+     "id": "qomlnY-8wJ0",
+     "title": "Philadelphia 76ers vs Los Angeles Clippers Full Game Highlights - December 27, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "Markiz - zombie",
+     "id": "2bIRMKTMVLI",
+     "title": "Philadelphia 76ers vs Los Angeles Clippers Full Game Highlights | Dec 27, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "tp5HUaz9JXo",
+     "title": "Los Angeles Clippers vs Philadelphia 76ers Full Game Highlights - December 27, 2026 | NBA Season"
+    }
+   ],
+   "blocked": [],
+   "day": "20261227",
+   "id": "9BGDAuHr2FI",
+   "published": "2026-12-28T04:46:08+00:00",
+   "teams": [
+    "PHI",
+    "LAC"
+   ],
+   "title": "76ERS at CLIPPERS | FULL GAME HIGHLIGHTS | December 27, 2026"
+  },
+  "401910206": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "KACHOKMC",
+     "id": "Z7vUY32d6Ng",
+     "title": "Los Angeles Lakers vs Memphis Grizzlies Full Game Highlights - December 27, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "Markiz - zombie",
+     "id": "i8spv8Ib24s",
+     "title": "Los Angeles Lakers vs Memphis Grizzlies Full Game Highlights | Dec 27, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "q4nVLAnqDQo",
+     "title": "Los Angeles Lakers vs Memphis Grizzlies Full Game Highlights - December 27, 2026 | NBA Season"
+    }
+   ],
+   "blocked": [],
+   "day": "20261227",
+   "id": "bQ8o8fLQUL4",
+   "published": "2026-12-28T04:44:29+00:00",
+   "teams": [
+    "MEM",
+    "LAL"
+   ],
+   "title": "GRIZZLIES at LAKERS | FULL GAME HIGHLIGHTS | December 27, 2026"
+  },
+  "401910207": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Tasnim Tonni Voice",
+     "id": "ylFbHz378lg",
+     "title": "Toronto Raptors vs New Orleans Pelicans Full Game Highlights - December 28, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "svhje3_Btgg",
+     "title": "Toronto Raptors vs New Orleans Pelicans Full Game Highlights - December 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Tasnim Tonni Voice",
+     "id": "p6NMgjgSJ5Q",
+     "title": "Toronto Raptors vs New Orleans Pelicans Game 4th Highlights - December 28, 2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261228",
+   "id": "FBU8gL_wagc",
+   "published": "2026-12-29T03:17:54+00:00",
+   "teams": [
+    "NO",
+    "TOR"
+   ],
+   "title": "PELICANS at RAPTORS | FULL GAME HIGHLIGHTS | December 28, 2026"
+  },
+  "401910208": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "MAI TH\u1eca N\u00d5",
+     "id": "GPa3JV12lK8",
+     "title": "Boston Celtics vs Cleveland Cavaliers Full Game Highlights - Dec 28,2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "Tasnim Tonni Voice",
+     "id": "7ZZZgt6jsV4",
+     "title": "Cleveland Cavaliers vs Boston Celtics Full Game Highlights - December 28, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "Gv5Sc1zhse0",
+     "title": "Boston Celtics vs Cleveland Cavaliers Full Game Highlights - December 28, 2026 | NBA Season"
+    }
+   ],
+   "blocked": [],
+   "day": "20261228",
+   "id": "OQNqbLw-ufE",
+   "published": "2026-12-29T03:57:24+00:00",
+   "teams": [
+    "CLE",
+    "BOS"
+   ],
+   "title": "CAVALIERS at CELTICS | FULL GAME HIGHLIGHTS | December 28, 2026"
+  },
+  "401910209": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "XLE16rtpV58",
+     "title": "Golden State Warriors vs Phoenix Suns Full Game Highlights - December 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Tasnim Tonni Voice",
+     "id": "3S11XNYEtpg",
+     "title": "Golden State Warriors vs Phoenix Suns Full Game Highlights - December 28, 2026 | NBA"
+    },
+    {
+     "blocked": [],
+     "channel": "Tasnim Tonni Voice",
+     "id": "73GB2At5-cU",
+     "title": "Golden State Warriors vs Phoenix Suns Game 1st+2nd Highlights - December 28, 2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261228",
+   "id": "jdubmMyv2v4",
+   "published": "2026-12-29T04:51:31+00:00",
+   "teams": [
+    "GS",
+    "PHX"
+   ],
+   "title": "WARRIORS at SUNS | FULL GAME HIGHLIGHTS | December 28, 2026"
+  },
+  "401910210": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "r3kRIklGvXU",
+     "title": "Denver Nuggets vs Minnesota Timberwolves Full Game Highlights - December 28, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Sky Sport DE",
+     "id": "fislEAPnXKI",
+     "title": "\ud83c\udfc0 NBA Highlights | Denver Nuggets @ Minnesota Timberwolves | Sky Sport"
+    },
+    {
+     "blocked": [],
+     "channel": "Denver Nuggets",
+     "id": "uv860NUgHhQ",
+     "title": "Nikola Joki\u0107 32 Points | Game Highlights DEN vs. MIN"
+    }
+   ],
+   "blocked": [],
+   "day": "20261228",
+   "id": "2gYxDCWaUQs",
+   "published": "2026-12-29T06:25:52+00:00",
+   "teams": [
+    "MIN",
+    "DEN"
+   ],
+   "title": "TIMBERWOLVES at NUGGETS | FULL GAME HIGHLIGHTS | December 28, 2026"
+  },
   "401937079": {
    "allowed": [
     "AR",
@@ -25641,5 +27261,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-25T14:41:44+00:00"
+ "updated": "2026-12-29T11:19:22+00:00"
 }
