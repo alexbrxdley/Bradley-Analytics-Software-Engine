@@ -1024,12 +1024,13 @@ def fitness_page(st, team):
     st.markdown(CSS, unsafe_allow_html=True)
     logo = html.escape(SMART_CART_LOGO)
     st.markdown(f'''<style>
-.sc-fit-h{{display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px;margin:0 0 6px}}
-.sc-fit-h h1,.stMarkdown .sc-fit-h h1{{display:inline-flex;align-items:baseline;gap:.26em;margin:0!important;padding:0!important;font-size:2.6rem!important;line-height:1!important}}
-.sc-fit-h h1 img{{height:.72em;height:1cap;width:auto;flex:none;margin:0;display:block}}
-.sc-fit-pw{{display:inline-flex;align-items:center;gap:7px;height:2.6rem;font:700 13px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.08em;color:#8e8e8e;text-transform:uppercase}}
+.sc-fit-h{{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 22px;margin:0;padding:1.525rem 0 .35rem}}
+.sc-fit-h h1,.stMarkdown .sc-fit-h h1{{display:inline-flex;align-items:baseline;gap:.26em;margin:0!important;padding:0!important;font-size:2.75rem!important;line-height:1.15!important}}
+.sc-fit-h h1 img{{height:.708em;height:1cap;width:auto;flex:none;margin:0;display:block}}
+/* (the size and the place of every other section's title; the small line's middle is the middle of the F) */
+.sc-fit-pw{{position:relative;top:-.68rem;display:inline-flex;align-items:center;gap:7px;font:700 13px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.08em;color:#8e8e8e;text-transform:uppercase}}
 .sc-fit-pw img{{height:15px;width:auto;margin:0}}
-@media (max-width:640px){{.sc-fit-h{{flex-direction:column;align-items:flex-start}} .sc-fit-pw{{height:auto}}}}
+@media (max-width:640px){{.sc-fit-h{{flex-direction:column;align-items:flex-start}} .sc-fit-pw{{top:0}}}}
 .sc-fit-note{{color:#9b958b;font-size:13px;margin:6px 0 12px}} .sc-fit-note a{{color:#F5D370}}
 </style>
 <div class="sc-fit-h"><h1><img src="{logo}" alt="">Fitness</h1><div class="sc-fit-pw">Powered by <img src="{logo}" alt=""> Smart Cart</div></div>

@@ -531,7 +531,7 @@
   function save(ix) {
     delete cache[ix.vid];
     // (a save the server refused throws, so the indexer never marks a video done that wasn't really kept)
-    return fetch("/hlidx/" + encodeURIComponent(ix.vid), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ix) })
+    return fetch("/hlidx/" + encodeURIComponent(ix.vid), { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, window.BAAccount && BAAccount.token && BAAccount.token() ? { Authorization: "Bearer " + BAAccount.token() } : {}), body: JSON.stringify(ix) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { if (!r.ok || !b.ok) throw new Error(b.error || "the server said " + r.status); return b; }); });
   }
 

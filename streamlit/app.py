@@ -2577,10 +2577,29 @@ def _source_bar():
         shared = ba_web.source()
     except Exception:  # noqa: BLE001
         shared = None
+    # (only a change made there counts. This window's own pick reaches the page a moment later, and a quick click could
+    # overtake it: the page's older answer, "NBA", then used to pull you out of My Team)
     if shared and shared != st.session_state.get("_src_shared_seen"):
+        first = "_src_shared_seen" not in st.session_state
         st.session_state["_src_shared_seen"] = shared
-        if pend is None and shared in ids:
+        if pend is None and shared in ids and (shared != "NBA" or not first):
             pend = shared
+    # a profile you're in stays open while its list can't be read for a moment (a sign-in being refreshed)
+    known = st.session_state.setdefault("_yt_known", {})
+    known.update({p_["id"]: p_ for p_ in profs})
+    now_ = st.session_state.get("data_source")
+    if now_ and now_ not in ids and now_ in known and st.session_state.get("_yt_gone", 0) < 3:
+        st.session_state["_yt_gone"] = st.session_state.get("_yt_gone", 0) + 1
+        profs = list(profs) + [known[now_]]
+        ids.append(now_)
+    elif now_ in ids:
+        st.session_state["_yt_gone"] = 0
+    # a player's or an NBA team's page was asked for (the search at the top of the home page): those are the NBA's, so
+    # from My Team the dashboard goes to the NBA's side first
+    nav_ = st.session_state.get("_db_nav")
+    to_db = isinstance(nav_, dict) and bool(nav_.get("db")) and bool(database.page_for(nav_.get("db")))
+    if to_db:
+        pend = "NBA"
     if pend in ids:
         st.session_state["data_source"] = pend
     if st.session_state.get("data_source") not in ids:
@@ -2592,9 +2611,9 @@ def _source_bar():
     if pick != st.session_state.get("_src_told") and hasattr(st, "_emit"):
         # switching sources opens that source's main page at once: a team or profile its My Team page, NBA its Home
         before = st.session_state.get("_src_told")
-        if before is not None and not st.session_state.get("pending_nav_target"):
+        if before is not None and not to_db and not st.session_state.get("pending_nav_target"):
             st.session_state["pending_nav_target"] = "Home" if pick == "NBA" else "My Team"
-        st.session_state["_src_told"] = st.session_state["_src_shared_seen"] = pick
+        st.session_state["_src_told"] = pick
         st._emit("post", "main", data={"type": "ba-src", "id": pick})
     return next((p_ for p_ in profs if p_["id"] == pick), None), profs
 

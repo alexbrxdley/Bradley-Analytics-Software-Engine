@@ -1,11 +1,17 @@
 # Once a week: records Bradley Radio's announcer saying the name of any NBA player he doesn't have yet (a rookie, a
-# signing), with scripts/make_radio_voice.py. Everything already recorded stays as it is.
+# signing), with scripts/make_radio_voice.py. Everything already recorded stays as it is. It also runs by itself when an
+# update changes the announcer or the pronunciations (scripts/names_said.py) and finishes any names still missing.
 name: Radio voice
 
 on:
   schedule:
     - cron: "40 9 * * 2"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/make_radio_voice.py", "scripts/names_said.py", ".github/workflows/radio-voice.yml"]
+
+concurrency: radio-voice
 
 permissions:
   contents: write
@@ -13,7 +19,7 @@ permissions:
 jobs:
   record:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,7 +30,7 @@ jobs:
           pip install -q kokoro-onnx
           for f in kokoro-v1.0.onnx voices-v1.0.bin; do curl -sSfL -o "/tmp/$f" "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$f"; done
       - name: Record new names
-        run: python scripts/make_radio_voice.py --model /tmp
+        run: python scripts/make_radio_voice.py --model /tmp --minutes 300
       - name: Save them
         run: |
           git add docs/assets/radio-voice

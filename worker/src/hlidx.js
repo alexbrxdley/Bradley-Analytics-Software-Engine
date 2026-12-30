@@ -10,6 +10,8 @@
 // saves a day for the whole site, and once those ran out no index could be saved, so the indexer kept starting over.
 // The old ones are still read from there, and copied to Supabase the first time they're asked for.)
 
+import { robot, admin } from "./trust.js";
+
 function cleanPlay(p) {
   if (!p || typeof p.s !== "number" || typeof p.e !== "number" || !(p.e > p.s) || p.s < 0 || p.e > 36000) return null;
   const o = { s: Math.round(p.s * 10) / 10, e: Math.round(p.e * 10) / 10 };
@@ -58,6 +60,8 @@ export async function handleHlidx(req, env, url) {
     return d ? [200, d, { "Cache-Control": "public, max-age=120" }] : [404, { error: "not indexed yet" }];
   }
   if (req.method === "POST") {
+    // (only the site's own indexer, or you signed in as the admin: nobody else can change what a video's plays are)
+    if (!(await robot(req, env)) && !(await admin(req, env))) return [401, { error: "Sign in on the website with your admin account first, then save again." }];
     if ((+req.headers.get("content-length") || 0) > 400000) return [413, { error: "too big" }];
     let b; try { b = await req.json(); } catch (e) { return [400, { error: "bad json" }]; }
     const plays = (Array.isArray(b && b.plays) ? b.plays : []).slice(0, 400).map(cleanPlay).filter(Boolean).sort((a, z) => a.s - z.s);

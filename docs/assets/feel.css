@@ -1,0 +1,11 @@
+/* goes with assets/feel.js; and three small rules for every page */
+.nav-line { position: absolute; left: 0; top: 0; width: 100px; height: 2px; border-radius: 2px; transform-origin: 0 50%; pointer-events: none; will-change: transform;
+  background: linear-gradient(90deg, #B8860B, #F5D370 30%, #FFF0B8 50%, #F5D370 70%, #B8860B); }
+.nav-line[hidden] { display: none; }
+@media (min-width: 801px) { .site-nav .nav-links { position: relative; } .has-nav-line .site-nav .nav-links a.active::after { opacity: 0; } }
+/* the keyboard's place on the page is always visible, in gold */
+:focus-visible { outline: 2px solid #F5D370; outline-offset: 3px; border-radius: 6px; }
+/* a zero has a slash wherever numbers stand in columns, so it's never read as an O */
+table td, table th, .tabular, .ls-sc, .ls-clock, .st-num { font-variant-numeric: tabular-nums slashed-zero; }
+/* a post you delete closes up */
+.cm-post-c.gone { overflow: hidden; transition: height .28s .06s cubic-bezier(.4,0,.2,1), opacity .2s, margin .28s .06s, padding .28s .06s; height: 0 !important; opacity: 0; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }

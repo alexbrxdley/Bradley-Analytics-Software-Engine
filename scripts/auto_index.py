@@ -19,6 +19,10 @@ site's server (/hlidx/<videoId>) as soon as it's done, so a stopped run keeps ev
     python3 scripts/auto_index.py --shard 0/8           an eighth of everything not done yet, newest first
     python3 scripts/auto_index.py --video ID --game ID  one video
     python3 scripts/auto_index.py --count               how many are waiting (used by the workflow)
+    python3 scripts/auto_index.py --track --shard 0/8   follows the players through the videos of the last two weeks (the
+                                                        website's own tracker, assets/film): the highlights then play with
+                                                        their players outlined on any device, with nothing to work out
+What went wrong, if anything did, is also written where anyone can read it: the run's page on GitHub, under Annotations.
 
 Run by .github/workflows/index-highlights.yml. Needs: playwright (Chrome), pytesseract, pillow, numpy.
 """
@@ -36,6 +40,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 SITE = os.environ.get("SITE_URL", "https://www.bradley-analytics.com").rstrip("/")
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event="
+EMBED = os.environ.get("YT_EMBED", "https://www.youtube-nocookie.com/embed/")
 UA = {"User-Agent": "Mozilla/5.0 (bradley-analytics highlight indexer)"}
 STEP = 2.0
 GOOD = 10                       # fewer matched plays than this: indexed the old way, or badly; it's done again
@@ -228,17 +233,31 @@ def log(*a):
     print(time.strftime("%H:%M:%S"), *a, flush=True)
 
 
+def note(kind_, text):
+    """A line on the run's own page (GitHub shows ten of each kind)."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::{kind_} title=Highlight indexer::" + str(text).replace("%", "%25").replace("\r", " ").replace("\n", "%0A"), flush=True)
+
+
 class Watch:
     def __init__(self, pw):
         ch = os.environ.get("CHROME_CHANNEL", "chrome")
         self.b = pw.chromium.launch(channel=ch or None, headless=os.environ.get("HEADLESS") == "1",
-                                    args=["--autoplay-policy=no-user-gesture-required", "--mute-audio", "--disable-background-timer-throttling", "--window-size=1320,800"])
+                                    args=["--autoplay-policy=no-user-gesture-required", "--mute-audio", "--disable-background-timer-throttling", "--window-size=1320,800"] + os.environ.get("CHROME_ARGS", "").split())
         self.page = self.b.new_page(viewport={"width": 1280, "height": 720})
+        # (an empty page at the site's own address to hold the player)
+        self.page.route(SITE + "/__index", lambda r: r.fulfill(status=200, content_type="text/html", body="<!doctype html><title>Highlight indexer</title><body></body>"))
+        self.page.route(SITE + "/track/**", lambda r: r.continue_(headers={**r.request.headers, **pass_()}) if r.request.method == "POST" else r.continue_())
+
+    def nap(self, s):
+        """Waits, listening: with time.sleep() the browser's news (a frame has opened...) isn't heard until the next call,
+        and the player "never opened" on any video."""
+        self.page.wait_for_timeout(s * 1000)
 
     def open(self, vid):
-        self.page.goto(SITE + "/indexer.html", wait_until="domcontentloaded")
+        self.page.goto(SITE + "/__index", wait_until="domcontentloaded")
         self.page.evaluate("""(vid) => { document.body.innerHTML = ''; const f = document.createElement('iframe'); f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'strict-origin-when-cross-origin';
-          f.src = 'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&mute=1&controls=0&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+          f.src = '""" + EMBED + """' + vid + '?autoplay=1&mute=1&controls=0&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
           f.style.cssText = 'position:fixed;inset:0;width:1280px;height:720px;border:0'; document.body.appendChild(f); }""", vid)
         fr = None
         for _ in range(60):
@@ -249,9 +268,9 @@ class Watch:
                         break
                 except Exception:  # noqa: BLE001
                     pass
-            time.sleep(0.5)
+            self.nap(0.5)
         if not fr:
-            raise RuntimeError("the player didn't open")
+            raise RuntimeError("the player didn't open (frames: " + ", ".join(f.url[:60] or "empty" for f in self.page.frames) + ")")
         return self.ready(fr)
 
     def ready(self, fr):
@@ -264,11 +283,11 @@ class Watch:
             if not st["ad"] and st["d"] > 20 and st["r"] >= 2 and st["t"] > 0.3:
                 dur = st["d"]
                 break
-            time.sleep(0.5)
+            self.nap(0.5)
         if not dur:
-            raise RuntimeError("the video never started")
+            raise RuntimeError(f"the video never started ({st})")
         fr.evaluate("() => { const p = document.querySelector('#movie_player'); try { p.setPlaybackQualityRange('hd720', 'hd720'); } catch (e) {} __ix.ready = 1; __ix.v().pause(); }")
-        time.sleep(1)
+        self.nap(1)
         return fr, dur
 
     def close(self):
@@ -467,9 +486,23 @@ def plays(S, cuts, dur, evs, max_per):
     return [p for p in out if p["e"] > p["s"]]
 
 
+_PASS = [None, 0]
+
+
+def pass_():
+    """GitHub's own signed pass for this run (worker/src/trust.js checks it): what lets the indexer save. No secret needed."""
+    u, t = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+    if not u or not t:
+        return {}
+    if not _PASS[0] or time.time() - _PASS[1] > 200:
+        with urllib.request.urlopen(urllib.request.Request(u + "&audience=bradley-analytics", headers={"Authorization": "bearer " + t}), timeout=30) as r:
+            _PASS[0], _PASS[1] = json.loads(r.read())["value"], time.time()
+    return {"X-Robot": _PASS[0]}
+
+
 def save(vid, g, dur, pl):
     body = json.dumps({"vid": vid, "g": g, "dur": round(dur), "plays": pl}).encode()
-    req = urllib.request.Request(SITE + "/hlidx/" + vid, data=body, headers={**UA, "Content-Type": "application/json"}, method="POST")
+    req = urllib.request.Request(SITE + "/hlidx/" + vid, data=body, headers={**UA, "Content-Type": "application/json", **pass_()}, method="POST")
     with urllib.request.urlopen(req, timeout=60) as r:
         j = json.loads(r.read() or b"{}")
     if not j.get("ok"):
@@ -493,19 +526,83 @@ def one(w, item):
     return len(pl), m
 
 
+# ------------------------------------------------------------------------------------------------ following the players
+def untracked(days=14):
+    """The last two weeks' videos (already cut into plays) that nobody has tracked from start to end."""
+    games = get(SITE + "/data/highlights.json?t=" + str(int(time.time())))["games"]
+    done = get(SITE + "/hlidx/list")
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).strftime("%Y%m%d")
+    out = []
+    for g, v in sorted(games.items(), key=lambda x: (str(x[1].get("day")), x[0]), reverse=True):
+        if not v.get("id") or str(v.get("day")) < since or ((done.get(v["id"]) or {}).get("m") or 0) < GOOD:
+            continue
+        try:
+            t = get(SITE + "/track/" + v["id"], 1)
+            if t.get("dur") and len([1 for p in (t.get("parts") or {}).values() if p[0] >= 60]) >= 0.8 * t["dur"] / 60:
+                continue
+        except Exception:  # noqa: BLE001
+            pass
+        out.append({"g": g, "vid": v["id"], "day": str(v.get("day")), "teams": v.get("teams") or []})
+    return out
+
+
+JS_SHOT = r"""([t, w]) => __ix.seek(t).then((ok) => { if (!ok) return null; const v = __ix.v(), c = __ix.big || (__ix.big = document.createElement("canvas")), h = Math.round(w * v.videoHeight / v.videoWidth);
+  if (c.width !== w) { c.width = w; c.height = h; } c.getContext("2d").drawImage(v, 0, 0, w, h); return c.toDataURL("image/jpeg", 0.86).slice(23); })"""
+
+
+def track(w, item, end):
+    """Five pictures a second of the play, one a second of everything else (studio shots, graphics), each handed to the
+    tracker, which answers before the next is taken. What it finds is kept a minute at a time, as a viewing's would be."""
+    t0 = time.time()
+    try:
+        ix = get(SITE + "/hlidx/" + item["vid"])
+        busy = [(p["s"] - 0.6, p["e"] + 0.6) for p in ix.get("plays") or []]
+    except Exception:  # noqa: BLE001
+        busy = []
+    fr, dur = w.open(item["vid"])
+    host = w.b.new_page()
+    try:
+        host.goto(SITE + "/indexer.html", wait_until="domcontentloaded")
+        host.evaluate("""async (a) => { if (!window.BAHLTrack) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = '/assets/highlight-track.js?t=' + Date.now(); s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+          window.__tk = await BAHLTrack.ahead(a[0], a[1]); return __tk.about; }""", [item["vid"], dur])
+        t, n, lost = 0.2, 0, 0
+        while t < dur - 0.2:
+            if time.time() > end - 240:
+                break
+            im = fr.evaluate(JS_SHOT, [round(t, 2), 1000])
+            if im:
+                host.evaluate("([b, t]) => __tk.frame(b, t)", [im, round(t, 2)])
+                n, lost = n + 1, 0
+            else:
+                lost += 1
+                if lost > 12:
+                    raise RuntimeError("the video stopped answering at %ds" % t)
+            if n and n % 300 == 0:
+                host.evaluate("() => __tk.send(false)")
+                log(f"  {int(t)}s of {int(dur)}s, {n} pictures ({int(time.time() - t0)}s)")
+            t += 0.2 if not busy or any(s <= t <= e for s, e in busy) else 0.8
+        r = host.evaluate("() => __tk.send(true)")
+    finally:
+        host.close()
+    if not r["minutes"]:
+        raise RuntimeError("no players kept: " + str(r))
+    return f"tracked {r['minutes']} minutes, players in {r['seen']} of {n} pictures, {int(time.time() - t0)}s"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--new", action="store_true")
     ap.add_argument("--shard")
     ap.add_argument("--count", action="store_true")
+    ap.add_argument("--track", action="store_true")
     ap.add_argument("--video")
     ap.add_argument("--game")
     ap.add_argument("--minutes", type=float, default=320)
     a = ap.parse_args()
     if a.count:
-        print(len(waiting(a.new)))
+        print(len(untracked() if a.track else waiting(a.new)))
         return 0
-    todo = [{"vid": a.video, "g": a.game, "teams": [], "day": ""}] if a.video else waiting(a.new)
+    todo = [{"vid": a.video, "g": a.game, "teams": [], "day": ""}] if a.video else untracked() if a.track else waiting(a.new)
     if a.shard:
         i, n = map(int, a.shard.split("/"))
         todo = todo[i::n]
@@ -522,12 +619,19 @@ def main():
                 break
             log(" at ".join(it["teams"]) or it["vid"], it["day"])
             try:
-                n, m = one(w, it)
+                if a.track:
+                    note("notice", " at ".join(it["teams"]) + " " + it["day"] + ": " + track(w, it, end))
+                else:
+                    n, m = one(w, it)
+                    log(f"  SAVED: {n} plays")
+                    if ok < 3:
+                        note("notice", f"SAVED {' at '.join(it['teams'])} {it['day']}: {n} plays, {m} matched")
                 ok, row = ok + 1, 0
-                log(f"  SAVED: {n} plays")
             except Exception as e:  # noqa: BLE001
                 bad, row = bad + 1, row + 1
                 log("  NOT DONE:", str(e)[:300])
+                if bad <= 3:
+                    note("warning", f"NOT DONE {' at '.join(it['teams'])} {it['day']} ({it['vid']}): {str(e)[:300]}")
                 try:
                     w.close()
                 except Exception:  # noqa: BLE001
@@ -537,7 +641,8 @@ def main():
                     log("Six in a row didn't work, so something's wrong for all of them: stopping.")
                     break
         w.close()
-    log(f"Finished: {ok} indexed, {bad} not.")
+    log(f"Finished: {ok} done, {bad} not.")
+    note("notice" if ok else "error", f"Finished: {ok} done, {bad} not.")
     return 0 if ok or not bad else 1
 
 

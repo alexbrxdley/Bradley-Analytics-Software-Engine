@@ -111,6 +111,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .sty .half img { position: absolute; width: 40%; height: 40%; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,.85)); }
 .sty .half.ha img { left: 9%; top: 9%; } .sty .half.hh img { right: 9%; bottom: 9%; }
 .sty .in::after { content: ""; position: absolute; left: -10%; right: -10%; top: 50%; height: 1.5px; transform: rotate(-45deg); background: linear-gradient(90deg, transparent, rgba(245,211,112,.7), transparent); }
+.sty .tp { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sty b { font: 600 11.5px/1.15 -apple-system, Helvetica Neue, Helvetica, Arial, sans-serif; color: #f2f2f2; white-space: nowrap; max-width: 80px; overflow: hidden; text-overflow: ellipsis; }
 .sty.later b { color: var(--mute); }
 
@@ -302,7 +303,10 @@ html.acc-holo .brand, html.acc-holo .sp-name { background-image: linear-gradient
 .tabs-in { pointer-events: auto; height: 66px; border-radius: 33px; padding: 6px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
 .tabs button { position: relative; display: grid; place-items: center; border-radius: 27px; transition: background .2s, transform .15s; }
 .tabs button:active { transform: scale(.92); }
-.tabs button.on { background: rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); }
+/* (the lit pill slides sideways to the tab you pick) */
+.tabs-in { position: relative; --at: 0; }
+.tabs-in::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc((100% - 20px) / 5); border-radius: 27px; background: rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); transform: translateX(calc(var(--at) * (100% + 2px))); transition: transform .34s cubic-bezier(.3,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .tabs-in::before { transition: none; } }
 .tabs svg { width: 28px; height: 28px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tabs button.on .fillon { fill: #fff; }
 .tabs button.on .cut { stroke: #1c1c1e; }
@@ -326,16 +330,15 @@ html.acc-holo .brand, html.acc-holo .sp-name { background-image: linear-gradient
 .story-n { color: rgba(255,255,255,.6); font: 600 12px/1 -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
 .story-x { width: 44px; height: 44px; font: 300 34px/1 -apple-system, Helvetica Neue, Helvetica, Arial, sans-serif; color: #fff; }
 .story-stage { position: relative; z-index: 2; display: flex; justify-content: center; }
-/* (the video whole -- 16:9 across the screen, never zoomed -- with only its top edge, where YouTube puts its title, kept
-   out of sight; on the two teams' colours, as a highlight post looks on Instagram) */
+/* (the highlight as it was posted: upright, whole, never zoomed or cropped, in a rounded frame as on Instagram. The player
+   itself is taller than its frame, so the bar YouTube keeps along a player's top and bottom edges is never in the picture) */
 .story { background: radial-gradient(120% 60% at 0% 0%, color-mix(in srgb, var(--ca, #333) 55%, transparent), transparent 60%),
   radial-gradient(120% 60% at 100% 100%, color-mix(in srgb, var(--ch, #333) 55%, transparent), transparent 60%), #050505; }
-.story-v { position: relative; width: min(100vw, 900px); aspect-ratio: 16 / 9; overflow: hidden; background: #000; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
-.story-v iframe { position: absolute; left: 0; top: -80px; width: 100%; height: calc(100% + 160px); border: 0; pointer-events: none; visibility: hidden; }
-/* (the whole picture, never zoomed or cropped: the player is taller than the window, so the video sits in its middle
-   at full width and YouTube's title bar along the player's top edge, and its logo along the bottom, are out of sight) */
-.story-v iframe.on { visibility: visible; }
-.st-veil { position: absolute; inset: 0; background: #000; transition: opacity .35s ease .15s; pointer-events: none; }
+.story-v { position: relative; width: min(100vw, calc((100vh - var(--st) - var(--sb) - 150px) * 9 / 16)); width: min(100vw, calc((100svh - var(--st) - var(--sb) - 150px) * 9 / 16)); aspect-ratio: 9 / 16; border-radius: 14px;
+  overflow: hidden; background: #000 center / cover no-repeat; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+.story-v iframe { position: absolute; left: 0; top: -90px; width: 100%; height: calc(100% + 180px); border: 0; pointer-events: none; visibility: visible; opacity: .001; z-index: 0; }
+.story-v iframe.on { opacity: 1; z-index: 1; }
+.st-veil { position: absolute; inset: 0; background: none; z-index: 2; pointer-events: none; transition: opacity .35s ease .15s; pointer-events: none; }
 .story-v.live .st-veil { opacity: 0; }
 .story-v.wait::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; z-index: 3; background: linear-gradient(90deg, transparent, #F5D370, transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: stWait 1s linear infinite; }
 @keyframes stWait { from { background-position: -60% 0; } to { background-position: 160% 0; } }

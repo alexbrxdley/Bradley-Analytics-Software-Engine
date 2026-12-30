@@ -46,7 +46,7 @@
   // (a summary, fetched and read by a worker; Bradley Radio uses it too)
   if (!window.__baSummary && window.Worker) (function () {
     var w = null, n = 0, wait = {};
-    var src = ((document.currentScript && document.currentScript.src) || "/assets/live-strip.js").replace(/live-strip\.js(\?.*)?$/, "espn-worker.js?v=1");
+    var src = ((document.currentScript && document.currentScript.src) || "/assets/live-strip.js").replace(/live-strip\.js(\?.*)?$/, "espn-worker.js?v=2");
     window.__baSummary = function (url) {
       return new Promise(function (res, rej) {
         try {
@@ -65,6 +65,9 @@
     // (a game's summary is shared with Bradley Radio: the same page asking twice in a few seconds gets one answer)
     var c = /summary\?event=/.test(url) ? (window.__baJSON || (window.__baJSON = {})) : null, h = c && c[url];
     if (h && performance.now() - h.at < 4000) return h.p;
+    // (today's scoreboard is asked for by the page's first lines, before any script has loaded: _includes/early.html)
+    var ahead = window.__baEarly && window.__baEarly[url];
+    if (ahead) { delete window.__baEarly[url]; return ahead.catch(function () { return getJSON(url); }); }
     var plain = function () {
       return fetch(url, { cache: "no-cache" }).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
@@ -215,12 +218,29 @@
   // Always asked for one date, today's included: ESPN's scoreboard without a date is ITS current day, which on a day
   // with no games is the next day that has some -- before opening night that put the opener's games under "today"
   // two days early.
+  // (a day that's over never changes: its scoreboard is kept in this browser)
+  function dayBoard(day, today) {
+    var url = ESPN + "scoreboard?dates=" + day.replace(/-/g, "");
+    if (!(day < today) || !window.caches || FILM) return getJSON(url);
+    var k = location.origin + "/__day/" + day;
+    return caches.open("ba-games-2").then(function (c) {
+      return c.match(k).then(function (r) { return r ? r.json() : null; }).then(function (had) {
+        if (had) return had;
+        return getJSON(url).then(function (sb) {
+          var ev = sb.events || [];
+          if (ev.length && day < addDays(today, -1) && ev.every(function (e) { return ((e.status || {}).type || {}).completed; }))
+            c.put(k, new Response(JSON.stringify({ leagues: sb.leagues, day: sb.day, events: ev }))).catch(function () {});
+          return sb;
+        });
+      });
+    }).catch(function () { return getJSON(url); });
+  }
   function scoreboard(day, fresh) {
     var today = etDay(new Date().toISOString());
     day = day || today;
     if (fresh) delete boards[day];
     if (day !== today && boards[day]) return boards[day];
-    var p = getJSON(ESPN + "scoreboard?dates=" + day.replace(/-/g, "")).then(function (sb) {
+    var p = dayBoard(day, today).then(function (sb) {
       calendarDays(sb).forEach(function (d) { knownDays[d] = 1; });
       return sb;
     });
@@ -281,17 +301,30 @@
   }
   // The last `n` days (newest first) that had at least one real game, with each day's games. `todays` is today's
   // list, already fetched.
-  function findGameDays(cand, n, today, todays) {
+  function restOfWeek(cand, today, todays) {
+    findGameDays(cand, 7, today, todays).then(function (all) {
+      if (!index || index.mode !== "season" || !index.dayGames) return;
+      var more = 0;
+      all.forEach(function (x) { if (!index.dayGames[x.day]) { index.dayGames[x.day] = x.games; more++; } if (index.days.indexOf(x.day) < 0) { index.days.push(x.day); more++; } });
+      if (!more) return;
+      index.days.sort().reverse();
+      forEachCard(function (c) { if (c._days) c._days(); });
+      if (root._hdrDays) root._hdrDays();
+      tell();
+    }).catch(function () {});
+  }
+  function findGameDays(cand, n, today, todays, size) {
+    size = size || 7;
     var found = [];
     function batch(i) {
       if (found.length >= n || i >= Math.min(cand.length, 45)) return Promise.resolve(found);
-      var chunk = cand.slice(i, i + 7);
+      var chunk = cand.slice(i, i + size);
       return Promise.all(chunk.map(function (d) {
         if (d === today) return Promise.resolve(todays);
         return scoreboard(d).then(function (b) { return gamesOfDay(b, d); }).catch(function () { return []; });
       })).then(function (lists) {
         lists.forEach(function (games, k) { if (games.length && found.length < n) found.push({ day: chunk[k], games: games }); });
-        return batch(i + 7);
+        return batch(i + size);
       });
     }
     return batch(0);
@@ -317,8 +350,10 @@
       // with no games today but some tomorrow, tomorrow goes first ("UPCOMING GAMES")
       var cand = [today].concat(days.filter(function (d) { return d < today; }).reverse());
       var ahead = todays.length ? Promise.resolve(null) : nextGameDay(today);
-      return Promise.all([findGameDays(cand, 7, today, todays), ahead]).then(function (res) {
+      // (the windows open as soon as the two newest days are in; the rest of the week joins the date menu a moment later)
+      return Promise.all([findGameDays(cand, 2, today, todays, 3), ahead]).then(function (res) {
         var found = res[0], next = res[1];
+        if (found.length) setTimeout(function () { restOfWeek(cand, today, todays); }, 700);
         if (found.length) {
           if (found[0].games.some(function (g) { return g.finals; })) return finalsIndex(days, today, seasonText).then(stamp);
           if (next) found.unshift(next);
@@ -914,10 +949,11 @@
     list.setAttribute("role", "listbox");
     box.appendChild(btn);
     box.appendChild(list);
-    var value = null, items = [];
+    var value = null, items = [], btnSays = null;
     function paint() {
       var cur = items.filter(function (it) { return it[0] === value; })[0] || items[0];
-      morph(btn, el("button", null, '<span class="v">' + (cur ? cur[1] : "") + "</span>"), true);   // (in place: no flicker)
+      var says = cur ? cur[1] : "";
+      if (says !== btnSays) { btnSays = says; morph(btn, el("button", null, '<span class="v">' + says + "</span>"), true); }   // (in place: no flicker)
       if (box.classList.contains("open") && list.childNodes.length === items.length) return;   // an open list is left as it is
       list.innerHTML = "";
       items.forEach(function (it) {
@@ -1159,7 +1195,7 @@
   function community() {
     try { if (window.top !== window && window.top.BACommunity) return Promise.resolve(window.top.BACommunity); } catch (e) {}
     if (window.BACommunity) return Promise.resolve(window.BACommunity);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=1"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=2"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
   }
   function postCard(card, name, b) {
     if (b.classList.contains("busy")) return;
@@ -3707,17 +3743,21 @@
     vp.addEventListener("touchend", function () { touching = false; syncFrom(3000); }, { passive: true });
     vp.addEventListener("touchcancel", function () { touching = false; syncFrom(3000); }, { passive: true });
     var hadPicker = false;
-    root._toStart = function () { pos = 0; holdEnd = 0; vp.scrollLeft = 0; };
+    root._toStart = function () { pos = 0; setTo = 0; holdEnd = 0; vp.scrollLeft = 0; };
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(function (es) { visible = es[0].isIntersecting; }, { threshold: 0.2 }).observe(vp);
     }
     // (the strip's length is measured when it changes, not every frame; whether a picker or a pinned tip is open, every
     // few frames: reading them each frame forced the whole page to lay itself out 60 times a second)
-    var maxC = -1, frame = 0, pinned = false;
+    var maxC = -1, frame = 0, pinned = false, setTo = Math.round(pos), byHand = false;
+    // (asking the strip where it is, every frame, made the browser lay the whole page out 60 times a second: a scroll that
+    // isn't this one's own is noticed by its event instead)
+    var own = 0;
+    vp.addEventListener("scroll", function () { if (own) own--; else byHand = true; }, { passive: true });
     if (window.ResizeObserver) { var ro = new ResizeObserver(function () { maxC = -1; }); ro.observe(vp); if (vp.firstElementChild) ro.observe(vp.firstElementChild); }
     (function step(now) {
       if (root.classList.contains("ls-grid") || document.documentElement.classList.contains("br-open")) { requestAnimationFrame(step); return; }
-      if (document.documentElement.classList.contains("ls-noauto")) { pos = vp.scrollLeft; requestAnimationFrame(step); return; }   // (the app's Personal Dashboard: auto-scroll off)     // (full screen: every window at once; the big radio open: the page holds still)
+      if (document.documentElement.classList.contains("ls-noauto")) { byHand = true; requestAnimationFrame(step); return; }   // (the app's Personal Dashboard: auto-scroll off)     // (full screen: every window at once; the big radio open: the page holds still)
       if (!visible && !holdEnd) { requestAnimationFrame(step); return; }
       if (maxC < 0 || (frame & 63) === 0) maxC = vp.scrollWidth - vp.clientWidth;
       var max = maxC;
@@ -3725,20 +3765,20 @@
       var pickerOpen = !!(openPicker && vp.contains(openPicker)) || pinned;
       if (pickerOpen) hadPicker = true;
       else if (hadPicker) { hadPicker = false; if (!hovering) syncFrom(3000); }
-      if (hovering || touching || pickerOpen) pos = vp.scrollLeft;
+      if (hovering || touching || pickerOpen) byHand = true;
       else if (visible && now >= waitUntil && max > 4) {
         if (holdEnd) {
           if (now >= holdEnd) {
             holdEnd = 0;
             vp.scrollTo({ left: 0, behavior: "smooth" });
             waitUntil = now + 2600;
-            pos = 0;
+            pos = 0; setTo = 0; byHand = true;
           }
         } else {
-          if (Math.abs(vp.scrollLeft - Math.round(pos)) > 2) pos = vp.scrollLeft;     // moved by hand: carry on from there
+          if (byHand) { byHand = false; pos = vp.scrollLeft; }     // moved by hand: carry on from there
           pos += 0.7;
           if (pos >= max) { pos = max; holdEnd = now + 2500; }
-          vp.scrollLeft = Math.round(pos);
+          if (Math.round(pos) !== setTo) { setTo = Math.round(pos); own = 1; vp.scrollLeft = setTo; }
         }
       }
       requestAnimationFrame(step);
@@ -3853,6 +3893,7 @@
       makeWatchCard(),
     ];
     cards.forEach(function (c) { track.appendChild(c); });
+    if (window.IntersectionObserver) { var offIO = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.classList.toggle("ls-off", !e.isIntersecting); }); }, { rootMargin: "60px" }); cards.forEach(function (c) { offIO.observe(c); }); }
     renderTicker();
     if (tickerTrack()) tickerTrack().addEventListener("click", function (e) {
       var b = e.target && e.target.closest ? e.target.closest(".ls-tk") : null;
@@ -3996,6 +4037,7 @@
   function holdOver() {
     return !!(index && index.holdUntil && Date.now() > index.holdUntil && !index.games.some(function (g) { return g.live; }));
   }
+  var boardSig = "";
   function applyBoard(b) {
     var today = liveDay();
     var events = ((b && b.events) || []).filter(function (e) { return realEvent(e) && etDay(e.date) === today; });
@@ -4009,6 +4051,10 @@
       setDay(today, true);
       return;
     }
+    // (read every second, but most seconds nothing on it has changed: then nothing on the page is touched)
+    var sig0 = events.map(function (e) { var n = byId[brief(e).id]; return n ? [n.id, n.home.score, n.away.score, n.status, n.tick, n.lastPlayId].join() : ""; }).join("|") + "|" + index.day;
+    if (sig0 === boardSig) { followGames(byId); return; }
+    boardSig = sig0;
     var seen = {};
     index.games.concat(index.cardGames || []).forEach(function (g) {
       if (seen[g.id] || !byId[g.id]) return;

@@ -1,0 +1,10 @@
+<!-- today's NBA scoreboard is asked for before anything else on the page, so the live windows have it the moment they start -->
+<script>
+  (function () {
+    try {
+      var d = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).replace(/\D/g, "");
+      var u = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=" + d, p = fetch(u, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+      p.catch(function () {}); (window.__baEarly = {})[u] = p;
+    } catch (e) {}
+  })();
+</script>

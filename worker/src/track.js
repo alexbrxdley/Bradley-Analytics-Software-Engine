@@ -18,6 +18,8 @@
 // written with the SUPABASE_SERVICE_KEY secret: no daily limit. Until that file has been run, or without the secret, in the ALERTS KV
 // namespace as before ("trk4:<videoId>", "trk4:<videoId>:<minute>"), whose free plan allows 1,000 saves a day for the whole site.
 
+import { robot } from "./trust.js";
+
 const MAX_PART = 900000, MAX_MINUTE = 120;
 
 const sbOn = (env) => !!(env.SUPABASE_URL && env.SUPABASE_SERVICE_KEY);
@@ -65,13 +67,16 @@ export async function handleTrack(req, env, url) {
     if (!(seen >= 5 && seen < 20000)) return [400, { error: "too little" }];
     const b = await req.arrayBuffer(), h = new Uint8Array(b, 0, Math.min(2, b.byteLength));
     if (b.byteLength > MAX_PART || b.byteLength < 60 || h[0] !== 0x1f || h[1] !== 0x8b) return [400, { error: "not gzip" }];
+    const trusted = await robot(req, env);
     let why = "";
     for (const s of at) {
       try {
         const list = (await s.list(vid)) || { v: 4, dur: 0, parts: {} }, old = list.parts[k];
         // (whichever saw the players better is kept: a slow computer's few pictures never replace a good minute)
-        if (old && old[0] > seen * 1.05) return [200, { ok: true, kept: "earlier" }];
-        list.parts[k] = [seen, new Date().toISOString().slice(0, 16)]; if (dur > 0 && dur < 36000) list.dur = dur;
+        // (a minute the site's own tracker made is never replaced by a visitor's)
+        if (old && old[2] && !trusted) return [200, { ok: true, kept: "earlier" }];
+        if (old && !(trusted && !old[2]) && old[0] > seen * 1.05) return [200, { ok: true, kept: "earlier" }];
+        list.parts[k] = [seen, new Date().toISOString().slice(0, 16)].concat(trusted ? [1] : []); if (dur > 0 && dur < 36000) list.dur = dur;
         await s.put(vid, k, b, list);
         return [200, { ok: true, kept: "new", minutes: Object.keys(list.parts).length }];
       } catch (e) { why = why || String((e && e.message) || e); }

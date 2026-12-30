@@ -27,47 +27,57 @@ layout: null
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <link rel="icon" type="image/png" href="favicon-32x32.png?v=2">
 <link rel="preconnect" href="https://site.api.espn.com" crossorigin>
+{% include early.html %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&text=Bradley%20Radio&display=swap" rel="stylesheet">
+<link rel="preload" as="fetch" crossorigin href="app/coin.webp?v=1">
 <link rel="preload" as="image" href="assets/ba-logo-962-under.webp">
 <link rel="preload" as="image" href="assets/ba-logo-962-ball.webp">
 <link rel="preload" as="image" href="assets/ba-logo-962-letters.webp">
-<link rel="stylesheet" href="assets/live-strip.css?v=52">
+<link rel="stylesheet" href="assets/live-strip.css?v=53">
 <link rel="stylesheet" href="assets/account.css?v=8">
 <link rel="stylesheet" href="assets/community.css?v=1">
 <link rel="stylesheet" href="assets/radio.css?v=10">
-<link rel="stylesheet" href="app/app.css?v=12">
+<link rel="stylesheet" href="app/app.css?v=13">
 <script>
   window.BA_PUSH = { worker: "{{ site.push_worker_url }}", key: "{{ site.push_public_key }}" };
   window.BA_SB = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}", google: "{{ site.google_client_id }}" };
 </script>
 </head>
 <body class="booting">
-  <!-- the opening: the logo as a real struck coin (gold, silver and black steel under studio lights), made ahead of time
-       as a 60-a-second film in full quality (app/splash.mp4). The phone only plays it, so it's never waiting for the rest
-       of the app to start. If it can't be played (Low Power Mode, a slow first visit), its last picture stands in. -->
-  <div class="splash" id="splash" aria-hidden="true">
-    <div class="sp-logo"><img class="sp-still" src="app/splash.webp?v=1" alt=""><video class="sp-film" id="sp-film" muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback preload="auto"></video></div>
-  </div>
+  <!-- the opening: the logo as a real 3D object, drawn live by the graphics chip in a thread of its own (app/coin.js), so
+       it never waits for the rest of the app to start. If a phone can't, its last picture stands in. -->
+  <div class="splash" id="splash" aria-hidden="true"><div class="sp-logo" id="sp-logo"><img class="sp-still" src="app/splash.webp?v=2" alt=""></div></div>
   <script>
     (function () {
-      var sp = document.getElementById("splash"), v = document.getElementById("sp-film"), on = true, done = false;
+      var sp = document.getElementById("splash"), box = document.getElementById("sp-logo"), on = true, done = false, TEX = new URL("app/coin.webp?v=1", document.baseURI).href;
       try { on = JSON.parse(localStorage.getItem("baapp:splash") || "true") !== false; } catch (e) {}
       try { if (sessionStorage.getItem("baapp:opened")) on = false; sessionStorage.setItem("baapp:opened", "1"); } catch (e) {}
-      function end() { if (done) return; done = true; sp.classList.add("out"); setTimeout(function () { sp.remove(); document.body.classList.remove("booting"); }, 420); }
+      function end() { if (done) return; done = true; sp.classList.add("out"); setTimeout(function () { sp.remove(); document.body.classList.remove("booting"); if (w) w.terminate(); }, 420); }
       if (!on) { done = true; sp.className = "splash skip"; sp.remove(); document.body.classList.remove("booting"); return; }
       function still() { if (done || sp.classList.contains("film")) return; sp.classList.add("still"); setTimeout(end, 1300); }
-      var slow = setTimeout(still, 1600);
-      v.muted = true; v.defaultMuted = true;
-      v.addEventListener("playing", function () { if (sp.classList.contains("still")) return; clearTimeout(slow); sp.classList.add("film"); setTimeout(end, 4200); });
-      v.addEventListener("ended", end);
-      v.addEventListener("error", still);
-      // (fetched whole first: it never stops to load in the middle)
-      fetch("app/splash.mp4?v=1").then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) {
-        if (done || sp.classList.contains("still")) return;
-        v.src = URL.createObjectURL(b); var p = v.play(); if (p && p.catch) p.catch(still);
-      }).catch(still);
+      var slow = setTimeout(still, 2200), w = null;
+      function canvas() { var c = document.createElement("canvas"); c.className = "sp-film"; var o = box.querySelector("canvas"); if (o) o.remove(); box.appendChild(c); return c; }
+      var size = Math.min(960, Math.round((box.clientWidth || 390) * Math.min(3, window.devicePixelRatio || 1)));
+      function here() {                                        // (on the page itself: a browser without OffscreenCanvas)
+        var s = document.createElement("script"); s.src = "app/coin.js?v=1"; s.onerror = still;
+        s.onload = function () { window.BACoin(canvas(), size, TEX, function (m) { if (m === "fail") still(); else tell(m); }); };
+        document.head.appendChild(s);
+      }
+      function tell(m) {
+        if (m === "up" && !sp.classList.contains("still")) { clearTimeout(slow); sp.classList.add("film"); setTimeout(end, 5000); }
+        else if (m === "end") end();
+      }
+      var c = canvas();
+      if (window.Worker && c.transferControlToOffscreen) {
+        try {
+          w = new Worker("app/coin.js?v=1");
+          w.onmessage = function (e) { if (e.data === "fail") { w.terminate(); w = null; here(); } else tell(e.data); };
+          w.onerror = function () { w = null; here(); };
+          var o = c.transferControlToOffscreen(); w.postMessage({ canvas: o, size: size, tex: TEX }, [o]);
+        } catch (e) { w = null; here(); }
+      } else here();
       sp.addEventListener("pointerdown", end);                 // (a tap goes straight in)
     })();
   </script>
@@ -192,16 +202,16 @@ layout: null
 
   <script src="assets/games.js?v=11"></script>
   <script src="assets/mini-player.js?v=20"></script>
-  <script src="assets/radio.js?v=11" defer></script>
+  <script src="assets/radio.js?v=12" defer></script>
   <script src="assets/award-races.js?v=2" defer></script>
   <script src="assets/account.js?v=9" defer></script>
-  <script src="assets/community.js?v=1" defer></script>
+  <script src="assets/community.js?v=2" defer></script>
   <script src="assets/alert-rules.js?v=4"></script>
   <script src="app/wallpaper.js?v=4"></script>
   <script src="app/widgets.js?v=3"></script>
-  <script src="assets/hl-index.js?v=4"></script>
-  <script src="app/app.js?v=12"></script>
-  <script src="assets/live-strip.js?v=61"></script>
-  <script src="assets/highlight-track.js?v=12" defer></script>
-  <script src="assets/reel-generator.js?v=12" defer></script>
+  <script src="assets/hl-index.js?v=5"></script>
+  <script src="app/app.js?v=13"></script>
+  <script src="assets/live-strip.js?v=62"></script>
+  <script src="assets/highlight-track.js?v=13" defer></script>
+  <script src="assets/reel-generator.js?v=13" defer></script>
 </body></html>

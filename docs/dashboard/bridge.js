@@ -291,7 +291,11 @@
           mount.classList.remove("ba-wants");
           var ph = mount.querySelector(".ba-src-ph"); if (ph) ph.remove();
           var bc = mount.querySelector(".ba-boot"); if (bc) bc.remove();
-          if (gen !== app._gen || err) return;               // a newer interaction already started another run
+          if (gen !== app._gen || err) {                     // a newer interaction already started another run: what this one
+            // tells the page (the Sourced Data pick, your profiles) still counts
+            batch.forEach(function (d) { if (d.op === "post") try { apply(app, ctx, d); } catch (e) {} });
+            return;
+          }
           for (var i = 0; i < batch.length; i++) {
             try { apply(app, ctx, batch[i]); }
             catch (e) { if (e && e.name === "RerunNow") { err = e; return; } console.error(e, batch[i]); }

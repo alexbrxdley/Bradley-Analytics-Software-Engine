@@ -27,6 +27,11 @@ jobs:
           # With it, every game of the season gets its video; without it, only games from now on (the public feed).
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: python3 scripts/fetch_highlights.py docs/data/highlights.json
+      - name: Find new single highlights (the stories)
+        if: always()
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python3 scripts/fetch_shorts.py docs/data/shorts.json
       - name: Injury report and transactions
         run: python3 scripts/fetch_news.py docs/data/news.json
       - name: Save them

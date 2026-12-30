@@ -20,7 +20,7 @@ on:
     branches: [main]
   workflow_dispatch:
   workflow_run:
-    workflows: ["Game highlights", "Book pages", "Lineups", "Logos", "Instagram posts", "82-0 seasons", "Database"]
+    workflows: ["Game highlights", "Book pages", "Lineups", "Logos", "Instagram posts", "82-0 seasons", "Database", "Radio voice"]
     types: [completed]
 
 permissions:

@@ -277,7 +277,7 @@
         var id = art.getAttribute("data-id");
         client().then(function (c) { return c.from("community_posts").delete().eq("id", id); }).then(function (r) {
           if (r.error) throw r.error;
-          items = items.filter(function (p) { return p.id !== id; }); draw(); toast("Post deleted");
+          items = items.filter(function (p) { return p.id !== id; }); art.style.height = art.offsetHeight + "px"; void art.offsetHeight; art.classList.add("gone"); setTimeout(draw, 340); toast("Post deleted");
         }).catch(function (e) { toast(esc(friendly(e))); });
       });
       return false;

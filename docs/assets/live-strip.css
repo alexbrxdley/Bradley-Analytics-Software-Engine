@@ -21,8 +21,8 @@
 .ls-badge.live { color: #ff8b7d; }
 .ls-badge.live i { background: #ff4b3a; animation: lsBreathe 1.6s ease-in-out infinite; }   /* ...red while games are live */
 .ls-badge.date { text-transform: none; letter-spacing: .05em; }        /* "Wednesday, November 21, 2026" */
-@keyframes lsBreatheGold { 0%, 100% { transform: scale(.75); opacity: .55; box-shadow: 0 0 3px 0 rgba(212,175,55,.5); }
-  50% { transform: scale(1.15); opacity: 1; box-shadow: 0 0 10px 3px rgba(212,175,55,.9); } }
+/* (only size and see-through move: the graphics chip does those alone. A moving glow made the page repaint 60 times a second) */
+@keyframes lsBreatheGold { 0%, 100% { transform: scale(.75); opacity: .5; } 50% { transform: scale(1.15); opacity: 1; } }
 .ls-sub { color: #a9a39a; font-size: 13px; }
 .ls-hint { color: #6f6a62; font-size: 12px; margin-left: auto; }
 
@@ -60,8 +60,7 @@
 .ls-snap *, .ls-snap *::before, .ls-snap *::after { animation: none !important; transition: none !important; }
 /* in a saved picture, the gold gradient numbers are painted with the page's own font after the window is rendered */
 .ls-snap .ls-stats.gold b, .ls-snap .ls-tile.gold b { visibility: hidden; }   /* (painted on afterwards: live-strip.js renderCard) */
-@keyframes lsBreathe { 0%, 100% { transform: scale(.75); opacity: .55; box-shadow: 0 0 3px 0 rgba(255,75,58,.5); }
-  50% { transform: scale(1.15); opacity: 1; box-shadow: 0 0 10px 3px rgba(255,75,58,.9); } }
+
 .ls-ticker .sep { color: #6f6a62; padding: 0 6px; font: 400 16px/1 "Roboto Condensed Numbers", Helvetica Neue, Helvetica, Arial, sans-serif; }
 @keyframes lsTick { to { transform: translateX(-50%); } }
 
@@ -493,7 +492,7 @@
 /* the end of a live game's line (lead graph, points through the game, win probability): a breathing red dot */
 /* (its colour is the chart's own, set on the dot) */
 .ls-now .c { filter: drop-shadow(0 0 2px rgba(0, 0, 0, .6)); }
-.ls-now .h { opacity: .35; transform-box: fill-box; transform-origin: center; animation: lsNowHalo 1.6s ease-in-out infinite; }
+.ls-now .h { opacity: .35; transform-box: fill-box; transform-origin: center; animation: lsNowHalo 1.6s steps(12) infinite; }
 @keyframes lsNowHalo { 0%, 100% { transform: scale(.55); opacity: .35; } 50% { transform: scale(1.25); opacity: .95; } }
 /* a score that just changed pulses once */
 .ls-team .sc.ls-bump { animation: lsBump .7s ease-out; }
@@ -813,14 +812,14 @@ a.ls-tk::after { display: none !important; }
 .ls-rb-name { font: 900 clamp(30px, 9.6cqw, 56px)/.95 "Playfair Display", Georgia, serif; letter-spacing: -.01em; white-space: nowrap;
   background: linear-gradient(100deg, #8a6a1d 0%, #D4AF37 22%, #FFF1B8 40%, #F5D370 52%, #B8901F 70%, #F5D370 88%, #8a6a1d 100%); background-size: 220% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 8px rgba(245,211,112,.35)); animation: lsGold 5s linear infinite; }
+  filter: drop-shadow(0 0 8px rgba(245,211,112,.35)); animation: lsGold 5s steps(60) infinite; }
 .ls-rb-t small { display: inline-flex; align-items: center; gap: 7px; padding-left: 2px; font: 800 10.5px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .18em;
   text-transform: uppercase; color: #C9C3B8; white-space: nowrap; }
 .ls-radio-btn.live .ls-rb-t small { color: #ff6b62; }
 .ls-rb-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 0 rgba(255,59,48,.6); animation: lsBreathe 1.6s ease-in-out infinite; }
 @keyframes lsBlink { 50% { opacity: .3; } }
 @keyframes lsGold { to { background-position: -220% 0; } }
-@keyframes lsBreathe { 0%, 100% { transform: scale(.85); box-shadow: 0 0 0 0 rgba(255,59,48,.55); } 50% { transform: scale(1.1); box-shadow: 0 0 0 5px rgba(255,59,48,0); } }
+@keyframes lsBreathe { 0%, 100% { transform: scale(.78); opacity: .55; } 50% { transform: scale(1.12); opacity: 1; } }
 @keyframes lsAnt { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-6deg); } }
 @keyframes lsNdl { 0%, 100% { transform: translateX(-10px); } 50% { transform: translateX(12px); } }
 /* each play: its time, its team's logo, and the play -- with, under it and the same size, the points and the score */
@@ -915,7 +914,7 @@ a.ls-tk::after { display: none !important; }
 .ls-yt-btn.off { opacity: .55; animation: none; box-shadow: none; border-color: rgba(255,0,51,.45); cursor: default; flex-wrap: wrap; row-gap: 3px; }
 .ls-yt-btn small { flex-basis: 100%; text-align: center; font-size: 8.5px; letter-spacing: .1em; opacity: .75; font-weight: 600; }
 .ba-reel-gen.pill { width: auto; height: auto; min-height: 41px; border-radius: 999px; padding: 0; background: none; box-shadow: none; display: flex; align-items: center; justify-content: center;
-  animation: rgGlow 2.6s ease-in-out infinite; }
+  animation: rgGlow 2.6s steps(30) infinite; }
 .ba-reel-gen.pill::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
   background: conic-gradient(from var(--rg-a, 210deg), #f4f6f8, #b8c0c8, #e9d8ff, #c2f0ff, #fff3c4, #c9ced4, #8f969f, #f4f6f8);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
@@ -977,3 +976,6 @@ a.ls-tk::after { display: none !important; }
   .ls-radio-btn .ls-rb-ico, .ls-radio-btn .ls-rb-ico * { animation: none !important; }
   .ls-pbp-card { contain: layout paint; }
 }
+
+/* a window that's off the screen holds still: its breathing dots and shimmers go on when it's back */
+.ls-card.ls-off *, .ls-card.ls-off *::before, .ls-card.ls-off *::after { animation-play-state: paused !important; }

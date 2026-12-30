@@ -374,7 +374,32 @@
       return start(el, onStop, info).then(function () { return "live"; });
     });
   }
-  window.BAHLTrack = { begin: begin, kept: function (vid) { return fetch("/track/" + encodeURIComponent(vid), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }, warm: warm, fetchAhead: fetchAhead, whole: function (vid) { return dataFor(vid).then(full); }, along: along, shared: function (vid) { return dataFor(vid).then(function (d) { return !!d; }); },
+  // a video tracked ahead of time, picture by picture, by the site's own computer in the cloud (scripts/auto_index.py --track):
+  // the same tracker and the same store as a viewing, so everyone who opens the video has it at once, on any device, with
+  // nothing for their own to work out
+  function ahead(vid, dur) {
+    var s = { vid: vid, rec: [], dur: function () { return dur; }, idBase: 1 + Math.floor(Math.random() * 98), lastUp: 0 }, tm = 0, i = 0, wait = null, seen = 0;
+    var record = keeper(s, function () { return tm; }, function () { return true; });
+    return engineJs().then(function (T) { return T.liveEngine({ fps: 5, backend: "wasm" }); }).then(function (E) {
+      E.w.postMessage({ type: "reset", fps: 5, auto: true, live: true, rosters: null });
+      E.w.onmessage = function (e) {
+        var m = e.data || {}; if (m.type !== "result" && m.type !== "error") return;
+        if (m.type === "result") { tm = m.t; m.at = performance.now(); try { record(m); } catch (er) {} if ((m.P || []).length >= 4) seen++; }
+        var w = wait; wait = null; if (w) w(m.type);
+      };
+      return {
+        frame: function (b64, t) {
+          var u = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
+          return createImageBitmap(new Blob([u], { type: "image/jpeg" })).then(function (bm) {
+            return new Promise(function (res) { wait = res; setTimeout(function () { if (wait === res) { wait = null; res("late"); } }, 20000); E.w.postMessage({ type: "frame", bitmap: bm, i: i++, t: t, fw: bm.width, fh: bm.height, sent0: performance.now() }, [bm]); });
+          });
+        },
+        send: function (last) { return upload(s, last).then(function () { return { minutes: s.minutes || 0, seen: seen, err: s.err || null }; }); },
+        about: { model: E.model, threads: E.threads, ms: E.ms }
+      };
+    });
+  }
+  window.BAHLTrack = { ahead: ahead, begin: begin, kept: function (vid) { return fetch("/track/" + encodeURIComponent(vid), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }, warm: warm, fetchAhead: fetchAhead, whole: function (vid) { return dataFor(vid).then(full); }, along: along, shared: function (vid) { return dataFor(vid).then(function (d) { return !!d; }); },
     look: function () { return window.BATrack ? window.BATrack.look : null; }, engine: engineJs, supported: supported, start: start, stop: stop,
     state: function () { return R ? { how: "shared", players: R.rp ? R.rp.players() : 0 } : S ? Object.assign({ how: S.how }, S.live ? S.live.stats() : {}) : null; },
     on: function () { return !!S || !!R; } };
