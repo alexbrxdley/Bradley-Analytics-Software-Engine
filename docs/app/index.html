@@ -18,6 +18,8 @@ layout: null
 <title>Bradley Analytics</title>
 <meta name="theme-color" content="#050505">
 <meta name="color-scheme" content="dark">
+<!-- Dark, Light or the device's own (assets/theme.js) -->
+<script src="/assets/theme.js?v=1"></script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -35,11 +37,11 @@ layout: null
 <link rel="preload" as="image" href="assets/ba-logo-962-under.webp">
 <link rel="preload" as="image" href="assets/ba-logo-962-ball.webp">
 <link rel="preload" as="image" href="assets/ba-logo-962-letters.webp">
-<link rel="stylesheet" href="assets/live-strip.css?v=53">
-<link rel="stylesheet" href="assets/account.css?v=8">
-<link rel="stylesheet" href="assets/community.css?v=1">
-<link rel="stylesheet" href="assets/radio.css?v=10">
-<link rel="stylesheet" href="app/app.css?v=13">
+<link rel="stylesheet" href="assets/live-strip.css?v=54">
+<link rel="stylesheet" href="assets/account.css?v=10">
+<link rel="stylesheet" href="assets/community.css?v=2">
+<link rel="stylesheet" href="assets/radio.css?v=11">
+<link rel="stylesheet" href="app/app.css?v=14">
 <script>
   window.BA_PUSH = { worker: "{{ site.push_worker_url }}", key: "{{ site.push_public_key }}" };
   window.BA_SB = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}", google: "{{ site.google_client_id }}" };
@@ -152,6 +154,7 @@ layout: null
     <h2 class="h">App settings</h2>
     <div class="card set glass">
       <div class="set-col"><span>Wallpaper</span><div class="walls" id="set-wall"></div></div>
+      <div class="set-col"><span>Look</span><div data-ba-theme></div></div>
       <div class="set-row"><span>Accent colour</span><div class="swatches" id="set-acc"></div></div>
       <div class="set-row"><span>Tilt effects (wallpaper and gold shine)</span><button class="toggle" id="set-tilt" type="button" aria-pressed="true"><i></i></button></div>
       <div class="set-row"><span>Haptics</span><button class="toggle" id="set-hap" type="button" aria-pressed="true"><i></i></button></div>
@@ -202,16 +205,16 @@ layout: null
 
   <script src="assets/games.js?v=11"></script>
   <script src="assets/mini-player.js?v=20"></script>
-  <script src="assets/radio.js?v=12" defer></script>
+  <script src="assets/radio.js?v=13" defer></script>
   <script src="assets/award-races.js?v=2" defer></script>
   <script src="assets/account.js?v=9" defer></script>
-  <script src="assets/community.js?v=2" defer></script>
+  <script src="assets/community.js?v=3" defer></script>
   <script src="assets/alert-rules.js?v=4"></script>
   <script src="app/wallpaper.js?v=4"></script>
   <script src="app/widgets.js?v=3"></script>
   <script src="assets/hl-index.js?v=5"></script>
-  <script src="app/app.js?v=13"></script>
-  <script src="assets/live-strip.js?v=62"></script>
-  <script src="assets/highlight-track.js?v=13" defer></script>
-  <script src="assets/reel-generator.js?v=13" defer></script>
+  <script src="app/app.js?v=14"></script>
+  <script src="assets/live-strip.js?v=63"></script>
+  <script src="assets/highlight-track.js?v=14" defer></script>
+  <script src="assets/reel-generator.js?v=14" defer></script>
 </body></html>

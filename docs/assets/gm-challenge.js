@@ -266,11 +266,11 @@
     return '<div class="gmc-outlook"><span class="gmc-k">Where this trade leaves you</span><div class="gmc-os">' +
       tile(B.esc(N.short), pr.before.toFixed(1) + " → " + pr.after.toFixed(1), better ? "good" : "bad", ord(S.need.rank) + " → " + ord(pr.rank)) +
       tile("Rotation", (dT >= 0 ? "+" : "") + dT.toFixed(1), dT >= 0 ? "good" : "bad", "top-8 talent") +
-      tile("Wins", w0 + " → " + (w0 + dW), dW >= 0 ? "good" : "bad", "on last season&rsquo;s " + w0) +
+      tile("Wins", w0 + ' → <span data-roll="gmc-wins">' + (w0 + dW) + "</span>", dW >= 0 ? "good" : "bad", "on last season&rsquo;s " + w0) +
       tile("Tax bill", money(tax1), tax1 > tax0 ? "bad" : tax1 < tax0 ? "good" : "", tax1 === tax0 ? "no change" : (tax1 > tax0 ? "+" : "−") + money(Math.abs(tax1 - tax0)).replace("−", "")) +
       "</div>" +
       (cs.length ? '<div class="gmc-calls">' + cs.map(function (x, k) {
-        return '<div class="gmc-call"><img alt="" src="' + B.esc(B.logo(x.tri)) + '"><span>' + B.esc(x.text) + "</span>" + (x.o ? '<button type="button" class="gm-btn ghost gmc-take" data-k="' + k + '">Add it</button>' : "") + "</div>";
+        return '<div class="gmc-call"><img alt="" src="' + B.esc(B.logo(x.tri)) + '"><span>' + B.esc(x.text).replace(/: \u201c/, '<br><i class="hq">\u201c</i>') + "</span>" + (x.o ? '<button type="button" class="gm-btn ghost gmc-take" data-k="' + k + '">Add it</button>' : "") + "</div>";
       }).join("") + "</div>" : "") + "</div>";
   }
   function league() {

@@ -128,16 +128,25 @@
     // (its width is measured only when it changes, and nothing moves while the tape is off screen: reading the width
     //  every frame made the browser redo the page's layout 60 times a second)
     var H = 0, seen = true;
-    function measure() { H = track.scrollWidth / 2; }
+    function measure() { var h = track.scrollWidth / 2; if (h !== H && typeof handBack === "function" && an) handBack(); H = h; }
     measure();
     if (window.ResizeObserver) new ResizeObserver(measure).observe(track);
     if (window.IntersectionObserver) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }).observe(tk);
     function wrap() { if (H > 1) x = ((x % H) - H) % H; }
+    // (the drift itself is handed to the browser as one animation, which it runs without redrawing the page for every
+    //  picture; a finger, the mouse or the trackpad takes over where it is, and it's handed back afterwards)
+    var an = null;
+    function handBack() { if (!an) return; var p = an.effect.getComputedTiming().progress; if (p != null) x = -H * p; an.cancel(); an = null; track.style.transform = "translate3d(" + x.toFixed(2) + "px,0,0)"; }
+    function handOver() { if (an || H < 2 || !track.animate) return; wrap(); var ms = H / SPEED * 1000; an = track.animate([{ transform: "translate3d(0,0,0)" }, { transform: "translate3d(" + (-H) + "px,0,0)" }], { duration: ms, iterations: Infinity }); an.currentTime = -x / H * ms; }
+    ["pointerdown", "wheel"].forEach(function (e) { tk.addEventListener(e, handBack, { passive: true }); });
     (function frame(now) {
       requestAnimationFrame(frame);
       if (last === null) last = now;
-      if (!seen && !drag) { last = now; return; }
+      if (!seen && !drag) { last = now; if (an && an.playState === "running") an.pause(); return; }
       var dt = Math.min(0.1, (now - last) / 1000); last = now;
+      if (!drag && Math.abs(v) <= 8 && now >= holdUntil && track.animate) {
+        handOver(); if (an) { if (hover && an.playState === "running") an.pause(); else if (!hover && an.playState === "paused") an.play(); return; }
+      } else if (an) handBack();
       if (!drag) {
         if (Math.abs(v) > 8) { x += v * dt; v *= Math.pow(0.03, dt); }
         else { v = 0; if (!hover && now >= holdUntil) x -= SPEED * dt; }

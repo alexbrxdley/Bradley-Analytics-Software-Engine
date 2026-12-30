@@ -21,7 +21,7 @@ import time
 import urllib.request
 
 UA = {"User-Agent": "Mozilla/5.0 (bradley-analytics book)"}
-LARGE, SMALL = (1080, 1350), (120, 150)
+LARGE, SMALL = (1080, 1350), (120, 150)      # (a portfolio deck: its own shape, 1600 wide)
 
 
 def get(url, tries=4):
@@ -141,5 +141,45 @@ def main(path):
     print("Book: %d pages." % len(book["pages"]))
 
 
+
+def portfolio(docs):
+    """The Google Slides decks in the Portfolio's folders (docs/_data/portfolio.yml, type: slides): each one's pages and
+    pictures in docs/data/decks/, for the page-by-page view its folder opens (assets/portfolio.js)."""
+    global LARGE, SMALL
+    try:
+        import yaml
+        items = yaml.safe_load(open(os.path.join(docs, "_data", "portfolio.yml"), encoding="utf-8")) or []
+    except Exception as e:  # noqa: BLE001
+        print("Portfolio list not read:", e)
+        return
+    base = os.path.join(docs, "data", "decks")
+    want = []
+    for it in items:
+        m = re.search(r"presentation/d/([\w-]+)", str(it.get("link") or ""))
+        if it.get("type") != "slides" or not m:
+            continue
+        deck = m.group(1)
+        want.append(deck)
+        try:
+            pages = page_ids(deck)
+            if not pages:
+                raise RuntimeError("no pages found: is the deck shared as Anyone with the link?")
+            svg = get("https://docs.google.com/presentation/d/%s/export/svg?pageid=%s" % (deck, pages[0])).decode("utf-8", "replace")
+            vb = re.search(r'viewBox="[\d.]+ [\d.]+ ([\d.]+) ([\d.]+)"', svg)
+            ratio = float(vb.group(1)) / float(vb.group(2)) if vb else 16 / 9
+            LARGE, SMALL = (1600, round(1600 / ratio)) if ratio >= 1 else (round(1350 * ratio), 1350), (round(150 * ratio), 150)
+            os.makedirs(base, exist_ok=True)
+            ok = pictures(deck, pages, os.path.join(base, deck))
+            d = {"deck": deck, "pages": pages, "ratio": round(ratio, 4)}
+            if ok:
+                d.update(pictures="data/decks/%s/" % deck, ext=".webp")
+            json.dump(d, open(os.path.join(base, deck + ".json"), "w"))
+            print(it.get("title"), len(pages), "pages")
+        except Exception as e:  # noqa: BLE001
+            print(it.get("title"), "not done:", e)
+
+
 if __name__ == "__main__":
+    portfolio(os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "docs/data/book.json"))))
+    LARGE, SMALL = (1080, 1350), (120, 150)
     main(sys.argv[1] if len(sys.argv) > 1 else "docs/data/book.json")

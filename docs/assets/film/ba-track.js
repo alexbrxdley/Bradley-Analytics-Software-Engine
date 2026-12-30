@@ -365,7 +365,8 @@
         if (o.clock && o.clock() === st.lastC) return; st.lastC = o.clock ? o.clock() : 0;
         if (!video.videoWidth) return;
         if (timed && (shotN === usedN || shot == null)) return;                // (nothing new to look at)
-        var nowG = performance.now(); if (nowG - lastG < [62, 85, 120, 170][ease]) return; lastG = nowG;
+        var nowG = performance.now(); if (nowG - lastG < Math.max([62, 85, 120, 170][ease], stream ? st.ms * 1.4 : 0)) return;      // (over a video in the page: the graphics card rests between looks, so the video itself never waits)
+        lastG = nowG;
         var c = o.crop ? o.crop() : null;
         if (o.crop && !c) return;
         var sx = c ? c[0] : 0, sy = c ? c[1] : 0, sw = c ? c[2] : video.videoWidth, sh = c ? c[3] : video.videoHeight;
@@ -389,7 +390,7 @@
       // (the worker answers with the frame's size and send time echoed back)
       // the video comes first: the time between the page's own frames is watched, and when they come late the tracker holds back
       // a step (fewer pictures, fewer looks), and comes forward again after a calm while
-      var ease = 0, lastG = 0, lastF = 0, gaps = [], base = 0, calm = 0, lastD = 0;
+      var ease = stream ? 1 : 0, lastG = 0, lastF = 0, gaps = [], base = 0, calm = 0, lastD = 0;
       function pace(now) {
         if (lastF && !document.hidden && now - lastF < 1000) gaps.push(now - lastF); lastF = now; if (gaps.length < 90) return;
         var g = gaps.sort(function (a, b) { return a - b; }), p90 = g[Math.floor(g.length * 0.9)], md = g[g.length >> 1]; gaps = []; base = base ? Math.min(base, md) : md; st.pace = Math.round(p90);

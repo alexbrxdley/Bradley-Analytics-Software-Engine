@@ -46,3 +46,8 @@ html body, .stApp { font-family: Helvetica Neue, Helvetica, Arial, sans-serif; }
 .ba-wants [data-testid="stMainBlockContainer"] > *:not(.ba-preview) { display: none !important; }
 /* the side bar's own black from the first moment (the stock navy used to show until the dashboard's look arrived) */
 section[data-testid="stSidebar"] { background: linear-gradient(135deg, #1a1a1a 0%, #070707 73%) !important; }
+
+/* the picture beside a player's or a team's name in the drop-downs (rowpics.js) */
+[role="option"]:has(> img.rowpic) { display: flex !important; align-items: center; gap: 10px; }
+img.rowpic { flex: none; width: 30px; height: 30px; border-radius: 50%; object-fit: cover; object-position: 50% 0; background: #26231d; margin: -4px 0; }
+img.rowpic.logo { border-radius: 0; background: none; object-fit: contain; }

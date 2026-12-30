@@ -308,6 +308,8 @@ CSS = """<style>
 .st-key-mt_switch{margin-top:-4px}
 .mt-stats a{color:inherit!important;text-decoration:none!important;cursor:pointer;border-bottom:1px dotted rgba(245,211,112,.45)}
 .mt-stats a:hover{color:#F5D370!important}
+.stMarkdown a.mt-go{display:flex;width:max-content;align-items:center;min-height:46px;margin-top:16px;padding:0 24px;border-radius:999px;font-weight:700;font-size:1rem;color:#1a1408!important;text-decoration:none!important;cursor:pointer;background:linear-gradient(135deg,#C9A23A,#F5D370 50%,#FFF0B8)}
+.stMarkdown a.mt-go:hover{filter:brightness(1.07)}
 .mt-stats{display:flex;gap:22px;margin-top:10px;flex-wrap:wrap}
 .mt-stats div{color:#C9C3B8;font-size:.9rem}.mt-stats b{color:#fff;font-weight:700;margin-right:4px}
 .mt-k{font:700 10.5px/1 Helvetica Neue,Helvetica,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#D4AF37}
@@ -425,7 +427,8 @@ def _header(st, t, mine):
         if t.get("role") == "coach":
             codes = (f'<span class="mt-code">Join code <b>{html.escape(t.get("player_code") or "")}</b></span>'
                      f'<span class="mt-code">Coach code <b>{html.escape(t.get("coach_code") or "")}</b></span>')
-        st.markdown(f'<div class="mt-meta">{html.escape(" · ".join(bits))}</div><div class="mt-stats">{nums}</div>{codes}',
+        go = '<a class="mt-go" data-ba-nav="Upload Data">Upload data</a>' if t.get("role") == "coach" else ""
+        st.markdown(f'<div class="mt-meta">{html.escape(" · ".join(bits))}</div><div class="mt-stats">{nums}</div>{codes}{go}',
                     unsafe_allow_html=True)
 
 

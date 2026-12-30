@@ -13,7 +13,9 @@
 (function () {
   "use strict";
   if (window.BACommunity) return;
-  var CSS = "assets/community.css?v=1";
+  var CSS = "assets/community.css?v=2";
+  // (words that open with a quotation mark: the mark hangs outside them)
+  function hang(h) { return h.replace(/^\s*(\u201c|&quot;|\u2018)/, '<i class="hq">$1</i>'); }
   function css() { if (!document.querySelector('link[href^="assets/community.css"],link[href^="/assets/community.css"]')) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/" + CSS; document.head.appendChild(l); } }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function A() { return window.BAAccount; }
@@ -205,7 +207,7 @@
         '<small>' + esc(KIND[p.kind] || "") + " &middot; " + esc(ago(p.created)) + (p.source ? " &middot; " + esc(p.source) : "") + "</small></div>" +
         (p.mine ? '<button type="button" class="cm-ic cm-menu" aria-label="More">' + ICON.more + "</button>" : "") + "</header>" +
         (showName ? '<h3 class="cm-name">' + esc(p.name) + "</h3>" : "") + media +
-        (p.description ? '<p class="cm-text-b">' + esc(p.description) + "</p>" : "") +
+        (p.description ? '<p class="cm-text-b">' + hang(esc(p.description)) + "</p>" : "") +
         '<footer><button type="button" class="cm-ic cm-like' + (p.liked ? " on" : "") + '" aria-label="Like">' + ICON.heart + "<span>" + (p.likes || "") + "</span></button>" +
         '<button type="button" class="cm-ic cm-com" aria-label="Comments">' + ICON.chat + "<span>" + (p.comments || "") + "</span></button>" +
         '<button type="button" class="cm-ic cm-shr" aria-label="Share">' + ICON.send + "</button></footer>" +
@@ -274,11 +276,15 @@
       art.querySelector("header").after(d);
       d.querySelector(".ghost").addEventListener("click", function () { d.remove(); });
       d.querySelector(".danger").addEventListener("click", function () {
-        var id = art.getAttribute("data-id");
-        client().then(function (c) { return c.from("community_posts").delete().eq("id", id); }).then(function (r) {
+        // (five seconds to change your mind: a ring empties round the count, then it's deleted)
+        var id = art.getAttribute("data-id"), left = 5;
+        d.innerHTML = '<span class="cm-ring" role="timer"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5"/><circle class="r" cx="18" cy="18" r="15.5" pathLength="100"/></svg><b>5</b></span><span class="cm-dl">Deleting this post</span><button type="button" class="cm-btn ghost">Undo</button>'; art.classList.add("going");
+        var tick = setInterval(function () { if (--left > 0) { d.querySelector("b").textContent = left; return; } clearInterval(tick); wipe(); }, 1000);
+        d.querySelector(".ghost").addEventListener("click", function () { clearInterval(tick); art.classList.remove("going"); d.remove(); });
+        function wipe() { client().then(function (c) { return c.from("community_posts").delete().eq("id", id); }).then(function (r) {
           if (r.error) throw r.error;
           items = items.filter(function (p) { return p.id !== id; }); art.style.height = art.offsetHeight + "px"; void art.offsetHeight; art.classList.add("gone"); setTimeout(draw, 340); toast("Post deleted");
-        }).catch(function (e) { toast(esc(friendly(e))); });
+        }).catch(function (e) { art.classList.remove("going"); d.remove(); toast(esc(friendly(e))); }); }
       });
       return false;
     }

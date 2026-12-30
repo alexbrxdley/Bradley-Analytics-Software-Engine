@@ -10,6 +10,7 @@ identical structure/styling/animation infrastructure by construction,
 rather than porting individual pieces across and risking missing one.
 """
 import os
+import datetime
 import html as _html_mod
 import re
 import math
@@ -3554,6 +3555,8 @@ def _show_animated_shot_chart(gif_buffer):
             st.image(gif_buffer, width="stretch")
         except (TypeError, Exception):                   # a Streamlit without width="stretch"
             st.image(gif_buffer, use_container_width=True)
+    if _period_text():
+        st.markdown(f"<div style='text-align:center;color:#A9A39A;font-size:13px;margin:-4px 0 8px'>{_period_text()}</div>", unsafe_allow_html=True)
     _download_gif_button(gif_buffer, "animated_shot_chart")
     _flush_run_code()
 
@@ -3762,6 +3765,50 @@ def _game_lookup(mode, subject_id, season):
         return {}
 
 
+def _period_text():
+    """The days a Search by Player / Team chart covers: "2025-26 regular season" (the season being played: "· through
+    Dec 29"), "2015-16 to 2025-26 regular seasons" for a chart of several, both seasons for a comparison of two."""
+    G = globals()
+    if G.get("category") not in ("Search by Player", "Search by Team"):
+        return ""
+    now_y, now = _stats_config.current_season_start_year(), None
+    viz = G.get("visualization")
+    if viz == "Combo Chart":
+        ss = list(G.get("valid_seasons") or [])
+    elif viz == "Slope Chart":
+        ss = [G.get("before_season"), G.get("after_season")]
+    else:
+        ss = [G.get("season")]
+        if viz == "Radar Chart" and G.get("second_season"):
+            ss.append(G["second_season"])
+    ss = [x for x in ss if isinstance(x, str) and re.match(r"\d{4}-\d\d$", x)]
+    if not ss:
+        return ""
+    if any(int(x[:4]) == now_y for x in ss):
+        d = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=11)      # (last night's games, US Eastern)
+        now = f" \u00b7 through {d:%b} {d.day}" if d.month >= 10 or d.month <= 4 else ""
+    if len(set(ss)) == 1:
+        return f"{ss[0]} regular season{now or ''}"
+    if viz == "Radar Chart":
+        return f"{ss[0]} and {ss[1]} regular seasons{now or ''}"
+    return f"{min(ss)} to {max(ss)} regular seasons{now or ''}"
+
+
+def _stamp_period(fig):
+    """The period, small and centred under the chart: part of the picture, so it's in the download and the share too."""
+    try:
+        text = _period_text()
+        if not text or getattr(fig, "_ba_period", None):
+            return
+        fig.canvas.draw()
+        box = fig.get_tightbbox(fig.canvas.get_renderer())           # (inches)
+        w, h = fig.get_size_inches()
+        fig.text((box.x0 + box.x1) / 2 / w, (box.y0 - 0.1) / h, text, ha="center", va="top", fontsize=9.5, color="#A9A39A")
+        fig._ba_period = True
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def show_chart(fig, hotspot_list, key, file_name=None):
     """
     Shows a generated chart with its interactive hover pop-ups (desktop) and the "Download .png" button under it --
@@ -3769,6 +3816,7 @@ def show_chart(fig, hotspot_list, key, file_name=None):
     (team-logo strip, White/Black chart text, the glow for black text) first, so the chart looks the same either way.
     Falls back to a plain st.pyplot image if the interactive layer can't be built.
     """
+    _stamp_period(fig)
     ui_hooks.prepare_figure(fig)
     glow = st.session_state.get("_global_chart_text_color") == "black"
     name = file_name or f"bradley-analytics-{re.sub(r'[^a-z0-9]+', '-', str(key).lower()).strip('-')}.png"
@@ -7688,6 +7736,7 @@ if is_court_graph or is_animated:
                 offer_share_to_community(gif_buffer, f"Search by {mode.capitalize()} - Animated Shot Chart", "share_animated_chart")
             elif visualization == "Court Zone Map":
                 fig = build_court_zone_map(shots, picked_name)
+                _stamp_period(fig)
                 st.pyplot(fig)
                 add_to_tableau_dashboard(fig, f"Search by {mode.capitalize()} - Court Zone Map", "tableau_zone_map")
                 offer_share_to_community(fig, f"Search by {mode.capitalize()} - Court Zone Map", "share_zone_map")
@@ -7730,6 +7779,7 @@ if is_court_graph or is_animated:
                 offer_share_to_community(gif_buffer, "Search by Team - Animated Shot Chart", "share_team_animated_chart")
             elif visualization == "Court Zone Map":
                 fig = build_court_zone_map(shots, f"{team_query}")
+                _stamp_period(fig)
                 st.pyplot(fig)
                 add_to_tableau_dashboard(fig, "Search by Team - Court Zone Map", "tableau_team_zone_map")
                 offer_share_to_community(fig, "Search by Team - Court Zone Map", "share_team_zone_map")
@@ -8467,6 +8517,7 @@ elif is_court_radar_hybrid:
             hybrid_color = resolve_color_input(color_input) if color_input else DEFAULT_COLOR
             fig = build_court_radar_hybrid(shots, labels, values, picked_name, hybrid_color,
                                             image_url=_subject_image_url(mode, picked_name))
+            _stamp_period(fig)
             st.pyplot(fig)
             title = f"Court + Radar Hybrid - {picked_name}"
             add_to_tableau_dashboard(fig, title, "tableau_hybrid")
@@ -8718,6 +8769,7 @@ elif is_bar_chart:
                         per_mode=shared_per_mode,
                     )
                 if display_as == "Dot Plot":
+                    _stamp_period(fig)
                     st.pyplot(fig)
                 else:
                     _orient = "vertical" if display_as == "Vertical Bar" else "horizontal"
@@ -8783,6 +8835,7 @@ elif is_histogram:
                 if stat_source == "salary":
                     visuals.money_axis(fig.axes[0], "x", values)
                 if display_as == "Density Plot":
+                    _stamp_period(fig)
                     st.pyplot(fig)
                 else:
                     # the pop-up: the pictures of who is in each bar (the best of them first, up to 10, kept small so

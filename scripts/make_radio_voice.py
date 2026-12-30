@@ -30,15 +30,21 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from names_said import SAID, WHOLE  # noqa: E402
 
-SR, VERSION = 24000, 3
+SR, VERSION = 24000, 4
 TEAMS = "Hawks Celtics Nets Hornets Bulls Cavaliers Mavericks Nuggets Pistons Warriors Rockets Pacers Clippers Lakers Grizzlies Heat Bucks Timberwolves Pelicans Knicks Thunder Magic 76ers Suns Blazers Kings Spurs Raptors Jazz Wizards".split()
 SAY_TEAM = {"76ers": "Sixers", "Blazers": "Trail Blazers"}
 SINGULAR = {"Heat", "Thunder", "Magic", "Jazz"}
 
-# a player's phrases: {N} his full name, {L} his last name. (mood: n even, u up and quick, x the big call)
-KINDS = [("f3", "{L}, for three...", "u"), ("dr", "{L} drives inside...", "u"), ("jp", "{L} pulls up...", "u"), ("rb", "{L} with the rebound.", "n"),
-         ("st", "Stolen away by {L}!", "x"), ("bk", "Blocked by {L}!", "x"), ("as", "With the assist from {L}.", "n"), ("ft", "{N}, at the free throw line.", "n"),
-         ("to", "Turnover, on {L}.", "n"), ("fl", "The foul is on {L}.", "n"), ("dk", "{N}... going up...", "u")]
+# a player's calls: {N} his full name, {L} his last name. Each is one whole sentence, said in one breath -- the shot AND
+# what became of it -- so nothing is glued together in the middle of a call. (mood: n even, u up, x the big call)
+KINDS = [("3a", "{L}, for three... got it!", "x"), ("3b", "{L} from deep... and it's good!", "x"), ("3c", "Open look for {L}... he buries the three!", "x"),
+         ("3x", "{L}, for three... no good.", "u"),
+         ("ja", "{L} pulls up... and knocks it down.", "u"), ("jb", "{L}, with the jumper... good!", "u"), ("jx", "{L} pulls up... it won't go.", "n"),
+         ("la", "{L} drives inside, and lays it in!", "u"), ("lb", "{L} gets to the rim, and scores!", "u"), ("lx", "{L} drives inside, and can't finish.", "n"),
+         ("dk", "{L} throws it down!", "x"), ("al", "The lob... and {L} slams it home!", "x"),
+         ("fy", "{L} makes the free throw.", "n"), ("fn", "{L} misses the free throw.", "n"),
+         ("rb", "{L} with the rebound.", "n"), ("ob", "Offensive rebound, {L}!", "u"), ("st", "Stolen away by {L}!", "x"), ("bk", "Blocked by {L}!", "x"),
+         ("as", "With the assist from {L}.", "n"), ("to", "And {L} turns it over.", "n"), ("fl", "The foul is on {L}.", "n")]
 
 
 def fold(s):
@@ -129,7 +135,7 @@ for _i in range(0, 161):
 
 # ------------------------------------------------------------------------------------------------ saying it
 _K = _V = None
-SPEED = {"n": 1.16, "u": 1.24, "x": 1.18}
+SPEED = {"n": 1.08, "u": 1.14, "x": 1.1}
 
 
 def _init(model, voice):
@@ -170,7 +176,7 @@ def sound(text):
     return " ".join(out)
 
 
-SAY_WORDS = ["Raptors", "Sixers", "Grizzlies", "Mavericks", "Pelicans", "Timberwolves", "Cavaliers"]
+SAY_WORDS = sorted({w for t in TEAMS for w in SAY_TEAM.get(t, t).split()}, key=len, reverse=True)
 
 
 def file_of(cid):
@@ -178,7 +184,7 @@ def file_of(cid):
     if m:
         return m[1].lower()
     m = re.match(r"(?:hi|lo|ti)(\d+)$", cid)
-    return "n%d" % (int(m[1]) // 10) if m else "calls"
+    return "n%d" % (int(m[1]) // 10) if m else re.sub(r"_?\d+$", "", cid)      # (a small file for each kind of call: only what a play needs is fetched)
 
 
 def put_away(out, clips):
@@ -217,7 +223,7 @@ def record(job):
     a = a * (0.8 / max(0.05, float(np.abs(a).max())))
     af = ("highpass=f=75,equalizer=f=200:t=q:w=1:g=1.5,equalizer=f=3000:t=q:w=1:g=2,acompressor=threshold=-16dB:ratio=2.5:attack=8:release=120:makeup=1.5,"
           f"alimiter=limit=0.92:level=false,afade=t=in:d=0.008,afade=t=out:st={max(0, len(a) / SR - 0.05):.3f}:d=0.05")
-    r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-af", af, "-ar", str(SR), "-c:a", "libmp3lame", "-b:a", "48k",
+    r = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-af", af, "-ar", str(SR), "-c:a", "libmp3lame", "-b:a", "32k",
                         "-write_xing", "0", "-id3v2_version", "0", "-f", "mp3", "-"], input=a.tobytes(), capture_output=True, check=True)
     return cid, r.stdout, round(len(a) / SR, 2)
 
@@ -268,6 +274,7 @@ def main():
                 seen.add(k)
                 todo.append((k, nm))
         print(len(todo), "players", flush=True)
+        # (the best-known names first, when some can't be done today: --names in that order)
         for g in range(0, len(todo), 8):
             if time.time() > end:
                 print("Out of time: the next run carries on.", flush=True)

@@ -223,7 +223,7 @@
   // ---------------------------------------------------------------- the announcer: a recorded voice, strung together
   // The call is made the way a basketball video game's is: recorded phrases, each said in one breath ("Tatum, for
   // three..." then "Got it!" then "Celtics by seven."), picked for the play and played one after another
-  // (assets/radio-voice/, made by scripts/make_radio_voice.py: the shared calls in one file, a small file a player). It
+  // (assets/radio-voice/, made by scripts/make_radio_voice.py: a small file for each kind of call and each player, fetched as they're needed). It
   // sounds the same on every phone and computer, starts at once, and needs no voice on the device. Every call has a turn
   // number: going to another play, pausing or changing the game ends the turn, and nothing left over from it can start a
   // play, so the plays always go one after another, never skipping.
@@ -233,7 +233,7 @@
     var V = BASE + "radio-voice/";
     bank.p = fetch(V + "index.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("no voice"); return r.json(); }).then(function (ix) {
       bank.ix = ix;
-      return shelf("c/calls");
+      return ix;
     });
     bank.p.catch(function () { bank.p = null; });
     return bank.p;
@@ -324,7 +324,12 @@
     lastUse[group] = k; return group + k;
   }
   // a player's phrase of one kind ("f3": "Tatum, for three..."), or nothing when he isn't recorded (the shared calls do)
-  function nm(name, kind) { return bank.ix && bank.ix.n[nkey(name)] ? ["n", name, kind] : 0; }
+  // (several kinds: one of them, never the one he had last time)
+  function nm(name, kinds) {
+    if (!bank.ix || !bank.ix.n[nkey(name)]) return 0;
+    var k = kinds.split(" "), g = nkey(name) + kinds, n = Math.floor(Math.random() * k.length); if (k.length > 1 && n === lastUse[g]) n = (n + 1) % k.length;
+    lastUse[g] = n; return ["n", name, k[n]];
+  }
   function T(side, k) { return "t" + k + teamName(side).replace(/^Trail /, ""); }
   function compose(p, i) {
     sayN++;
@@ -336,27 +341,22 @@
     if (!prev || prev[1] !== p[1]) { if (i > 0 || p[1] === 1) o.push("start_" + Math.min(5, p[1] - 1), 250); }
     else o = o.concat(clockCall(prev, p));
     if (/jump ?ball|vs\./i.test(txt)) o.push(i < 3 ? any("jump_") : 300);
-    else if ((m = txt.match(/^(.+?) (makes|misses) .*free throw (\d) of (\d)/i)) || (m = txt.match(/^(.+?) (makes|misses) .*free throw/i))) {
-      var made = /make/i.test(m[2]), lastFt = !m[3] || m[3] === m[4];
-      if (!prev || !/free throw/i.test(prev[3]) || prev[3].indexOf(m[1]) !== 0) o.push(nm(m[1], "ft"), 200);
-      o.push(!made ? any("ftmiss_") : lastFt && +m[4] === 2 && prev && /makes.*free throw 1/i.test(prev[3]) ? any("ftlast_") : any("ftmake_"));
-    } else if ((m = txt.match(/^(.+?) makes (.+)/i))) {
+    else if ((m = txt.match(/^(.+?) (makes|misses) .*free throw/i))) o.push(/make/i.test(m[2]) ? nm(m[1], "fy") || any("ftmake_") : nm(m[1], "fn") || any("ftmiss_"));
+    else if ((m = txt.match(/^(.+?) makes (.+)/i))) {
       var how = m[2].toLowerCase(), three = /three point/.test(how) || p[4] === 3, far = +((how.match(/(\d+)-foot/) || [])[1] || 0);
-      if (/alley oop/.test(how)) { o.push(any("oop_")); big = true; }
-      else if (/dunk/.test(how)) { o.push(nm(m[1], "dk"), 60, any("dunk_")); big = true; }
-      else if (three) { o.push(nm(m[1], "f3"), 120, far >= 29 ? any("big3_") : any("make3_")); big = true; }
-      else if (/layup|finger roll|tip|hook/.test(how)) o.push(nm(m[1], "dr"), 60, any("makelay_"));
-      else o.push(nm(m[1], "jp"), 100, any("makejump_"));
-      if (ast && (big || Math.random() < 0.6)) o.push(180, nm(ast, "as"));
-    } else if ((m = txt.match(/^(.+?) blocks (.+?)['\u2019]s?\b/i))) { o.push(nm(m[1], "bk") || any("blk_")); if (Math.random() < 0.4) o.push(120, any("blk_")); big = true; }
+      if (/alley oop/.test(how)) { o.push(nm(m[1], "al") || any("oop_")); big = true; }
+      else if (/dunk/.test(how)) { o.push(nm(m[1], "dk") || any("dunk_")); big = true; }
+      else if (three) { o.push(nm(m[1], "3a 3b 3c") || any("make3_")); if (far >= 30) o.push(160, any("big3_")); big = true; }
+      else if (/layup|finger roll|tip|hook/.test(how)) o.push(nm(m[1], "la lb") || any("makelay_"));
+      else o.push(nm(m[1], "ja jb") || any("makejump_"));
+      if (ast && (big || Math.random() < 0.5)) o.push(220, nm(ast, "as"));
+    } else if ((m = txt.match(/^(.+?) blocks (.+?)['\u2019]s?\b/i))) { o.push(nm(m[1], "bk") || any("blk_")); big = true; }
     else if ((m = txt.match(/^(.+?) misses (.+)/i))) {
       var h2 = m[2].toLowerCase();
-      if (/three point/.test(h2)) o.push(nm(m[1], "f3"), 120, any("miss3_"));
-      else if (/layup|dunk|finger|tip/.test(h2)) o.push(nm(m[1], "dr"), 60, any("misslay_"));
-      else o.push(nm(m[1], "jp"), 100, any("missj_"));
+      o.push(/three point/.test(h2) ? nm(m[1], "3x") || any("miss3_") : /layup|dunk|finger|tip/.test(h2) ? nm(m[1], "lx") || any("misslay_") : nm(m[1], "jx") || any("missj_"));
     } else if ((m = txt.match(/^(.+?) (offensive|defensive) (team )?rebound/i))) {
-      if (/off/i.test(m[2])) o.push(any("oreb_"), 80);
-      o.push(nm(m[1], "rb") || (p[5] >= 0 ? T(p[5], "R") : any("dreb_")));
+      if (/off/i.test(m[2])) o.push(nm(m[1], "ob") || any("oreb_"));
+      else o.push(nm(m[1], "rb") || (p[5] >= 0 ? T(p[5], "R") : any("dreb_")));
     }
     else if ((m = txt.match(/\((.+?) steals\)/i))) { o.push(nm(m[1], "st") || any("tov_")); big = true; }
     else if (/technical/i.test(txt)) o.push("tech_0");
@@ -556,7 +556,7 @@ queue.push({ i: ["pre_0"], t: (g0.away.name || g0.away.tri) + " and " + (g0.home
       // the knobs (knurled chrome) and the on-air light
       '<g transform="translate(106 79)"><circle r="9.2" fill="#120904"/><circle r="7.6" fill="' + u("knob") + '"/><circle r="7.6" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.2" stroke-dasharray=".8 1"/><circle r="4.2" fill="' + u("knob") + '"/><rect x="-.55" y="-7" width="1.1" height="3.6" fill="#2a2a2a"/></g>' +
       '<g transform="translate(137 79)"><circle r="9.2" fill="#120904"/><circle r="7.6" fill="' + u("knob") + '"/><circle r="7.6" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.2" stroke-dasharray=".8 1"/><circle r="4.2" fill="' + u("knob") + '"/><rect x="-.55" y="-7" width="1.1" height="3.6" fill="#2a2a2a" transform="rotate(40)"/></g>' +
-      '<circle class="led" cx="121.5" cy="92" r="1.7" fill="#ff3b30"/>' +
+      '<circle class="led" cx="121.5" cy="92" r="1.7" fill="#ff0033"/>' +
       '<rect x="18" y="98" width="16" height="4" rx="2" fill="#0c0603"/><rect x="128" y="98" width="16" height="4" rx="2" fill="#0c0603"/>' +
       "</svg>";
   }
@@ -699,8 +699,8 @@ queue.push({ i: ["pre_0"], t: (g0.away.name || g0.away.tri) + " and " + (g0.home
     listSig = "";
     // (everything else waits until the radio has finished opening, one piece per frame, so the tap itself is instant)
     requestAnimationFrame(function () { requestAnimationFrame(function () { if (stage.classList.contains("open")) paint(); }); });
-    setTimeout(function () { loadStations(); startDial(); }, TOUCH ? 520 : 120);
-    setTimeout(function () { if (stage.classList.contains("open")) { paintList(); follow(true); } }, TOUCH ? 620 : 480);
+    setTimeout(function () { loadStations(); startDial(); }, TOUCH ? 420 : 60);
+    setTimeout(function () { if (stage.classList.contains("open")) { paintList(); follow(true); } }, TOUCH ? 460 : 90);
   }
   // following the call in the list
   var hold = { over: false, at: 0, auto: 0, t: null };
@@ -958,13 +958,14 @@ queue.push({ i: ["pre_0"], t: (g0.away.name || g0.away.tri) + " and " + (g0.home
     var aw = "t", tm = function (t, k) { return "t" + k + String(t.name || "").replace(/^Trail /, ""); }; void aw;
     queue.push({ i: ["intro_" + (Math.random() < 0.5 ? 0 : 1), 120, tm(game.away, "G"), tm(game.home, "H"), 300].concat(game.live ? [] : ["arch_0", 300]),
       t: "Welcome to Bradley Radio: " + (game.away.name || game.away.tri) + " at " + (game.home.name || game.home.tri) + "." });
-    setTimeout(pump, 700);
+    setTimeout(pump, 350);
     paint();
     // (the plays and the list come a moment later: the click itself answers at once)
     setTimeout(function () { poll(); paintList(); if (stage && stage.classList.contains("open")) paintStations(); }, 30);
   }
 
-  window.BARadio = { tune: tune, open: function () { if (st.on) { ensureFab(); open(); } }, off: off };
+  function ready(teams) { loadBank().then(function () { ["intro", "jump"].concat((teams || []).map(function (t) { return String(t || "").replace(/^Trail /, "").toLowerCase(); }).filter(Boolean)).forEach(function (f) { shelf("c/" + f).catch(function () {}); }); }).catch(function () {}); }
+  window.BARadio = { ready: ready, tune: tune, open: function () { if (st.on) { ensureFab(); open(); } }, off: off };
 
   // a page opened while the radio is on: it's back in its corner and keeps going (a browser may want one tap first)
   function resume() {

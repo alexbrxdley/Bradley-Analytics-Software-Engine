@@ -74,9 +74,10 @@
     (function loop(now) {
       if (!running || mine !== chain) return;
       requestAnimationFrame(loop);
-      if (now - last < 33 || document.documentElement.classList.contains("ba-calm")) return;      // ~30 fps: the grid drifts under 0.2px per frame (still while a video is tracked)
+      var hc = document.documentElement.classList;
+      if (now - last < 50 || hc.contains("ba-calm") || hc.contains("ba-live") || hc.contains("br-open")) return;      // 20 fps: the grid drifts a hair per frame (still while a video is tracked, or the live windows or the radio have the screen)
       last = now;
-      t += 2;                            // two steps per drawn frame keeps the original drift speed
+      t += 3;                            // three steps per drawn frame keeps the original drift speed
       draw();
     })(0);
   }

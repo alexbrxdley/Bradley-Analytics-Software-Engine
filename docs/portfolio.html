@@ -9,19 +9,12 @@ description: "NBA data visualizations: shot charts, lineup networks, assist webs
 <p class="pg-lede bq-scroll-fade">Reports and work with NBA players, pitches, every team report in the Bradley Analytics Book, and the Instagram portfolio where it all started.</p>
 <p class="pg-lede bq-scroll-fade pf-overview-link"><a class="pf-gold-link" href="overview.html">Website Overview and Coding</a></p>
 
-<section class="pf-section" id="oladipo">
-  <h2 class="bq-scroll-fade">Victor Oladipo Report - A Letter to NBA GM's</h2>
-  <div class="pf-soon bq-scroll-fade"><span class="pf-badge">Coming soon</span><p>This report will be posted here.</p></div>
-</section>
-
-<section class="pf-section" id="gardner">
-  <h2 class="bq-scroll-fade">Myron Gardner Report</h2>
-  <div class="pf-soon bq-scroll-fade"><span class="pf-badge">Coming soon</span><p>This report will be posted here.</p></div>
-</section>
-
-<section class="pf-section" id="launchpad">
-  <h2 class="bq-scroll-fade">NBA Launchpad Pitch - Future of Youth Basketball</h2>
-  <div class="pf-soon bq-scroll-fade"><span class="pf-badge">Coming soon</span><p>This pitch will be posted here.</p></div>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<section class="pf-section" id="work">
+  <h2 class="bq-scroll-fade">Reports and pitches</h2>
+  <!-- the folders: what's on them and in them is in _data/portfolio.yml -->
+  <div class="dp-wrap"><div id="folders"></div></div>
+  <script type="application/json" id="folders-data">{{ site.data.portfolio | jsonify }}</script>
 </section>
 
 <section class="pf-section" id="book">
@@ -53,4 +46,6 @@ description: "NBA data visualizations: shot charts, lineup networks, assist webs
 </section>
 
 <script src="assets/instagram.js?v=6" defer></script>
-<script src="assets/book.js?v=3" defer></script>
+<script src="assets/book.js?v=4" defer></script>
+<script src="assets/depth.js?v=1" defer></script>
+<script src="assets/portfolio.js?v=1" defer></script>

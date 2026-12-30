@@ -6,6 +6,7 @@
 //   /nba/..., /img     NBA data and pictures for the website dashboard (src/nba.js)
 //   /ai/chat, /gh/...  the dashboard's AI Search and Community Uploads storage, with their private keys (src/site_api.js)
 //   /hudl/...          Hudl game video for the Film Room: a Hudl link resolved to its stream, relayed (src/hudl.js)
+//   /shorts            the stories' single highlights, found every few minutes (src/shorts.js)
 //   /hlidx/...         the Highlight Index: each highlight video's plays (src/hlidx.js)
 //   /track/<videoId>   shared tracking of a YouTube highlight video (src/track.js)
 //   /props/bet         Betting Props: a bet of your points on a game, checked against ESPN's odds (src/props.js)
@@ -24,6 +25,7 @@ import { handleHudl } from "./hudl.js";
 import { handleProps, settleProps } from "./props.js";
 import { handleTrack } from "./track.js";
 import { handleHlidx } from "./hlidx.js";
+import { handleShorts, findShorts } from "./shorts.js";
 
 const SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=";
 const KINDS = KIND_LIST.map((k) => k[0]);
@@ -72,6 +74,7 @@ export default {
       const [status, body] = await handleProps(req, env, url);
       return json(body, status, h);
     }
+    if (url.pathname === "/shorts") { const [status, body, extra] = await handleShorts(env); return json(body, status, { ...h, ...extra }); }
     if (url.pathname.startsWith("/hlidx/")) {
       if (req.method === "POST" && !h["Access-Control-Allow-Origin"] && req.headers.get("Origin") && req.headers.get("Origin") !== url.origin) return json({ error: "origin not allowed" }, 403, h);
       const [status, body, extra] = await handleHlidx(req, env, url);
@@ -116,6 +119,8 @@ export default {
     // (Betting Props: the finished games' bets, every five minutes)
     if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() % 5 === 0) ctx.waitUntil(settleProps(env).catch(() => {}));
     ctx.waitUntil(refreshInstagram(env).catch(() => {}));
+    // (the stories: new single highlights, within a few minutes of being posted)
+    ctx.waitUntil(findShorts(env, event.scheduledTime || Date.now()).catch(() => {}));
   }
 };
 

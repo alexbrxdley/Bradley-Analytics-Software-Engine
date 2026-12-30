@@ -18,9 +18,8 @@ Classes used:
                         duration as the card itself
   .bq-scroll-heading -- section headings: a gold underline draws in,
                          matching the nav bar's own underline style
-  .bq-scroll-list    -- a <ul>/<ol> whose items stagger in one after
-                         another, each with the same fade duration as
-                         body text
+  .bq-scroll-list    -- a <ul>/<ol> whose items fade in together, with the
+                         same fade duration as body text
 */
 (function () {
   // Lets the head script in _layouts/page.html know this file actually ran.
@@ -35,15 +34,23 @@ Classes used:
   // Fraction of an element that must be on screen before it fades in.
   const REVEAL_RATIO = 0.15;
 
+  // Things that sit together (a row of cards, a section's paragraphs) fade in as one group, not one after another: the
+  // first of them to be seen brings the rest, and they reset only once the whole group has left the screen.
+  function group(el) {
+    if (el.classList.contains('bq-scroll-heading') || !el.parentElement) return [el];
+    return [el].concat([...el.parentElement.children].filter((x) => x !== el && x.offsetHeight < innerHeight && Math.abs(x.getBoundingClientRect().top - el.getBoundingClientRect().top) < innerHeight * 0.9 && /\bbq-(scroll-fade|scroll-border|feature-card)\b/.test(x.className)));
+  }
+  function gone(el) { return group(el).every((x) => { const r = x.getBoundingClientRect(); return r.bottom <= 0 || r.top >= innerHeight; }); }
+
   function makeObserver(className, options) {
     const els = document.querySelectorAll('.' + className);
     if (!els.length) return;
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (entry.intersectionRatio >= REVEAL_RATIO) {
-          entry.target.classList.add('bq-inview');
-        } else if (!entry.isIntersecting) {
-          entry.target.classList.remove('bq-inview');
+          group(entry.target).forEach((el) => el.classList.add('bq-inview'));
+        } else if (!entry.isIntersecting && gone(entry.target)) {
+          group(entry.target).forEach((el) => el.classList.remove('bq-inview'));
         }
         // Between 0 and REVEAL_RATIO (a sliver still on screen): leave it
         // alone. Hiding at that point is what made elements visibly fade
@@ -63,7 +70,7 @@ Classes used:
         const items = entry.target.querySelectorAll('li');
         if (entry.intersectionRatio >= REVEAL_RATIO) {
           if (!entry.target.classList.contains('bq-inview')) {
-            items.forEach((li, i) => { li.style.transitionDelay = (i * 0.12) + 's'; });
+            items.forEach((li, i) => { li.style.transitionDelay = '0s'; });
             entry.target.classList.add('bq-inview');
           }
         } else if (!entry.isIntersecting) {

@@ -695,7 +695,7 @@
         var from = f.pos[out.res.shooter], t0 = performance.now(), T = 750, make = mine === "def" ? out.res.p > 0.5 : out.res.p >= 0.5;
         if (out.res.violation) { cb && cb(); return; }
         var rim = make ? HOOP : [HOOP[0] + (from[0] >= HOOP[0] ? -7 : 7), HOOP[1] + 4];          // a miss catches the near side of the rim
-        function ringFx() { var ring = el("circle", { cx: HOOP[0], cy: HOOP[1], r: 10, fill: "none", stroke: make ? "#3ecf8e" : "#ff5a4a", "stroke-width": 3 }, svg); if (ring.animate) ring.animate([{ r: 10, opacity: 1 }, { r: 44, opacity: 0 }], { duration: 700, fill: "forwards" }).onfinish = function () { ring.remove(); }; else setTimeout(function () { ring.remove(); }, 700); }
+        function ringFx() { var ring = el("circle", { cx: HOOP[0], cy: HOOP[1], r: 10, fill: "none", stroke: make ? "#3ecf8e" : "#ff0033", "stroke-width": 3 }, svg); if (ring.animate) ring.animate([{ r: 10, opacity: 1 }, { r: 44, opacity: 0 }], { duration: 700, fill: "forwards" }).onfinish = function () { ring.remove(); }; else setTimeout(function () { ring.remove(); }, 700); }
         (function tick(now) {
           var u = Math.min(1, (now - t0) / T), x = from[0] + (rim[0] - from[0]) * u, y = from[1] + (rim[1] - from[1]) * u - Math.sin(u * Math.PI) * 70;
           place(ball, [x, y]);

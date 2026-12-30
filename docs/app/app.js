@@ -467,7 +467,8 @@
   //      bottom right), then the games still to come.
   var CL = [], stories = [], storyKey = "";
   function loadHL() {
-    return fetch("data/shorts.json?t=" + Math.floor(Date.now() / 300000), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; })
+    // (the site's server finds new ones every few minutes; the file published with the site is the spare)
+    return fetch("/shorts").then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return fetch("data/shorts.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; }); })
       .then(function (d) { CL = (d && d.items) || []; drawStories(); }).catch(function () {});
   }
   function cover(a, h, logoA, logoH) {

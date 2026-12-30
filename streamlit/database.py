@@ -1566,6 +1566,7 @@ html,body{margin:0;background:transparent;font-family:"Source Sans","Source Sans
 .it{display:flex;align-items:center;gap:12px;padding:9px 14px;cursor:pointer;color:#ececea;font-size:15px}
 .it small{color:#8D877D;margin-left:auto;font-size:12px}
 .it .k{font:700 9.5px/1 sans-serif;letter-spacing:.12em;color:#D4AF37;width:44px}
+.pc{flex:none;width:36px;height:36px;border-radius:50%;overflow:hidden;background:#221f19;margin:-3px 0}.pc img{width:100%;height:100%;object-fit:cover;object-position:50% 0;display:block}.pc.t{background:none;border-radius:0}.pc.t img{object-fit:contain}
 .it.on,.it:hover{background:#1a1913}
 </style>
 <script>
@@ -1584,12 +1585,12 @@ html,body{margin:0;background:transparent;font-family:"Source Sans","Source Sans
  function fit(){ try{ var f=window.frameElement; if(f){ var h=(document.getElementById('hs').offsetHeight+4)+'px'; f.style.height=h; f.setAttribute('height',parseInt(h));
    for(var el=f.parentElement,k=0;el&&k<3;el=el.parentElement,k++){ if(el.style&&el.style.height){ el.style.height=h; el.style.flex='0 0 '+h; } } } }catch(e){} }
  function show(){ var t=norm(q.value.trim()); sel=-1; if(!t||!idx){sg.classList.remove('on'); sg.innerHTML=''; fit(); return;}
-   var teams=(idx.t||[]).filter(function(x){return norm(x[1]).indexOf(t)>=0 || norm(x[3])===t;}).slice(0,3).map(function(x){return {k:'TEAM',n:x[1],s:x[4].slice(0,4)+'-'+x[5].slice(0,4),p:'teams/'+x[2]};});
+   var teams=(idx.t||[]).filter(function(x){return norm(x[1]).indexOf(t)>=0 || norm(x[3])===t;}).slice(0,3).map(function(x){return {k:'TEAM',id:x[0],n:x[1],s:x[4].slice(0,4)+'-'+x[5].slice(0,4),p:'teams/'+x[2]};});
    var pl=[]; var ps=idx.p||[];
    for(var i=0;i<ps.length && pl.length<40;i++){ var x=ps[i]; if(!x[6]) continue; var n=norm(x[1]); if(n.indexOf(t)===0 || n.indexOf(' '+t)>=0) pl.push(x); }
    pl.sort(function(a,b){ return (norm(b[1]).indexOf(t)===0)-(norm(a[1]).indexOf(t)===0) || (b[5]-a[5]) || (b[4]-b[3])-(a[4]-a[3]); });
-   items=teams.concat(pl.slice(0,7).map(function(x){return {k:'PLAYER',n:x[1],s:x[3]+'-'+(x[5]?'present':(+x[4]+1)),p:'players/'+x[2]};}));
-   sg.innerHTML=items.map(function(it,i){return '<div class="it" data-i="'+i+'"><span class="k">'+it.k+'</span>'+it.n.replace(/[<&]/g,'')+'<small>'+it.s+'</small></div>';}).join('');
+   items=teams.concat(pl.slice(0,7).map(function(x){return {k:'PLAYER',id:x[0],n:x[1],s:x[3]+'-'+(x[5]?'present':(+x[4]+1)),p:'players/'+x[2]};}));
+   sg.innerHTML=items.map(function(it,i){return '<div class="it" data-i="'+i+'"><span class="k">'+it.k+'</span><span class="pc '+(it.k==='TEAM'?'t':'p')+'"><img alt="" src="'+(it.k==='TEAM'?'https://cdn.nba.com/logos/nba/'+it.id+'/global/L/logo.svg':'https://cdn.nba.com/headshots/nba/latest/260x190/'+it.id+'.png')+'" onerror="this.style.visibility=\\'hidden\\'"></span>'+it.n.replace(/[<&]/g,'')+'<small>'+it.s+'</small></div>';}).join('');
    sg.classList.toggle('on',items.length>0); fit(); }
  function open(it){ if(!it) return; try{ if(window.parent && window.parent.BADash && window.parent.BADash.dbNav){ window.parent.BADash.dbNav(it.p); return; } }catch(e){}
    window.top.location.href='https://www.bradley-analytics.com/'+it.p; }

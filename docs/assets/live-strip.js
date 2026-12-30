@@ -536,7 +536,7 @@
       var value = pl.pointsAttempted === 3 || pl.pointsAttempted === 2 ? pl.pointsAttempted : (pl.scoreValue === 3 ? 3 : 2);
       if (pl.shootingPlay && !/free throw/i.test(type) && pl.pointsAttempted !== 1 && Math.abs(c.x) < 100 && Math.abs(c.y) < 100) {
         var X = Math.round((c.x - 25) * 10), Y = Math.round(c.y * 10), made = pl.scoringPlay ? 1 : 0;
-        shots.push([t, pid, side, X, Y, made, value, pl.period && pl.period.number]);
+        shots.push([t, pid, side, X, Y, made, value, pl.period && pl.period.number, Date.parse(pl.wallclock || "") || 0]);     // (last: the time of day, to match a posted highlight to its play)
         if (made && parts[1] && parts[1].athlete && /assist/i.test(pl.text || "")) {
           assists.push([String(parts[1].athlete.id), pid, side, X, Y, value]);
         }
@@ -918,7 +918,7 @@
       if (f.nodeType !== t.nodeType || f.nodeName !== t.nodeName ||
           (f.nodeName === "IMG" && f.getAttribute("src") !== t.getAttribute("src"))) { from.replaceChild(t, f); continue; }
       if (f.nodeType === 3) {
-        if (f.nodeValue !== t.nodeValue) { f.nodeValue = t.nodeValue; from._liveSet = true; bump(from); }
+        if (f.nodeValue !== t.nodeValue) { if (from.classList && from.classList.contains("sc")) from.setAttribute("data-was", f.nodeValue); f.nodeValue = t.nodeValue; from._liveSet = true; bump(from); }
         continue;
       }
       if (f.nodeType === 1) morph(f, t);
@@ -929,7 +929,7 @@
   // a score that just changed pulses once
   function bump(node) {
     if (REDUCE || !node.classList || !node.classList.contains("sc")) return;
-    node.classList.remove("ls-bump"); void node.offsetWidth; node.classList.add("ls-bump");
+    node.classList.remove("ls-bump", "ls-rollup"); void node.offsetWidth; node.classList.add("ls-bump", "ls-rollup");
   }
 
   // ------------------------------------------------------------ a small dropdown that can show logos
@@ -1195,7 +1195,7 @@
   function community() {
     try { if (window.top !== window && window.top.BACommunity) return Promise.resolve(window.top.BACommunity); } catch (e) {}
     if (window.BACommunity) return Promise.resolve(window.BACommunity);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=2"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=3"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
   }
   function postCard(card, name, b) {
     if (b.classList.contains("busy")) return;
@@ -1358,9 +1358,9 @@
         dots.forEach(function (dt) {
           var cx = dt[0] * r, cy = dt[1] * r + (dt[1] * r >= top ? band : 0), rad = dt[2] * r;
           var g = x.createRadialGradient(cx, cy, rad * .6, cx, cy, rad * 3.4);
-          g.addColorStop(0, "rgba(255,75,58,.85)"); g.addColorStop(.45, "rgba(255,75,58,.35)"); g.addColorStop(1, "rgba(255,75,58,0)");
+          g.addColorStop(0, "rgba(255,0,51,.85)"); g.addColorStop(.45, "rgba(255,0,51,.35)"); g.addColorStop(1, "rgba(255,0,51,0)");
           x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rad * 3.4, 0, Math.PI * 2); x.fill();
-          x.fillStyle = "#ff4b3a"; x.beginPath(); x.arc(cx, cy, rad, 0, Math.PI * 2); x.fill();
+          x.fillStyle = "#ff0033"; x.beginPath(); x.arc(cx, cy, rad, 0, Math.PI * 2); x.fill();
         });
         golds.forEach(function (g) {
           var gx = g.x * r, gy = g.y * r + (g.y * r >= top ? band : 0), gw = g.w * r, gh = g.h * r;
@@ -2728,7 +2728,7 @@
       '<line x1="' + X(0) + '" y1="2.5" x2="' + X(0) + '" y2="11.5" stroke="#5a554c" stroke-width="1"/>';
     if (full != null && without != null) {
       var drop = without < full - 0.05;
-      svg += '<line x1="' + X(full).toFixed(1) + '" y1="7" x2="' + X(without).toFixed(1) + '" y2="7" stroke="' + (drop ? "#ff5a4a" : "#3ecf8e") + '" stroke-width="3" stroke-linecap="round"/>' +
+      svg += '<line x1="' + X(full).toFixed(1) + '" y1="7" x2="' + X(without).toFixed(1) + '" y2="7" stroke="' + (drop ? "#ff0033" : "#3ecf8e") + '" stroke-width="3" stroke-linecap="round"/>' +
         '<circle cx="' + X(full).toFixed(1) + '" cy="7" r="4" fill="#0c0b0a" stroke="' + color + '" stroke-width="1.6"/>' +
         '<circle cx="' + X(without).toFixed(1) + '" cy="7" r="3.4" fill="' + color + '"/>';
     } else if (full != null) {
@@ -2913,7 +2913,7 @@
       // the knobs (knurled chrome) and the on-air light
       '<g transform="translate(106 79)"><circle r="9.2" fill="#120904"/><circle r="7.6" fill="' + u("knob") + '"/><circle r="7.6" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.2" stroke-dasharray=".8 1"/><circle r="4.2" fill="' + u("knob") + '"/><rect x="-.55" y="-7" width="1.1" height="3.6" fill="#2a2a2a"/></g>' +
       '<g transform="translate(137 79)"><circle r="9.2" fill="#120904"/><circle r="7.6" fill="' + u("knob") + '"/><circle r="7.6" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.2" stroke-dasharray=".8 1"/><circle r="4.2" fill="' + u("knob") + '"/><rect x="-.55" y="-7" width="1.1" height="3.6" fill="#2a2a2a" transform="rotate(40)"/></g>' +
-      '<circle class="led" cx="121.5" cy="92" r="1.7" fill="#ff3b30"/>' +
+      '<circle class="led" cx="121.5" cy="92" r="1.7" fill="#ff0033"/>' +
       '<rect x="18" y="98" width="16" height="4" rx="2" fill="#0c0603"/><rect x="128" y="98" width="16" height="4" rx="2" fill="#0c0603"/>' +
       "</svg>";
   }
@@ -2933,6 +2933,8 @@
         away: { tri: g.away.tri, name: g.away.name, logo: g.away.logo, color: sideColor(g, "away") } }, radio);
     });
     if (!FILM) wrap.appendChild(radio);
+    // (its first words are fetched while you're only looking at the window, so it speaks as soon as you press it)
+    if (!FILM && !window.__baRadioReady && window.BARadio && window.BARadio.ready) { window.__baRadioReady = 1; setTimeout(function () { window.BARadio.ready([g.home.name, g.away.name]); }, 2500); }
     if (!list.length) {
       wrap.appendChild(el("div", "ls-foot", g.pre ? "The plays show up here from the opening tip." : "No plays for this yet."));
       body.appendChild(wrap);
@@ -3671,16 +3673,25 @@
     // (the list is there twice; its width is measured only when it changes, and nothing moves while it's off screen:
     //  reading the width every frame made the browser redo the page's layout 60 times a second)
     var H = 0, seen = true;
-    function measure() { H = track.scrollWidth / 2; }
+    function measure() { var h = track.scrollWidth / 2; if (h !== H && typeof handBack === "function" && an) handBack(); H = h; }
     measure();
     if (window.ResizeObserver) new ResizeObserver(measure).observe(track);
     if (window.IntersectionObserver) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }).observe(tk);
     function wrap() { if (H > 1) x = ((x % H) - H) % H; }
+    // (the drift itself is handed to the browser as one animation, which it runs without redrawing the page for every
+    //  picture; a finger, the mouse or the trackpad takes over where it is, and it's handed back afterwards)
+    var an = null;
+    function handBack() { if (!an) return; var p = an.effect.getComputedTiming().progress; if (p != null) x = -H * p; an.cancel(); an = null; track.style.transform = "translate3d(" + x.toFixed(2) + "px,0,0)"; }
+    function handOver() { if (an || H < 2 || !track.animate) return; wrap(); var ms = H / SPEED * 1000; an = track.animate([{ transform: "translate3d(0,0,0)" }, { transform: "translate3d(" + (-H) + "px,0,0)" }], { duration: ms, iterations: Infinity }); an.currentTime = -x / H * ms; }
+    ["pointerdown", "wheel"].forEach(function (e) { tk.addEventListener(e, handBack, { passive: true }); });
     function frame(now) {
       requestAnimationFrame(frame);
       if (last === null) last = now;
-      if ((!seen || document.documentElement.classList.contains("br-open")) && !drag) { last = now; return; }   // (off screen, or under the radio)
+      if ((!seen || document.documentElement.classList.contains("br-open")) && !drag) { last = now; if (an && an.playState === "running") an.pause(); return; }   // (off screen, or under the radio)
       var dt = Math.min(0.1, (now - last) / 1000); last = now;
+      if (!drag && Math.abs(v) <= 8 && now >= holdUntil && track.animate) {
+        handOver(); if (an) { if (hover && an.playState === "running") an.pause(); else if (!hover && an.playState === "paused") an.play(); return; }
+      } else if (an) handBack();
       if (!drag) {
         if (Math.abs(v) > 8) { x += v * dt; v *= Math.pow(0.03, dt); }        // the glide after a flick
         else { v = 0; if (!hover && now >= holdUntil) x -= SPEED * dt; }

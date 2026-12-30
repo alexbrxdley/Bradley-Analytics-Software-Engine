@@ -48,16 +48,40 @@
   function dist(x, y) { return Math.hypot(x, y - 52.5) / 10; }
   function timeOf(per, clk) { return per <= 4 ? per * 720 - clk : 2880 + (per - 4) * 300 - clk; }
   function clockOf(s) { var t = s[0] || 0, per = s[7] || Math.min(4, Math.floor(t / 720) + 1), left = Math.max(0, timeOf(per, 0) - t); return Math.floor(left / 60) + ":" + ("0" + Math.floor(left % 60)).slice(-2); }
+  // The single highlights the NBA and its teams post by themselves (their Shorts, found by the site's server minutes after
+  // they go up: /shorts). One is a play's own when its title names him, says that kind of play, and it's the only basket
+  // like that he made in the quarter of an hour before it was posted. Otherwise it's left out: never the wrong play.
+  var SINGLES = {};
+  function singlesFor(g) {
+    return fetch("/shorts").then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return fetch("/data/shorts.json").then(function (r) { return r.json(); }); })
+      .then(function (d) { SINGLES[g.id] = ((d && d.items) || []).filter(function (c) { return String(c.g) === String(g.id); }); }).catch(function () {});
+  }
+  function fits(k, s) {
+    var d = dist(s[3], s[4]);
+    return k === "THREE" ? s[6] === 3 : k === "DUNK" || k === "POSTER" || k === "ALLEY-OOP" ? s[6] === 2 && d < 5 : k !== "BLOCK" && k !== "STEAL";
+  }
+  function singleMap(g) {
+    var m = {}, made = (g.shots || []).filter(function (s) { return s[5]; });
+    (SINGLES[g.id] || []).forEach(function (c) {
+      var x = " " + String(c.x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, " ") + " ", at = Date.parse(c.at) + 6e4;
+      var L = made.filter(function (s) {
+        if (!s[8] || !fits(c.k, s) || at - s[8] < 0 || at - s[8] > 15 * 6e4) return false;
+        return nameOf(g, s[1]).split(/\s+/).some(function (w) { w = fold(w); return w.length > 2 && !/^(iii|jr|sr)$/.test(w) && x.indexOf(" " + w + " ") >= 0; });
+      });
+      if (L.length === 1) { var key = L[0][0] + ":" + L[0][1]; if (!m[key]) m[key] = { vid: c.id, s: 0, e: c.d || 12, k: c.k === "DUNK" || c.k === "POSTER" ? "dunk" : c.k === "ALLEY-OOP" ? "oop" : "" }; }
+    });
+    return m;
+  }
   function mine(who, id) { return who.kind === "team" ? who.ids[String(id)] : String(id) === who.id; }
   // every play that could be his: his baskets, and the baskets he set up; with where it is in the highlight video, if it's in it
   function playsFor(g, who, ix) {
-    var out = [], real = ix ? ix.plays.filter(function (p) { return p.p && p.p[0] && p.k !== "ft"; }).map(function (p) { return { p: p, t: timeOf(p.per || 1, p.clk || 0) }; }) : [];
+    var one = singleMap(g), out = [], real = ix ? ix.plays.filter(function (p) { return p.p && p.p[0] && p.k !== "ft"; }).map(function (p) { return { p: p, t: timeOf(p.per || 1, p.clk || 0) }; }) : [];
     var find = function (s) { var best = null, bd = 14; real.forEach(function (r) { if (String(r.p.p[0][0]) !== String(s[1]) && fold(r.p.p[0][1]) !== fold(nameOf(g, s[1]))) return; var d = Math.abs(r.t - s[0]); if (d < bd) { bd = d; best = r.p; } }); return best; };
     (g.shots || []).forEach(function (s) {
       if (!s[5]) return;
       var a = (g.assists || []).filter(function (q) { return String(q[1]) === String(s[1]) && q[3] === s[3] && q[4] === s[4]; })[0];
-      if (mine(who, s[1])) out.push({ type: "score", shot: s, per: s[7] || 1, by: s[1], from: a ? a[0] : null, real: find(s) });
-      if (a && mine(who, a[0])) out.push({ type: "pass", shot: s, per: s[7] || 1, by: s[1], from: a[0], real: find(s) });
+      if (mine(who, s[1])) out.push({ type: "score", shot: s, per: s[7] || 1, by: s[1], from: a ? a[0] : null, real: find(s), one: one[s[0] + ":" + s[1]] });
+      if (a && mine(who, a[0])) out.push({ type: "pass", shot: s, per: s[7] || 1, by: s[1], from: a[0], real: find(s), one: one[s[0] + ":" + s[1]] });
     });
     return out;
   }
@@ -67,8 +91,8 @@
     var all = playsFor(g, who, ix); if (ix) all = all.filter(function (p) { return p.real; });
     var margin = function (t) { var h = 0, a = 0; (g.flow || []).forEach(function (f) { if (f[0] <= t) { h = f[1]; a = f[2]; } }); return Math.abs(h - a); };
     all.forEach(function (p) {
-      var s = p.shot, d = dist(s[3], s[4]), k = p.real && p.real.k;
-      p.late = p.per >= 4; p.big = (s[6] === 3 ? 3 : d < 5 ? 1.6 : 1) + (d > 27 ? 1.2 : 0) + (k === "dunk" ? 3 : k === "oop" ? 3.5 : 0);
+      var s = p.shot, d = dist(s[3], s[4]), k = (p.real || p.one || {}).k;
+      p.late = p.per >= 4; p.big = (s[6] === 3 ? 3 : d < 5 ? 1.6 : 1) + (d > 27 ? 1.2 : 0) + (k === "dunk" ? 3 : k === "oop" ? 3.5 : 0) + (p.one ? 2.5 : 0);
       p.clutch = p.late ? 3 + 4 * (1 - Math.min(1, margin(s[0]) / 12)) + 3 * Math.max(0, (s[0] - 2400) / 480) : 0; p.v = p.big + p.clutch + (p.pop || 0) * 4;
     });
     var used = [], key = function (p) { return p.shot[0] + ":" + p.shot[1]; }, take = function (type, by, f) {
@@ -218,7 +242,7 @@
   // the ten and the ball; the frame stays with him (his number, once it's read), else with the ball, gliding
   function frameIt(F, draw, who, g, prog) {
     var wide = draw.plays.filter(function (p) { var c = F.cuts[p.slot]; return c && !(p.box[2] / p.box[3] > 1) && c.v.videoWidth / c.v.videoHeight > 1; }); if (!wide.length || !window.Worker || !window.OffscreenCanvas) return Promise.resolve();
-    return script("/assets/film/ba-track.js?v=12", function () { return !!window.BATrack; }).then(function () { return within(window.BATrack.engine({ wide: true, fps: 5 }), 60000, null); }).then(function (E) {
+    return script("/assets/film/ba-track.js?v=13", function () { return !!window.BATrack; }).then(function () { return within(window.BATrack.engine({ wide: true, fps: 5 }), 60000, null); }).then(function (E) {
       if (!E) return; var i = 0, num = who.num, n = 0, tot = wide.reduce(function (s, p) { return s + Math.ceil(p.dur * 5) + 1; }, 0);
       var one = function (msg, tr) { return new Promise(function (res) { E.w.onmessage = function (e) { var m = e.data || {}; if (m.type === "result" || m.type === "error") res(m); }; E.w.postMessage(msg, tr || []); setTimeout(function () { res({}); }, 6000); }); };
       return wide.reduce(function (pr, p) {
@@ -336,7 +360,7 @@
   var X_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#cfd3d8" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z"/></svg>';
   function pick(btn, g) {
     if (!g) return;
-    within(indexFor(g), 5000, null).then(function (ix) { pick2(btn, g, ix); });
+    within(Promise.all([indexFor(g), within(singlesFor(g), 3000)]), 5000, [null]).then(function (r) { var ix = r[0]; pick2(btn, g, ix); });
   }
   function pick2(btn, g, ix) {
     var list = eligible(g, ix);
@@ -346,7 +370,9 @@
     shade.className = "rg-shade";
     shade.innerHTML = '<div class="rg-box" role="dialog" aria-label="Reel Generator"><div class="rg-h"><b>Reel Generator</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
       '<p class="rg-sub">' + esc(g.away.tri + " " + g.away.score + " - " + g.home.tri + " " + g.home.score) + " \u00b7 a reel of:</p>" +
-      (list.length ? '<div class="rg-list">' + list.map(function (x, i) { return '<button type="button" data-i="' + i + '"><b>' + esc(x.name) + "</b><small>" + esc(x.sub) + "</small></button>"; }).join("") + "</div>"
+      (list.length ? '<div class="rg-deck"><div class="rg-cards">' + list.map(function (x, i) {
+        var T = g[x.side], n = x.slots.filter(function (q) { return q.one || q.real; }).length, pic = x.kind === "team" ? T.logo : x.p.img || "https://a.espncdn.com/i/headshots/nba/players/full/" + x.id + ".png";
+        return '<button type="button" class="rg-card" data-i="' + i + '" style="--tc:' + esc(T.color || "#333") + '">' + (n ? "<em>" + n + (n > 1 ? " highlights" : " highlight") + " found</em>" : "") + '<img alt="" class="' + (x.kind === "team" ? "logo" : "") + '" src="' + esc(pic) + '" draggable="false" onerror="this.style.visibility=\'hidden\'"><span><b>' + esc(x.name) + "</b><small>" + esc(x.sub) + "</small></span></button>"; }).join("") + '</div></div><button type="button" class="rg-go">Make this reel</button>'
         : '<p class="rg-note">' + (ix ? "No one has eight different plays in this game's highlights." : "No one in this game has the plays for a full reel yet.") + "</p>") +
       '<label class="rg-clips"><input type="file" accept="video/*" multiple><span>' + (ix ? "<b>Add the highlight video</b> (a file you have the right to use): each play is cut out, framed and put in its place by itself. Or add eight clips of your own, in order." : "<b>Add eight clips</b> (yours to use), in order: the best play, one for over the app, a pass, a basket, another, the clutch play, one from the circle, another.") + " Without film, each play is drawn.</span></label>" +
       '<label class="rg-mus"><input type="checkbox" class="rg-beat" checked> Add a beat (made here, free to post)</label>' +
@@ -356,7 +382,9 @@
     shade.querySelector(".rg-clips input").addEventListener("change", function () { files = Array.prototype.slice.call(this.files || []).slice(0, 8); this.nextElementSibling.textContent = files.length === 1 ? files[0].name + (ix ? " added: his plays will be cut from it." : " added.") : files.length + " clips added, in this order: " + files.map(function (f) { return f.name; }).join(", "); });
     var close = function () { shade.remove(); };
     shade.addEventListener("click", function (e) { if (e.target === shade || e.target.closest(".rg-x")) close(); });
-    shade.querySelectorAll(".rg-list button").forEach(function (x) { x.addEventListener("click", function () { close(); make(btn, g, list[+x.getAttribute("data-i")], files, ix, shade.querySelector(".rg-beat").checked); }); });
+    var go = function (i) { close(); make(btn, g, list[i], files, ix, shade.querySelector(".rg-beat").checked); }, deck = shade.querySelector(".rg-cards"), dp = null; if (!deck) return;
+    script("/assets/depth.js?v=1", function () { return !!window.BADepth; }).then(function () { dp = window.BADepth(deck, { start: 0, onOpen: function (c, i) { go(i); } }); });
+    shade.querySelector(".rg-go").addEventListener("click", function () { go(dp ? dp.at() : 0); });
   }
   function clipEls(files) {
     return Promise.all(files.map(function (f) {
@@ -367,12 +395,12 @@
     }));
   }
   function make(btn, g, who, files, ix, beat) {
-    var real = ix ? { vid: ix.vid, slots: who.slots.map(function (p) { return p.real; }) } : null;
+    var real = { vid: ix ? ix.vid : "", slots: who.slots.map(function (p) { return p.one || p.real || null; }) }; if (!real.slots.some(Boolean)) real = null;
     busy = true; btn.classList.add("busy"); btn.style.setProperty("--p", "0");
     var set = function (p) { btn.style.setProperty("--p", String(Math.round(p * 100))); };
     var team = g[who.side], opp = g[who.side === "home" ? "away" : "home"], draw = null, F = null;
     set(0.02);
-    script("/assets/reel-scenes.js?v=2", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gather(g, who, set), filmFrom(files, who.slots)]); }).then(function (r) {
+    script("/assets/reel-scenes.js?v=3", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gather(g, who, set), filmFrom(files, who.slots)]); }).then(function (r) {
       var D = r[0]; F = r[1]; set(0.1); if (F) D.clip = clipper(F); draw = window.BAReelScenes.plan(D); if (!F) return soundtrack(null, draw, beat);
       cutTo(F, draw); return frameIt(F, draw, D.who, g, function (p) { set(0.1 + 0.2 * p); }).then(function () { return soundtrack(F, draw, beat); });
     }).then(function (snd) {
@@ -418,8 +446,8 @@
     document.body.appendChild(box);
     var c = box.querySelector("canvas").getContext("2d"), yt = box.querySelector(".rg-yt"), f = yt.querySelector("iframe"), state = -1, raf = 0, on = -1;
     var TOUCH = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    var first = real.slots.filter(Boolean)[0];
-    f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(real.vid) + "?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&playsinline=1&enablejsapi=1" + (first ? "&start=" + Math.floor(first.s) : "") + "&origin=" + encodeURIComponent(location.origin);
+    var first = real.slots.filter(Boolean)[0], now = first.vid || real.vid;
+    f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(now) + "?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&playsinline=1&enablejsapi=1" + "&start=" + Math.floor(first.s) + "&origin=" + encodeURIComponent(location.origin);
     var cmd = function (fn, a) { try { f.contentWindow.postMessage(JSON.stringify({ event: "command", func: fn, args: a || [] }), "*"); } catch (e) {} };
     f.addEventListener("load", function () { try { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: "rg", channel: "widget" }), "*"); } catch (e) {} });
     var onMsg = function (e) {
@@ -440,7 +468,7 @@
       draw(c, t);
       var q = null; draw.plays.forEach(function (x) { if (t >= x.at && t < x.at + x.dur) q = x; });
       var sc = q ? q.scene : -1, p = q ? real.slots[q.slot] : null;
-      if (p && on !== sc) { on = sc; yt.classList.remove("on"); yt.classList.toggle("top", q.box[2] < 700); var dur = q.dur; cmd("seekTo", [startOf(p, dur), true]); cmd("playVideo"); }
+      if (p && on !== sc) { on = sc; yt.classList.remove("on"); yt.classList.toggle("top", q.box[2] < 700); var dur = q.dur, v = p.vid || real.vid, st0 = startOf(p, dur); yt.classList.toggle("up", !!p.vid); if (v !== now) { now = v; state = -1; cmd("loadVideoById", [{ videoId: v, startSeconds: st0 }]); } else { cmd("seekTo", [st0, true]); cmd("playVideo"); } }
       if (!p && on !== -1) { on = -1; yt.classList.remove("on"); cmd("pauseVideo"); }
     }
     t0 = performance.now(); tick();
@@ -452,7 +480,7 @@
   function community() {
     try { if (window.top !== window && window.top.BACommunity) return Promise.resolve(window.top.BACommunity); } catch (e) {}
     if (window.BACommunity) return Promise.resolve(window.BACommunity);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=2"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=3"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
   }
 
   window.BAReel = { button: button, eligible: eligible, _gather: gather, _film: filmFrom, _cut: cutTo, _clipper: clipper, _ready: ready, _frame: frameIt, _sound: soundtrack, _record: record, _encode: encodeFast };

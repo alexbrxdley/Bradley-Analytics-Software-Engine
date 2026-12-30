@@ -1024,17 +1024,19 @@ def fitness_page(st, team):
     st.markdown(CSS, unsafe_allow_html=True)
     logo = html.escape(SMART_CART_LOGO)
     st.markdown(f'''<style>
-.sc-fit-h{{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 22px;margin:0;padding:1.525rem 0 .35rem}}
+.sc-fit-h{{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 22px;margin:0 0 14px;padding:1.525rem 0 .35rem}}
 .sc-fit-h h1,.stMarkdown .sc-fit-h h1{{display:inline-flex;align-items:baseline;gap:.26em;margin:0!important;padding:0!important;font-size:2.75rem!important;line-height:1.15!important}}
 .sc-fit-h h1 img{{height:.708em;height:1cap;width:auto;flex:none;margin:0;display:block}}
-/* (the size and the place of every other section's title; the small line's middle is the middle of the F) */
-.sc-fit-pw{{position:relative;top:-.68rem;display:inline-flex;align-items:center;gap:7px;font:700 13px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.08em;color:#8e8e8e;text-transform:uppercase}}
+/* (the size and the place of every other section's title; the small line's middle is the middle of the word "Fitness",
+   whose letters are mostly the short ones: a little under the middle of the F) */
+.sc-fit-pw{{position:relative;top:-.42rem;display:inline-flex;align-items:center;gap:7px;font:700 13px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.08em;color:#8e8e8e;text-transform:uppercase}}
 .sc-fit-pw img{{height:15px;width:auto;margin:0}}
-@media (max-width:640px){{.sc-fit-h{{flex-direction:column;align-items:flex-start}} .sc-fit-pw{{top:0}}}}
-.sc-fit-note{{color:#9b958b;font-size:13px;margin:6px 0 12px}} .sc-fit-note a{{color:#F5D370}}
+/* Open App: on the right of the same line (smart-cart-app.com, where the App Store and Google Play buttons are) */
+.sc-fit-h a.sc-fit-open,.stMarkdown .sc-fit-h a.sc-fit-open{{margin-left:auto;position:relative;top:-.34rem;display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:999px;background:linear-gradient(135deg,#FFF0B8,#F5D370 45%,#D9A82B);color:#1a1405!important;-webkit-text-fill-color:#1a1405;font:700 14px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;text-decoration:none!important;white-space:nowrap}}
+.sc-fit-h a.sc-fit-open:hover{{filter:brightness(1.07)}}
+@media (max-width:640px){{.sc-fit-h{{align-items:center;gap:8px 14px}} .sc-fit-pw{{order:3;width:100%;top:0}} .sc-fit-h a.sc-fit-open{{top:0;padding:10px 16px}}}}
 </style>
-<div class="sc-fit-h"><h1><img src="{logo}" alt="">Fitness</h1><div class="sc-fit-pw">Powered by <img src="{logo}" alt=""> Smart Cart</div></div>
-<div class="sc-fit-note">Meal plans for your goal, the cheapest groceries for them, and your calories and protein, tracked. Sign in to your Smart Cart account below (or make one in a minute). <a href="{SMART_CART}" target="_blank" rel="noopener">Open Smart Cart in its own tab &rsaquo;</a></div>''', unsafe_allow_html=True)
+<div class="sc-fit-h"><h1><img src="{logo}" alt="">Fitness</h1><div class="sc-fit-pw">Powered by <img src="{logo}" alt=""> Smart Cart</div><a class="sc-fit-open" href="https://smart-cart-app.com/" target="_blank" rel="noopener">Open App</a></div>''', unsafe_allow_html=True)
     components.html(f'''<iframe src="{SMART_CART}" title="Smart Cart" allow="camera; clipboard-write; web-share"
   style="width:100%;height:880px;border:0;border-radius:22px;background:#fff;box-shadow:0 14px 40px rgba(0,0,0,.45)"></iframe>''', height=900)
 

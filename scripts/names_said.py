@@ -2,6 +2,30 @@
 Used by make_radio_voice.py. One word a line; a name that needs its own way goes in WHOLE."""
 SAID = {}
 for line in """
+hawks hˈɔːks
+celtics sˈɛltɪks
+nets nˈɛts
+hornets hˈɔːɹnɪts
+bulls bˈʊlz
+nuggets nˈʌɡɪts
+pistons pˈɪstənz
+warriors wˈɔːɹiɚz
+rockets ɹˈɑːkɪts
+pacers pˈeɪsɚz
+clippers klˈɪpɚz
+lakers lˈeɪkɚz
+heat hˈiːt
+bucks bˈʌks
+knicks nˈɪks
+thunder θˈʌndɚ
+magic mˈædʒɪk
+suns sˈʌnz
+trail tɹˈeɪl
+blazers blˈeɪzɚz
+kings kˈɪŋz
+spurs spˈɜːz
+jazz dʒˈæz
+wizards wˈɪzɚdz
 a.j. ˌeɪdʒˈeɪ
 dybantsa dɪbˈɑːntsə
 adama ədˈɑːmə

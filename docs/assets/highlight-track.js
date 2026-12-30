@@ -23,7 +23,7 @@
 
   function engineJs() {
     if (window.BATrack) return Promise.resolve(window.BATrack);
-    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=12"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = BASE + "ba-track.js?v=13"; sc.onload = function () { res(window.BATrack); }; sc.onerror = function () { rej(new Error("The tracker couldn't load.")); }; document.head.appendChild(sc); });
   }
   var ready0 = null;
   function worker() { if (ready0) { var w = ready0; ready0 = null; return w.catch(function () { return worker(); }); } return engineJs().then(function (T) { return T.liveEngine({ fps: 10 }); }); }
@@ -54,7 +54,7 @@
       if (!(window.RestrictionTarget && track.restrictTo)) return { stream: stream, track: track, how: "none", target: target };
       return RestrictionTarget.fromElement(target).then(function (t) { return track.restrictTo(t); }).then(function () { return "element"; }).catch(function () { return "none"; })
         // (no bigger than the tracker looks at: a whole 4K screen handed over thirty times a second is what makes a page crawl)
-        .then(function (how) { var W = how === "element" ? [1280, 720] : [1920, 1200]; return (track.applyConstraints ? track.applyConstraints({ width: { max: W[0] }, height: { max: W[1] }, frameRate: { ideal: 24, max: 24 } }).catch(function () {}) : Promise.resolve()).then(function () { return how; }); })
+        .then(function (how) { var W = how === "element" ? [1120, 630] : [1680, 1050]; return (track.applyConstraints ? track.applyConstraints({ width: { max: W[0] }, height: { max: W[1] }, frameRate: { ideal: 24, max: 24 } }).catch(function () {}) : Promise.resolve()).then(function () { return how; }); })
         .then(function (how) { return { stream: stream, track: track, how: how, target: target }; });
     });
   }

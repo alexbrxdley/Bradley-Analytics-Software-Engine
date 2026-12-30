@@ -231,7 +231,7 @@
   }
   function logoImg(t, y) { var p = { tri: t.tri, year: y, logo: t.logo }; return '<img class="fd-logo" alt="" draggable="false"' + eraAttr(p) + ' src="' + B.esc(teamLogo(p)) + '" onerror="this.style.visibility=\'hidden\'">'; }
   function meter(rec) {                                        // the projected record, up against the right side
-    return '<div class="fd-meter"><div class="fd-rec"><span class="gm-k">Projected record</span><b>' + (rec ? rec.wins + "-" + (82 - rec.wins) : "— – —") + "</b></div></div>";
+    return '<div class="fd-meter"><div class="fd-rec"><span class="gm-k">Projected record</span><b data-roll="fd-rec">' + (rec ? rec.wins + "-" + (82 - rec.wins) : "— – —") + "</b></div></div>";
   }
   function draw() {
     var rec = state.pick ? record(state.team) : null, sp = state.spin, open = SLOTS.map(function (s, i) { return !state.team[i]; });

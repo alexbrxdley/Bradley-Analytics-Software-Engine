@@ -4,7 +4,7 @@
   // .github/workflows/book.yml every day, so nothing waits on Google. Until the first run, the pages come from Google:
   // the strip a few at a time, and the main view as Google's vector (SVG) copy of the page, so it's never blurry.
   (function () {
-    document.querySelectorAll('.pf-book').forEach(setup);
+    document.querySelectorAll('.pf-book').forEach(setup); window.BABook = setup;      // (the Portfolio's folders open theirs)
   function setup(book) {
     var deck = book.getAttribute('data-deck'), frame = book.querySelector('iframe'), strip = book.querySelector('.pf-strip');
     var shots = [book.querySelector('.pf-shot.a'), book.querySelector('.pf-shot.b')], front = 0;
@@ -99,7 +99,7 @@
       var target = Math.round((strip.scrollLeft - vx * 260 + strip.clientWidth / 2 - pad) / (step || 1));
       setTimeout(function () { setPage(target, 'glide'); }, 0);
     });
-    fetch('data/book.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
+    fetch(book.getAttribute('data-json') || 'data/book.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (d) {
       pages = d.pages || []; local = d.pictures || ''; ext = d.ext || '.jpg'; total.textContent = pages.length;
       strip.innerHTML = pages.map(function (id, i) {
         return '<button type="button" class="pf-th" role="option" aria-label="Page ' + (i + 1) + '" data-i="' + i + '"><img alt="" draggable="false" decoding="async"' + (local ? ' src="' + small(i) + '"' : '') + '></button>';
@@ -116,8 +116,8 @@
 
     // turning by itself: once the book is on screen it turns a page every half second (back to the first after the
     // last). Touch it in any way and it stops right there. Scroll away and back, and it goes on from the page it was on.
-    var AUTO_MS = 500, autoT = 0, touched = false, inView = false;
-    function autoOn() { return inView && !touched && !document.hidden && pages.length > 1; }
+    var AUTO_MS = 500, autoT = 0, touched = false, inView = false, still = book.hasAttribute('data-still');
+    function autoOn() { return !still && inView && !touched && !document.hidden && pages.length > 1; }
     function tick() {
       autoT = 0; if (!autoOn()) return;
       var next = page + 1 < pages.length ? page + 1 : 0;

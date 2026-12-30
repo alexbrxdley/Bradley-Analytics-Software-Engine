@@ -74,11 +74,11 @@
 @keyframes brBars { to { transform: scaleY(.55); } }
 /* a live game's top row: LIVE (back to the newest play) */
 .br-livepill { display: inline-flex; align-items: center; gap: 8px; margin: 8px 10px 6px; padding: 7px 16px; border-radius: 999px; cursor: pointer;
-  background: transparent; border: 1.5px solid #ff3b30; color: #ff4b40; font: 800 12px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .16em;
-  box-shadow: 0 0 14px rgba(255,59,48,.4), inset 0 0 10px rgba(255,59,48,.15); transition: transform .2s; }
+  background: transparent; border: 1.5px solid var(--live, #ff0033); color: #ff4b40; font: 800 12px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .16em;
+  box-shadow: 0 0 14px rgba(255,0,51,.4), inset 0 0 10px rgba(255,0,51,.15); transition: transform .2s; }
 .br-livepill:hover { transform: translateY(-1px); }
-.br-livepill i { width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; animation: brDot 1.6s ease-in-out infinite; }
-.br-livepill.on { background: rgba(255,59,48,.12); }
+.br-livepill i { width: 8px; height: 8px; border-radius: 50%; background: var(--live, #ff0033); animation: brDot 1.6s ease-in-out infinite; }
+.br-livepill.on { background: rgba(255,0,51,.12); }
 /* looking through the list yourself: it waits; this brings it back to the call */
 .br-follow { position: absolute; right: 14px; bottom: 12px; z-index: 2; padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(245,211,112,.6); cursor: pointer;
   background: #1b1813; color: #F5D370; font: 700 11px/1 Inter, Helvetica Neue, Arial, sans-serif; letter-spacing: .06em; opacity: 0; transform: translateY(6px);
@@ -201,7 +201,7 @@ html.br-open .br-fab { opacity: 0; pointer-events: none; }
 /* the keys' silver icons, and the red dots (on air, live) drawn, not typed */
 .brx-keys i .ba-si { width: 1.75em; height: 1.75em; display: block; margin: 0 auto; filter: drop-shadow(0 1px 0 rgba(255,255,255,.7)); }
 .brx-off i .ba-si { filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
-.brx-dot { display: inline-block; width: .62em; height: .62em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a80, #e3241b 55%, #9a0f0b); box-shadow: 0 0 6px rgba(255,59,48,.6); vertical-align: .05em; }
+.brx-dot { display: inline-block; width: .62em; height: .62em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a80, #e3241b 55%, #9a0f0b); box-shadow: 0 0 6px rgba(255,0,51,.6); vertical-align: .05em; }
 .brx-onair .brx-dot { margin-right: .35em; }
 .brx-lv .brx-dot { width: .8em; height: .8em; }
 /* the play list: rows off screen cost nothing to draw; the older plays behind a button */

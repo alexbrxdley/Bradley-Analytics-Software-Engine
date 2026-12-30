@@ -1,0 +1,37 @@
+# Your portfolio's folders, in order. Copy a block to add one, delete a block to remove one, and change anything you like.
+#
+#   title   the handwriting on the folder
+#   note    the small line under it (a date, a team...). Leave it out for none.
+#   color   the folder's color (any color code)
+#   ink     the handwriting's color. Leave it out for dark blue.
+#   image   a picture on the paper that sticks out of the folder: a file you put in docs/assets/portfolio/ (or leave it empty)
+#   type    what opens:
+#             slides   a Google Slides deck, shown as a page-by-page book like the Bradley Analytics Book
+#                      (link: the deck's address; share it as "Anyone with the link")
+#             pdf      a PDF: put the file in docs/assets/portfolio/ and write its name in link
+#             video    a YouTube address, or a video file in docs/assets/portfolio/
+#             images   pictures, one under another: images: [one.jpg, two.jpg]
+#             link     another web page
+#             soon     nothing yet: the folder is stamped "Coming soon"
+#   link    its address or file name
+
+- title: Victor Oladipo Report
+  note: A Letter to NBA GM's
+  color: "#C9973B"
+  image: ""
+  type: soon
+  link: ""
+
+- title: Myron Gardner Report
+  note: Scouting report
+  color: "#8E2F2B"
+  image: ""
+  type: soon
+  link: ""
+
+- title: NBA Launchpad Pitch
+  note: Future of Youth Basketball
+  color: "#2F5E86"
+  image: ""
+  type: soon
+  link: ""

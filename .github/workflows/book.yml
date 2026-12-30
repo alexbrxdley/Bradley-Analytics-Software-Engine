@@ -7,6 +7,10 @@ on:
   schedule:
     - cron: "17 9 * * *"
   workflow_dispatch:
+  # (a folder of the Portfolio changed: its Google Slides deck, if it has one, is read right away)
+  push:
+    branches: [main]
+    paths: ["docs/_data/portfolio.yml"]
 
 permissions:
   contents: write
@@ -17,11 +21,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: pip install playwright pymupdf pillow
+      - run: pip install playwright pymupdf pillow pyyaml
       - run: python -m playwright install --with-deps chromium
       - run: python3 scripts/fetch_book.py docs/data/book.json
       - run: |
-          git add -A docs/data/book.json docs/data/book
+          mkdir -p docs/data/decks
+          git add -A docs/data/book.json docs/data/book docs/data/decks
           if git diff --cached --quiet; then echo "No change."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
