@@ -43,15 +43,36 @@
   var APP = root.hasAttribute("data-app");
 
   // ------------------------------------------------------------ helpers
+  // (a summary, fetched and read by a worker; Bradley Radio uses it too)
+  if (!window.__baSummary && window.Worker) (function () {
+    var w = null, n = 0, wait = {};
+    var src = ((document.currentScript && document.currentScript.src) || "/assets/live-strip.js").replace(/live-strip\.js(\?.*)?$/, "espn-worker.js?v=1");
+    window.__baSummary = function (url) {
+      return new Promise(function (res, rej) {
+        try {
+          if (!w) {
+            w = new Worker(src);
+            w.onmessage = function (e) { var q = wait[e.data.id]; if (!q) return; delete wait[e.data.id]; if (e.data.s) q[0](e.data.s); else q[1](new Error(e.data.e)); };
+            w.onerror = function () { var all = wait; wait = {}; window.__baSummary = null; for (var k in all) all[k][1](new Error("worker")); };
+          }
+          wait[++n] = [res, rej]; w.postMessage({ id: n, url: url });
+        } catch (e) { rej(e); }
+      });
+    };
+  })();
   function getJSON(url) {
     if (FILM && /espn\.com/.test(url)) return Promise.resolve().then(function () { return FILM.json(url); });
     // (a game's summary is shared with Bradley Radio: the same page asking twice in a few seconds gets one answer)
     var c = /summary\?event=/.test(url) ? (window.__baJSON || (window.__baJSON = {})) : null, h = c && c[url];
     if (h && performance.now() - h.at < 4000) return h.p;
-    var p = fetch(url, { cache: "no-cache" }).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    });
+    var plain = function () {
+      return fetch(url, { cache: "no-cache" }).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      });
+    };
+    // (a game's summary is big: it's read off the page, assets/espn-worker.js, so scrolling never stops for it)
+    var p = c && window.__baSummary ? window.__baSummary(url).catch(plain) : plain();
     if (c) { c[url] = { at: performance.now(), p: p }; p.catch(function () { delete c[url]; }); }
     return p;
   }
@@ -4009,6 +4030,25 @@
   }
   // every game a window is showing that's on today's scoreboard: a fresh read of its play-by-play when something
   // happened, otherwise just its clock
+  // a new play goes to the windows one at a time, a frame each, the ones on screen first -- all of them at once is what
+  // made the page stutter at every play
+  var spreadAt = {};
+  function spread(g) {
+    var on = [], off = [], me = spreadAt[g.id] = (spreadAt[g.id] || 0) + 1, vw = window.innerWidth, vh = window.innerHeight;
+    forEachCard(function (c) {
+      if (!c._liveUpdate) return;
+      var r = c.getBoundingClientRect();
+      (r.bottom > -80 && r.top < vh + 80 && r.right > -80 && r.left < vw + 80 ? on : off).push(c);
+    });
+    var list = on.concat(off), i = 0;
+    (function next() {
+      if (i >= list.length || spreadAt[g.id] !== me) return;                 // (a newer play came: it does the rest)
+      var idle = i >= on.length, go = function () { try { list[i++]._liveUpdate(g, false); } catch (e) { if (window.console) console.error(e); } next(); };
+      if (document.hidden) setTimeout(go, 0);
+      else if (idle && window.requestIdleCallback) requestIdleCallback(go, { timeout: 1200 });
+      else requestAnimationFrame(function () { setTimeout(go, 0); });
+    })();
+  }
   function followGames(byId) {
     var shown = {};
     forEachCard(function (c) { var id = c._gameId && c._gameId(); if (id) shown[id] = 1; });
@@ -4029,7 +4069,7 @@
           if (fresh.live) copyLive(fresh, n);
           loaded[id] = fresh;
           cache[id] = Promise.resolve(fresh);
-          forEachCard(function (c) { if (c._liveUpdate) c._liveUpdate(fresh, false); });
+          spread(fresh);
         }).catch(function () {}).then(function () { delete inflight[id]; });
       } else if (n.live) {
         copyLive(g, n);

@@ -9,8 +9,9 @@
    anywhere else and it shrinks back into its corner. What it's tuned to, the volume and on/off are kept in this
    browser, so the next page picks up where the last one left off.
 
-   The plays come straight from ESPN's public NBA feed (the same one the live windows use). The voice is the
-   browser's own (speechSynthesis): English, a man's voice when there is one. The score is called the way a
+   The plays come straight from ESPN's public NBA feed (the same one the live windows use). The voice is the station's
+   own announcer: recorded clips strung together for each play (assets/radio-voice/, made by scripts/make_radio_voice.py),
+   the same on every device; only if they can't be fetched is it the browser's voice (speechSynthesis). The score is called the way a
    broadcaster calls it -- "Celtics 98, Wizards 93" -- with what it means when it means something: a new lead, a tie,
    a run, the biggest lead of the night, the last minutes of a close one. */
 (function () {
@@ -219,16 +220,203 @@
     else if (/misses .*(three point|dunk|layup)/i.test(txt)) crowd.react("ooh");
     else if (/steals/i.test(txt)) crowd.react("make");
   }
-  function pump() {
-    if (talking || needTap || st.paused) return;
-    if (queue.length) { say(queue.shift(), pump); return; }          // (words of the station's own: the intro, "catching up"...)
-    if (pos == null || pos >= plays.length) return;
-    if (st.follow && plays.length - pos > 5) { pos = plays.length - 3; say("Catching up to the action.", pump); return; }
-    var i = pos++;
-    cur = i; st.last = plays[i][0]; save(); markNow();
-    crowd.start(); crowdFor(plays[i]);
-    say(spoken(plays[i], i), pump);
+  // ---------------------------------------------------------------- the announcer: a recorded voice, strung together
+  // The call is made the way a basketball video game's is: short recorded clips (the calls, the numbers, the teams and
+  // every player's name said four ways -- assets/radio-voice/, made by scripts/make_radio_voice.py) picked for the play
+  // and played back to back. It sounds the same on every phone and computer, starts at once, and needs no voice on the
+  // device. Every call has a turn number: going to another play, pausing or changing the game ends the turn, and
+  // nothing left over from it can start a play, so the plays always go one after another, never skipping.
+  var turn = 0, playing = [], bank = { ix: null, phr: null, packs: {}, dec: {}, order: [], p: null, bad: false };
+  function loadBank() {
+    if (bank.p) return bank.p;
+    var V = BASE + "radio-voice/";
+    bank.p = fetch(V + "index.json").then(function (r) { if (!r.ok) throw new Error("no voice"); return r.json(); }).then(function (ix) {
+      bank.ix = ix;
+      return fetch(V + "phrases.bin?v=" + ix.v).then(function (r) { if (!r.ok) throw new Error("no voice"); return r.arrayBuffer(); });
+    }).then(function (b) { bank.phr = b; });
+    bank.p.catch(function () { bank.p = null; bank.bad = true; setTimeout(function () { bank.bad = false; }, 20000); });
+    return bank.p;
   }
+  function pack(l) {
+    if (!bank.packs[l]) {
+      bank.packs[l] = fetch(BASE + "radio-voice/names-" + l + ".bin?v=" + bank.ix.v).then(function (r) { if (!r.ok) throw new Error("no names"); return r.arrayBuffer(); });
+      bank.packs[l].catch(function () { delete bank.packs[l]; });
+    }
+    return bank.packs[l];
+  }
+  function nkey(n) { return String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+(jr|sr|ii|iii|iv|v)\.?$/, "").replace(/[^a-z]/g, ""); }
+  function decode(id, get) {
+    if (bank.dec[id]) return bank.dec[id];
+    var p = bank.dec[id] = Promise.resolve(get()).then(function (ab) { return new Promise(function (res, rej) { var c = audio(); if (!c) { rej(new Error("no audio")); return; } c.decodeAudioData(ab, res, rej); }); });
+    p.catch(function () { delete bank.dec[id]; });
+    bank.order.push(id);
+    if (bank.order.length > 220) delete bank.dec[bank.order.shift()];
+    return p;
+  }
+  // one piece of a call -> its sound: "make3_1" (a phrase), ["n", "Jayson Tatum", 0..3] (a name), a number (a pause, ms)
+  function piece(x) {
+    if (typeof x === "number") return Promise.resolve(x);
+    if (typeof x === "string") { var e = bank.ix.p[x]; return e ? decode(x, function () { return bank.phr.slice(e[0], e[0] + e[1]); }).catch(function () { return 0; }) : Promise.resolve(0); }
+    var k = nkey(x[1]), r = bank.ix.n[k];
+    if (!r) return Promise.resolve(0);
+    return pack(r[0]).then(function (ab) { var o = 1 + x[2] * 2; return decode(k + x[2], function () { return ab.slice(r[o], r[o] + r[o + 1]); }); }).catch(function () { return 0; });
+  }
+  function hush() {                                            // (whatever is being said stops, and its turn is over)
+    turn++; talking = false;
+    playing.forEach(function (s) { try { s.onended = null; s.stop(); } catch (e) {} });
+    playing = [];
+    if (synth) try { synth.cancel(); } catch (e) {}
+  }
+  var voiceG = null;
+  function voiceOut(c) {
+    if (!voiceG) { voiceG = c.createGain(); voiceG.connect(c.destination); }
+    voiceG.gain.value = 1.15 * Math.max(0, Math.min(1, st.vol));
+    return voiceG;
+  }
+  // says a call, then done()
+  function call(items, text, done) {
+    var me = ++turn; talking = true;
+    var over = function (wait) { if (me !== turn) return; playing = []; setTimeout(function () { if (me !== turn) return; talking = false; crowd.duck(false); paint(); done(); }, wait || 0); };
+    if (!st.on) { talking = false; return; }
+    loadBank().then(function () { return Promise.all(items.map(piece)); }).then(function (bufs) {
+      if (me !== turn) return;
+      var c = audio();
+      if (!c) { over(300); return; }
+      var begin = function () {
+        if (me !== turn) return;
+        var t = c.currentTime + 0.05, any = false, out = voiceOut(c);
+        bufs.forEach(function (b) {
+          if (typeof b === "number") { t += b / 1000; return; }
+          var s = c.createBufferSource(); s.buffer = b; s.connect(out); s.start(t); t += b.duration; playing.push(s); any = true;
+        });
+        needTap = false; crowd.duck(any); paint();
+        // (its end is timed by the sound's own clock: a phone that stops the sound for a moment -- a call, another app --
+        // carries on where it was, instead of running ahead)
+        (function wait() {
+          if (me !== turn) return;
+          if (c.currentTime >= t) { over(any ? 140 : 450); return; }
+          setTimeout(wait, Math.max(40, Math.min(500, (t - c.currentTime) * 1000)));
+        })();
+      };
+      if (c.state === "running") begin();
+      else {
+        // (a phone that wants a tap first: it says so, and this same play is called after the tap)
+        var r = c.resume(), gone = false, stuck = setTimeout(function () { if (gone || me !== turn) return; gone = true; turn++; talking = false; needTap = true; again = { items: items, text: text, done: done }; paint(); }, 900);
+        Promise.resolve(r).then(function () { if (gone || c.state !== "running") return; gone = true; clearTimeout(stuck); begin(); }, function () {});
+      }
+    }).catch(function () {                                     // (the recordings can't be had: the device's own voice)
+      if (me !== turn) return;
+      say(text, function () { if (me === turn) over(120); });
+    });
+  }
+  var again = null;
+  function tapped() { needTap = false; paint(); if (again) { var a = again; again = null; call(a.items, a.text, a.done); } else pump(); }
+
+  // ---- the words for each play, as pieces
+  var lastUse = {}, lastName = {}, sayN = 0;
+  function any(group) {                                        // (one of a group's lines, never the one used last time)
+    var n = 0; while (bank.ix && bank.ix.p[group + n]) n++;
+    if (!n) return 0;
+    var k = Math.floor(Math.random() * n); if (n > 1 && k === lastUse[group]) k = (k + 1) % n;
+    lastUse[group] = k; return group + k;
+  }
+  // a player's name: in full the first time and every so often, else the last name; up (0/1), shouted (2), ending (3)
+  function nm(name, how) {
+    var k = nkey(name);
+    if (!bank.ix || !bank.ix.n[k]) return 0;
+    if (how === 2 || how === 3) { lastName[k] = sayN; return ["n", name, how]; }
+    var full = lastName[k] == null || sayN - lastName[k] > 24; lastName[k] = sayN;
+    return ["n", name, full ? 0 : 1];
+  }
+  function T(side, k) { return "t" + k + (teamName(side).replace(/^Trail /, "")); }
+  function compose(p, i) {
+    sayN++;
+    var txt = String(p[3]), m, o = [], ast = (txt.match(/\(([^)]+?) assists\)/i) || [])[1], prev = i > 0 ? plays[i - 1] : null, big = false;
+    if (/^(end|start) of/i.test(txt) || /end of (game|regulation)/i.test(txt)) {
+      if (/^end/i.test(txt) && !/game/i.test(txt)) return ["end_" + Math.min(4, p[1] - 1), 500];
+      return [700];
+    }
+    if (!prev || prev[1] !== p[1]) { if (i > 0 || p[1] === 1) o.push("start_" + Math.min(5, p[1] - 1), 200); }
+    else o = o.concat(clockCall(prev, p));
+    if (/jump ?ball|vs\./i.test(txt)) o.push(i < 3 ? any("jump_") : 300);
+    else if ((m = txt.match(/^(.+?) (makes|misses) .*free throw (\d) of (\d)/i)) || (m = txt.match(/^(.+?) (makes|misses) .*free throw/i))) {
+      var made = /make/i.test(m[2]), lastFt = !m[3] || m[3] === m[4];
+      if (!prev || !/free throw/i.test(prev[3]) || prev[3].indexOf(m[1]) !== 0) o.push(nm(m[1], 0), any("ftset_"));
+      o.push(!made ? any("ftmiss_") : lastFt && m[4] > 1 ? (prev && /makes/i.test(prev[3]) ? "ftlast_" + (Math.random() < 0.5 ? 1 : 2) : "ftmake_3") : m[3] === "1" && +m[4] > 1 ? "ftmake_0" : "ftmake_" + (1 + Math.floor(Math.random() * 4)));
+    } else if ((m = txt.match(/^(.+?) makes (.+)/i))) {
+      var how = m[2].toLowerCase(), three = /three point/.test(how) || p[4] === 3, far = +((how.match(/(\d+)-foot/) || [])[1] || 0);
+      if (/alley oop/.test(how)) { o.push(ast ? nm(ast, 0) : 0, any("oop_"), nm(m[1], 2)); ast = null; big = true; }
+      else if (/dunk/.test(how)) { o.push(nm(m[1], 0), any("setdunk_"), 90, any("dunk_")); big = true; }
+      else if (three) { o.push(nm(m[1], 0), any("set3_"), 160, far >= 29 ? any("big3_") : any("make3_")); if (Math.random() < 0.3) o.push(nm(m[1], 2)); big = true; }
+      else if (/layup|finger roll|tip|hook/.test(how)) o.push(nm(m[1], 0), any("setdrive_"), 80, any("makelay_"));
+      else o.push(nm(m[1], 0), any("setjump_"), 130, any("makejump_"));
+      if (ast && Math.random() < 0.75) o.push(120, any("ast_"), nm(ast, 3));
+    } else if ((m = txt.match(/^(.+?) blocks (.+?)['\u2019]s?\b/i))) { o.push(nm(m[2], 1), any("setdrive_"), any("blk_"), any("blkby_"), nm(m[1], 2)); big = true; }
+    else if ((m = txt.match(/^(.+?) misses (.+)/i))) {
+      var h2 = m[2].toLowerCase();
+      if (/three point/.test(h2)) o.push(nm(m[1], 0), any("set3_"), 130, any("miss3_"));
+      else if (/layup|dunk|finger|tip/.test(h2)) o.push(nm(m[1], 0), any("setdrive_"), 70, any("misslay_"));
+      else o.push(nm(m[1], 0), any("setjump_"), 110, any("missj_"));
+    } else if ((m = txt.match(/^(.+?) offensive (team )?rebound/i))) o.push(any("oreb_"), nm(m[1], 3) || T(p[5], "B"));
+    else if ((m = txt.match(/^(.+?) defensive (team )?rebound/i))) o.push(any("dreb_"), nm(m[1], 3) || T(p[5], "B"));
+    else if ((m = txt.match(/\((.+?) steals\)/i))) { o.push(any("stl_"), nm(m[1], 2)); big = true; }
+    else if (/technical/i.test(txt)) o.push("tech_0");
+    else if ((m = txt.match(/^(.+?) .*(turnover|traveling|bad pass|lost ball|double dribble|palming)/i))) o.push(any("tov_"), nm(m[1], 3) || T(p[5], "B"));
+    else if ((m = txt.match(/^(.+?) (shooting|personal|loose ball|offensive|flagrant|take|transition take).*foul/i))) { o.push(any("foul_"), nm(m[1], 3)); if (/shooting/i.test(m[2])) o.push(120, any("ftgo_")); }
+    else if ((m = txt.match(/^(.+?) enters the game/i))) o.push(nm(m[1], 0), any("sub_"));
+    else if (/timeout/i.test(txt)) { o.push(any("to_")); }
+    else if (/replay|review|challenge/i.test(txt)) o.push("rev_0");
+    else o.push(500);
+    var ft = txt.match(/free throw (\d) of (\d)/i);
+    if (p[4] > 0 && (!ft || ft[1] === ft[2])) o = o.concat(scoreCall(p, i, big));
+    else if (sayN % 13 === 0 && !o.some(function (x) { return typeof x === "string" && /^(start|left|time)/.test(x); })) o.push(250, any("fill_"));
+    return o;
+  }
+  // the clock, when it means something: halfway through a quarter, then the last minutes of the game
+  function clk(p) { var c = /^(\d+):(\d+)/.exec(p[2]); return c ? +c[1] * 60 + +c[2] : parseFloat(p[2]) || 0; }
+  function clockCall(a, b) {
+    var x = clk(a), y = clk(b), cross = function (s) { return x > s && y <= s; }, close = Math.abs(b[6] - b[7]) <= 12;
+    if (b[1] >= 4) {
+      if (cross(300) && b[1] === 4) return ["left_0", 150]; if (cross(180) && close) return ["left_1", 150]; if (cross(120) && close) return ["left_2", 150];
+      if (cross(60)) return ["left_3", 150]; if (cross(30) && close) return ["left_4", 100]; if (cross(10) && close) return ["left_5", 80];
+    }
+    return b[1] <= 4 && cross(375) ? ["time_" + (b[1] - 1), 150] : [];
+  }
+  // the score after a basket, the leader first, and what it means when it means something
+  function scoreCall(p, i, big) {
+    var h = p[6], a = p[7], lead = h > a ? 0 : a > h ? 1 : -1, hi = Math.max(h, a), lo = Math.min(h, a), k, run = 0, runS = p[5], o = [], ph = 0, pa = 0, best = [0, 0];
+    for (k = 0; k < i; k++) { var q = plays[k]; if (q[4] > 0) { ph = q[6]; pa = q[7]; best[0] = Math.max(best[0], ph - pa); best[1] = Math.max(best[1], pa - ph); } }
+    for (k = i; k >= 0; k--) { var r = plays[k]; if (!(r[4] > 0) || r[5] < 0) continue; if (r[5] !== runS) break; run += r[4]; }
+    var was = ph > pa ? 0 : pa > ph ? 1 : -1, said = false;
+    if (lead < 0) { o.push(120, any("tie_"), "nB" + h); return o; }
+    if (was >= 0 && lead !== was) { o.push(100, any("lead_")); said = true; }
+    else if (run >= 8 && run <= 25 && run - p[4] < 8 + 4 * Math.floor((run - 8) / 4)) { o.push(120, "rn" + run, T(runS, "C"), any("run_")); said = true; }
+    else if (hi - lo >= 12 && hi - lo > best[lead] && (hi - lo) % 3 === 0) { o.push(120, any("biglead_")); said = true; }
+    if (said || big || i % 2 === 0) o.push(110, T(lead, "A"), "nA" + hi, T(1 - lead, "A"), "nB" + lo);
+    if (p[1] >= 4 && hi - lo <= 4 && clk(p) < 90 && Math.random() < 0.4) o.push(150, any("close_"));
+    return o;
+  }
+  function sayItems(x) { var t = x.t || ""; call(x.i || [400], t, pump); }
+  function pump() {
+    if (talking || needTap || st.paused || !st.on) return;
+    if (queue.length) { var q = queue.shift(); if (typeof q === "string") call([400], q, pump); else sayItems(q); return; }   // (words of the station's own: the intro, "catching up"...)
+    if (pos == null || pos >= plays.length) return;
+    // (far behind a live game -- the page was away: the newest few plays, not the ten minutes in between)
+    if (st.follow && live && plays.length - pos > 14) { pos = plays.length - 3; sayItems({ i: ["catch_0", 200], t: "Let's catch you up." }); return; }
+    var i = pos++;
+    cur = i; st.last = plays[i][0]; markNow(); later();
+    var p = plays[i];
+    // (a little behind: the small things -- substitutions, defensive rebounds -- go by without a word)
+    if (st.follow && live && plays.length - i > 4 && /enters the game|defensive rebound|personal foul/i.test(p[3])) { call([60], "", pump); return; }
+    crowd.start();
+    var go = function () { var items; try { items = compose(p, i); } catch (e) { items = [400]; } crowdFor(p); call(items, spoken(p, i), pump); warm(i); };
+    var me = turn; talking = true;
+    loadBank().then(function () { if (me === turn) { talking = false; go(); } }, function () { if (me === turn) { talking = false; go(); } });
+  }
+  // (the names in the next plays are fetched while this one is being called)
+  function warm(i) { if (!bank.ix) return; for (var k = i + 1; k < Math.min(plays.length, i + 5); k++) String(plays[k][3]).split(/ (?:makes|misses|blocks|assists|defensive|offensive|steals|enters|bad|lost|shooting|personal)|[()]/).forEach(function (w) { var r = bank.ix.n[nkey(w)]; if (r) pack(r[0]); }); }
+  var saveT = 0;
+  function later() { clearTimeout(saveT); saveT = setTimeout(save, 400); }
 
   // ---------------------------------------------------------------- the jingle (station ident) and a little static
   var ac = null;
@@ -273,7 +461,8 @@
   function summary(id) {
     var url = ESPN + "summary?event=" + encodeURIComponent(id), c = window.__baJSON || (window.__baJSON = {}), h = c[url];
     if (h && performance.now() - h.at < 4000) return h.p;
-    var p = fetch(url, { cache: "no-cache" }).then(function (r) { if (r.ok === false) throw new Error("HTTP " + r.status); return r.json(); });
+    var plain = function () { return fetch(url, { cache: "no-cache" }).then(function (r) { if (r.ok === false) throw new Error("HTTP " + r.status); return r.json(); }); };
+    var p = window.__baSummary ? window.__baSummary(url).catch(plain) : plain();
     c[url] = { at: performance.now(), p: p };
     p.catch(function () { delete c[url]; });
     return p;
@@ -288,7 +477,7 @@
       var got = parse(s), was = plays.length;
       if (got.pre && !plays.length && !said[gid]) {
         said[gid] = 1; var g0 = st.game;
-        queue.push((g0.away.name || g0.away.tri) + " and " + (g0.home.name || g0.home.tri) + " haven't tipped off yet" + (got.start ? ": tip-off is at " + got.start : "") + ". Stay tuned: the call starts with the opening tip.");
+queue.push({ i: ["pre_0"], t: (g0.away.name || g0.away.tri) + " and " + (g0.home.name || g0.home.tri) + " haven't tipped off yet" + (got.start ? ": tip-off is at " + got.start : "") + "." });
       }
       plays = got.plays; live = got.live;
       if (pos == null && plays.length) {
@@ -299,7 +488,9 @@
       if (got.final && !final && st.follow) {
         final = true;
         var last = plays[plays.length - 1], g = st.game;
-        if (last && g.home && pos >= plays.length - 1) queue.push("That's the final. " + (g.away.name || g.away.tri) + " " + last[7] + ", " + (g.home.name || g.home.tri) + " " + last[6] + ". You've been listening to Bradley Radio.");
+        var hw = last && last[6] > last[7];
+        if (last && g.home && pos >= plays.length - 1) queue.push({ i: [any("final_"), 200, "fscore_0", T(hw ? 0 : 1, "A"), "nA" + Math.max(last[6], last[7]), T(hw ? 1 : 0, "A"), "nB" + Math.min(last[6], last[7]), 300, "bye_0"],
+          t: "That's the final. " + (g.away.name || g.away.tri) + " " + last[7] + ", " + (g.home.name || g.home.tri) + " " + last[6] + "." });
       }
       if (plays.length !== was) paintList();
       pump();
@@ -422,7 +613,7 @@
     fab.innerHTML = '<i class="br-w w1"></i><i class="br-w w2"></i><i class="br-w w3"></i>' + radioIcon("br-ico") + '<b class="br-tap">Tap to listen</b>';
     fab.addEventListener("click", function () {
       unlock();
-      if (needTap) { needTap = false; pump(); paint(); }
+      if (needTap) tapped();
       open();
     });
     document.body.appendChild(fab);
@@ -454,7 +645,7 @@
         '</div><div class="br-hint">Click a game on the dial to tune in · click any play to hear it from there · click outside to close</div></div>';
       stage.addEventListener("click", function (e) {
         unlock();
-        if (needTap) { needTap = false; pump(); paint(); }
+        if (needTap) tapped();
         var row = e.target.closest ? e.target.closest(".br-row[data-i]") : null;
         if (row) { audio(); playFrom(+row.getAttribute("data-i")); return; }
         var stn = e.target.closest ? e.target.closest(".brx-stn[data-g]") : null;
@@ -466,7 +657,7 @@
       // the volume slider
       var vr = stage.querySelector(".brx-vol input");
       vr.value = Math.round(st.vol * 100);
-      vr.addEventListener("input", function () { st.vol = +vr.value / 100; paintVol(); crowd.level(); });
+      vr.addEventListener("input", function () { st.vol = +vr.value / 100; paintVol(); crowd.level(); if (voiceG) voiceG.gain.value = 1.15 * st.vol; });
       vr.addEventListener("change", function () { save(); staticBurst(80); });
       // the list follows the play being read -- unless you're looking through it (pointing at it, scrolling it):
       // three seconds after you stop, it follows again
@@ -622,7 +813,7 @@
       if (plays[b]) playFrom(b);
     } else if (what === "pause") {
       st.paused = !st.paused; save(); crowd.level();
-      if (st.paused && synth) { synth.cancel(); talking = false; } else pump();
+      if (st.paused) { var mid = talking; hush(); if (mid && cur >= 0 && pos != null) pos = cur; crowd.duck(false); } else pump();
       paint();
     } else if (what === "live") {
       goLive();
@@ -634,14 +825,14 @@
   }
   // read on from a play (clicked in the list, or back): everything after it, in order
   function playFrom(i) {
-    if (synth) synth.cancel();
-    talking = false; queue = []; st.paused = false; st.follow = false; pos = i; save();
+    hush(); again = null; needTap = false;
+    queue = []; st.paused = false; st.follow = false; pos = i; save();
     hold.at = 0; hold.over = false;
     staticBurst(90); pump(); paint(); paintList();
   }
   function goLive() {
-    if (synth) synth.cancel();
-    talking = false; queue = []; st.paused = false; st.follow = true; pos = Math.max(0, plays.length - 1); save();
+    hush(); again = null; needTap = false;
+    queue = []; st.paused = false; st.follow = true; pos = Math.max(0, plays.length - 1); save();
     hold.at = 0; hold.over = false;
     pump(); paint(); paintList();
   }
@@ -657,7 +848,7 @@
   }
   function off() {
     st.on = false; save(); crowd.stop();
-    if (synth) synth.cancel();
+    hush(); again = null;
     stopCarrier();
     clearTimeout(timer); queue = []; talking = false; pos = null;
     close();
@@ -748,8 +939,8 @@
     st.follow = !!game.live; live = !!game.live;
     pos = changed ? null : st.follow ? Math.max(0, plays.length - 1) : 0;
     save();
-    if (synth) synth.cancel();
-    talking = false; queue = []; needTap = false;
+    hush(); again = null; lastName = {}; loadBank().catch(function () {});
+    queue = []; needTap = false;
     unlock();                                          // (inside the tap that turned it on: the sound may start)
     ensureFab().classList.remove("bye");
     if (fromEl && fab && fab.animate) {                // (the radio flies from the window's button into its corner)
@@ -758,8 +949,9 @@
         { duration: 650, easing: "cubic-bezier(.22,1,.36,1)" });
     }
     setTimeout(jingle, 0);
-    queue.push(game.live ? "Good evening, and welcome to Bradley Radio. Live play by play: " + (game.away.name || game.away.tri) + " at " + (game.home.name || game.home.tri) + "."
-      : "From the Bradley Radio archive: " + (game.away.name || game.away.tri) + " at " + (game.home.name || game.home.tri) + ". Here's how it went, from the opening tip.");
+    var aw = "t", tm = function (t, k) { return "t" + k + String(t.name || "").replace(/^Trail /, ""); }; void aw;
+    queue.push({ i: ["intro_" + (Math.random() < 0.5 ? 0 : 1), 120, "introt_" + (Math.random() < 0.5 ? 0 : 1), tm(game.away, "A"), "at_" + (Math.random() < 0.5 ? 0 : 1), tm(game.home, "A"), 300].concat(game.live ? [] : ["arch_0", 300]),
+      t: "Welcome to Bradley Radio: " + (game.away.name || game.away.tri) + " at " + (game.home.name || game.home.tri) + "." });
     setTimeout(pump, 700);
     paint();
     // (the plays and the list come a moment later: the click itself answers at once)

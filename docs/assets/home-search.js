@@ -47,14 +47,14 @@
   function open(it) {
     if (!it) return;
     q.value = it.n; sg.classList.remove("on"); q.blur();
-    if (typeof window.baDashOpen === "function" && document.getElementById("ba-dashboard-iframe")) window.baDashOpen(it.p);
+    if (typeof window.baDashOpen === "function" && document.getElementById("ba-dashboard-iframe")) window.baDashOpen(it.p, it.n);
     else location.href = "/" + it.p;
   }
 
   // ---- clicking anywhere on the bar lets you type (nothing on it is a link)
   bar.addEventListener("mousedown", function (e) { if (e.target !== q) { e.preventDefault(); q.focus(); } });
   bar.addEventListener("click", function (e) { e.stopPropagation(); });
-  q.addEventListener("focus", function () { typing = false; clearTimeout(tm); ph.textContent = ""; ph.style.display = "none"; load().then(show); });
+  q.addEventListener("focus", function () { if (window.baDashWarm) window.baDashWarm(); typing = false; clearTimeout(tm); ph.textContent = ""; ph.style.display = "none"; load().then(show); });
   q.addEventListener("blur", function () {
     setTimeout(function () {
       sg.classList.remove("on");

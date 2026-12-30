@@ -88,7 +88,7 @@
     if (op === "toast") return;
     if (op === "post") {
       // the Sourced Data bar's pick: kept for every dashboard window on the site (the home page's and the Database page's)
-      if (d.data && d.data.type === "ba-src") { try { localStorage.setItem("ba:src", String(d.data.id || "NBA")); } catch (e) {} return; }
+      if (d.data && d.data.type === "ba-src") { if (BA.setSource) BA.setSource(d.data.id); return; }
       // your profiles, kept in this browser (for the account they belong to): the Sourced Data bar has them at once
       // on the next page
       if (d.data && d.data.type === "ba-profiles") {
@@ -238,7 +238,7 @@
       if (!b || (e.type === "keydown" && e.key !== "Enter" && e.key !== " ")) return;
       e.preventDefault();
       var id = b.getAttribute("data-src");
-      try { localStorage.setItem("ba:src", id); } catch (err) {}
+      if (BA.setSource) BA.setSource(id);
       [].forEach.call(d.querySelectorAll("[data-src]"), function (x) { x.style.color = x === b ? "#F5D370" : "#8a847a"; });
       if (BA._app) BA._app.rerun();
     };
@@ -254,11 +254,16 @@
         if (fromSnapshot) {
           fromSnapshot = false;
           var params = Object.keys(app.query_params).filter(function (k) { return ["page", "embed", "v", "dev", "bg"].indexOf(k) < 0; });
-          if (!params.length && !Object.keys(pending).length && !app._nav) {
+          // (a player's or a team's page asked for -- by the search on the home page, or its own address: the same drawn-ahead
+          // page gives the dashboard its whole look at once, the side bar, the colours and the type, and the page itself
+          // comes into the middle of it)
+          var wants = !!app._nav || (params.length === 1 && params[0] === "db");
+          if ((!params.length || wants) && !Object.keys(pending).length) {
             return snapshot.then(function (batches) {
               if (!batches) return realRun(st);
               var ctx = runContext(app);
               batches.forEach(function (b) { b.forEach(function (d) { try { apply(app, ctx, d); } catch (e) { if (e && e.name === "RerunNow") throw e; console.error(e); } }); });
+              if (wants) { mount.classList.add("ba-wants"); bootCard(); setTimeout(function () { app.rerun(); }, 0); return; }
               // signed in: the Sourced Data bar shows at once, and Python draws the real page (with your profiles) as soon
               // as it's ready, without waiting for a click
               var pc = BA.pageContext ? BA.pageContext() : {};
@@ -283,6 +288,7 @@
         var ctx = runContext(app), gen = app._gen, err = null;
         return backend.run(request, function (batch) {
           gotBatch = true; if (preview) { preview.remove(); preview = null; }
+          mount.classList.remove("ba-wants");
           var ph = mount.querySelector(".ba-src-ph"); if (ph) ph.remove();
           var bc = mount.querySelector(".ba-boot"); if (bc) bc.remove();
           if (gen !== app._gen || err) return;               // a newer interaction already started another run
@@ -325,7 +331,7 @@
     if (dbq && /^players\/[a-z0-9-]+$/.test(dbq)) quickPreview(mount, dbq);
     // the Database: a Stats page's links (data-db="players/jayson-tatum") open in place, and the website's Database
     // page's Back / Forward come here too
-    BA.dbNav = function (db, page) { app._nav = { db: String(db || ""), page: page || "" }; app.rerun(); };
+    BA.dbNav = function (db, page, title) { if (title) lastText = title; if (!booted) mount.classList.add("ba-wants"); app._nav = { db: String(db || ""), page: page || "" }; app.rerun(); };
     // links inside a page: data-ba-nav="Upload Data" opens that sidebar page; data-ba-scroll="mt-members" scrolls to
     // that spot (the page around the dashboard scrolls with it)
     mount.addEventListener("click", function (e) {

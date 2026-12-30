@@ -40,3 +40,9 @@ html body, .stApp { font-family: Helvetica Neue, Helvetica, Arial, sans-serif; }
 .ba-boot-bar i { display: block; height: 100%; width: 8%; border-radius: 4px; background: linear-gradient(90deg, #B8860B, #F5D370, #D4AF37); transition: width .5s cubic-bezier(.22, 1, .36, 1); }
 @keyframes baBootIn { from { opacity: 0; } }
 [data-testid="stMain"], section.main { position: relative; }
+
+/* a page on its way (picked in the home page's search) while the dashboard starts: the side bar and the colours are
+   already right; the middle shows only what's opening, never the Home page underneath */
+.ba-wants [data-testid="stMainBlockContainer"] > *:not(.ba-preview) { display: none !important; }
+/* the side bar's own black from the first moment (the stock navy used to show until the dashboard's look arrived) */
+section[data-testid="stSidebar"] { background: linear-gradient(135deg, #1a1a1a 0%, #070707 73%) !important; }

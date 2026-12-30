@@ -1,12 +1,15 @@
-# Indexes the NBA highlight videos by itself: every game's highlight video is cut into its single plays and each play is
-# matched to the play-by-play (who, what, when) -- for the app's stories, the Reel Generator and the tracking.
-# Runs docs/indexer.html in Google Chrome on a virtual screen (scripts/auto_index.py). Each run works for up to ~5.5
-# hours, newest games first, and saves each video as it finishes, so every run picks up where the last one stopped
-# and, once the season so far is done, keeps up with each night's games. Nothing is downloaded: the video plays in
-# YouTube's embedded player and only numbers (where each play starts and ends) are kept.
+# The Highlight Indexer: cuts every NBA highlight video into its single plays and matches each one to the play-by-play,
+# for the app's stories and the Reel Generator (scripts/auto_index.py; nothing is downloaded, only start and end times
+# are kept).
+#   new       right after "Game highlights" finds videos (every 10 minutes): the last three days' games
+#   backlog   the rest of the season, eight at a time, newest first. Started by hand once (Actions > Index highlight
+#             videos > Run workflow); every six hours it checks whether anything is still left.
 name: Index highlight videos
 
 on:
+  workflow_run:
+    workflows: ["Game highlights"]
+    types: [completed]
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
@@ -14,22 +17,54 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: index-highlights
-  cancel-in-progress: false
-
 jobs:
-  index:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      new: ${{ steps.n.outputs.new }}
+      all: ${{ steps.n.outputs.all }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: n
+        name: What's waiting
+        run: |
+          NEW=$(python3 scripts/auto_index.py --count --new); ALL=$(python3 scripts/auto_index.py --count)
+          echo "$NEW new, $ALL in all"; echo "new=$NEW" >> "$GITHUB_OUTPUT"; echo "all=$ALL" >> "$GITHUB_OUTPUT"
+
+  new:
+    needs: look
+    if: github.event_name == 'workflow_run' && needs.look.outputs.new != '0'
+    concurrency: { group: index-new, cancel-in-progress: false }
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr xvfb
+          pip install -q playwright==1.49.1 pytesseract pillow numpy
+      - name: Index
+        run: xvfb-run -a --server-args="-screen 0 1400x900x24" python scripts/auto_index.py --new --minutes 180
+
+  backlog:
+    needs: look
+    if: github.event_name != 'workflow_run' && needs.look.outputs.all != '0'
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] }
+    concurrency: { group: "index-backlog-${{ matrix.part }}", cancel-in-progress: false }
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Playwright
+        with: { python-version: "3.12" }
+      - name: Tools
         run: |
-          pip install playwright==1.49.1
-          python -m playwright install-deps chromium
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr xvfb
+          pip install -q playwright==1.49.1 pytesseract pillow numpy
       - name: Index
-        run: xvfb-run -a --server-args="-screen 0 1600x1000x24" python scripts/auto_index.py 320
+        run: xvfb-run -a --server-args="-screen 0 1400x900x24" python scripts/auto_index.py --shard ${{ matrix.part }}/8 --minutes 320

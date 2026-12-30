@@ -27,38 +27,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   background: radial-gradient(70% 90% at calc(30% + var(--tx) * 45%) calc(0% + var(--ty) * 30%), rgba(255,255,255,.12), transparent 60%); }
 
 /* ---------------------------------------------------------- the opening */
-.splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-  background: radial-gradient(90% 60% at 50% 45%, #18181b, #030303 70%); animation: spOut .5s cubic-bezier(.4,0,.2,1) 1.45s forwards; }
+.splash { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #000; transition: opacity .38s ease; }
 .splash.skip { display: none; }
-.sp-logo { position: relative; width: min(46vw, 210px); aspect-ratio: 1; }
-.sp-logo img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sp-under { opacity: 0; transform: scale(.55); animation: spPop .6s cubic-bezier(.2,1.3,.3,1) .05s forwards; }
-.sp-ball { opacity: 0; transform: rotate(-120deg) scale(.8); animation: spSpin .75s cubic-bezier(.2,.9,.25,1) .2s forwards; }
-.sp-letters { opacity: 0; transform: translateY(14%) scale(.9); animation: spRise .55s cubic-bezier(.2,.9,.25,1) .5s forwards; filter: drop-shadow(0 4px 10px rgba(0,0,0,.6)); }
-.sp-shine { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; }
-.sp-shine::before { content: ""; position: absolute; top: -20%; bottom: -20%; width: 38%; left: -60%; transform: skewX(-18deg);
-  background: linear-gradient(90deg, transparent, rgba(255,240,190,.55), rgba(255,255,255,.85), rgba(255,240,190,.55), transparent);
-  mix-blend-mode: overlay; animation: spSweep .6s ease-in-out .95s forwards; }
-.sp-name { font: 700 24px/1.3 "Playfair Display", Georgia, serif; padding: 0 .05em .12em; opacity: 0; transform: translateY(8px);
-  background: linear-gradient(100deg, #fff 0 40%, var(--acc1) 52%, var(--acc2) 70%, var(--acc1)); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: spName .5s ease .7s forwards, spGold 1.4s ease .9s forwards; }
-@keyframes spPop { to { opacity: 1; transform: none; } }
-@keyframes spSpin { to { opacity: 1; transform: none; } }
-@keyframes spRise { to { opacity: 1; transform: none; } }
-@keyframes spSweep { to { left: 125%; } }
-@keyframes spName { to { opacity: 1; transform: none; } }
-@keyframes spGold { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@keyframes spOut { to { opacity: 0; transform: scale(1.12); visibility: hidden; } }
-.sp-gl { position: absolute; left: -22%; top: -22%; width: 144%; height: 144%; opacity: 0; pointer-events: none; }
-.sp-gl.on { opacity: 1; }
-.sp-logo.gl img, .sp-logo.gl .sp-shine { display: none; }
-.splash.gl { animation-delay: 2.45s; }
-.splash.gl .sp-logo { width: min(68vw, 320px); }
-.sp-logo.gl::after { content: ""; position: absolute; inset: -30%; border-radius: 50%; pointer-events: none; opacity: 0;
-  background: radial-gradient(closest-side, rgba(245,211,112,.32), rgba(245,211,112,.08) 55%, transparent);
-  animation: spGlow 1.2s ease .55s forwards; }
-@keyframes spGlow { 40% { opacity: 1; } to { opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .splash { animation-duration: .01s; animation-delay: .4s; } }
+.splash.out { opacity: 0; pointer-events: none; }
+.sp-logo { position: relative; width: min(100vw, 78vh, 560px); aspect-ratio: 1; transition: transform .42s cubic-bezier(.4,0,.2,1); }
+.splash.out .sp-logo { transform: scale(1.1); }
+.sp-still, .sp-film { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.splash.film .sp-film { opacity: 1; }
+.splash.still .sp-still { opacity: 1; transition: opacity .35s ease; }
 
 /* ---------------------------------------------------------- the wallpaper */
 .bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
@@ -361,6 +337,8 @@ html.acc-holo .brand, html.acc-holo .sp-name { background-image: linear-gradient
 .story-v iframe.on { visibility: visible; }
 .st-veil { position: absolute; inset: 0; background: #000; transition: opacity .35s ease .15s; pointer-events: none; }
 .story-v.live .st-veil { opacity: 0; }
+.story-v.wait::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; z-index: 3; background: linear-gradient(90deg, transparent, #F5D370, transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: stWait 1s linear infinite; }
+@keyframes stWait { from { background-position: -60% 0; } to { background-position: 160% 0; } }
 .st-snd { position: absolute; right: 10px; top: 10px; padding: 8px 14px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; font: 700 12.5px/1 -apple-system, sans-serif; z-index: 2; }
 .story.held .story-bars, .story.held .story-top { opacity: 0; transition: opacity .2s; }
 .story-foot { position: absolute; left: 0; right: 0; bottom: calc(var(--sb) + 24px); z-index: 3; display: flex; justify-content: center; gap: 10px; }

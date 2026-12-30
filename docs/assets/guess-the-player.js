@@ -80,7 +80,7 @@
   // teams, without colour. Green when they're every team the answer played for; otherwise gold, "TEAM 2 OF 3".
   function sharedTeams(p, a) {
     var common = p.teams.filter(function (t) { return a.teams.indexOf(t) >= 0; });
-    if (!common.length) return { c: "n", logos: p.teams.map(function (t) { return { t: t, on: false }; }), sub: "no team in common" };
+    if (!common.length) return { c: "n", logos: p.teams.map(function (t) { return { t: t, on: false }; }) };
     var all = common.length === a.teams.length, sub;
     if (common.length === 1) sub = "team " + (a.teams.indexOf(common[0]) + 1) + " of " + a.teams.length;
     else sub = common.length + " of his " + a.teams.length + " teams";
@@ -108,17 +108,22 @@
   function espnTri(t) { return TRI_ESPN[t] || t; }
   function logoImg(t) { return '<img class="gtp-logo" alt="" src="' + esc(B.logo(espnTri(t))) + '" onerror="this.style.display=\'none\'">'; }
   function shape(logos) {
-    var n = logos.length, pts = [];
-    if (n === 1) pts = [[50, 50]];
-    else if (n === 2) pts = [[28, 50], [72, 50]];
-    else {
-      var ring = n >= 6 ? n - 1 : n, r = n >= 6 ? 36 : n === 3 ? 30 : 34;
-      for (var k = 0; k < ring; k++) { var ang = -Math.PI / 2 + k * 2 * Math.PI / ring + (ring === 4 ? Math.PI / 4 : 0); pts.push([50 + r * Math.cos(ang), 52 + r * Math.sin(ang)]); }
-      if (n >= 6) pts.push([50, 52]);
+    // (each logo's place and size, in % of the box, worked out so that none ever touch or stick out, however many)
+    var n = logos.length, pts = [], sz;
+    var rows = { 1: [1], 2: [2], 3: [1, 2], 4: [2, 2], 5: null, 6: null, 7: null, 8: [3, 2, 3], 9: [3, 3, 3], 10: [3, 4, 3], 11: [4, 3, 4], 12: [4, 4, 4] }[n];
+    if (rows === undefined) { rows = []; for (var left = n; left > 0; left -= 4) rows.push(Math.min(4, left)); }
+    if (rows) {
+      var most = Math.max.apply(null, rows), step = 100 / Math.max(most, rows.length);
+      sz = n === 1 ? 62 : step * 0.84;
+      rows.forEach(function (c, r) { for (var k = 0; k < c; k++) pts.push([50 + (k - (c - 1) / 2) * step, 50 + (r - (rows.length - 1) / 2) * step]); });
+    } else {                                                   // (five: a pentagon; six and seven: a ring with one in the middle)
+      var ring = n === 5 ? 5 : n - 1, r2 = 35;
+      sz = n === 5 ? 29 : n === 6 ? 27 : 26;
+      for (var j = 0; j < ring; j++) { var ang = -Math.PI / 2 + j * 2 * Math.PI / ring; pts.push([50 + r2 * Math.cos(ang), (n === 5 ? 53 : 50) + r2 * Math.sin(ang)]); }
+      if (n >= 6) pts.push([50, 50]);
     }
-    var sz = n === 1 ? 46 : n <= 2 ? 38 : n <= 4 ? 30 : n <= 6 ? 25 : 21;
     return '<div class="gtp-shape" data-n="' + n + '">' + logos.map(function (l, k) {
-      return '<span class="gtp-sl' + (l.on ? " on" : "") + '" style="left:' + pts[k][0].toFixed(1) + "%;top:" + pts[k][1].toFixed(1) + "%;width:" + sz + "px;height:" + sz + 'px" title="' + esc(D.teams[l.t] || l.t) + '">' + logoImg(l.t) + "</span>";
+      return '<span class="gtp-sl' + (l.on ? " on" : "") + '" style="left:' + pts[k][0].toFixed(1) + "%;top:" + pts[k][1].toFixed(1) + "%;width:" + sz.toFixed(1) + "%;height:" + sz.toFixed(1) + '%" title="' + esc(D.teams[l.t] || l.t) + '">' + logoImg(l.t) + "</span>";
     }).join("") + "</div>";
   }
   function cell(k, v, i, pid) {

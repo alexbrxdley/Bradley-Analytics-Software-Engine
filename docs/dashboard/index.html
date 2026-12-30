@@ -12,15 +12,15 @@ sitemap: false
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="streamlit.css?v=4">
-<link rel="stylesheet" href="dashboard.css?v=4">
-<script>window.BA_DASH_VERSION = "17"; window.BA_SUPABASE = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}" };</script>
+<link rel="stylesheet" href="dashboard.css?v=6">
+<script>window.BA_DASH_VERSION = "18"; window.BA_SUPABASE = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}" };</script>
 </head>
 <body class="embedded">
 <script>if (/[?&]bg=none\b/.test(location.search)) { document.documentElement.className += " bg-none"; document.documentElement.style.colorScheme = "dark"; }</script>
 <div id="root"></div>
 <script src="../assets/dash/st-tpl.js?v=2"></script>
 <script src="../assets/dash/st.js?v=9"></script>
-<script src="bridge.js?v=8"></script>
+<script src="bridge.js?v=9"></script>
 <script>
 (function () {
   // the signed-in account (the website's own sign-in, same site), handed to the Python side with every run
@@ -44,6 +44,8 @@ sitemap: false
   }
   refreshSaved(); setInterval(refreshSaved, 60000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshSaved(); });
+  BADash.pageId = function () { try { return String(window.top.performance.timeOrigin); } catch (e) { return String(performance.timeOrigin); } };
+  BADash.setSource = function (id) { BADash._src = String(id || "NBA"); try { localStorage.setItem("ba:src:page", BADash.pageId()); localStorage.setItem("ba:src", BADash._src); } catch (e) {} };
   BADash.pageContext = function () {
     var ctx = { origin: location.origin };
     var acc = siteAccount();
@@ -61,7 +63,10 @@ sitemap: false
         }
       }
     } catch (e) {}
-    try { ctx.source = localStorage.getItem("ba:src") || "NBA"; } catch (e) {}
+    // every visit to a page starts on the NBA's data; a pick made in one of the page's dashboard windows (its Sourced
+    // Data bar, or My Team) counts for the others on that same page, and is gone when you leave it
+    try { if (localStorage.getItem("ba:src:page") === BADash.pageId()) BADash._src = localStorage.getItem("ba:src"); } catch (e) {}
+    ctx.source = BADash._src || "NBA";
     // your profiles as this browser last saw them (only for the account signed in here, or a saved sign-in)
     try {
       var kp = JSON.parse(localStorage.getItem("ba:profiles") || "null"), saved = false;
@@ -85,7 +90,7 @@ sitemap: false
   }, 1200);
   BADash.startDashboard(document.getElementById("root"));
   // the Sourced Data bar was switched in another dashboard window (the home page's or the Database page's): follow it
-  window.addEventListener("storage", function (e) { if (e.key === "ba:src" && BADash._app) BADash._app.rerun(); });
+  window.addEventListener("storage", function (e) { var mine = false; try { mine = localStorage.getItem("ba:src:page") === BADash.pageId(); } catch (er) {} if (e.key === "ba:src" && mine && BADash._app) BADash._app.rerun(); });
 })();
 </script>
 </body>
