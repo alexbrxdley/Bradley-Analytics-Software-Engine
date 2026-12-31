@@ -1047,49 +1047,37 @@ html.bq-no-transition *::after {
 
 /* ---------------------------------------------------------- The phone menu (the three lines), as liquid glass
    The same clear glass as the floating bar (a light blur, a bright rim, a glossy top), as a rounded sheet under it. It
-   opens like a drop of liquid spreading out from the menu button: a circle that grows from the button's corner to the
-   whole sheet in a third of a second, with the pages sliding in after it. The page you're on: in gold, in its own
+   grows out of the menu button and goes back into it. The page you're on: in gold, in its own
    glass ring. */
 @media (max-width: 800px) {
   .site-nav .nav-links {
-    top: calc(100% + 8px); right: 8px; min-width: 58%; max-width: 82%;
-    border-radius: 24px; padding: 8px;
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 22%, rgba(255, 255, 255, 0.02) 60%, rgba(255, 255, 255, 0.06) 100%),
-      rgba(10, 10, 12, 0.34);
-    -webkit-backdrop-filter: blur(7px) saturate(190%) brightness(0.82);
-    backdrop-filter: blur(7px) saturate(190%) brightness(0.82);
+    top: calc(100% + 8px); right: 10px; left: auto; width: min(264px, 74vw); min-width: 0; max-width: none; align-items: stretch; gap: 2px;
+    max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain;
+    border-radius: 26px; padding: 8px;
+    /* (dark and soft enough that the words read over anything: a photo, a white report, a chart) */
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.03) 30%, rgba(255, 255, 255, 0.04) 100%), rgba(14, 13, 12, 0.72);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(24px) saturate(170%);
     border: 0;
-    box-shadow:
-      inset 0 0 0 0.5px rgba(255, 255, 255, 0.36),
-      inset 1.5px 1.5px 1px -0.5px rgba(255, 255, 255, 0.65),
-      inset -1px -1.5px 1px -0.5px rgba(255, 255, 255, 0.28),
-      inset 0 0 16px rgba(255, 255, 255, 0.06),
-      0 16px 44px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.28);
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.30), inset 1px 1px 1px -0.5px rgba(255, 255, 255, 0.45), 0 18px 48px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
+    /* it grows out of the menu button and shrinks back into it. Only its size and see-through change, which a phone does
+       without redrawing anything, so it stays smooth */
+    transform-origin: calc(100% - 22px) -18px; opacity: 0; transform: scale(.86) translateY(-6px);
+    transition: opacity .16s ease, transform .18s cubic-bezier(.4, 0, 1, 1), display .18s allow-discrete;
   }
-  .site-nav .nav-links.nav-open { display: flex; animation: navMenuIn .34s cubic-bezier(.22, .9, .3, 1) both; }
-  .site-nav .nav-links a { border-radius: 16px; padding: 12px 14px; transition: background .2s, box-shadow .2s; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75); }
-  .site-nav .nav-links a:not(.active):hover, .site-nav .nav-links a:not(.active):active { text-shadow: none; }
-  .site-nav .nav-links a.ba-tapped { text-shadow: none; }
-  .site-nav .nav-links a::after { left: var(--ul-l, 14px); right: auto; width: var(--ul-w, calc(100% - 28px)); bottom: var(--ul-b, 2px); }
-  .site-nav .nav-links a { text-align: center; }                 /* (every page, not just Home) */
-  .site-nav .nav-links a.ba-tapped::after, .site-nav .nav-links a:active::after { transform: scaleX(1); }
+  .site-nav .nav-links.nav-open { display: flex; opacity: 1; transform: none;
+    transition: opacity .14s ease, transform .3s cubic-bezier(.2, 1.15, .35, 1), display .3s allow-discrete; }
+  @starting-style { .site-nav .nav-links.nav-open { opacity: 0; transform: scale(.86) translateY(-6px); } }
+  .site-nav .nav-links a, .site-nav.nav-glass .nav-links a { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 50px; padding: 0 14px; border-radius: 18px;
+    font-size: 18px; line-height: 1.2; text-align: center; text-shadow: none; transition: background-color .12s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .site-nav .nav-links a:not(.active), .site-nav.nav-glass .nav-links a:not(.active):not(:hover) { color: #F4F1EA; -webkit-text-fill-color: #F4F1EA; text-shadow: none; }
+  .site-nav .nav-links a:active { background-color: rgba(255, 255, 255, 0.10); }
   .site-nav .nav-links a.active { text-shadow: none; box-shadow: inset 0 0 0 1px rgba(245, 211, 112, 0.5), inset 0 0 18px rgba(212, 175, 55, 0.16); }
-  .site-nav .nav-links.nav-open a { animation: navMenuItem .3s cubic-bezier(.2, .9, .3, 1) both; }
-  .site-nav .nav-links.nav-open a.active { animation: navMenuItem .3s cubic-bezier(.2, .9, .3, 1) both, bq-brand-shimmer 7s steps(84) infinite; }
-  .site-nav .nav-links.nav-open a:nth-of-type(1) { animation-delay: .04s; }
-  .site-nav .nav-links.nav-open a:nth-of-type(2) { animation-delay: .04s; }
-  .site-nav .nav-links.nav-open a:nth-of-type(3) { animation-delay: .04s; }
-  .site-nav .nav-links.nav-open a:nth-of-type(4) { animation-delay: .04s; }
-  .site-nav .nav-links.nav-open a:nth-of-type(5) { animation-delay: .04s; }
-  .site-nav .nav-links.nav-open a:nth-of-type(6) { animation-delay: .04s; }
-  .site-nav .nav-links.nav-open a:nth-of-type(7) { animation-delay: .04s; }
+  .site-nav .nav-links a::after { left: var(--ul-l, 14px); right: auto; width: var(--ul-w, calc(100% - 28px)); bottom: var(--ul-b, 2px); }
+  .site-nav .nav-links a.ba-tapped::after, .site-nav .nav-links a:active::after { transform: scaleX(1); }
   .site-nav.nav-glass .nav-links { top: calc(100% + 10px); right: 0; }
-  @keyframes navMenuIn {
-    0% { opacity: .4; clip-path: circle(0% at calc(100% - 28px) 0); transform: translateY(-4px); }
-    100% { opacity: 1; clip-path: circle(160% at calc(100% - 28px) 0); transform: none; }
-  }
-  @keyframes navMenuItem { from { opacity: 0; } to { opacity: 1; transform: none; } }
+  html:has(.nav-links.nav-open) .ba-app-banner { opacity: 0 !important; pointer-events: none; transition: opacity .15s; }      /* (the "Get the app" bar steps aside while the menu is open) */
+  .hamburger-btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; min-width: 44px; min-height: 44px; align-items: center; }
   /* the menu button turns into an X while the menu is open */
   .hamburger-btn span { transition: transform .3s cubic-bezier(.34, 1.4, .55, 1), opacity .2s; }
   .site-nav.menu-open .hamburger-btn span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
@@ -1097,7 +1085,7 @@ html.bq-no-transition *::after {
   .site-nav.menu-open .hamburger-btn span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
 }
 @media (max-width: 800px) and (prefers-reduced-motion: reduce) {
-  .site-nav .nav-links.nav-open, .site-nav .nav-links.nav-open a { animation: none; }
+  .site-nav .nav-links, .site-nav .nav-links.nav-open { transition: none; }
 }
 
 /* the footer's line of Database directories */
@@ -1132,10 +1120,7 @@ html.bq-no-transition *::after {
 p, li, blockquote, h1, h2, h3 { hanging-punctuation: first; }
 .hq { display: inline-block; width: .46em; margin-left: -.46em; } @supports (hanging-punctuation: first) { .hq { display: inline; width: auto; margin-left: 0; } }
 
-/* from page to page: one page dissolves into the next in a fifth of a second. What's the same on both (the menu, the
-   background) adds up to exactly itself the whole way, so it stands perfectly still and never dims. */
-@view-transition { navigation: auto; }
-::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; animation-timing-function: ease; }
-@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+/* from page to page: no fade. The browser had to photograph both pages for it, which held every new page back by up to
+   0.7 seconds; now the page is simply there. */
 /* what's on the screen when a page opens is simply there (scroll-animations.js): only what you scroll to fades in */
 html.ba-opened .ba-now, html.ba-opened .ba-now * { transition: none !important; }

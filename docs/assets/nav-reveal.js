@@ -202,9 +202,10 @@
         var rg = document.createRange(); rg.selectNodeContents(t);
         var r = rg.getBoundingClientRect(), b = a.getBoundingClientRect();
         if (!r.width || !b.width) return;
-        a.style.setProperty("--ul-l", Math.round(r.left - b.left) + "px");
-        a.style.setProperty("--ul-w", Math.round(r.width) + "px");
-        a.style.setProperty("--ul-b", Math.max(2, Math.round(b.bottom - r.bottom - 6)) + "px");
+        var k = b.width / a.offsetWidth || 1;                      // (measured while the menu is still growing to its full size)
+        a.style.setProperty("--ul-l", Math.round((r.left - b.left) / k) + "px");
+        a.style.setProperty("--ul-w", Math.round(r.width / k) + "px");
+        a.style.setProperty("--ul-b", Math.max(2, Math.round((b.bottom - r.bottom) / k - 6)) + "px");
       });
     }
     if (links) new MutationObserver(function () { if (links.classList.contains("nav-open")) requestAnimationFrame(fitUnderlines); })

@@ -12,7 +12,7 @@
   try { on = JSON.parse(localStorage.getItem("baapp:splash") || "true") !== false; } catch (e) {}
   try { if (sessionStorage.getItem("baapp:opened")) on = false; sessionStorage.setItem("baapp:opened", "1"); } catch (e) {}
   if (!on) { boot(); return; }
-  var B = "/assets/opening/", V = "?v=1", calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var B = "/assets/opening/", V = "?v=2", calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var css = document.createElement("style");
   css.textContent = ".ba-open{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#000;opacity:1;transition:opacity .36s ease;touch-action:none}.ba-open>div{position:relative;width:min(94vw,76vh,560px);aspect-ratio:1;transition:transform .42s cubic-bezier(.4,0,.2,1)}" +
     ".ba-open :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}.ba-open.out{opacity:0;pointer-events:none}.ba-open.out>div{transform:scale(1.08)}.ba-open .in{animation:baOpenIn .3s ease both}@keyframes baOpenIn{from{opacity:0}}";

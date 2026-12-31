@@ -23,7 +23,8 @@
     home(true); if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { home(); });
     addEventListener("resize", function () { home(); });
     if (window.ResizeObserver) new ResizeObserver(function () { home(); }).observe(box);
-    box.addEventListener("click", function (e) { var a = e.target.closest("a"); if (!a || !wide() || a === act || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; slide(now(), under(a)); });
+    box.addEventListener("click", function (e) { var a = e.target.closest("a"); if (!a || !wide() || a === act || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; slide(now(), under(a)); });
+    box.addEventListener("ba:pick", function (e) { if (wide() && e.detail !== act) slide(now(), under(e.detail)); });      // (assets/quick.js: on the press)
     addEventListener("pagehide", function () { if (!bar.hidden && cur) { var p = now(); p.t = Date.now(); try { sessionStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} } });
     addEventListener("pageshow", function (e) { if (e.persisted) { if (anim) anim.cancel(); home(true); } });
   }

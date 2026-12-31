@@ -30,3 +30,19 @@
   Document-Isolation-Policy: isolate-and-credentialless
 /assets/film/engine.html
   Document-Isolation-Policy: isolate-and-credentialless
+# The pages in the menu: kept a minute (a page downloaded ahead of a click opens without asking again), then shown at once
+# while a newer one is fetched behind the scenes. A refresh always asks for the newest.
+/
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+/games
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+/database
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+/community
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+/portfolio
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+/consulting
+  Cache-Control: public, max-age=60, stale-while-revalidate=600
+/author
+  Cache-Control: public, max-age=60, stale-while-revalidate=600

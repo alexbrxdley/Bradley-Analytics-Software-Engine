@@ -5,12 +5,13 @@ from mathutils import Vector, Euler
 OUT,SZ,SPP,A0,A1,ST=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),int(sys.argv[4]),int(sys.argv[5]),int(sys.argv[6])
 os.makedirs(OUT,exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; C=S.collection
 from PIL import Image, ImageFilter
-T=Image.open('/home/claude/work/repo2/docs/ba-app/coin.webp').convert('RGB').resize((1400,1400),Image.LANCZOS)
+T=Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'coin.webp')).convert('RGB').resize((1400,1400),Image.LANCZOS)
 r,g,b=T.split(); soft=lambda im,k:np.asarray(im.filter(ImageFilter.GaussianBlur(k)),dtype=np.float32)/255
 R,G,B=soft(r,1.2),soft(g,1.2),np.clip(soft(b,.6)*1.5,0,1)
 H=np.maximum(R*.020,G*.034-B*np.minimum(1,G)*.010)
-np.save('/tmp/opn/h.npy',H)
-Ri=.915
+
+CUT=.912   # the picture's own gold ring ends here: nothing of the disc is drawn past it
+Ri=.925/CUT
 def mesh(name,V,F,uv=None,smooth=True):
     m=bpy.data.meshes.new(name); m.from_pydata(V,[],F)
     if uv is not None:
@@ -19,9 +20,10 @@ def mesh(name,V,F,uv=None,smooth=True):
     o=bpy.data.objects.new(name,m); C.objects.link(o); return o
 def face():
     n=700; xs=np.linspace(-1,1,n); X,Y=np.meshgrid(xs,xs); rr=np.hypot(X,Y); px=np.clip(((X+1)/2*1399).round().astype(int),0,1399); py=np.clip(((1-Y)/2*1399).round().astype(int),0,1399)
-    Z=H[py,px]+.052; Z=np.where(rr>.985,.05,Z)
+    Z=H[py,px]+.052; 
+    sq=np.where(rr>CUT,CUT/np.maximum(rr,1e-6),1); X=X*sq; Y=Y*sq      # (the points just past the edge are pulled onto it: a perfectly round cut)
     V=np.stack([X*Ri,Y*Ri,Z],-1).reshape(-1,3); uv=np.stack([(X+1)/2,(Y+1)/2],-1).reshape(-1,2)
-    ok=(rr<=.995); I=np.arange(n*n).reshape(n,n); q=ok[:-1,:-1]&ok[1:,:-1]&ok[:-1,1:]&ok[1:,1:]
+    ok=(rr<=CUT+.0045); I=np.arange(n*n).reshape(n,n); q=ok[:-1,:-1]&ok[1:,:-1]&ok[:-1,1:]&ok[1:,1:]
     F=np.stack([I[:-1,:-1][q],I[:-1,1:][q],I[1:,1:][q],I[1:,:-1][q]],-1)
     return mesh("face",V.tolist(),F.tolist(),uv)
 def lathe(name,P,seg=360):
@@ -75,7 +77,8 @@ shift=n.new("ShaderNodeValue"); h=ma("ADD",ma("ADD",ma("MULTIPLY",at.outputs[0],
 hs=n.new("ShaderNodeCombineColor"); hs.mode="HSV"; l.new(hf,hs.inputs[0]); hs.inputs[1].default_value=.52; hs.inputs[2].default_value=.97; l.new(hs.outputs[0],p.inputs["Base Color"]); l.new(hs.outputs[0],p.inputs["Emission Color"]); p.inputs["Emission Strength"].default_value=.16; p.inputs["Metallic"].default_value=1; p.inputs["Roughness"].default_value=.24; p.inputs["Coat Weight"].default_value=.5; p.inputs["Coat Roughness"].default_value=.03
 coin=bpy.data.objects.new("coin",None); C.objects.link(coin); ringE=bpy.data.objects.new("ringE",None); C.objects.link(ringE)
 f=face(); f.data.materials.append(m1); f.parent=coin; f2=bpy.data.objects.new("back",f.data); C.objects.link(f2); f2.parent=coin; f2.rotation_euler=(0,math.pi,0)
-rim=lathe("rim",rounded(.866,.918,.083,.018)); rim.data.materials.append(m2); rim.parent=coin
+m4,n4,l4,p4=M("edge"); p4.inputs["Base Color"].default_value=(.03,.03,.032,1); p4.inputs["Metallic"].default_value=1; p4.inputs["Roughness"].default_value=.32
+rim=lathe("rim",rounded(CUT*Ri-.002,CUT*Ri+.006,.0735,.0035)); rim.data.materials.append(m4); rim.parent=coin
 ring=lathe("ring",rounded(.955,1.0,.052,.0215,10)); ring.data.materials.append(m3); ring.parent=ringE
 cam=bpy.data.cameras.new("c"); co=bpy.data.objects.new("c",cam); C.objects.link(co); co.location=(0,0,6.2); cam.lens=85; cam.sensor_width=36; S.camera=co; cam.sensor_width=36; cam.lens=36*6.2/2.25
 def area(loc,size,power,color=(1,1,1),sy=None):
