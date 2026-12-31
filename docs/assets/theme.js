@@ -8,11 +8,6 @@
   if (window.BATheme) return;
   // (a page can be got ready before it's clicked, see head-extra.html: sound, video and alerts wait until it's really shown)
   window.BAShown = function (f) { if (document.prerendering) document.addEventListener("prerenderingchange", function () { f(); }, { once: true }); else f(); };
-  // from page to page (site.css, @view-transition): the menu keeps its place while the page under it changes
-  function navName(v) { var n = document.querySelector(".site-nav"); if (n) n.style.viewTransitionName = v; }
-  addEventListener("pageswap", function (e) { if (e.viewTransition) navName("ba-nav"); });
-  addEventListener("pagereveal", function (e) { if (!e.viewTransition) return; navName("ba-nav"); var off = function () { navName(""); }; e.viewTransition.finished.then(off, off); });
-  addEventListener("pageshow", function (e) { if (e.persisted) navName(""); });
   var R = document.documentElement, mq = window.matchMedia ? matchMedia("(prefers-color-scheme: light)") : { matches: false };
   var F = "invert(1) hue-rotate(180deg)", IN = false;
   try { IN = window.top !== window && !!window.parent.document.querySelector && !!window.parent.BATheme; } catch (e) {}
@@ -20,7 +15,7 @@
   function light() { var v = get(); return v === "light" || (v === "auto" && mq.matches); }
   var PICS = "img,video,canvas:not(#bq-backdrop):not(#wall),svg image,iframe[src*='youtube'],iframe[src*='instagram'],iframe[src*='google'],.ls-face,.br-lg";
   // (places that are film, or a scene of their own: they stay dark as a whole)
-  var DARK = ".story,.br-stage,.rg-watch,.bam-v,#c3d,.bh-3d,.fr-stage,.fo,.fo-v,.cs-go,.rg-go,.gm-btn:not(.ghost),.gc-go,.gc-play";
+  var DARK = ".ba-open,.story,.br-stage,.rg-watch,.bam-v,#c3d,.bh-3d,.fr-stage,.fo,.fo-v,.cs-go,.rg-go,.gm-btn:not(.ghost),.gc-go,.gc-play";
   var css = document.createElement("style");
   css.textContent = "html.ba-light:not(.ba-within){filter:" + F + ";background-color:#0b0b0b;min-height:100%}html.ba-light{--live:#ff724c}" +
     "html.ba-light :is(" + PICS + "){filter:" + F + "}html.ba-light :is(" + DARK + "){filter:" + F + "}html.ba-light :is(" + DARK + ") :is(" + PICS + "){filter:none}" +

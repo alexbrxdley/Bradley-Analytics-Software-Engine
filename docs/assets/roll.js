@@ -28,8 +28,9 @@
     if (!(k in last)) { last[k] = t; if (el.hasAttribute("data-roll-in") && !calm) { seen(el, function () { if (el.isConnected && !el.querySelector(".rl")) roll(el, last[k].replace(/\d/g, "0"), last[k]); }); } return; }
     if (last[k] !== t) { var was = last[k]; last[k] = t; roll(el, was, t); }
   }
-  // (the dashboard's own numbers: Home's three, and My Team's games and points a game)
-  var DASH = { "Visualization Types": 1, "Dashboard Sections": 1, "Games": 1, "Players": 1, "Points / game": 1 };
+  // (the dashboard's own numbers: My Team's games and points a game. Home's two at the bottom never move: STILL)
+  var STILL = { "Visualization Types": 1, "Dashboard Sections": 1 };
+  var DASH = { "Games": 1, "Players": 1, "Points / game": 1 };
   function dash(r) {
     r.querySelectorAll("[data-testid=stMetric]").forEach(function (m) {
       var L = m.querySelector("[data-testid=stMetricLabel]"), v = m.querySelector("[data-testid=stMetricValue]"), k = L && L.textContent.trim(); if (!v || !DASH[k]) return;
@@ -42,6 +43,6 @@
     all(document.body);
     new MutationObserver(function (L) { L.forEach(function (m) { m.addedNodes.forEach(all); var t = m.type === "characterData" ? m.target.parentNode : m.target, e = t && t.closest && t.closest("[data-roll]"); if (e) look(e); }); }).observe(document.body, { childList: true, subtree: true, characterData: true });
   }
-  window.BARoll = { roll: roll, owns: function (label) { return !!(window.BA_DASH_VERSION && DASH[label]); } };
+  window.BARoll = { roll: roll, owns: function (label) { return !!(window.BA_DASH_VERSION && (DASH[label] || STILL[label])); } };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();

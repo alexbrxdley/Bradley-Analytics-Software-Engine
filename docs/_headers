@@ -8,6 +8,10 @@
 # a click on the menu. A changed script or style has a new ?v= number, so an update always shows straight away.)
 /assets/*
   Cache-Control: public, max-age=600, stale-while-revalidate=2592000
+# (the opening: kept for good on the phone, so it plays at once)
+/assets/opening/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
 /site.css
   Cache-Control: public, max-age=600, stale-while-revalidate=2592000
 /dashboard/streamlit.css

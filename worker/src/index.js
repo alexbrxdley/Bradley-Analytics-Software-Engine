@@ -6,7 +6,8 @@
 //   /nba/..., /img     NBA data and pictures for the website dashboard (src/nba.js)
 //   /ai/chat, /gh/...  the dashboard's AI Search and Community Uploads storage, with their private keys (src/site_api.js)
 //   /hudl/...          Hudl game video for the Film Room: a Hudl link resolved to its stream, relayed (src/hudl.js)
-//   /shorts            the stories' single highlights, found every few minutes (src/shorts.js)
+//   /shorts            the stories' single highlights (src/shorts.js)
+//   /highlights, /yt-hook   the full games' highlights, and YouTube telling us the moment a video is up (src/highlights.js)
 //   /hlidx/...         the Highlight Index: each highlight video's plays (src/hlidx.js)
 //   /track/<videoId>   shared tracking of a YouTube highlight video (src/track.js)
 //   /native/..., /widget   the App Store and Google Play app's notifications and Home Screen widgets (src/native.js)
@@ -27,6 +28,7 @@ import { handleProps, settleProps } from "./props.js";
 import { handleTrack } from "./track.js";
 import { handleHlidx } from "./hlidx.js";
 import { handleShorts, findShorts } from "./shorts.js";
+import { handleHook, handleHighlights, findFull, signUp, liveHighlights } from "./highlights.js";
 import { register, unregister, sendNative, nativeEvents, widget, NATIVE_KINDS } from "./native.js";
 
 const SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=";
@@ -76,6 +78,8 @@ export default {
       const [status, body] = await handleProps(req, env, url);
       return json(body, status, h);
     }
+    if (url.pathname === "/yt-hook") return handleHook(req, env, url, ctx);
+    if (url.pathname === "/highlights" && req.method === "GET") { const [status, body, extra] = await handleHighlights(env); return json(body, status, { ...h, ...extra }); }
     if (url.pathname === "/shorts") { const [status, body, extra] = await handleShorts(env); return json(body, status, { ...h, ...extra }); }
     if (url.pathname === "/widget" && req.method === "GET") { const [status, body, extra] = await widget(url, env); return json(body, status, { ...h, ...(extra || {}) }); }
     if (url.pathname.startsWith("/hlidx/")) {
@@ -120,7 +124,8 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(run(env));
+    ctx.waitUntil(findFull(env, event.scheduledTime || Date.now()).catch(() => 0).then(() => run(env)));     // (a new full-game video first: its alert goes out in the same minute)
+    ctx.waitUntil(signUp(env, event.scheduledTime || Date.now()).catch(() => {}));
     // (Betting Props: the finished games' bets, every five minutes)
     if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() % 5 === 0) ctx.waitUntil(settleProps(env).catch(() => {}));
     ctx.waitUntil(refreshInstagram(env).catch(() => {}));
@@ -139,6 +144,7 @@ export async function run(env, fetchImpl = fetch, now = Date.now()) {
   if (seen._day !== day) seen = { _day: day, inj: seen.inj, injx: seen.injx, tx: seen.tx, hl: seen.hl, recap: seen.recap, remind: seen.remind, nt: seen.nt };
   const events = detect(sb, seen);
   try { events.push(...nativeEvents(sb, seen)); } catch {}       // (these two kinds only go to the app: see below)
+  try { events.push(...detectHighlights(await liveHighlights(env), seen)); } catch {}
   // every 10 minutes: the injury report and transactions, and new highlights (small files the site's GitHub Action keeps)
   if (now - (seen.nt || 0) >= 10 * 60e3) {
     seen.nt = now;

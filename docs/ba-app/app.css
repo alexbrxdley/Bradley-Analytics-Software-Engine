@@ -26,16 +26,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;      /* the glint moves with the tilt */
   background: radial-gradient(70% 90% at calc(30% + var(--tx) * 45%) calc(0% + var(--ty) * 30%), rgba(255,255,255,.12), transparent 60%); }
 
-/* ---------------------------------------------------------- the opening */
-.splash { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #000; transition: opacity .38s ease; }
-.splash.skip { display: none; }
-.splash.out { opacity: 0; pointer-events: none; }
-.sp-logo { position: relative; width: min(100vw, 78vh, 560px); aspect-ratio: 1; transition: transform .42s cubic-bezier(.4,0,.2,1); }
-.splash.out .sp-logo { transform: scale(1.1); }
-.sp-still, .sp-film { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
-.splash.film .sp-film { opacity: 1; }
-.splash.still .sp-still { opacity: 1; transition: opacity .35s ease; }
-
 /* ---------------------------------------------------------- the wallpaper */
 .bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
 .bg canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -309,14 +299,11 @@ html.acc-holo .brand, html.acc-holo .sp-name { background-image: linear-gradient
 .tabs-in::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc((100% - 20px) / 5); border-radius: 27px; background: rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); transform: translateX(calc(var(--at) * (100% + 2px))); transition: transform .34s cubic-bezier(.3,.8,.2,1); }
 @media (prefers-reduced-motion: reduce) { .tabs-in::before { transition: none; } }
 .tabs svg { width: 28px; height: 28px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.tabs button.on .fillon { fill: #fff; }
-.tabs button.on .cut { stroke: #1c1c1e; }
-.tabs .lens-cut { fill: none; stroke: #1f1f22; stroke-width: 4.2; }
-.tabs .lens { fill: none; stroke: #fff; stroke-width: 1.9; }
-.tabs button:not(.on) .lens-cut { stroke-width: 3.6; }
+.tabs svg.ph { fill: #fff; stroke: none; } .tabs svg.ph .full { opacity: 0; } .tabs svg.ph g { transition: opacity .16s ease; }
+.tabs button.on svg.ph .full { opacity: 1; } .tabs button.on svg.ph .off { opacity: 0; }
 .tab-av { width: 31px; height: 31px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; border: 1.8px solid transparent; }
 .tab-av img { width: 100%; height: 100%; object-fit: cover; }
-.tab-av svg { width: 27px; height: 27px; }
+.tab-av svg { width: 29px; height: 29px; }
 .tabs button.on .tab-av.pic { border-color: #fff; }
 
 /* ---------------------------------------------------------- a game's highlights full screen, like opening a story */

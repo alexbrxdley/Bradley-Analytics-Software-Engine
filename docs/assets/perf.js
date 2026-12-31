@@ -10,7 +10,7 @@
   var H = document.documentElement;
   var st = document.createElement("style");
   st.textContent = ".ba-offscreen,.ba-offscreen *,.ba-offscreen::before,.ba-offscreen::after{animation-play-state:paused!important}" +
-    "html.ba-calm .bq-gold-anim,html.ba-calm .brand-text,html.ba-calm .site-nav a,html.ba-calm .page-content a,html.ba-calm .site-footer a,html.ba-calm .hero-go h1,html.ba-calm .hero-go p,html.ba-calm .hs-bar::after,html.ba-calm .lbx-open,html.ba-calm .ls-rb-name{animation-play-state:paused!important}";
+    "html.ba-calm .bq-gold-anim,html.ba-calm .brand-text,html.ba-calm .site-nav .nav-links a.active,html.ba-calm .page-content a,html.ba-calm .site-footer a,html.ba-calm .hero-go h1,html.ba-calm .hero-go p,html.ba-calm .hs-bar::after,html.ba-calm .lbx-open,html.ba-calm .ls-rb-name{animation-play-state:paused!important}";
   // (the big radio covers the page: what's behind it holds still, in this page and in the dashboard inside it)
   st.textContent += "html.br-open body>*:not(.br-stage):not(.br-fab),html.br-open body>*:not(.br-stage):not(.br-fab) *,html.ba-hold *{animation-play-state:paused!important}";
   (document.head || H).appendChild(st);

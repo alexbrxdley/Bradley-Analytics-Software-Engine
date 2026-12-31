@@ -20,7 +20,8 @@ layout: null
 <meta name="theme-color" content="#050505">
 <meta name="color-scheme" content="dark">
 <!-- Dark, Light or the device's own (assets/theme.js) -->
-<script src="/assets/theme.js?v=2"></script>
+<script src="/assets/theme.js?v=3"></script>
+<script src="/assets/opening.js?v=1"></script>
 <script src="/assets/logos.js?v=1"></script>
 <script src="/assets/in-store-app.js?v=1"></script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -44,48 +45,14 @@ layout: null
 <link rel="stylesheet" href="assets/account.css?v=11">
 <link rel="stylesheet" href="assets/community.css?v=4">
 <link rel="stylesheet" href="assets/radio.css?v=12">
-<link rel="stylesheet" href="ba-app/app.css?v=16">
+<link rel="stylesheet" href="ba-app/app.css?v=17">
 <script>
   window.BA_PUSH = { worker: "{{ site.push_worker_url }}", key: "{{ site.push_public_key }}" };
   window.BA_SB = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}", google: "{{ site.google_client_id }}" };
 </script>
 </head>
 <body class="booting">
-  <!-- the opening: the logo as a real 3D object, drawn live by the graphics chip in a thread of its own (ba-app/coin.js), so
-       it never waits for the rest of the app to start. If a phone can't, its last picture stands in. -->
-  <div class="splash" id="splash" aria-hidden="true"><div class="sp-logo" id="sp-logo"><img class="sp-still" src="ba-app/splash.webp?v=2" alt=""></div></div>
-  <script>
-    (function () {
-      var sp = document.getElementById("splash"), box = document.getElementById("sp-logo"), on = true, done = false, TEX = new URL("ba-app/coin.webp?v=1", document.baseURI).href;
-      try { on = JSON.parse(localStorage.getItem("baapp:splash") || "true") !== false; } catch (e) {}
-      try { if (sessionStorage.getItem("baapp:opened")) on = false; sessionStorage.setItem("baapp:opened", "1"); } catch (e) {}
-      function end() { if (done) return; done = true; sp.classList.add("out"); setTimeout(function () { sp.remove(); document.body.classList.remove("booting"); if (w) w.terminate(); }, 420); }
-      if (!on) { done = true; sp.className = "splash skip"; sp.remove(); document.body.classList.remove("booting"); return; }
-      function still() { if (done || sp.classList.contains("film")) return; sp.classList.add("still"); setTimeout(end, 1300); }
-      var slow = setTimeout(still, 2200), w = null;
-      function canvas() { var c = document.createElement("canvas"); c.className = "sp-film"; var o = box.querySelector("canvas"); if (o) o.remove(); box.appendChild(c); return c; }
-      var size = Math.min(960, Math.round((box.clientWidth || 390) * Math.min(3, window.devicePixelRatio || 1)));
-      function here() {                                        // (on the page itself: a browser without OffscreenCanvas)
-        var s = document.createElement("script"); s.src = "ba-app/coin.js?v=1"; s.onerror = still;
-        s.onload = function () { window.BACoin(canvas(), size, TEX, function (m) { if (m === "fail") still(); else tell(m); }); };
-        document.head.appendChild(s);
-      }
-      function tell(m) {
-        if (m === "up" && !sp.classList.contains("still")) { clearTimeout(slow); sp.classList.add("film"); setTimeout(end, 5000); }
-        else if (m === "end") end();
-      }
-      var c = canvas();
-      if (window.Worker && c.transferControlToOffscreen) {
-        try {
-          w = new Worker("ba-app/coin.js?v=1");
-          w.onmessage = function (e) { if (e.data === "fail") { w.terminate(); w = null; here(); } else tell(e.data); };
-          w.onerror = function () { w = null; here(); };
-          var o = c.transferControlToOffscreen(); w.postMessage({ canvas: o, size: size, tex: TEX }, [o]);
-        } catch (e) { w = null; here(); }
-      } else here();
-      sp.addEventListener("pointerdown", end);                 // (a tap goes straight in)
-    })();
-  </script>
+  <!-- the opening (assets/opening.js) is already on the screen: it was put there in the head -->
 
   <!-- the wallpaper (ba-app/wallpaper.js): lit by the phone's tilt -->
   <div class="bg" aria-hidden="true"><canvas id="wall"></canvas><div class="bg-shade"></div></div>
@@ -182,16 +149,12 @@ layout: null
   </section>
 
   <!-- the floating glass tab bar -->
+  <!-- the tabs' icons: Phosphor (phosphoricons.com, MIT licence): the outline, and the filled one on the page you're on -->
   <nav class="tabs" aria-label="Pages"><div class="tabs-in glass">
-    <button type="button" data-go="home" class="on" aria-label="Home"><svg viewBox="0 0 24 24"><path class="fillon" d="M4 10.4 12 4l8 6.4V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.2a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5.2H5.5A1.5 1.5 0 0 1 4 19z"/></svg></button>
-    <button type="button" data-go="db" aria-label="Database"><svg viewBox="0 0 24 24" class="i-db">
-      <ellipse class="fillon" cx="10.6" cy="5.3" rx="6.8" ry="2.5"/>
-      <path class="fillon" d="M3.8 8.3c0 1.4 3 2.5 6.8 2.5s6.8-1.1 6.8-2.5v2.8c0 1.4-3 2.5-6.8 2.5s-6.8-1.1-6.8-2.5z"/>
-      <path class="fillon" d="M3.8 13.7c0 1.4 3 2.5 6.8 2.5s6.8-1.1 6.8-2.5v2.8c0 1.4-3 2.5-6.8 2.5s-6.8-1.1-6.8-2.5z"/>
-      <circle class="lens-cut" cx="16.9" cy="15.9" r="3.5"/><path class="lens-cut" d="m19.4 18.4 2.4 2.4"/>
-      <circle class="lens" cx="16.9" cy="15.9" r="3.5"/><path class="lens" d="m19.4 18.4 2.4 2.4"/></svg></button>
-    <button type="button" data-go="games" aria-label="Games"><svg viewBox="0 0 24 24"><path class="fillon" d="M7.5 8h9a4.5 4.5 0 0 1 4.3 5.8l-1 3.3a2.3 2.3 0 0 1-3.9.9L14 16h-4l-1.9 2a2.3 2.3 0 0 1-3.9-.9l-1-3.3A4.5 4.5 0 0 1 7.5 8Z"/><path class="cut" d="M8 10.5v3M6.5 12h3"/><circle class="cut" cx="15.5" cy="11.3" r=".6"/><circle class="cut" cx="17" cy="12.8" r=".6"/></svg></button>
-    <button type="button" data-go="community" aria-label="Community"><svg viewBox="0 0 24 24"><path class="fillon" d="M20.5 4 3.5 10.6l6.6 2.6 2.6 6.8z"/><path d="m10.1 13.2 4-4"/></svg></button>
+    <button type="button" data-go="home" class="on" aria-label="Home"><svg class="ph" viewBox="0 0 256 256" aria-hidden="true"><g class="off"><path d="M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8H216a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H48V120l80-80,80,80Z"/></g><g class="full"><path d="M224,120v96a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a15.87,15.87,0,0,1,4.69-11.32l80-80a16,16,0,0,1,22.62,0l80,80A15.87,15.87,0,0,1,224,120Z"/></g></svg></button>
+    <button type="button" data-go="db" aria-label="Database"><svg class="ph" viewBox="0 0 256 256" aria-hidden="true"><g class="off"><path d="M224,200h-8V40a8,8,0,0,0-8-8H152a8,8,0,0,0-8,8V80H96a8,8,0,0,0-8,8v40H48a8,8,0,0,0-8,8v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16ZM160,48h40V200H160ZM104,96h40V200H104ZM56,144H88v56H56Z"/></g><g class="full"><path d="M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1,0-16h8V136a8,8,0,0,1,8-8H72a8,8,0,0,1,8,8v64H96V88a8,8,0,0,1,8-8h32a8,8,0,0,1,8,8V200h16V40a8,8,0,0,1,8-8h40a8,8,0,0,1,8,8V200h8A8,8,0,0,1,232,208Z"/></g></svg></button>
+    <button type="button" data-go="games" aria-label="Games"><svg class="ph" viewBox="0 0 256 256" aria-hidden="true"><g class="off"><path d="M176,112H152a8,8,0,0,1,0-16h24a8,8,0,0,1,0,16ZM104,96H96V88a8,8,0,0,0-16,0v8H72a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0v-8h8a8,8,0,0,0,0-16ZM241.48,200.65a36,36,0,0,1-54.94,4.81c-.12-.12-.24-.24-.35-.37L146.48,160h-37L69.81,205.09l-.35.37A36.08,36.08,0,0,1,44,216,36,36,0,0,1,8.56,173.75a.68.68,0,0,1,0-.14L24.93,89.52A59.88,59.88,0,0,1,83.89,40H172a60.08,60.08,0,0,1,59,49.25c0,.06,0,.12,0,.18l16.37,84.17a.68.68,0,0,1,0,.14A35.74,35.74,0,0,1,241.48,200.65ZM172,144a44,44,0,0,0,0-88H83.89A43.9,43.9,0,0,0,40.68,92.37l0,.13L24.3,176.59A20,20,0,0,0,58,194.3l41.92-47.59a8,8,0,0,1,6-2.71Zm59.7,32.59-8.74-45A60,60,0,0,1,172,160h-4.2L198,194.31a20.09,20.09,0,0,0,17.46,5.39,20,20,0,0,0,16.23-23.11Z"/></g><g class="full"><path d="M247.44,173.75a.68.68,0,0,0,0-.14L231.05,89.44c0-.06,0-.12,0-.18A60.08,60.08,0,0,0,172,40H83.89a59.88,59.88,0,0,0-59,49.52L8.58,173.61a.68.68,0,0,0,0,.14,36,36,0,0,0,60.9,31.71l.35-.37L109.52,160h37l39.71,45.09c.11.13.23.25.35.37A36.08,36.08,0,0,0,212,216a36,36,0,0,0,35.43-42.25ZM104,112H96v8a8,8,0,0,1-16,0v-8H72a8,8,0,0,1,0-16h8V88a8,8,0,0,1,16,0v8h8a8,8,0,0,1,0,16Zm40-8a8,8,0,0,1,8-8h24a8,8,0,0,1,0,16H152A8,8,0,0,1,144,104Zm84.37,87.47a19.84,19.84,0,0,1-12.9,8.23A20.09,20.09,0,0,1,198,194.31L167.8,160H172a60,60,0,0,0,51-28.38l8.74,45A19.82,19.82,0,0,1,228.37,191.47Z"/></g></svg></button>
+    <button type="button" data-go="community" aria-label="Community"><svg class="ph" viewBox="0 0 256 256" aria-hidden="true"><g class="off"><path d="M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1-7.37-4.89,8,8,0,0,1,0-6.22A8,8,0,0,1,192,112a24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.84,8,57,57,0,0,0-98.16,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z"/></g><g class="full"><path d="M64.12,147.8a4,4,0,0,1-4,4.2H16a8,8,0,0,1-7.8-6.17,8.35,8.35,0,0,1,1.62-6.93A67.79,67.79,0,0,1,37,117.51a40,40,0,1,1,66.46-35.8,3.94,3.94,0,0,1-2.27,4.18A64.08,64.08,0,0,0,64,144C64,145.28,64,146.54,64.12,147.8Zm182-8.91A67.76,67.76,0,0,0,219,117.51a40,40,0,1,0-66.46-35.8,3.94,3.94,0,0,0,2.27,4.18A64.08,64.08,0,0,1,192,144c0,1.28,0,2.54-.12,3.8a4,4,0,0,0,4,4.2H240a8,8,0,0,0,7.8-6.17A8.33,8.33,0,0,0,246.17,138.89Zm-89,43.18a48,48,0,1,0-58.37,0A72.13,72.13,0,0,0,65.07,212,8,8,0,0,0,72,224H184a8,8,0,0,0,6.93-12A72.15,72.15,0,0,0,157.19,182.07Z"/></g></svg></button>
     <button type="button" data-go="me" aria-label="Account" class="me-tab"><span class="tab-av" id="tab-av"></span></button>
   </div></nav>
 
@@ -217,9 +180,9 @@ layout: null
   <script src="ba-app/wallpaper.js?v=4"></script>
   <script src="ba-app/widgets.js?v=4"></script>
   <script src="assets/hl-index.js?v=5"></script>
-  <script src="ba-app/app.js?v=16"></script>
+  <script src="ba-app/app.js?v=17"></script>
   <script src="ba-app/native.js?v=1"></script>
-  <script src="assets/live-strip.js?v=64"></script>
+  <script src="assets/live-strip.js?v=65"></script>
   <script src="assets/highlight-track.js?v=14" defer></script>
-  <script src="assets/reel-generator.js?v=15" defer></script>
+  <script src="assets/reel-generator.js?v=16" defer></script>
 </body></html>

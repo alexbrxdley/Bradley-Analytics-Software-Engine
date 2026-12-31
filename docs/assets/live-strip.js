@@ -3521,7 +3521,16 @@
   function loadHighlights() {
     if (FILM) return Promise.resolve();
     return fetch(HL_URL + "?t=" + Math.floor(Date.now() / 300000), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; })
-      .then(function (d) { hlData = (d && d.games) || d || {}; updateHighlights(); tell(); }).catch(function () {});
+      .then(function (d) { hlData = Object.assign({}, hlLive, (d && d.games) || d || {}); updateHighlights(); tell(); }).catch(function () {}).then(liveHighlights);
+  }
+  // the site's server finds a full game's video within a minute of it going up (worker/src/highlights.js): asked every
+  // 45 seconds while the finished game on the screen has none yet, every 5 minutes otherwise
+  var hlLive = {}, hlAsked = 0;
+  function liveHighlights() {
+    if (FILM) return; var g = shownGame(), wait = g && g.final && !hlData[g.id] ? 45e3 : 300e3; if (Date.now() - hlAsked < wait) return; hlAsked = Date.now();
+    return fetch("/highlights").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+      var was = JSON.stringify(hlLive); hlLive = (d && d.games) || {}; if (JSON.stringify(hlLive) === was) return;
+      Object.keys(hlLive).forEach(function (k) { if (!hlData[k]) hlData[k] = hlLive[k]; }); updateHighlights(); tell(); }).catch(function () {});
   }
   function shownGame() {
     if (!index) return null;
@@ -3636,6 +3645,7 @@
     if (playing) play();                                       // (it came along from another page: back in its place)
   }
   setInterval(function () { if (!document.hidden) loadHighlights(); }, 10 * 60e3);
+  setInterval(function () { if (!document.hidden) liveHighlights(); }, 15e3);
   setInterval(function () { if (!document.hidden) updateHighlights(); }, 30e3);      // (a game that has just ended)
 
   // ------------------------------------------------------------ other scripts (the tape at the top of every page)

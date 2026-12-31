@@ -122,7 +122,7 @@
   // (the Highlight Index: assets/hl-index.js -- every play of the NBA's highlight video, who and what, its start and end)
   var hlJson = null;
   function indexFor(g) {
-    if (!hlJson) hlJson = fetch("/data/highlights.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).catch(function () { return {}; });
+    if (!hlJson) { hlJson = Promise.all([fetch("/data/highlights.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).catch(function () { return {}; }), fetch("/highlights").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })]).then(function (r) { var d = r[0] || {}; d.games = Object.assign({}, (r[1] || {}).games, d.games || {}); return d; }); setTimeout(function () { hlJson = null; }, 60e3); }
     return hlJson.then(function (d) {
       var v = d && d.games && d.games[g.id]; if (!v || !v.id) return null;
       return script("/assets/hl-index.js?v=4", function () { return !!window.BAHLIndex; }).then(function () { return window.BAHLIndex.get(v.id); })

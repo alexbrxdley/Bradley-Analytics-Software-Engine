@@ -30,21 +30,22 @@ body > section.ba-film-home, body > section.ba-insta-home { margin: var(--gap-se
 body > section.ba-reels { margin: var(--gap-sec) auto 0; padding-block: 0; } body > #dashboard-instagram-wrap { margin-block: var(--gap-title) 0; }
 
 /* ---------------------------------------------------------------- buttons */
-body :is(.cs-go, .cs-send, .gm-btn, .rg-go, .ba-film-go, .acct-btn, .cm-btn, .cm-more, .fr-btn, .lbx-open, .back-games) {
+body :is(.cs-go, .cs-send, .gm-btn, .rg-go, .ba-film-go, .acct-btn, .cm-btn, .cm-more, .fr-btn, .nt-btn, .lbx-open, .back-games) {
   box-sizing: border-box; min-height: 44px; padding: 0 22px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   font: 700 14.5px/1.1 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0; text-transform: none; text-align: center; text-decoration: none; cursor: pointer; animation: none;
   transition: filter .18s ease, background-color .18s ease, border-color .18s ease, transform .12s ease; }
-body :is(.cs-go, .cs-send, .gm-btn, .rg-go, .ba-film-go, .acct-btn, .cm-btn, .cm-more, .fr-btn, .lbx-open, .back-games)[hidden] { display: none; }
-html body :is(.cs-go, .cs-send, .gm-btn:not(.ghost), .rg-go, .ba-film-go, .acct-btn:not(.acct-ghost), .cm-btn:not(.ghost):not(.danger), .fr-btn:not(.ghost)) {
+body :is(.cs-go, .cs-send, .gm-btn, .rg-go, .ba-film-go, .acct-btn, .cm-btn, .cm-more, .fr-btn, .nt-btn, .lbx-open, .back-games)[hidden] { display: none; }
+html body :is(.cs-go, .cs-send, .gm-btn:not(.ghost), .rg-go, .ba-film-go, .acct-btn:not(.acct-ghost), .cm-btn:not(.ghost):not(.danger), .fr-btn:not(.ghost), .nt-btn:not(.ghost)) {
   border: 0; color: #1a1408 !important; -webkit-text-fill-color: #1a1408; background: linear-gradient(135deg, #C9A23A, #F5D370 50%, #FFF0B8) border-box !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; box-shadow: none; }
-html body :is(.gm-btn.ghost, .acct-btn.acct-ghost, .cm-btn.ghost, .cm-more, .fr-btn.ghost) {
+html body :is(.gm-btn.ghost, .acct-btn.acct-ghost, .cm-btn.ghost, .cm-more, .fr-btn.ghost, .nt-btn.ghost) {
   border: 1px solid var(--line); color: #F4F1EA !important; -webkit-text-fill-color: #F4F1EA; background: #17150F !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; box-shadow: none; }
 @media (hover: hover) {
-  html body :is(.cs-go, .cs-send, .gm-btn:not(.ghost), .rg-go, .ba-film-go, .acct-btn:not(.acct-ghost), .cm-btn:not(.ghost), .fr-btn:not(.ghost)):not(:disabled):hover { filter: brightness(1.08); }
-  html body :is(.gm-btn.ghost, .acct-btn.acct-ghost, .cm-btn.ghost, .cm-more, .fr-btn.ghost, .lbx-open):not(:disabled):hover { border-color: #D4AF37; background-color: #201D15 !important; }
+  html body :is(.cs-go, .cs-send, .gm-btn:not(.ghost), .rg-go, .ba-film-go, .acct-btn:not(.acct-ghost), .cm-btn:not(.ghost), .fr-btn:not(.ghost), .nt-btn:not(.ghost)):not(:disabled):hover { filter: brightness(1.08); }
+  html body :is(.gm-btn.ghost, .acct-btn.acct-ghost, .cm-btn.ghost, .cm-more, .fr-btn.ghost, .nt-btn.ghost, .lbx-open):not(:disabled):hover { border-color: #D4AF37; background-color: #201D15 !important; }
 }
-body :is(.cs-go, .cs-send, .gm-btn, .rg-go, .ba-film-go, .acct-btn, .cm-btn, .cm-more, .fr-btn, .lbx-open):not(:disabled):active { transform: scale(.975); }
-html body :is(.cs-go, .cs-send, .gm-btn, .rg-go, .ba-film-go, .acct-btn, .cm-btn, .cm-more, .fr-btn, .lbx-open, .game-card, .fo, .dp-c)::after:hover, html body a:is(.cs-go, .gm-btn, .ba-film-go, .acct-btn, .cm-btn, .fr-btn)::after { content: none !important; }
+body :is(.cs-go, .cs-send, .gm-btn, .rg-go, .ba-film-go, .acct-btn, .cm-btn, .cm-more, .fr-btn, .nt-btn, .lbx-open):not(:disabled):active { transform: scale(.975); }
+/* (the site's words-in-a-sentence links have a gold line drawn under them: a button, a card or a picture never does) */
+html body :is(a, button):is([class*="btn"], [class*="card"], .cs-go, .cs-send, .rg-go, .ba-film-go, .cm-more, .lbx-open, .fo, .dp-c, .back-games, .hero-go, .ig-more, .ig-open, .pf-gold-link, .go)::after { content: none !important; }
 /* where there's little room: filters, and buttons inside a tight row */
 body :is(.fd-re, .gmc-call, .gmc-grade, .pf3-acts) .gm-btn, body .pf3-acts .acct-btn, body .fr-btn.small, body .cm-tabs button { min-height: 36px; padding: 0 16px; font-size: 13px; }
 body .cm-tabs button { border-radius: 999px; font: 700 13px/1 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; }
