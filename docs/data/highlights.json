@@ -26695,6 +26695,63 @@
    ],
    "title": "ROCKETS at WARRIORS | FULL GAME HIGHLIGHTS | December 30, 2026"
   },
+  "401910226": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Markiz - Legend",
+     "id": "k2USkykfihM",
+     "title": "San Antonio Spurs vs Charlotte Hornets Full Game Highlights | Dec 31, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "kIqAr1QTHqs",
+     "title": "San Antonio Spurs vs Charlotte Hornets Full Game Highlights - December 31, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Haobao8989",
+     "id": "exHziSr4vDE",
+     "title": "San Antonio Spurs vs Charlotte Hornets Game 3rd+4th Highlights - December 31, 2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261231",
+   "id": "OdMI3lB5rRE",
+   "published": "2026-12-31T20:49:10+00:00",
+   "teams": [
+    "SA",
+    "CHA"
+   ],
+   "title": "SPURS at HORNETS | FULL GAME HIGHLIGHTS | December 31, 2026"
+  },
   "401937079": {
    "allowed": [
     "AR",
@@ -28121,5 +28178,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2026-12-31T16:43:22+00:00"
+ "updated": "2026-12-31T22:18:40+00:00"
 }
