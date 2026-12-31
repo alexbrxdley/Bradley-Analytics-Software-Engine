@@ -528,3 +528,6 @@ html.ba-pip .story-bars, html.ba-pip .story-top, html.ba-pip .story-foot, html.b
 /* while a story is open, everything under it is put away and stands still: the phone has only the highlight to show */
 html.ba-behind body > *:not(.story):not(.toast), html.ba-behind body > *:not(.story):not(.toast) * { visibility: hidden !important; animation-play-state: paused !important; transition: none !important; }
 .story-bars { will-change: transform; } .story-v { transform: translateZ(0); }
+/* a closed story keeps its two players, ready but not drawn (a hidden page part would make the phone start them over) */
+.story[hidden] { display: flex !important; visibility: hidden !important; pointer-events: none; z-index: -5; background: none; }
+.story[hidden] * { visibility: hidden !important; pointer-events: none !important; animation: none !important; }

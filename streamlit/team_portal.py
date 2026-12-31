@@ -1192,10 +1192,12 @@ html,body{margin:0;background:transparent;color:#ececea;font-family:"Helvetica N
 .f textarea:focus{border-color:#D4AF37}
 .f button{border:0;border-radius:20px;padding:0 18px;background:linear-gradient(135deg,#B8860B,#F5D370 50%,#B8860B);color:#0d0d0d;font:700 13px/1 inherit;cursor:pointer}
 .e{margin:auto;color:#8D877D;font-size:13px;text-align:center}
+.m[data-m]{cursor:pointer}.fl{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px 4px}.fl span{flex-basis:100%;font-size:12px;color:#8D877D}
+.fl button{border:1px solid #3A362E;background:#14130f;color:#ececea;border-radius:16px;padding:9px 14px;font:500 12.5px/1 inherit;cursor:pointer}.top .mo{display:none;margin-left:auto;background:none;border:0;color:#F5D370;font:500 12.5px/1 inherit;padding:8px 0 8px 10px;cursor:pointer}.top .mo+.live{margin-left:12px}
 @media(max-width:640px){.l{width:100%;flex:1 1 auto;border-right:0}.r{display:none}.w.chat .l{display:none}.w.chat .r{display:flex}.top .bk{display:block}.m{max-width:85%}}
 </style>
 <div class="w" id="w"><div class="l" id="list"></div>
-<div class="r"><div class="top"><button class="bk" id="bk">&lsaquo;</button><b id="title"></b><span class="live" id="live"><i></i><span>connecting</span></span></div>
+<div class="r"><div class="top"><button class="bk" id="bk">&lsaquo;</button><b id="title"></b><button class="mo" id="mo" type="button">Block</button><span class="live" id="live"><i></i><span>connecting</span></span></div>
 <div class="ms" id="ms"></div>
 <div class="f"><textarea id="tx" placeholder="Message..." maxlength="2000"></textarea><button id="send">Send</button></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1209,12 +1211,32 @@ function tok(){                      // the freshest sign-in the page has (the w
   return C.token; }
 function H(){ return { apikey: C.key, Authorization: 'Bearer ' + tok(), 'Content-Type': 'application/json' }; }
 function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+// report a message or block a person (supabase/schema-18.sql): what you report and whom you block is gone from your screen at once
+var gone = {}, blocked = {};
+function api(path, body, extra){ return fetch(C.url + '/rest/v1/' + path, {method:'POST', headers: Object.assign(H(), extra || {}), body: JSON.stringify(body)}).then(function(r){ if (!r.ok) return r.json().then(function(j){ throw new Error(j.message || 'try again'); }); }); }
+function report(id, why){ return api('rpc/report_message', {m: id, why: why}).then(function(){ gone[id] = 1; list(); show(); note("Reported. You won't see it again."); }).catch(function(e){ note("Couldn't report it: " + e.message); }); }
+function block(who){ return api('user_blocks?on_conflict=blocker,blocked', {blocked: who}, {Prefer:'resolution=ignore-duplicates'}).then(function(){ blocked[who] = 1; list(); show(); note('Blocked ' + (names[who] || 'this member') + '.'); }).catch(function(e){ note("Couldn't block them: " + e.message); }); }
+function unblock(who){ return fetch(C.url + '/rest/v1/user_blocks?blocked=eq.' + who, {method:'DELETE', headers: H()}).then(function(r){ if (!r.ok) throw 0; delete blocked[who]; return load(); }).then(function(){ list(); show(); note('Unblocked ' + (names[who] || 'this member') + '.'); }).catch(function(){ note("Couldn't unblock them. Try again."); }); }
+function blocks(){ return fetch(C.url + '/rest/v1/user_blocks?select=blocked', {headers: H()}).then(function(r){ return r.ok ? r.json() : []; }).then(function(rows){ (rows || []).forEach(function(x){ blocked[x.blocked] = 1; }); }).catch(function(){}); }
+function note(t){ var b = document.getElementById('ms'), d = document.createElement('div'); d.className = 'e'; d.style.margin = '6px auto'; d.textContent = t; b.appendChild(d); b.scrollTop = b.scrollHeight; }
+function flag(el){
+  var had = document.querySelector('.fl'); if (had) { var same = had.previousSibling === el; had.remove(); if (same) return; }
+  var id = +el.getAttribute('data-m'), m = msgs.filter(function(x){ return x.id === id; })[0]; if (!m) return;
+  var d = document.createElement('div'); d.className = 'fl';
+  d.innerHTML = '<button data-r>Report message</button><button data-b>Block ' + esc(names[m.sender] || 'this member') + '</button><button data-c>Cancel</button>';
+  d.onclick = function(e){ var b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-c')) return d.remove();
+    if (b.hasAttribute('data-r')) { d.innerHTML = '<span>Why are you reporting it?</span>' + ['Spam','Harassment or hate','Nudity or violence','Something else'].map(function(w){ return '<button data-w="' + w + '">' + w + '</button>'; }).join('') + '<button data-c>Cancel</button>'; return; }
+    d.querySelectorAll('button').forEach(function(x){ x.disabled = true; });
+    if (b.hasAttribute('data-w')) report(id, b.getAttribute('data-w')); else block(m.sender); };
+  el.after(d); d.scrollIntoView({block:'nearest'});
+}
 function convOf(m){ return m.recipient ? (m.sender === C.me ? m.recipient : m.sender) : 'team'; }
 function initials(n){ return esc((n || '?').replace('@','').split(/\\s+/).map(function(x){ return x[0]; }).join('').slice(0,2).toUpperCase()); }
 function list(){
   var items = (C.teamChat ? [{id:'team', name: C.teamName, role:'Team chat', avatar:''}] : []).concat(C.people);
   document.getElementById('list').innerHTML = items.map(function(p){
-    var last = msgs.filter(function(m){ return convOf(m) === p.id; }).slice(-1)[0];
+    var last = msgs.filter(function(m){ return convOf(m) === p.id && !hid(m); }).slice(-1)[0];
     return '<div class="it'+(p.id===cur?' on':'')+'" data-id="'+p.id+'"><div class="av" style="'+(p.avatar?'background-image:url('+esc(p.avatar)+')':'')+'">'+
       (p.avatar ? '' : (p.id==='team' ? '&#9673;' : initials(p.name)))+'</div><div style="min-width:0"><b>'+esc(p.name)+'</b><small>'+
       esc(last ? (last.sender===C.me?'You: ':'')+last.body.slice(0,40) : p.role)+'</small></div>'+(unread[p.id]?'<span class="un">'+unread[p.id]+'</span>':'')+'</div>'; }).join('');
@@ -1224,16 +1246,19 @@ function list(){
 function show(){
   var p = cur === 'team' ? {name: C.teamName + ' · team chat'} : (C.people.filter(function(x){ return x.id === cur; })[0] || {name:''});
   document.getElementById('title').textContent = p.name;
-  var box = document.getElementById('ms'), mine = msgs.filter(function(m){ return convOf(m) === cur; }), prev = null;
+  var box = document.getElementById('ms'), mine = msgs.filter(function(m){ return convOf(m) === cur && !hid(m); }), prev = null, mo = document.getElementById('mo');
+  mo.style.display = cur === 'team' ? 'none' : 'block'; mo.textContent = blocked[cur] ? 'Unblock' : 'Block';
   box.innerHTML = mine.length ? mine.map(function(m){
     var t = new Date(m.created_at), who = (cur === 'team' && m.sender !== C.me && m.sender !== prev) ? '<div class="who">'+esc(names[m.sender] || 'Member')+'</div>' : '';
     prev = m.sender;
-    return who + '<div class="m'+(m.sender===C.me?' me':'')+'">'+esc(m.body)+'<small>'+t.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</small></div>'; }).join('')
+    return who + '<div class="m'+(m.sender===C.me?' me"':'" data-m="'+m.id+'" title="Report or block"')+'>'+esc(m.body)+'<small>'+t.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'</small></div>'; }).join('')
     : '<div class="e">No messages yet - say hi.</div>';
   box.scrollTop = box.scrollHeight;
+  [].forEach.call(box.querySelectorAll('[data-m]'), function(el){ el.onclick = function(){ if (!String(window.getSelection())) flag(el); }; });
 }
+function hid(m){ return m.sender !== C.me && (gone[m.id] || blocked[m.sender]); }
 function add(m){ if (seen[m.id]) return; seen[m.id] = 1; msgs.push(m); msgs.sort(function(a,b){ return a.id - b.id; });
-  var c = convOf(m); if (c !== cur && m.sender !== C.me) unread[c] = (unread[c] || 0) + 1; }
+  var c = convOf(m); if (c !== cur && m.sender !== C.me && !hid(m)) unread[c] = (unread[c] || 0) + 1; }
 function load(){
   return fetch(C.url + '/rest/v1/messages?team_id=eq.' + C.team + '&select=id,sender,recipient,body,created_at&order=id.asc&limit=500', {headers: H()})
     .then(function(r){ return r.ok ? r.json() : []; }).then(function(rows){ var n = msgs.length; (rows || []).forEach(add); if (msgs.length !== n || !n) { list(); show(); } })
@@ -1249,12 +1274,13 @@ function send(){
     .catch(function(e){ tx.value = body; alert("Couldn't send it: " + e.message); });
 }
 document.getElementById('send').onclick = send;
+document.getElementById('mo').onclick = function(){ if (cur === 'team') return; if (blocked[cur]) unblock(cur); else block(cur); };
 document.getElementById('tx').addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
 document.getElementById('bk').onclick = function(){ document.getElementById('w').classList.remove('chat'); };
 var live = false, poll = null;
 function setLive(on){ live = on; var el = document.getElementById('live'); el.className = 'live' + (on ? ' on' : ''); el.lastChild.textContent = on ? 'live' : 'updating';
   clearInterval(poll); poll = setInterval(load, on ? 60000 : 4000); }
-load().then(function(){ list(); show(); });
+blocks().then(load).then(function(){ list(); show(); });
 setLive(false);
 try {
   var sbc = window.supabase.createClient(C.url, C.key, {auth: {persistSession: false, autoRefreshToken: false}});

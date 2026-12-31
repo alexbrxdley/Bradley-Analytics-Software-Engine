@@ -323,7 +323,7 @@
       var paint = function (rows) {
         box.innerHTML = (rows.length ? rows.map(function (m) {
           return '<div class="cm-c" data-cid="' + esc(m.id) + '">' + av(m.user, 26) + '<div><span>' + userLink(m.user) + " " + esc(m.body) + "</span><small>" + esc(ago(m.created)) +
-            (m.mine || m.on_mine ? ' &middot; <button type="button" class="cm-cdel">Delete</button>' : "") + (m.mine || !me() ? "" : ' &middot; <button type="button" class="cm-cdel cm-crep">Report</button>') + "</small></div></div>";
+            (m.mine || m.on_mine ? ' &middot; <button type="button" class="cm-cdel">Delete</button>' : "") + (m.mine || !me() ? "" : ' &middot; <button type="button" class="cm-cdel cm-crep">Report</button>' + (m.user && m.user.username ? ' &middot; <button type="button" class="cm-cdel cm-cblk" data-u="' + esc(m.user.username) + '">Block</button>' : "")) + "</small></div></div>";
         }).join("") : '<p class="cm-note">No comments yet.</p>') +
           (me() ? '<form class="cm-reply"><input maxlength="500" placeholder="Add a comment…" enterkeyhint="send"><button type="submit" class="cm-btn">Send</button></form>'
                 : '<p class="cm-note"><a href="/account.html">Sign in</a> to comment.</p>');
@@ -340,6 +340,7 @@
         box.querySelectorAll(".cm-cdel").forEach(function (b) {
           b.addEventListener("click", function () {
             var cid = b.closest(".cm-c").getAttribute("data-cid");
+            if (b.classList.contains("cm-cblk")) { var who = b.getAttribute("data-u"); b.disabled = true; client().then(function (c) { return c.rpc("block_user", { u: who }); }).then(function (r) { if (r.error) throw r.error; items = items.filter(function (x) { return !x.user || x.user.username !== who; }); toast("Blocked @" + esc(who)); if (p.user && p.user.username === who) draw(); else return get(); }).catch(function (er) { b.disabled = false; toast(esc(friendly(er))); }); return; }
             if (b.classList.contains("cm-crep")) { b.disabled = true; report({ comment_id: cid, reason: "Comment" }).then(function () { toast("Reported. You won&rsquo;t see it again"); return get(); }).catch(function (er) { b.disabled = false; toast(esc(friendly(er))); }); return; }
             client().then(function (c) { return c.from("community_comments").delete().eq("id", cid); }).then(function () {
               p.comments = Math.max(0, (p.comments || 1) - 1); art.querySelector(".cm-com span").textContent = p.comments || ""; return get();
