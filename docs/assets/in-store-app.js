@@ -3,11 +3,11 @@
 
    Team logos and player photos belong to the NBA and its teams, and Apple and Google turn down apps that show them without
    permission. So in the app each team is its colour and letters, and each player a plain portrait with their initials.
-   On since Dec 31, 2026: the real team logos. To show the real player photos too (or to put the plain ones back): true or
+   On since Dec 31, 2026: the real team logos and player photos. To put the plain ones back: true or
    false on the SHOW_ line below. No new build. */
 (function () {
   "use strict";
-  var SHOW_LOGOS = true, SHOW_PHOTOS = false;
+  var SHOW_LOGOS = true, SHOW_PHOTOS = true;
   if (!/BradleyAnalyticsApp/.test(navigator.userAgent) && !/[?&]storelook=1/.test(location.search)) return;
   window.BA_STORE_APP = true;
   document.documentElement.classList.add("ba-store");
