@@ -3981,13 +3981,15 @@
     }
     return onScreen ? 1000 : 10000;
   }
+  function asleep() { return document.hidden || document.documentElement.classList.contains("ba-behind"); }
+  document.addEventListener("ba:back", function () { clearTimeout(liveTimer); liveTimer = null; if (index && needsRefresh()) setTimeout(liveTick, 250); });
   function manageRefresh() {
-    if (liveTimer || !needsRefresh() || document.hidden) return;
+    if (liveTimer || !needsRefresh() || asleep()) return;
     liveTimer = setTimeout(liveTick, pollGap());
   }
   function liveTick() {
     liveTimer = null;
-    if (document.hidden || !index) return;              // picks up again the moment the tab is shown
+    if (asleep() || !index) return;                     // picks up again the moment the tab is shown (or the story over it closes)
     var today = etDay(new Date().toISOString());
     if ((index.madeFor && index.madeFor !== today) || holdOver()) { newDay(); return; }
     var d = liveDay();

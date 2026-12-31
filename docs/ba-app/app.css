@@ -524,3 +524,7 @@ html.ba-pip .bam .bam-bar, html.ba-pip .bam .bam-ui, html.ba-pip .bam-e { displa
 html.ba-pip .bam .bam-v { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
 html.ba-pip .story-bars, html.ba-pip .story-top, html.ba-pip .story-foot, html.ba-pip .st-snd { display: none !important; }
 #set-native .set-row span { display: flex; flex-direction: column; } #set-native small { color: var(--mute); font-size: 11.5px; margin-top: 2px; }
+
+/* while a story is open, everything under it is put away and stands still: the phone has only the highlight to show */
+html.ba-behind body > *:not(.story):not(.toast), html.ba-behind body > *:not(.story):not(.toast) * { visibility: hidden !important; animation-play-state: paused !important; transition: none !important; }
+.story-bars { will-change: transform; } .story-v { transform: translateZ(0); }

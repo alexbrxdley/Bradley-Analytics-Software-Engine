@@ -3,17 +3,18 @@
 
    Team logos and player photos belong to the NBA and its teams, and Apple and Google turn down apps that show them without
    permission. So in the app each team is its colour and letters, and each player a plain portrait with their initials.
-   To show the real ones in the app (once you have permission): change false to true on the next line. No new build. */
+   On since Dec 31, 2026: the real team logos. To show the real player photos too (or to put the plain ones back): true or
+   false on the SHOW_ line below. No new build. */
 (function () {
   "use strict";
-  var SHOW_LOGOS_AND_PHOTOS = false;
+  var SHOW_LOGOS = true, SHOW_PHOTOS = false;
   if (!/BradleyAnalyticsApp/.test(navigator.userAgent) && !/[?&]storelook=1/.test(location.search)) return;
   window.BA_STORE_APP = true;
   document.documentElement.classList.add("ba-store");
   // sign-in with Google can't run inside an app's own window (Google refuses it): email or @username and a password there
   var css = document.createElement("style"); css.textContent = "html.ba-store .acct-gbox,html.ba-store .acct-or,html.ba-store .acct-google{display:none!important}";
   (document.head || document.documentElement).appendChild(css);
-  if (SHOW_LOGOS_AND_PHOTOS) return;
+  if (SHOW_LOGOS && SHOW_PHOTOS) return;
   var T = "atl37ATLC8102E bos38BOS007A33 bkn51BKN2B2B2B cha66CHA1D1160 chi41CHICE1141 cle39CLE860038 dal42DAL00538C den43DEN0E2240 det65DETC8102E gs44GSW1D428A hou45HOUCE1141 ind54IND002D62 lac46LAC1D428A lal47LAL552583 mem63MEM5D76A9 mia48MIA98002E mil49MIL00471B min50MIN0C2340 no40NOP0C2340 ny52NYK006BB6 okc60OKC007AC1 orl53ORL0077C0 phi55PHI006BB6 phx56PHX1D1160 por57PORE03A3E sac58SAC5A2D81 sa59SAS3A3F45 tor61TORCE1141 utah62UTA002B5C wsh64WAS002B5C".split(" ");
   var by = {}, C = {}, FACE = "";
   T.forEach(function (x) { var m = /^([a-z]+)(\d\d)([A-Z]{3})(.{6})$/.exec(x), t = { a: m[3], c: "#" + m[4] }; by[m[1]] = t; by[m[3].toLowerCase()] = t; by["16106127" + m[2]] = t; });
@@ -33,7 +34,8 @@
   function swap(u, name) {
     u = String(u == null ? "" : u); if (!u || u.slice(0, 5) === "data:" || u.slice(0, 5) === "blob:") return u;
     var d = u; try { d = decodeURIComponent(u); } catch (e) {}
-    if (/headshots?\//i.test(d)) return face(name);
+    if (/headshots?\//i.test(d)) return SHOW_PHOTOS ? u : face(name);
+    if (SHOW_LOGOS) return u;
     if (/Boston-Celtics/i.test(d)) return badge(by.bos);
     if (/new-jersey-nets/i.test(d)) return badge({ a: "NJN", c: "#002A60" });
     var m = /teamlogos\/nba\/\d+(?:-dark)?\/(?:scoreboard\/)?([a-z]+)\./i.exec(d); if (m) return badge(by[m[1].toLowerCase()]);

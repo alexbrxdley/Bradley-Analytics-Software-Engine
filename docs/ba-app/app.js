@@ -513,8 +513,8 @@
   });
   // ---- the stories, as on Instagram. Tap the right side: the next highlight (after the last, the next game). The left
   //      side: the one before. Swipe sideways: the next / last game. Hold: slow motion. Swipe down: close.
-  //      Three players are made once and stay: the highlight you're watching, the next one and the one before. YouTube puts
-  //      its title and buttons over a video for its first four seconds, so the two you can't see are already rolling, in
+  //      Two players are made once and stay: the highlight you're watching and the next one. YouTube puts
+  //      its title and buttons over a video for its first four seconds, so the one you can't see is already rolling, in
   //      slow motion: when you tap, that's long over and the highlight has hardly begun. A tap only changes which player you
   //      see. (Paused, or jumped to, a video gets its title again: so neither is ever done to one that's about to be seen.)
   var SL = [], gAt = -1, iAt = 0, held = false, storyRaf = 0, SLOT = [], CLEAR = 4300, SLOW = 0.25;
@@ -554,7 +554,7 @@
   }
   function put3(g, c, keep) {
     var P = slotOf(g, c); if (P) return P;
-    if (SLOT.length < 3) return aim(newPlayer(), g, c);
+    if (SLOT.length < 2) return aim(newPlayer(), g, c);
     var free = SLOT.filter(function (q) { return !isCur(q) && !q.f.classList.contains("on") && !(keep && keep[q.key]); })[0];
     return free ? aim(free, g, c) : null;
   }
@@ -606,10 +606,9 @@
     if (nx) keep[keyOf(nx[0], nx[1])] = 1; if (pv) keep[keyOf(pv[0], pv[1])] = 1;
     aroundT = setTimeout(function () {
       if (gAt !== g || iAt !== c) return;
-      if (nx) put3(nx[0], nx[1], keep);
-      if (pv) setTimeout(function () { if (gAt === g && iAt === c) put3(pv[0], pv[1], keep); }, 350);
+      if (nx) put3(nx[0], nx[1], keep);                    // (only the next one waits ready: a phone plays two videos easily, not three)
       [nx && nextOf(nx[0], nx[1])].forEach(function (x) { if (x) { new Image().src = pic(clip(x[0], x[1])); } });
-    }, 60);
+    }, 900);                                                 // (once the one you're watching is well under way)
   }
   function pic(it) { return "https://i.ytimg.com/vi/" + encodeURIComponent(it.id) + "/oar2.jpg"; }
   function ago(at) { var m = Math.max(1, Math.round((Date.now() - Date.parse(at)) / 60000)); return m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; }
@@ -646,7 +645,7 @@
     if (!it) return;
     if (it.bad) { gAt = g; iAt = c; var o = dir < 0 ? prevOf(g, c) : nextOf(g, c); if (o) show(o[0], o[1], dir); else closeStory(); return; }
     gAt = g; iAt = c;
-    $("#story").hidden = false; document.body.classList.add("story-on");
+    $("#story").hidden = false; document.body.classList.add("story-on"); document.documentElement.classList.add("ba-behind");     // (everything under the story stands still: app.css)
     if (first && window.BAMini && BAMini.vid()) BAMini.close();
     var seen = get("seenC", {}); seen[it.id] = 1; put("seenC", seen);
     var P = slotOf(g, c);
@@ -675,7 +674,7 @@
     show(i, Math.max(0, c), 0);
   }
   function closeStory() {
-    $("#story").hidden = true; document.body.classList.remove("story-on"); gAt = -1; held = false; $("#story").classList.remove("held");
+    $("#story").hidden = true; document.body.classList.remove("story-on"); document.documentElement.classList.remove("ba-behind"); document.dispatchEvent(new Event("ba:back")); gAt = -1; held = false; $("#story").classList.remove("held");
     clearTimeout(aroundT); dropAll(); SL = [];
     var v = $("#story .story-v"); $("#story .story-bars").innerHTML = ""; v.classList.remove("live", "wait"); v.style.backgroundImage = "";
     storyKey = ""; drawStories();
