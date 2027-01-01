@@ -95,7 +95,8 @@
   "20261227",
   "20261228",
   "20261229",
-  "20261230"
+  "20261230",
+  "20261231"
  ],
  "games": {
   "401909088": {
@@ -27037,6 +27038,177 @@
    ],
    "title": "NETS at KINGS | FULL GAME HIGHLIGHTS | December 31, 2026"
   },
+  "401910232": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Markiz - Legend",
+     "id": "W4KrF_noML8",
+     "title": "Los Angeles Lakers vs New Orleans Pelicans Full Game Highlights | Dec 31, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "H_BIIADJzzk",
+     "title": "Los Angeles Lakers vs New Orleans Pelicans Full Game Highlights - December 31, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Markiz - Legend",
+     "id": "4wrO-yMwvwA",
+     "title": "Los Angeles Lakers vs New Orleans Pelicans Game 2nd Highlights | Dec 31, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261231",
+   "id": "tA9avSXDVsw",
+   "published": "2027-01-01T03:50:03+00:00",
+   "teams": [
+    "LAL",
+    "NO"
+   ],
+   "title": "LAKERS at PELICANS | FULL GAME HIGHLIGHTS | December 31, 2026"
+  },
+  "401910233": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Markiz - Legend",
+     "id": "OqRf-cV-sKk",
+     "title": "Miami Heat vs Oklahoma City Thunder Full Game Highlights | Dec 31, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "AvJZxMVzBvo",
+     "title": "Oklahoma City Thunder vs Miami Heat Full Game Highlights - December 31, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Haobao8989",
+     "id": "LauLdTQxsbw",
+     "title": "Miami Heat vs Oklahoma City Thunder Game 2nd Highlights - December 31, 2026 | NBA"
+    }
+   ],
+   "blocked": [],
+   "day": "20261231",
+   "id": "41ILWtIry6g",
+   "published": "2027-01-01T03:57:37+00:00",
+   "teams": [
+    "MIA",
+    "OKC"
+   ],
+   "title": "HEAT at THUNDER | FULL GAME HIGHLIGHTS | December 31, 2026"
+  },
+  "401910234": {
+   "allowed": [
+    "AR",
+    "AU",
+    "BR",
+    "CA",
+    "CL",
+    "CO",
+    "DO",
+    "GU",
+    "ID",
+    "IN",
+    "JM",
+    "JP",
+    "MN",
+    "MX",
+    "MY",
+    "NZ",
+    "PE",
+    "PH",
+    "PR",
+    "SG",
+    "TH",
+    "US",
+    "VE",
+    "VN"
+   ],
+   "alts": [
+    {
+     "blocked": [],
+     "channel": "Markiz - Legend",
+     "id": "VlkeU2zhdYo",
+     "title": "New York Knicks vs Phoenix Suns Full Game Highlights | Dec 31, 2026 | NBA Highlights"
+    },
+    {
+     "blocked": [],
+     "channel": "GAMETIME HIGHLIGHTS",
+     "id": "jGxQHuaCg30",
+     "title": "New York Knicks vs Phoenix Suns Full Game Highlights - December 31, 2026 | NBA Season"
+    },
+    {
+     "blocked": [],
+     "channel": "Markiz - Legend",
+     "id": "oUpRK_RiSYY",
+     "title": "New York Knicks vs Phoenix Suns Game 2nd Highlights | Dec 31, 2026 | NBA Highlights"
+    }
+   ],
+   "blocked": [],
+   "day": "20261231",
+   "id": "qIK1OXaz9Kw",
+   "published": "2027-01-01T04:59:28+00:00",
+   "teams": [
+    "NY",
+    "PHX"
+   ],
+   "title": "KNICKS at SUNS | FULL GAME HIGHLIGHTS | December 31, 2026"
+  },
   "401937079": {
    "allowed": [
     "AR",
@@ -28463,5 +28635,5 @@
    "title": "TRAIL BLAZERS at MAVERICKS | FULL GAME HIGHLIGHTS | December 10, 2026"
   }
  },
- "updated": "2027-01-01T02:53:56+00:00"
+ "updated": "2027-01-01T18:31:11+00:00"
 }
