@@ -536,7 +536,8 @@ html.ba-behind body > *:not(.story):not(.toast), html.ba-behind body > *:not(.st
 .story { perspective: 1400px; overflow: hidden; }
 .st-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .st-face[hidden] { display: none; } .st-nx { z-index: 2; } .story.turning .st-face { will-change: transform; }
-.st-face::after { content: ""; position: absolute; inset: 0; z-index: 9; background: #000; opacity: var(--sh, 0); pointer-events: none; }
+.st-sh { position: absolute; inset: 0; z-index: 9; background: #000; opacity: 0; pointer-events: none; }
+.st-po { position: absolute; z-index: 0; left: 50%; bottom: 22%; width: 120%; max-width: none; transform: translateX(-50%); opacity: .9; pointer-events: none; } .st-po[hidden] { display: none; }
 .st-vs { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10%; } .st-vs img { width: 38%; height: auto; }
 .story-foot { min-height: 92px; } .st-snd { top: 46px !important; }
 .story-v .st-f[style*="translate"] { will-change: transform; }

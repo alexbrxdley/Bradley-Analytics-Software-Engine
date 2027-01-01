@@ -53,6 +53,7 @@ img.rowpic { flex: none; width: 30px; height: 30px; border-radius: 50%; object-f
 img.rowpic.logo { border-radius: 0; background: none; object-fit: contain; }
 
 /* in the window on the home page nothing scrolls: the window is as tall as the page in it, and the row of visualizations slides by itself */
-html.in-home, html.in-home body { overflow: hidden !important; overscroll-behavior: auto; }
+html.in-home, html.in-home body, html.in-home .stApp, html.in-home [data-testid="stAppViewContainer"], html.in-home [data-testid="stMain"], html.in-home [data-testid="stAppScrollToBottomContainer"], html.in-home [data-testid="stSidebar"], html.in-home [data-testid="stSidebarContent"] { overflow: hidden !important; overscroll-behavior: auto; }
+html.in-home [data-testid="stSidebarContent"] { height: 100% !important; }
 html.in-home .bt-wrap { overflow: hidden !important; padding-bottom: 0 !important; scrollbar-width: none !important; cursor: default !important; }
 html.in-home .bt-wrap::-webkit-scrollbar { display: none !important; }

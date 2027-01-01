@@ -156,7 +156,6 @@
     margin: 0;
     width: 100% !important;
     height: 762px;
-    transition: height 0.25s ease;
   }
   /* Forces specific line breaks on mobile only -- invisible/inert on
      desktop, where the same text should just read as one normal,
@@ -445,70 +444,50 @@
     })();
   </script>
   <script>
-    // Resizes the dashboard iframe to fit whichever section is currently
-    // selected, instead of one fixed height for every section -- the
-    // Streamlit app reports its own content height via postMessage
-    // whenever it changes (section switch, content expanding/collapsing).
-    //
-    // Height updates are HELD while this page is pinch-zoomed and applied
-    // once zoom returns to normal. The dashboard can't do this check
-    // itself: inside a cross-origin iframe, visualViewport.scale stays 1
-    // even while the page is zoomed (confirmed in a real browser), so its
-    // own "am I zoomed?" guard never fired. This page is the top-level
-    // document, where the value is real. Without the hold, any
-    // resize-shaped event during a zoom gesture re-posted a height and the
-    // iframe visibly animated to it (see the height transition below),
-    // which looked like the dashboard refreshing.
+    // The dashboard's window is exactly as tall as the section that's open in it, and its sidebar exactly as tall as the window,
+    // so there's nothing to scroll inside it. The dashboard is a page of this same site, so it's measured right here: the
+    // moment anything in it changes, grows or opens. (It also says its own height by message; that only goes to the outermost
+    // page, which isn't this one when Home was opened from the menu, so it's not relied on.)
     (function () {
-      var iframe = document.getElementById('ba-dashboard-iframe');
-      var pendingHeight = null;
-      function isZoomed() {
-        var vv = window.visualViewport;
-        return !!vv && Math.abs(vv.scale - 1) > 0.02;
+      var f = document.getElementById('ba-dashboard-iframe'), at = 0, low = 0, asked = false, seen = null, ro = null, mo = null, MARGIN = 72;
+      if (!f) return;
+      function zoomed() { var vv = window.visualViewport; try { if (window.top !== window && window.top.visualViewport) vv = window.top.visualViewport; } catch (e) {} return !!vv && Math.abs(vv.scale - 1) > 0.02; }
+      function need(d) {                                     // the bottom of the last thing drawn; never less than the sidebar's list
+        var c = d.querySelector('[data-testid="stMainBlockContainer"]'), m = d.querySelector('[data-testid="stAppScrollToBottomContainer"]') || d.querySelector('[data-testid="stMain"]'); if (!c || !m) return 0;
+        var top = m.getBoundingClientRect().top - m.scrollTop, low = 0, bar = d.querySelector('[data-testid="stBottom"]'), bh = bar ? Math.ceil(bar.getBoundingClientRect().height) : 0, kids = (c.querySelector('[data-testid="stVerticalBlock"]') || c).children, i, r;
+        for (i = 0; i < kids.length; i++) { r = kids[i].getBoundingClientRect(); if (r.height > 3 && r.width > 3) low = Math.max(low, r.bottom); }
+        if (!low) return 0; var h = Math.ceil(low - top) + (bh ? bh + 16 : MARGIN), sb = d.querySelector('section[data-testid="stSidebar"]'), q = sb && sb.getBoundingClientRect();
+        if (q && q.width > 50) { var L = sb.querySelectorAll('label[data-testid="stRadioOption"]'); if (!L.length) return 0; h = Math.max(h, Math.ceil(L[L.length - 1].getBoundingClientRect().bottom - q.top) + MARGIN); }
+        return Math.max(300, h);
       }
-      // h is the height the dashboard needs: the window is exactly that tall.
-      var crop = document.getElementById('ba-dash-crop');
-      function applyHeight(h) {
-        if (iframe) iframe.style.height = h + 'px';
+      function put(h) {
+        at = h; if (f.style.height !== h + 'px') f.style.height = h + 'px'; var d = f.contentDocument, sb = d && d.querySelector('section[data-testid="stSidebar"]');
+        if (sb && sb.style.height !== h + 'px' && sb.getBoundingClientRect().width > 50) sb.style.setProperty('height', h + 'px', 'important');
       }
-      // True if the message came from the dashboard iframe or any window
-      // nested inside it -- the dashboard runs its page scripts in a
-      // nested iframe, so the sender is a grandchild of this page, not
-      // iframe.contentWindow itself.
-      function fromDashboard(source) {
-        try {
-          for (var w = source; w; w = (w.parent === w ? null : w.parent)) {
-            if (w === iframe.contentWindow) return true;
-          }
-        } catch (e) { /* cross-origin access denied: not ours */ }
-        return false;
+      function fit() {
+        asked = false; var d = null; try { d = f.contentDocument; } catch (e) {} if (!d || !d.body) return; if (d !== seen) watch(d); if (zoomed()) return;
+        var h = need(d); if (!h) return;
+        if (h > at - 1) { low = 0; if (h > at + 1) put(h); else put(at); return; }
+        // (shorter: only once it stays shorter -- a section being opened is empty for a moment)
+        var n = Date.now(); if (!low) low = n; if (n - low > 320) { low = 0; put(h); } else setTimeout(ask, 340 - (n - low));
       }
-      window.addEventListener('message', function (event) {
-        // Only the dashboard iframe itself is trusted to resize it.
-        if (!iframe || !fromDashboard(event.source)) return;
-        if (event.data && event.data.type === 'ba-page') return;
-        // a link inside the dashboard to a spot further down its page: scroll this page there (just under the menu bar)
-        if (event.data && event.data.type === 'ba-scroll-to' && typeof event.data.y === 'number') {
-          var nav = document.querySelector('.site-nav'), cs = nav && getComputedStyle(nav);
-          var navBottom = cs && (cs.position === 'sticky' || cs.position === 'fixed') ? (parseFloat(cs.top) || 0) + nav.getBoundingClientRect().height : 0;
-          window.scrollTo({ top: Math.max(0, window.pageYOffset + (crop || iframe).getBoundingClientRect().top + event.data.y - navBottom - 8), behavior: 'smooth' });
-          return;
-        }
-        if (event.data && event.data.type === 'ba-resize' && typeof event.data.height === 'number') {
-          var h = Math.max(300, Math.min(200000, event.data.height));    // no practical ceiling: a tall page must never need its own scrollbar
-          if (isZoomed()) { pendingHeight = h; return; }
-          pendingHeight = null;
-          applyHeight(h);
+      function ask() { if (asked) return; asked = true; requestAnimationFrame(fit); setTimeout(function () { if (asked) fit(); }, 120); }
+      function watch(d) {
+        seen = d; if (ro) ro.disconnect(); if (mo) mo.disconnect(); var W = f.contentWindow;
+        mo = new W.MutationObserver(ask); mo.observe(d.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'open', 'hidden', 'aria-expanded'] });
+        ro = W.ResizeObserver ? new W.ResizeObserver(function () { var c = d.querySelector('[data-testid="stMainBlockContainer"]'); if (c && c !== ro.c) { ro.c = c; ro.observe(c); } ask(); }) : null; if (ro) ro.observe(d.body);
+        d.addEventListener('load', ask, true); d.addEventListener('transitionend', ask, true);
+      }
+      f.addEventListener('load', ask); window.addEventListener('resize', ask); if (window.visualViewport) window.visualViewport.addEventListener('resize', ask); setInterval(ask, 700);
+      // a link inside the dashboard to a spot further down its page: scroll this page there (just under the menu bar)
+      window.addEventListener('message', function (e) {
+        var ours = false; try { for (var w = e.source; w; w = w.parent === w ? null : w.parent) if (w === f.contentWindow) { ours = true; break; } } catch (x) {} if (!ours || !e.data) return;
+        if (e.data.type === 'ba-resize') return ask();
+        if (e.data.type === 'ba-scroll-to' && typeof e.data.y === 'number') {
+          var nav = document.querySelector('.site-nav'), cs = nav && getComputedStyle(nav), b = cs && (cs.position === 'sticky' || cs.position === 'fixed') ? (parseFloat(cs.top) || 0) + nav.getBoundingClientRect().height : 0;
+          window.scrollTo({ top: Math.max(0, window.pageYOffset + f.getBoundingClientRect().top + e.data.y - b - 8), behavior: 'smooth' });
         }
       });
-      if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', function () {
-          if (!isZoomed() && pendingHeight !== null) {
-            applyHeight(pendingHeight);
-            pendingHeight = null;
-          }
-        });
-      }
     })();
   </script>
 
@@ -619,7 +598,7 @@
   </script>
   <script src="assets/live-strip.js?v=67"></script>
   <script src="assets/highlight-track.js?v=14" defer></script>
-  <script src="assets/reel-generator.js?v=23" defer></script>
+  <script src="assets/reel-generator.js?v=24" defer></script>
   <script src="assets/film/film-live.js?v=14" defer></script>
   <script src="assets/award-races.js?v=2"></script>
   <script src="assets/live-boards.js?v=6"></script>

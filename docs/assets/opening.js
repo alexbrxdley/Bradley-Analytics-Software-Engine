@@ -8,9 +8,9 @@
   var H = document.documentElement, app = /^\/ba-app(\/|$)/.test(location.pathname), on = true, done = false;
   function own() { try { return window.top === window && (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches) && !/BradleyAnalyticsApp/.test(navigator.userAgent); } catch (e) { return false; } }
   function boot() { if (document.body) document.body.classList.remove("booting"); else document.addEventListener("DOMContentLoaded", boot); }
-  // ---- the app's scripts (ba-app/index.html marks them text/ba-hold) are downloaded at once but start only when the logo has
-  //      finished turning (its last second is only a shine): a phone draws every frame when nothing else is asked of it. In
-  //      their order, as before. The opening then stays until they have drawn the app.
+  // ---- nothing else happens while the logo turns: the app's scripts (ba-app/index.html marks them text/ba-hold) are only
+  //      downloaded, and start once its last frame is standing still; that frame stays until the app is drawn and the phone
+  //      is quiet again, then fades. So every frame of it is drawn, on any phone.
   var parsed = false, free = false, ran = false, up = false;
   function run() {
     if (ran || !parsed || !free) return; ran = true;
@@ -30,35 +30,50 @@
   try { on = JSON.parse(localStorage.getItem("baapp:splash") || "true") !== false; } catch (e) {}
   try { if (sessionStorage.getItem("baapp:opened")) on = false; sessionStorage.setItem("baapp:opened", "1"); } catch (e) {}
   if (!on) { boot(); release(); return; }
-  setTimeout(release, 4600);                      // (whatever happens to the opening, the app starts)
-  var B = "/assets/opening/", V = "?v=3", calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  setTimeout(release, 6500);                      // (whatever happens to the opening, the app starts)
+  var B = "/assets/opening/", V = "?v=4", calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var css = document.createElement("style");
-  css.textContent = ".ba-open{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#000;opacity:1;transition:opacity .36s ease;touch-action:none}.ba-open>div{position:relative;width:min(94vw,76vh,560px);aspect-ratio:1;transition:transform .42s cubic-bezier(.4,0,.2,1)}" +
-    ".ba-open :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}.ba-open.out{opacity:0;pointer-events:none}.ba-open.out>div{transform:scale(1.08)}.ba-open .in{animation:baOpenIn .3s ease both}@keyframes baOpenIn{from{opacity:0}}";
+  css.textContent = ".ba-open{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#000;opacity:1;transition:opacity .36s ease;touch-action:none}.ba-open>div{position:relative;width:min(94vw,76vh,560px);aspect-ratio:1;transform:translateZ(0);contain:strict}" +
+    ".ba-open :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}.ba-open.out{opacity:0;pointer-events:none}.ba-open .in{animation:baOpenIn .3s ease both}@keyframes baOpenIn{from{opacity:0}}";
   (document.head || H).appendChild(css);
   var box = document.createElement("div"), pic = document.createElement("div"); box.className = "ba-open"; box.setAttribute("aria-hidden", "true"); box.appendChild(pic); H.appendChild(box);
   // (the app draws itself behind the opening's last frame, so the fade has the phone to itself too)
   function end() {
-    if (done) return; done = true; release(); var t0 = Date.now();
-    (function look() { if ((app && !up) && Date.now() - t0 < 1500) { setTimeout(look, 60); return; } requestAnimationFrame(function () { requestAnimationFrame(leave); }); })();
+    if (done) return; done = true; release(); var t0 = performance.now(), last = t0, calmN = 0;
+    (function look(n) {
+      var gap = n - last; last = n; if (app && !up && n - t0 < 2500) return requestAnimationFrame(look);
+      calmN = gap > 0 && gap < 42 ? calmN + 1 : 0; if (calmN >= 5 || n - t0 > 3200) return leave(); requestAnimationFrame(look);      // (five frames in a row on time: the fade is smooth too)
+    })(t0);
   }
   function leave() { box.classList.add("out"); boot(); setTimeout(function () { box.remove(); css.remove(); }, 440); }
   function put(el) { pic.textContent = ""; pic.appendChild(el); return el; }
-  function still() { if (done) return; var i = new Image(); i.className = "in"; i.src = B + "still.webp" + V; put(i); setTimeout(release, 120); setTimeout(end, 1100); }
+  function still() { if (done) return; var i = new Image(); i.className = "in"; i.src = B + "still.webp" + V; put(i); setTimeout(end, 900); }
   function moving() {                                              // (the moving picture)
-    if (done) return; var i = new Image(), go = function () { if (done) return; clearTimeout(late); put(i); setTimeout(release, 1600); setTimeout(end, 2560); }, late = setTimeout(function () { i.onload = null; still(); }, 2200);
+    if (done) return; var i = new Image(), go = function () { if (done) return; clearTimeout(late); put(i); setTimeout(end, 2560); }, late = setTimeout(function () { i.onload = null; still(); }, 2200);
     i.onload = go; i.onerror = function () { clearTimeout(late); still(); }; i.src = B + "open.webp" + V;
+  }
+  // the film is kept on the phone after the first time: it never waits for the internet again
+  function saved(u) {
+    var net = function (c) { return fetch(u).then(function (r) { if (!r.ok) throw 0; if (c) { c.keys().then(function (K) { K.forEach(function (k) { if (k.url.indexOf(u) < 0) c.delete(k); }); }); c.put(u, r.clone()).catch(function () {}); } return r.blob(); }); };
+    if (!window.caches) return net(); return caches.open("ba-opening").then(function (c) { return c.match(u).then(function (r) { return r ? r.blob() : net(c); }); }).catch(function () { return net(); });
+  }
+  // it starts when it's ready to play through and the page behind it has been read: a start in the middle of that stutters
+  function quiet(v, go) {
+    var t0 = performance.now(), last = t0, n = 0, went = false;
+    (function look(t) { if (went) return; var gap = t - last; last = t; n = gap > 0 && gap < 42 ? n + 1 : 0; if ((v.readyState >= 4 && (parsed || document.readyState !== "loading") && n >= 3) || t - t0 > 900) { went = true; return go(); } requestAnimationFrame(look); })(t0);
   }
   function film() {
     var v = document.createElement("video"), state = 0; v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.disablePictureInPicture = true;
     function no() { if (state === 2 || done) return; state = 2; try { localStorage.setItem("ba:openpic2", String(Date.now())); } catch (e) {} moving(); }
     var late = setTimeout(function () { if (state === 0) { state = 2; still(); } }, 3400);
-    fetch(B + "open.mp4" + V).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) {
-      if (state || done) return; clearTimeout(late); state = 1; v.src = URL.createObjectURL(new Blob([b], { type: "video/mp4" })); put(v); v.onended = end; v.onerror = no;
-      (function turn() { if (done) return; if (v.currentTime >= 1.5) release(); else setTimeout(turn, 100); })();
+    saved(B + "open.mp4" + V).then(function (b) {
+      if (state || done) return; clearTimeout(late); state = 1; v.preload = "auto"; v.src = URL.createObjectURL(new Blob([b], { type: "video/mp4" })); put(v); v.onended = end; v.onerror = no;
+      quiet(v, function () { if (done || state !== 1) return;
       // (only a phone that refuses to start a video gets the moving picture; one that is just slow to start is waited for)
       var p = v.play(); if (p && p.catch) p.catch(function (e) { if (!e || e.name !== "AbortError") no(); });
-      setTimeout(function () { if (state === 1 && !done && v.currentTime < 0.05) { state = 2; still(); } }, 1900); setTimeout(function () { if (state === 1) end(); }, 5200);
+      setTimeout(function () { if (state === 1 && !done && v.currentTime < 0.05) { state = 2; still(); } }, 1900); setTimeout(function () { if (state === 1) end(); }, 4200);
+      });
+
     }).catch(function () { clearTimeout(late); if (!state) { state = 2; still(); } });
   }
   box.addEventListener("pointerdown", end);
