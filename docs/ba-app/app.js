@@ -473,7 +473,7 @@
   }
   // ---- a dozen highlights a game: once a game's full highlight video has been read (assets/reel-scan.js: when every basket
   //      goes in), its best plays are stories too, each one played from its own ten seconds of that video
-  var PLAYS = {}, KINDS = { "3": "3-POINTER", dunk: "DUNK", oop: "ALLEY-OOP", lay: "LAYUP", "2": "BUCKET", blk: "BLOCK", stl: "STEAL" }, askedPlays = 0, playsT = 0;
+  var PLAYS = {}, KINDS = { "3": "3-POINTER", dunk: "DUNK", oop: "ALLEY-OOP", lay: "LAYUP", "2": "BUCKET", blk: "BLOCK", stl: "STEAL" }, askedPlays = 0, playsT = 0, playsIn = 0;
   function loadPlays() {
     if (Date.now() - askedPlays < 6e5) return; askedPlays = Date.now();
     var j = function (u, d) { return fetch(u).then(function (r) { return r.ok ? r.json() : d; }).catch(function () { return d; }); };
@@ -481,7 +481,8 @@
       var G = Object.assign({}, r[0].games, r[1].games), kept = {}, L; (r[2] || []).forEach(function (v) { kept[v] = "/data/reel/" + encodeURIComponent(v) + ".json"; });
       Object.keys(r[3] || {}).forEach(function (v) { var x = r[3][v]; if (!kept[v] && x && (x.n || 0) >= 20 && Date.parse(x.at || 0) > Date.parse("2027-01-01T04:20Z")) kept[v] = "/hlidx/" + encodeURIComponent(v); });
       L = Object.keys(G).filter(function (id) { return G[id] && kept[G[id].id] && !PLAYS[id]; }).sort(function (a, b) { return G[a].day < G[b].day ? 1 : G[a].day > G[b].day ? -1 : b - a; }).slice(0, 14);
-      return L.reduce(function (pr, id) { return pr.then(function () { return j(kept[G[id].id], null).then(function (ix) { var c = ix && bestOf(ix, id, G[id]); if (c && c.length) { PLAYS[id] = c; clearTimeout(playsT); playsT = setTimeout(function () { if (gAt < 0) drawStories(); }, 350); } }); }); }, Promise.resolve());
+      if (!L.length) playsIn = 1;
+      return L.reduce(function (pr, id, n) { return pr.then(function () { return j(kept[G[id].id], null).then(function (ix) { var c = ix && bestOf(ix, id, G[id]); if (n >= 3 || n === L.length - 1) playsIn = 1; if (c && c.length) { PLAYS[id] = c; clearTimeout(playsT); playsT = setTimeout(function () { if (gAt < 0) drawStories(); }, 350); } }); }); }, Promise.resolve());
     }).catch(function () {});
   }
   function bestOf(ix, id, G) {
@@ -490,7 +491,7 @@
     var L = (ix.plays || []).filter(function (p) { return p.p && p.p[0] && W[p.k] && Math.abs(p.e - p.s - 10) < 0.06; }).map(function (p) {
       var ft = +(/(\d+)-foot/.exec(p.x || "") || [])[1] || 0, late = (p.per || 1) >= 4 ? (/^(\d+):/.test(p.clk) && +p.clk.split(":")[0] >= 4 ? 1 : 3) : 0, blk = p.k === "blk" ? p.p.filter(function (q) { return (p.x || "").indexOf(q[1]) === 0 || / blocks/.test(p.x || "") && (p.x || "").indexOf(q[1] + " blocks") >= 0; })[0] : null, home = p.tm && p.tm === (G.teams || [])[1];
       var L1 = side && p.per ? (home === (side === "L")) !== (p.per > 2) : null;          // (true: this team shoots at the left basket)
-      return { id: ix.vid + "@" + p.s, v: ix.vid, seg: 1, s: Math.max(0, p.s - 0.2), e: p.e - 1.2, k: KINDS[p.k], w: (blk || p.p[0])[1], pid: (blk || p.p[0])[0], q: (p.per > 4 ? "OT" : "Q" + p.per) + " \u00b7 " + p.clk, tm: p.tm, at: at, g: id, t: t, to: L1 == null ? 0 : L1 ? -1 : 1, sc: W[p.k] + late + (ft > 27 ? 2.5 : 0) };
+      return { id: ix.vid + "@" + p.s, v: ix.vid, seg: 1, s: Math.max(0, p.s - 0.2), e: p.e - 1.2, k: KINDS[p.k], w: (blk || p.p[0])[1], pid: (blk || p.p[0])[0], q: (p.per > 4 ? "OT" : "Q" + p.per) + " \u00b7 " + p.clk, tm: p.tm, at: at, g: id, t: t, to: L1 == null ? 0 : L1 ? -1 : 1, ft: ft || (/^(dunk|oop|lay)$/.test(p.k) ? 2 : p.k === "3" ? 25 : 12), hit: p.p && p.k !== "blk" && p.k !== "stl" ? 5.7 : 5, sc: W[p.k] + late + (ft > 27 ? 2.5 : 0) };
     }).sort(function (a, b) { return b.sc - a.sc; }), out = [];
     L.forEach(function (x) { if (out.length >= 26) return; seenP[x.w] = (seenP[x.w] || 0) + 1; if (seenP[x.w] > 7 && L.length > 20) return; if (out.some(function (o) { return Math.abs(o.s - x.s) < 6; })) return; out.push(x); });
     return out;
@@ -543,10 +544,12 @@
   //      Each side of the cube is a whole game: its names, its bars, and its own video, already playing when it turns to you.
   //      There are two sides, and two players on each, made once and kept: on the side you see, the highlight you're watching
   //      and the next one; on the other, the next game's first. Nothing is ever waited for with a picture or a spinner.
-  //      YouTube puts a round pause button in the very middle of a video for its first four seconds. A play of the full game
-  //      video is wide and the screen is tall: the frame looks at the side with the basket, and the middle of the video, with
-  //      that button, is outside it. (A clip that was posted upright fills the screen, so that one waits the four seconds out
-  //      of sight.) A phone only plays what's on the screen: the waiting ones are there, under it, all but see-through.
+  //      A waiting one plays a little, in slow motion, then stands still on its picture: loaded, costing nothing, and it goes on
+  //      the moment you tap. (A phone only plays what's on the screen: they're there, under it, all but see-through.)
+  //      The camera (pan): the video is wide, the screen is tall, so the frame follows the ball: out where the shot comes from,
+  //      then in with it to the rim, as the broadcast's own camera leaves them (measured on real plays). YouTube puts a round
+  //      pause button in the very middle of a video for its first four seconds: until it's gone the frame keeps to the side
+  //      the ball is on. (A clip that was posted upright fills the screen: that one waits the four seconds out of sight.)
   var SL = [], gAt = -1, iAt = 0, held = false, storyRaf = 0, cf = 0, F = [], CLEAR = 4200, SLOW = 0.25, SIDE = 0.166, froze = null, aroundT = 0, turning = false;
   var IOS_WEB = /iPhone|iPad|iPod/.test(navigator.userAgent) && !(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
   var soundOn = !IOS_WEB;
@@ -567,7 +570,7 @@
   function shown(f) { return f.P.filter(on)[0] || null; }
   function tNow(P) { return P.t + (P.state === 1 ? (performance.now() - P.at) / 1000 * P.rate : 0); }      // (seconds into the highlight)
   function clean(P) { return P.state === 1 && P.on1 > 0 && performance.now() - P.on1 > CLEAR; }
-  function good(P) { return P.state === 1 && P.on1 > 0 && (!!P.it.seg || clean(P)); }                       // (it can be seen)
+  function good(P) { return P.it.seg && P.parked || P.state === 1 && P.on1 > 0 && (!!P.it.seg || clean(P)); }                       // (it can be seen)
   function nextOf(g, c) { return clip(g, c + 1) ? [g, c + 1] : clip(g + 1, 0) ? [g + 1, firstOf(g + 1)] : null; }
   function prevOf(g, c) { return c > 0 ? [g, c - 1] : g > 0 ? [g - 1, SL[g - 1].c.length - 1] : null; }
   // (a game you've half watched opens where you left off)
@@ -584,7 +587,7 @@
   // puts a highlight in a player: playing from its start, unheard
   function aim(P, g, c, from) {
     var it = clip(g, c), now = performance.now(), v = vidOf(it);
-    P.key = keyOf(g, c) + (from != null ? "~" : ""); P.it = it; P.state = -1; P.t = 0; P.at = P.born = now; P.on1 = 0; P.seen = false; P.want = 1; P.rate = 1; P.vid = v; P.base = (it.seg ? it.s : 0) + (from || 0); P.dur = it.seg ? it.e - it.s : it.d || 0; P.off = from || 0; P.in = !it.seg; P.again = 0; frame(P);
+    P.key = keyOf(g, c) + (from != null ? "~" : ""); P.it = it; P.state = -1; P.t = 0; P.at = P.born = now; P.on1 = 0; P.seen = false; P.want = 1; P.rate = 1; P.vid = v; P.base = (it.seg ? it.s : 0) + (from || 0); P.dur = it.seg ? it.e - it.s : it.d || 0; P.off = from || 0; P.in = !P.f.isConnected && !it.seg; P.again = 0; P.parked = false; P.x = null; frame(P);
     if (!P.f.isConnected) { P.has = v; P.ready = false; P.f.src = srcOf(v, t0(P)); P.F.v.insertBefore(P.f, P.F.v.querySelector(".st-veil")); }     // (made with its video in it: the quickest start there is)
     else if (P.ready) start(P); else if (P.has !== v) P.late = true;
     return P;
@@ -592,21 +595,31 @@
   // (on that game's video already: only moved along in it, which takes a fraction of the time of loading it again)
   function start(P) { ytCmd(P, "mute"); if (P.has === P.vid && P.base) { ytCmd(P, "seekTo", [t0(P), true]); ytCmd(P, "playVideo"); } else ytCmd(P, "loadVideoById", [P.vid, t0(P), "large"]); ytCmd(P, "setPlaybackRate", [1]); P.has = P.vid; P.late = false; }
   // (laid out at 854 x 480 and enlarged: YouTube sends the picture that fits its player, and a phone plays small ones smoothly.)
-  // go: from the middle of the floor over to the basket, for one whose button has been and gone
-  function frame(P, go) {
-    var it = P.it, f = P.f; if (!it.seg) { f.style.cssText = ""; return; }
-    var v = P.F.v, w = v.clientWidth || innerWidth, h = v.clientHeight || w * 16 / 9, ih = h * 1.3, k = ih / 480, iw = 854 * k, d = it.to || 1;
-    var at = function (x) { return "translate3d(" + Math.round(w / 2 - (0.5 + d * x) * iw) + "px," + Math.round((h - ih) / 2) + "px,0) scale(" + k.toFixed(4) + ")"; };
-    f.style.cssText = "top:0;left:0;max-width:none;width:854px;height:480px;transform-origin:0 0;transition:none;transform:" + at(go ? 0.02 : SIDE);
-    if (go) { f.getBoundingClientRect(); f.style.transition = "transform 2.2s cubic-bezier(.45,0,.3,1) 1s"; f.style.transform = at(SIDE); }
+  function frame(P) {
+    var it = P.it, f = P.f; if (!it.seg) { f.style.cssText = ""; P.g = null; return; }
+    var v = P.F.v, w = v.clientWidth || innerWidth, h = v.clientHeight || w * 16 / 9, ih = h * 1.3, k = ih / 480; P.g = { w: w, iw: 854 * k, y: Math.round((h - ih) / 2), k: k.toFixed(4) };
+    f.style.cssText = "top:0;left:0;max-width:none;width:854px;height:480px;transform-origin:0 0;transition:none;will-change:transform"; P.x = null; pan(P, 0);
   }
+  // where the ball is at t seconds into a play, from the middle of the picture (-0.5 .. 0.5). d: the side the basket is on
+  function ball(it, t) {
+    var d = it.to || 0, hit = it.hit || 5.7, far = it.ft < 6 ? 0.05 : Math.min(0.13, (it.ft - 6) * 0.0065), out = -d * far, rim = d * 0.07, e;
+    if (t < hit - 1.7) return out; if (t < hit - 0.1) { e = (t - hit + 1.7) / 1.6; return out + (rim - out) * e * e * (3 - 2 * e); } if (t < hit + 1.3) return rim; e = Math.min(1, t - hit - 1.3); return rim * (1 - e);
+  }
+  function pan(P, dt) {
+    var g = P.g, it = P.it; if (!g) return; var t = tNow(P), to = ball(it, t), d = it.to || 1, n = performance.now();
+    if (!P.parked && !clean(P) || P.parked && on(P)) to = (it.ft >= 15 ? -d : d) * SIDE;
+    P.x = P.x == null || !dt ? to : P.x + (to - P.x) * (1 - Math.exp(-dt / 0.28)); var x = Math.round((g.w / 2 - (0.5 + P.x) * g.iw) * 2) / 2; if (x !== g.x) { g.x = x; P.f.style.transform = "translate3d(" + x + "px," + g.y + "px,0) scale(" + g.k + ")"; }
+  }
+  // loaded, and standing still until it's wanted
+  function park(P) { P.t = tNow(P); P.at = performance.now(); P.parked = true; P.state = 2; ytCmd(P, "pauseVideo"); }
+  function unpark(P) { if (!P.parked) return; P.parked = false; P.sk = true; P.x = null; P.on1 = P.fine = performance.now(); P.nudge = P.on1; ytCmd(P, "playVideo"); }
   function rest(P) { P.key = ""; P.want = 1; ytCmd(P, "mute"); ytCmd(P, "pauseVideo"); }      // (kept, doing nothing)
   function restAll() { all(function (P) { P.f.classList.remove("on"); rest(P); }); F.forEach(function (f) { f.key = ""; f.v.classList.remove("live"); }); }
   // the highlight, on that side: the player that has it already, or one that's free
   function want(f, g, c) {
     var it = clip(g, c), q = slot(f, g, c), v = vidOf(it); if (q) { if (q.it.id === it.id) return q; q.key = ""; }
     var L = f.P.filter(function (x) { return !isCur(x) && !(f === F[cf] && gAt >= 0 && on(x)); });
-    q = L.filter(function (x) { return !on(x) && x.has === v; })[0] || L.filter(function (x) { return !on(x); })[0]; if (!q && f.P.length < 2) q = newPlayer(f); q = q || L[0]; return q ? aim(q, g, c) : null;
+    q = f.P.length < 2 && f.P.length && (gAt >= 0 || f.P[0].key) ? null : L.filter(function (x) { return !on(x) && x.has === v; })[0] || L.filter(function (x) { return !on(x); })[0]; if (!q && f.P.length < 2) q = newPlayer(f); q = q || L[0]; return q ? aim(q, g, c) : null;
   }
   // (the first two stories are playing, unseen, soon after the app opens: tapped, they're there at once; and a story's first
   //  highlight starts when your finger touches its cover)
@@ -614,19 +627,20 @@
   function roll() {
     clearInterval(rollT); var n = 0, c = navigator.connection || {}; if (c.saveData || /2g/.test(c.effectiveType || "")) return;
     var tick = function () {
-      if (gAt >= 0) return clearInterval(rollT); if (++n > 130) { clearInterval(rollT); restAll(); SL = []; return; } if (document.hidden || !stories.length) return;
+      if (gAt >= 0) return clearInterval(rollT); if (++n > 240) return clearInterval(rollT); if (document.hidden || !stories.length || !playsIn && n < 9) return;
       SL = stories.slice(); var a = F[cf], b = F[1 - cf], now = performance.now();
       var A = want(a, 0, firstOf(0)); if (SL[1] && A && (A.state === 1 || n > 6)) want(b, 1, firstOf(1));
-      if (n >= 4 && a.P.length < 2 && A && A.state === 1) { var s1 = nextOf(0, firstOf(0)); if (s1 && s1[0] === 0) want(a, s1[0], s1[1]); }        // (the second player of each side, before it's needed)
-      if (n >= 8 && b.P.length === 1 && SL[1] && b.P[0].state === 1) { var s2 = nextOf(1, firstOf(1)); if (s2 && s2[0] === 1) want(b, s2[0], s2[1]); }
-      all(function (q) { wake(q, now); if (q.key && q.state === 1 && q.on1 && tNow(q) > far(q)) again(q); });
+      if (n >= 4 && a.P.length < 2 && A && (A.state === 1 || A.parked)) { var s1 = nextOf(0, firstOf(0)); if (s1 && s1[0] === 0) if (!slot(a, s1[0], s1[1])) aim(newPlayer(a), s1[0], s1[1]); }        // (the second player of each side, before it's needed)
+      if (n >= 8 && b.P.length === 1 && SL[1] && (b.P[0].state === 1 || b.P[0].parked)) { var s2 = nextOf(1, firstOf(1)); if (s2 && s2[0] === 1) if (!slot(b, s2[0], s2[1])) aim(newPlayer(b), s2[0], s2[1]); }
+      all(function (q) { wake(q, now); if (q.key) idle(q); });
     }; rollT = setInterval(tick, 500); tick();
   }
   function warmUp() { ["https://www.youtube.com", "https://i.ytimg.com", "https://www.google.com"].forEach(function (u) { var l = document.createElement("link"); l.rel = "preconnect"; l.href = u; document.head.appendChild(l); }); roll(); }
-  function far(q) { return Math.min(3, 0.35 * (q.dur || 9)); }
+  function far(q) { return gAt < 0 || q.F !== F[cf] ? 0.9 : 2.6; }                      // (how far a waiting one plays before it stands still)
+  function idle(q) { if (q.it.seg) { if (!q.parked && q.state === 1 && q.on1 && tNow(q) > far(q)) park(q); } else if (q.state === 1 && q.on1 && tNow(q) > Math.min(3, 0.35 * (q.dur || 9))) again(q); }
   // (asked to play and didn't: asked again; still nothing after five seconds: loaded afresh, once)
   function wake(P, now) {
-    if (!P.key || froze && froze.P === P || P.state === 1) { P.fine = now; return; } var since = now - Math.max(P.born, P.fine || 0);
+    if (!P.key || P.parked || froze && froze.P === P || P.state === 1) { P.fine = now; return; } var since = now - Math.max(P.born, P.fine || 0);
     if (P.ready && since > 1200 && now - (P.nudge || 0) > 1200) { P.nudge = now; ytCmd(P, "playVideo"); }
     if (since > 5000 && !P.again) { P.again = 1; P.fine = now; P.ready = false; P.in = !P.it.seg; P.f.src = srcOf(P.vid, t0(P)) + "&r=1"; P.has = P.vid; }
   }
@@ -646,11 +660,13 @@
     if (typeof inf.playerState === "number") P.raw = inf.playerState;
     var ct = inf.currentTime, was = P.state;
     // (a player that stays on the same video first tells where it was: not listened to until it's at this play)
-    if (!P.in) { if (typeof ct !== "number" || ct < P.base - 1.6 || ct > P.base + P.dur) return; P.in = true; inf = { currentTime: ct, playerState: P.raw }; P.first = ct; }
+    if (!P.in) { if (typeof ct !== "number" || ct < P.base - 1.6 || ct > P.base + (P.it.seg ? P.dur : 4)) return; P.in = true; inf = { currentTime: ct, playerState: P.raw }; P.first = ct; }
     if (typeof ct === "number") { P.t = ct - P.base + P.off; P.at = now; if (P.first == null) P.first = ct; }
-    if (typeof inf.playerState === "number") P.state = inf.playerState;
+    if (typeof inf.playerState === "number") P.state = P.parked && inf.playerState !== 1 ? 2 : inf.playerState;
+    if (P.parked) { if (P.state === 1) { P.state = 2; if (now - P.at > 400) { P.at = now; ytCmd(P, "pauseVideo"); } } return; }
     if (P.state !== 1 && P.raw !== 2 && typeof ct === "number" && P.first != null && ct > P.first + 0.25 && !(froze && froze.P === P)) P.state = 1;       // (it says nothing when a jump needed no loading: but it's moving)
     if (P.state === 1 && was !== 1) {
+      if (!P.on1) note("ready " + Math.round(now - P.born));
       P.first = null; if (!P.on1 || P.sk) { P.on1 = now; P.sk = false; }
       if (isCur(P)) { if (good(P)) live(P); else rate(P, P.it.seg || on(P) ? 1 : SLOW); } else { rate(P, SLOW); if (P.F !== F[cf] && P.F.key === P.key && P.it.seg) reveal(P); }
     }
@@ -661,8 +677,8 @@
   function reveal(P) { P.F.P.forEach(function (q) { if (q !== P && on(q)) { q.f.classList.remove("on"); ytCmd(q, "mute"); } }); P.f.classList.add("on"); P.F.v.classList.add("live"); }
   // the one you're watching now
   function live(P) {
-    if (!isCur(P)) return; var fresh = !on(P); rate(P, 1); if (soundOn) ytCmd(P, "unMute"); P.seen = true;
-    if (fresh && P.it.seg && clean(P)) frame(P, true); reveal(P); around();
+    if (!isCur(P)) return; unpark(P); rate(P, 1); if (soundOn) ytCmd(P, "unMute"); P.seen = true;
+    if (!on(P)) P.x = null; reveal(P); around(); told(P);
   }
   // what comes next, made ready: the next highlight on this side, the next game on the other
   function around() {
@@ -679,8 +695,7 @@
     if (!P.it.seg) { var q = P.F.P.filter(function (x) { return x !== P; })[0]; if (q) froze.q = aim(q, gAt, iAt, Math.max(0, froze.t - 0.9)); }
   }
   function thaw() {
-    if (!froze) return; if (froze.q) { froze.go = true; return; } var P = froze.P; froze = null; if (!isCur(P)) return; P.state = 3; P.t = P.t || 0; P.at = performance.now(); P.raw = 3;
-    if (P.it.seg) { frame(P); } ytCmd(P, "playVideo"); if (soundOn) ytCmd(P, "unMute");
+    if (!froze) return; if (froze.q) { froze.go = true; return; } var P = froze.P; froze = null; if (!isCur(P)) return; P.state = 3; P.t = P.t || 0; P.at = P.on1 = performance.now(); P.sk = true; P.raw = 3; ytCmd(P, "playVideo"); if (soundOn) ytCmd(P, "unMute");
   }
   function follow() {
     if (!froze || !froze.q) return; var q = froze.q, P = froze.P; if (!isCur(P)) { froze = null; return; } if (q.on1) rate(q, SLOW);
@@ -703,22 +718,23 @@
     box.querySelector(".st-snd").hidden = soundOn;
     f.v.style.backgroundImage = pic(it) ? 'url("' + pic(it) + '")' : "none"; var vs = pic(it) || !a ? "" : '<img alt="" src="' + esc(B.logo(a)) + '"><img alt="" src="' + esc(B.logo(h)) + '">'; if (f.vs._h !== vs) { f.vs._h = vs; f.vs.innerHTML = vs; }
   }
+  var barT = 0;
   function bars() {
-    storyRaf = 0; if (gAt < 0) return; follow(); var P = nowP(), now = performance.now(), el = F[cf].el.querySelector(".story-bars");
+    storyRaf = 0; if (gAt < 0) return; follow(); var P = nowP(), now = performance.now(), dt = Math.min(0.1, (now - barT) / 1000),  el = F[cf].el.querySelector(".story-bars");
     if (P) {
       var t = tNow(P), up = on(P);
       if (up && P.seen && P.dur && P.state === 1 && !held && !froze && !turning && t >= P.dur - 0.3) { step(1); storyRaf = storyRaf || requestAnimationFrame(bars); return; }       // (gone before YouTube's end screen comes)
       var b = el.children[iAt] && el.children[iAt].firstChild, v = "scaleX(" + (up && P.dur ? Math.max(0, Math.min(1, t / P.dur)) : 0).toFixed(4) + ")"; if (b && b._v !== v) { b._v = v; b.style.transform = v; }
       if ((!up || !P.seen) && !turning && good(P)) live(P);
     }
-    all(function (q) { wake(q, now); if (q !== P && q.key && !(froze && (froze.q === q || froze.P === q)) && q.state === 1 && q.on1 && tNow(q) > far(q)) again(q); });
-    storyRaf = requestAnimationFrame(bars);
+    all(function (q) { wake(q, now); if (q !== P && q.key && !(froze && (froze.q === q || froze.P === q))) idle(q); if (q.g && q.it && (on(q) || !q.x)) pan(q, dt); });
+    barT = now; storyRaf = requestAnimationFrame(bars);
   }
   function show(g, c, dir) {
     var first = gAt < 0, it = clip(g, c); if (!it) return;
     if (it.bad) { gAt = g; iAt = c; var o = dir < 0 ? prevOf(g, c) : nextOf(g, c); if (o) show(o[0], o[1], dir); else closeStory(); return; }
     if (first && slot(F[1 - cf], g, c)) { cf = 1 - cf; flat(); }
-    gAt = g; iAt = c; froze = null; var f = F[cf], was = shown(f);
+    var kind = first ? "open" : gAt !== g ? "swipe" : "tap"; gAt = g; iAt = c; froze = null; var f = F[cf], was = shown(f);
     $("#story").hidden = false; document.body.classList.add("story-on");
     if (first) setTimeout(function () { if (gAt >= 0) document.documentElement.classList.add("ba-behind"); }, 450);     // (then everything under the story stands still, once the story is up: app.css)
     if (first && window.BAMini && BAMini.vid()) BAMini.close();
@@ -726,11 +742,11 @@
     var P = want(f, g, c); f.key = keyOf(g, c); paint(f, g, c);
     if (was && was !== P) ytCmd(was, "mute");
     if (was && was.it && was.it.g !== it.g || was && !it.seg && was !== P) { was.f.classList.remove("on"); f.v.classList.remove("live"); }          // (in the same game, the last play stays until the next one moves)
-    if (P && P === was && P.seen) { again(P); frame(P); } else if (P && good(P)) live(P); else if (P) { ytCmd(P, "playVideo"); if (it.seg) rate(P, 1); }
+    asked = { k: kind, at: performance.now(), P: P }; if (P && P === was && P.seen) { again(P); P.x = null; } else if (P && good(P)) live(P); else if (P) { ytCmd(P, "playVideo"); if (it.seg) rate(P, 1); }
     if (!storyRaf) storyRaf = requestAnimationFrame(bars);
   }
   // ---- from game to game: a cube that turns under your finger. The other side is the next game itself, its video playing.
-  function side(g) { var f = F[1 - cf], c = firstOf(g), k = keyOf(g, c); if (f.key !== k) { f.key = k; var s = shown(f); if (s && s.key !== k) { s.f.classList.remove("on"); f.v.classList.remove("live"); } paint(f, g, c); } var P = want(f, g, c); if (P && P.state === 1 && P.on1 && !on(P) && (P.it.seg || clean(P))) reveal(P); return c; }
+  function side(g) { var f = F[1 - cf], c = firstOf(g), k = keyOf(g, c); if (f.key !== k) { f.key = k; var s = shown(f); if (s && s.key !== k) { s.f.classList.remove("on"); f.v.classList.remove("live"); } paint(f, g, c); } var P = want(f, g, c); if (P && !on(P) && good(P)) reveal(P); return c; }
   function angle(x) {                                          // x: -1 (the next game is here) .. 0 .. 1 (the last one is)
     var R = innerWidth / 2, d = x < 0 ? 90 : -90, a = x * 90, A = F[cf], Z = F[1 - cf], T = function (y) { return "translateZ(" + -R + "px) rotateY(" + y.toFixed(3) + "deg) translateZ(" + R + "px)"; };
     A.el.style.transform = T(a); Z.el.style.transform = T(a + d); A.sh.style.opacity = Math.min(0.6, Math.abs(x) * 0.7); Z.sh.style.opacity = Math.min(0.6, (1 - Math.abs(x)) * 0.7);
@@ -743,15 +759,23 @@
   // from: how far it's turned already; d: to the next game (1), or the last (-1)
   function turn(d, from) {
     var g = gAt + d, a = from || 0, to = -d; if (!SL[g]) { if (d > 0) closeStory(); else unturn(a); return; }
-    face(d); clearTimeout(aroundT); turning = true; var P0 = nowP(); if (P0) ytCmd(P0, "mute"); angle(a);
+    face(d); clearTimeout(aroundT); turning = true; var N = shown(F[1 - cf]); if (N && N.it.seg) { unpark(N); rate(N, 1); } var P0 = nowP(); if (P0) ytCmd(P0, "mute"); angle(a);
     glide(to, Math.round(Math.max(200, 420 * Math.abs(to - a))), function () { if (gAt < 0) return flat(); var c = +F[1 - cf].key.split(":")[1] || 0; cf = 1 - cf; flat(); show(g, c, d); });
   }
+  // how long each tap, swipe and opening really took on this phone: kept for Settings > Story speed
+  var asked = null;
+  function told(P) { if (!asked || asked.P !== P) return; var a = asked; asked = null; note(a.k + " " + Math.round(performance.now() - a.at)); }
+  function note(x) { try { var L = get("storyLog", []); L.push(x); put("storyLog", L.slice(-60)); } catch (e) {} }
   function unturn(a) { turning = true; angle(a); glide(0, 240, function () { flat(); if (gAt >= 0) around(); }); }
   function step(d) {
     if (turning) return; var o = d > 0 ? nextOf(gAt, iAt) : prevOf(gAt, iAt);
     if (o && o[0] !== gAt) return turn(d, 0);
     if (o) show(o[0], o[1], d); else if (d > 0) closeStory(); else show(gAt, iAt, 0);
   }
+  (function () { var b = $("#set-speed"); if (!b) return; b.addEventListener("click", function () {
+    var t = "Story speed, app 57, " + (navigator.userAgent.match(/OS [\d_]+|Android [\d.]+|Windows|Macintosh/) || [""])[0] + ": " + (get("storyLog", []).join(", ") || "nothing yet: open a few stories first");
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy report"; }, 1600); }).catch(function () { window.prompt("Copy this", t); });
+  }); })();
   function startStories(i) { clearInterval(rollT); SL = stories.slice(); show(i, firstOf(i), 0); }
   function closeStory() {
     $("#story").hidden = true; document.body.classList.remove("story-on"); document.documentElement.classList.remove("ba-behind"); document.dispatchEvent(new Event("ba:back")); gAt = -1; held = false; froze = null; $("#story").classList.remove("held");

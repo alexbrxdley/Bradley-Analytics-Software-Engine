@@ -1,0 +1,45 @@
+---
+layout: null
+permalink: /reel.html
+---
+<!doctype html>
+<!-- One reel, by itself, for the app on a phone (assets/reel-generator.js opens it): nothing else of the app is here, so the
+     phone has all its memory for the reel. If the phone shuts the page down anyway it comes back by itself and asks for less. -->
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#000000">
+<title>Reel - Bradley Analytics</title>
+<script>window.BA_PUSH = { worker: "{{ site.push_worker_url }}", key: "{{ site.push_public_key }}" };</script>
+<link rel="stylesheet" href="assets/live-strip.css?v=60">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #ECECEA; overflow: hidden; }
+  #mk { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; font: 600 15px/1.4 -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; background: radial-gradient(90% 55% at 50% 42%, #1d1708, #000 75%); }
+  #mk img { width: 132px; height: 132px; object-fit: cover; object-position: top; border-radius: 50%; background: #16130b; box-shadow: 0 0 0 2px #D4AF37, 0 0 40px rgba(212,175,55,.35); } #mk img.logo { object-fit: contain; padding: 18px; box-sizing: border-box; }
+  #mk b { font-size: 21px; } #mk i { --p: 0%; width: 220px; height: 5px; border-radius: 9px; background: linear-gradient(90deg, #B8860B, #F5D370) 0 0 / var(--p) 100% no-repeat #2a2618; transition: background-size .3s; }
+  #mk span { color: #b9b3a4; font-variant-numeric: tabular-nums; } #mk button { margin-top: 10px; padding: 11px 24px; border-radius: 999px; border: 1px solid rgba(212,175,55,.6); background: none; color: #F5D370; font: inherit; }
+  html.rg-up body > #mk { display: none !important; }
+</style>
+</head><body>
+<div id="mk" class="mk"><img alt="" hidden><b></b><i></i><span>Generating</span><button type="button">Cancel</button></div>
+<script>
+(function () {
+  "use strict";
+  var K = "ba:reeltry", q = null, t = null, mk = document.getElementById("mk"); try { q = JSON.parse(sessionStorage.getItem("ba:reel") || "null"); t = JSON.parse(localStorage.getItem(K) || "null"); } catch (e) {}
+  // (the same reel, and it never got to its end: the phone shut the page down)
+  var again = q && t && t.at === q.at && !t.done ? t.n + 1 : 0;
+  function keep(d) { try { localStorage.setItem(K, JSON.stringify({ at: q && q.at, n: again, done: !!d })); } catch (e) {} }
+  function leave() { keep(1); try { sessionStorage.removeItem("ba:reel"); } catch (e) {} if (history.length > 1) history.back(); else location.replace("/ba-app/"); setTimeout(function () { location.replace("/ba-app/"); }, 1500); }
+  window.BA_REEL_PAGE = { again: again, leave: leave, shown: function () {}, done: function () { keep(1); } };
+  mk.querySelector("button").addEventListener("click", leave);
+  if (!q || again > 3) return leave(); keep(0);
+  window.startReel = function () {
+    BAReel.page(function (x, p) {
+      if (x) { var g = q.g, im = mk.querySelector("img"); mk.querySelector("b").textContent = x.name; im.src = x.kind === "team" ? g[x.side].logo : x.p.img || "https://a.espncdn.com/i/headshots/nba/players/full/" + x.id + ".png"; im.className = x.kind === "team" ? "logo" : ""; im.hidden = false; }
+      if (p != null) { mk.querySelector("i").style.setProperty("--p", p + "%"); mk.querySelector("span").textContent = "Generating " + p + "%"; }
+    }).catch(function () { mk.querySelector("span").textContent = "This reel couldn\u2019t be made. Go back and pick another game."; mk.querySelector("button").textContent = "Back"; });
+  };
+})();
+</script>
+<script src="assets/reel-generator.js?v=26" onload="startReel()"></script>
+</body></html>

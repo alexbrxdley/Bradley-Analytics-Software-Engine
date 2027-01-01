@@ -156,7 +156,7 @@
         // (the passing web of a team: whoever set up the most baskets tonight)
         var lead = isT ? (g.players || []).filter(function (p) { return p.team === who.side; }).sort(function (a, b) { return (b.ast || 0) - (a.ast || 0); })[0] : null, passer = isT ? lead && idOf(lead.name) : pid;
         if (lead) out.passer = { id: String(passer), name: lead.name, last: lastName(lead.name) };
-        var c = function (ep, kw) { return within(N.call(ep, kw), 12000, null); }, logs = function (kw) { return c(isT ? "teamgamelogs" : "playergamelogs", Object.assign(isT ? { team_id_nullable: tid, season_nullable: S } : { player_id_nullable: pid, season_nullable: S }, kw || {})); };
+        var run = 0, line = [], turnOf = function () { while (run < (PHONE ? 3 : 12) && line.length) { run++; line.shift()(); } }, c = function (ep, kw) { return new Promise(function (ok) { line.push(function () { within(N.call(ep, kw), 12000, null).then(function (x) { run--; ok(x); turnOf(); }); }); turnOf(); }); }, logs = function (kw) { return c(isT ? "teamgamelogs" : "playergamelogs", Object.assign(isT ? { team_id_nullable: tid, season_nullable: S } : { player_id_nullable: pid, season_nullable: S }, kw || {})); };
         var lu = function (n) { return tid ? c("teamdashlineups", { team_id: tid, group_quantity: n, season: S, measure_type_detailed_defense: "Advanced", per_mode_detailed: "Totals" }) : null; };
         return Promise.all([c("shotchartdetail", { team_id: isT ? tid : 0, player_id: pid || 0, season_nullable: S, context_measure_simple: "FGA" }), passer ? c("playerdashptpass", { team_id: tid, player_id: passer, season: S, per_mode_simple: "Totals" }) : null, logs(), lu(2), lu(3), lu(4), lu(5), logs({ period_nullable: "1" }), logs({ period_nullable: "2" }), logs({ period_nullable: "3" }), logs({ period_nullable: "4" }), isT ? null : c("commonteamroster", { team_id: tid, season: S })]).then(function (r) {
           var rows = function (x, name, i) { return x ? (x.sets && x.sets[name]) || (x.frames && x.frames[i || 0]) || [] : []; };
@@ -407,7 +407,7 @@
     el.classList.add("rg-ui"); if (!UP++) { TOP = scrollY; [].forEach.call(document.querySelectorAll("iframe"), function (f) { if (/youtube/.test(f.src) && !el.contains(f)) try { f.contentWindow.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), "*"); } catch (e) {} }); document.documentElement.classList.add("rg-up"); }
     if (!el.isConnected) document.body.appendChild(el); return el;
   }
-  function lower(el) { if (!el.isConnected) return; el.remove(); setTimeout(function () { if (!--UP) { document.documentElement.classList.remove("rg-up"); scrollTo({ top: TOP, behavior: "instant" }); } }, 0); }
+  function lower(el) { if (!el.isConnected) return; el.remove(); if (PAGE) setTimeout(function () { if (!document.querySelector(".rg-ui") && !busy) PAGE.leave(); }, 400); setTimeout(function () { if (!--UP) { document.documentElement.classList.remove("rg-up"); scrollTo({ top: TOP, behavior: "instant" }); } }, 0); }
   var SND_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4 4 0 0 0-2-3.5v7a4 4 0 0 0 2-3.5zM14.5 4.2v2a6 6 0 0 1 0 11.6v2a8 8 0 0 0 0-15.6z"/></svg>';
   function pick(btn, g) { open(btn, g); }
   function shadeOf(html, label) {
@@ -447,7 +447,7 @@
     var all = shade.querySelector(".rg-every"); if (all) all.addEventListener("click", function () { window.BAReelScan.share().then(function (cap) { lower(shade); return every(cap); }).catch(function () {}); });
     if (deck) script("/assets/depth.js?v=2", function () { return !!window.BADepth; }).then(function () { dp = window.BADepth(deck, { start: 0, onOpen: function (c, i) { go(i); } }); });
     // whoever is in front: his numbers and his first highlight are fetched while you're still looking, so the reel starts at once
-    if (read && list.length) {
+    if (read && list.length && !PHONE) {
       var was = -1, held = 0, got = -1; prep(V);
       var iv = setInterval(function () {
         if (!shade.isConnected) { clearInterval(iv); if (PRE && !PRE.used) drop(); return; } var i = at(); if (i !== was) { was = i; held = 0; return; } if (++held < 2 || got === i || !list[i]) return; got = i;
@@ -517,7 +517,17 @@
     var k = g.id + ":" + who.id + ":" + who.slots.map(function (p) { return p.key; }).join(), q = GOT[k]; if (!q) { q = GOT[k] = { on: [], v: 0 }; q.p = script("/assets/reel-scenes.js?v=9", function () { return !!window.BAReelScenes; }).then(function () { return gather(g, who, function (v) { q.v = v; q.on.forEach(function (f) { f(v); }); }); }); q.p.catch(function () { delete GOT[k]; }); }
     q.on.push(set); set(q.v); return q.p;
   }
+  // On a phone the reel is made on a page of its own (reel.html), with nothing else of the app on it: the app, its live games and
+  // its stories together with a reel are more than an iPhone gives one page, and it shuts such a page down in the middle.
+  // TRY: how many times that page was shut down anyway; each time it asks for less, and the reel still comes.
+  var PAGE = window.BA_REEL_PAGE || null, TRY = PAGE ? PAGE.again || 0 : 0, NP = PHONE ? 1 : 2;
+  function ownPage(g, who, V) {
+    if (!PHONE || PAGE) return false; var w = window; try { if (window.top !== window && window.top.location.origin === location.origin) w = window.top; } catch (e) {}
+    try { sessionStorage.setItem("ba:reel", JSON.stringify({ g: g, who: who.id, vid: V.vid, at: Date.now() })); } catch (e) { return false; }
+    w.location.assign("/reel.html"); return true;
+  }
   function make(btn, g, who, slots, V, have, files, drawn) {
+    if (!files && !drawn && ownPage(g, who, V)) return;
     who = realOf(who, slots, have);
     busy = true; CUR = { p: 1 }; making();
     // (the number keeps moving while it waits for the numbers, the pictures and the video)
@@ -609,37 +619,43 @@
     if (pre) { pre.used = true; clearInterval(pre.iv); PRE = null; } else drop();
     box.classList.add("rg-pre", "rg-ui"); if (!box.isConnected) document.body.appendChild(box);
     // (its first highlight is running: the reel pops up, with Share and Save on it)
-    function show() { if (up) return; up = true; box.classList.remove("rg-pre"); raise(box); if (next.set) next.set(1); if (started) { started(); started = null; } }
+    function show() { if (up) return; up = true; if (PAGE) PAGE.shown(); box.classList.remove("rg-pre"); raise(box); if (next.set) next.set(1); if (started) { started(); started = null; } }
     var acts = document.createElement("div"); acts.className = "rg-bar"; acts.innerHTML = '<button type="button" class="rg-save" data-a="share">Share</button><button type="button" class="rg-save" data-a="save">' + (PHONE ? "Save video" : "Download video") + "</button>"; box.appendChild(acts);
     var wf = box.querySelector(".rg-wf"), cv = box.querySelector("canvas"), c = cv.getContext("2d"), holes = box.querySelectorAll(".rg-yt"), TOUCH = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent), loud = !TOUCH, raf = 0, over = false; holes[0].classList.remove("on");
     var side = sideOf(marksOf(g, V.vid), V.ix), from = startsOf(draw, who), Q = draw.plays.map(function (x, k) {
       var p = who.slots[x.slot], t = p.real.at, at1 = who.side === "home" ? side : side === "L" ? "R" : side === "R" ? "L" : null, flip = p.per > 2;
-      return { at: x.at, dur: x.dur, box: x.box, slot: x.slot, from: from[k], hit: t - from[k], to: !at1 ? 0 : (at1 === "L") !== flip ? -1 : 1 };
+      return { at: x.at, dur: x.dur, box: x.box, slot: x.slot, from: from[k], hit: t - from[k], ft: dist(p.shot[3], p.shot[4]), to: !at1 ? 0 : (at1 === "L") !== flip ? -1 : 1 };
     });
     // (how long before its play a player is sent there: the small window's has to lose its button first)
-    function lead(q) { return q.box[3] > q.box[2] ? 1.3 : 4.4; }
-    // (player i % 2 has play i)
-    var Y = pre ? pre.Y : [null, null], T = 0, last = 0, on = -1, held = 0, played = 0, missed = 0, PAINT = 0, t00 = performance.now(), next2 = [0, 1];
-    [0, 1].forEach(function (k) { if (Y[k] && Math.abs(Q[k].from - Y[k].now() - 1) > 4.5) jump(Y[k], Q[k].from - lead(Q[k])); }); if (!Y[0]) Y[0] = mkp(box, 0, V.vid, Q[0].from - lead(Q[0]));
+    function lead(q) { return q.box[3] > q.box[2] ? 0.9 : 4.4; }
+    // (player i % NP has play i: two take turns, or on a phone one does them all)
+    var Y = pre ? pre.Y : [null, null], T = 0, last = 0, on = -1, held = 0, played = 0, missed = 0, PAINT = 0, t00 = performance.now(), next2 = [0, 1].slice(0, NP), noVideo = TRY >= 2;
+    [0, 1].slice(0, NP).forEach(function (k) { if (Y[k] && Math.abs(Q[k].from - Y[k].now() - 1) > 4.5) jump(Y[k], Q[k].from - lead(Q[k])); }); if (!Y[0] && !noVideo) Y[0] = mkp(box, 0, V.vid, Q[0].from - lead(Q[0]));
     D.clip = function () { return { hole: true }; };
     function place(i, u) {
-      if (!Y[i % 2]) return;
-      var q = Q[i], h = holes[i % 2], f = Y[i % 2].f, k = wf.clientWidth / W, b = q.box.map(function (v) { return v * k; }), ih = Math.max(b[3], b[2] * 9 / 16) * OVER, iw = ih * 16 / 9, pan = 0;
-      if (b[3] > b[2]) pan = (q.to || 1) * SIDE;
+      if (!Y[i % NP]) return;
+      var q = Q[i], h = holes[i % NP], f = Y[i % NP].f, k = wf.clientWidth / W, b = q.box.map(function (v) { return v * k; }), ih = Math.max(b[3], b[2] * 9 / 16) * OVER, iw = ih * 16 / 9, pan = 0;
+      if (b[3] > b[2]) {
+        var n = performance.now(), P = Y[i % NP], go = P.sk === false && P.clr && n >= P.clr + 200 ? follow(q, u) : (q.ft >= 15 ? -1 : 1) * (q.to || 1) * SIDE, d = Math.min(0.1, (n - (q.pn || 0)) / 1000); q.px = q.px == null || !u ? go : q.px + (go - q.px) * (1 - Math.exp(-d / 0.28)); q.pn = n; pan = q.px;
+      }
       var x = Math.min(0, Math.max(b[2] - iw, b[2] / 2 - (0.5 + pan) * iw));
       h.style.cssText = "left:" + b[0] + "px;top:" + b[1] + "px;width:" + b[2] + "px;height:" + b[3] + "px;border-radius:" + (q.box[2] < W ? 16 * k : 0) + "px"; f.style.cssText = "width:" + iw + "px;height:" + ih + "px;transform:translate(" + x + "px," + (b[3] - ih) / 2 + "px)";
     }
     function wait0() { if (performance.now() - PAINT < 40) return; PAINT = performance.now(); c.clearRect(0, 0, W, H); c.save(); c.globalAlpha = 1; draw(c, Q[0].at + Q[0].dur + 2.6); c.restore(); }
+    // where the ball is, from the middle of the picture: out where the shot comes from, then in with it to the rim
+    function follow(q, u) {
+      var d = q.to || 0, hit = q.hit, far = q.ft < 6 ? 0.05 : Math.min(0.13, (q.ft - 6) * 0.0065), out = -d * far, rim = d * 0.07, e; if (u < hit - 1.7) return out; if (u < hit - 0.1) { e = (u - hit + 1.7) / 1.6; return out + (rim - out) * e * e * (3 - 2 * e); } return rim;
+    }
     function quiet(P, m) { if (P.muted !== m) { P.muted = m; P.cmd(m ? "mute" : "unMute"); } }
     // a play that's over: its player goes straight to the one after next
     function release(o) {
-      var k = o % 2, j = o + 2, R = Y[k]; if (next2[k] !== o || !R) return; next2[k] = j; quiet(R, true); holes[k].classList.remove("on");
+      var k = o % NP, j = o + NP, R = Y[k]; if (next2[k] !== o || !R) return; next2[k] = j; quiet(R, true); holes[k].classList.remove("on");
       if (Q[j]) { place(j, 0); jump(R, Q[j].from - Math.max(lead(Q[j]), Math.min(12, Q[j].at - T - 0.6))); } else R.cmd("pauseVideo");
     }
     function tick() {
       raf = requestAnimationFrame(tick); var n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; if (over) return;
       var i = -1; Q.forEach(function (q, k) { if (T >= q.at && T < q.at + q.dur) i = k; });
-      if (!Y[1] && Y[0] && (Y[0].state === 1 || missed || n - t00 > 6000)) { var q1 = Q[next2[1]] || Q[1]; Y[1] = mkp(box, 1, V.vid, q1.from - lead(q1)); }
+      if (NP > 1 && !Y[1] && Y[0] && (Y[0].state === 1 || missed || n - t00 > 6000)) { var q1 = Q[next2[1]] || Q[1]; Y[1] = mkp(box, 1, V.vid, q1.from - lead(q1)); }
       // the players out of sight: on their way to their next play, arriving as its turn comes
       Y.forEach(function (P, k) {
         if (!P) return; if (P.err) return; var j = next2[k], q = Q[j]; if (!q || on === j) return; var due = Math.max(0, q.at - T), ok = clear(P, n), left = q.from - P.now();
@@ -647,23 +663,25 @@
         if (P.state !== 1) return; if (left < -0.6 && due > 0.2) return jump(P, q.from - Math.max(lead(q), Math.min(12, due)));
         if (due > 0.05) speed(P, left - due > 0.35 ? 2 : left - due < -0.35 ? (ok ? 0.5 : 1) : 1); else speed(P, left > 1.2 && ok ? 2 : 1);
       });
+      if (on >= 0 && i !== on) { release(on); on = -1; }                       // (over: its player goes to its next play at once)
+      if (noVideo && i >= 0) { show(); missed++; T = Q[i].at + Q[i].dur + 0.001; return; }
       if (i >= 0 && on !== i) {
         // is it there? its player running, at the play (and, in the small window that shows the whole picture, its button gone)
-        var P = Y[i % 2], q = Q[i], tall = q.box[3] > q.box[2], runs = P && P.state === 1 && P.at, ok = P && clear(P, n), late = P ? q.from - P.now() : 9; place(i, 0); held = held || n;
+        var P = Y[i % NP], q = Q[i], tall = q.box[3] > q.box[2], runs = P && P.state === 1 && P.at, ok = P && clear(P, n), late = P ? q.from - P.now() : 9; place(i, 0); held = held || n;
         var ready = runs && (tall || ok) && late < 0.35 && late > -2, waited = n - held;
         // (the first one may take its time out of sight, but not for ever: a phone may only play what's on the screen, so the reel
         //  comes up. Then no highlight is waited for more than a few seconds: the reel goes on with what comes after it)
         if (!ready && !(runs && !tall && late < 0.35 && late > -2 && waited > 2500)) {
-          if (runs && late <= -2 && waited < 2500) jump(P, q.from - 0.6);
+          if (runs && (late <= -2 || late > 8) && n - (P.jp || 0) > 2600) { P.jp = n; jump(P, q.from - 0.5); }
           if (P && !runs && n - (P.ask || 0) > 900) { P.ask = n; P.cmd("playVideo"); }
           if (P && !runs && !P.re && waited > 4000) { P.re = 1; var f2 = P.f; f2.src = f2.src.replace(/&start=\d+/, "&start=" + Math.max(0, Math.floor(q.from))) + "&r=1"; P.ok = false; P.goal = q.from; P.t = q.from; }
           if (i === 0 && next.set) next.set(0.9 + 0.1 * Math.min(1, (n - t00) / 7000));
           if (!up) { if (waited > 7000) { show(); held = n; } return; }
-          if (waited < (i === 0 && !played ? 5000 : 3500)) { if (i > 0) { c.clearRect(0, 0, W, H); draw(c, Math.max(0, q.at - 0.02)); } else wait0(); return; }
-          missed++; if (Y[i % 2]) { if (next2[i % 2] === i) release(i); } held = 0; T = q.at + q.dur + 0.001; on = -1; return;
+          if (waited < (i === 0 && !played ? 6000 : 4500)) { if (i > 0) { c.clearRect(0, 0, W, H); draw(c, Math.max(0, q.at - 0.02)); } else wait0(); return; }
+          missed++; if (Y[i % NP]) { if (next2[i % NP] === i) release(i); } held = 0; T = q.at + q.dur + 0.001; on = -1; return;
         }
         played++;
-        if (on >= 0) release(on); on = i; held = 0; speed(P, 1); show(); holes[i % 2].classList.add("on"); holes[1 - i % 2].classList.remove("on"); if (loud) quiet(P, false); dt = 0;
+        if (on >= 0 && on !== i) release(on); on = i; held = 0; speed(P, 1); show(); holes[i % NP].classList.add("on"); (NP > 1 && holes[1 - i % NP].classList.remove("on")); if (loud) quiet(P, false); dt = 0;
       }
       if (on >= 0 && i !== on) release(on);
       T += dt;
@@ -672,14 +690,14 @@
       if (n - PAINT < 29) return; PAINT = n; c.clearRect(0, 0, W, H); draw(c, T);
     }
     // (from the top)
-    function restart() { over = false; played = missed = 0; on = -1; T = 0; held = 0; next2 = [0, 1]; last = performance.now(); [0, 1].forEach(function (k) { if (!Y[k]) return; quiet(Y[k], true); holes[k].classList.remove("on"); jump(Y[k], Q[k].from - lead(Q[k])); }); var e = box.querySelector(".rg-end"); if (e) e.remove(); }
+    function restart() { over = false; played = missed = 0; on = -1; T = 0; held = 0; next2 = [0, 1].slice(0, NP); last = performance.now(); [0, 1].slice(0, NP).forEach(function (k) { if (!Y[k]) return; quiet(Y[k], true); holes[k].classList.remove("on"); jump(Y[k], Q[k].from - lead(Q[k])); }); var e = box.querySelector(".rg-end"); if (e) e.remove(); }
     function panel(html) { over = true; Y.forEach(function (P) { if (P) P.cmd("pauseVideo"); }); var e = document.createElement("div"); e.className = "rg-end"; e.innerHTML = html; wf.appendChild(e); }
-    function end() { draw(c, draw.total - 0.01); panel((missed ? "<p>" + (played ? missed + (missed === 1 ? " highlight" : " highlights") + " didn\u2019t load in time." : "YouTube\u2019s clips didn\u2019t start on this phone. If Low Power Mode is on, turn it off in Settings > Battery.") + " <small>(" + played + "/" + Q.length + ", " + (Y[0] ? Y[0].err ? "e" + Y[0].err : "s" + Y[0].state : "-") + ")</small></p>" : "") + '<button type="button" class="rg-go" data-a="re">Watch again</button><button type="button" data-a="again">Another player</button><button type="button" data-a="x">Done</button>'); }
-    function close() { cancelAnimationFrame(raf); D.clip = null; if (started) { started(); started = null; } Y.forEach(function (P) { if (P) P.end(); }); lower(box); }
+    function end() { if (PAGE) PAGE.done(); draw(c, draw.total - 0.01); panel((missed ? "<p>" + (played ? missed + (missed === 1 ? " highlight" : " highlights") + " didn\u2019t load in time." : "YouTube\u2019s clips didn\u2019t start on this phone. If Low Power Mode is on, turn it off in Settings > Battery.") + " <small>(" + played + "/" + Q.length + ", " + (Y[0] ? Y[0].err ? "e" + Y[0].err : "s" + Y[0].state : "-") + ")</small></p>" : "") + '<button type="button" class="rg-go" data-a="re">Watch again</button><button type="button" data-a="again">Another player</button><button type="button" data-a="x">Done</button>'); }
+    function close() { cancelAnimationFrame(raf); cancelAnimationFrame(raf + 1); D.clip = null; if (started) { started(); started = null; } Y.forEach(function (P) { if (P) P.end(); }); lower(box); }
     box.addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return; var a = b.getAttribute("data-a");
-      if (b.classList.contains("rg-snd")) { loud = true; if (on >= 0) quiet(Y[on % 2], false); b.hidden = true; return; }
-      if (a === "re") return restart(); if (a === "share") return share(g, who, b); close(); if (a === "again") next.again(); if (a === "save") next.save();
+      if (b.classList.contains("rg-snd")) { loud = true; if (on >= 0) quiet(Y[on % NP], false); b.hidden = true; return; }
+      if (a === "re") return restart(); if (a === "share") return share(g, who, b); close(); if (PAGE && (a === "x" || b.classList.contains("rg-x"))) return PAGE.leave(); if (a === "again") next.again(); if (a === "save") next.save();
     });
     box.querySelector(".rg-snd").hidden = !TOUCH; last = performance.now(); tick(); return begun;
   }
@@ -702,6 +720,14 @@
       }); }).catch(function () {}).then(function () { clearInterval(bar); box.remove(); });
     })();
   }
+  // reel.html: the reel that was asked for in the app
+  function page(set) {
+    var q = null; try { q = JSON.parse(sessionStorage.getItem("ba:reel") || "null"); } catch (e) {} if (!q || !q.g) return Promise.reject(new Error("none"));
+    var g = q.g, b = document.createElement("button"); return within(warm(), 9000, null).then(function () { return indexOf(q.vid); }).then(function (ix) {
+      var V = { vid: q.vid, ix: ix }, x = eligible(g).filter(function (z) { return z.id === q.who; })[0], have = known(g, marksOf(g, q.vid), ix), r = x && readyWith(x, have); if (!r) throw new Error("none");
+      set(x); var iv = setInterval(function () { set(null, CUR ? CUR.p : 99); if (!CUR) clearInterval(iv); }, 150); return make(b, g, x, r, V, have);
+    });
+  }
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", linked); else setTimeout(linked, 0);
 
   function community() {
@@ -710,5 +736,5 @@
     return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=5"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
   }
 
-  window.BAReel = { button: button, eligible: eligible, _plan: planOf, _watch: watch, _gather: gather, _film: filmFrom, _cut: cutTo, _clipper: clipper, _ready: ready, _frame: frameIt, _sound: soundtrack, _make: make, _open: open, _known: known, _with: readyWith, _scan: scan, _read: wasRead, _index: indexOf, _record: record, _encode: encodeFast };
+  window.BAReel = { page: page, button: button, eligible: eligible, _plan: planOf, _watch: watch, _gather: gather, _film: filmFrom, _cut: cutTo, _clipper: clipper, _ready: ready, _frame: frameIt, _sound: soundtrack, _make: make, _open: open, _known: known, _with: readyWith, _scan: scan, _read: wasRead, _index: indexOf, _record: record, _encode: encodeFast };
 })();
