@@ -492,14 +492,14 @@
 
   // ------------------------------------------------------------ YouTube's player, driven by messages
   function player(host, vid, o) {
-    var f = document.createElement("iframe"), P = { f: f, t: 0, at: 0, state: -1, dur: 0, rate: 1, ok: false, muted: true }; f.allow = "autoplay; encrypted-media"; f.title = "Highlights";
+    var f = document.createElement("iframe"), P = { f: f, t: 0, at: 0, state: -1, dur: 0, rate: 1, ok: false, muted: true }; f.allow = "autoplay; encrypted-media"; f.title = "Highlights"; f.referrerPolicy = "strict-origin-when-cross-origin";
     P.cmd = function (fn, a) { try { f.contentWindow.postMessage(JSON.stringify({ event: "command", func: fn, args: a || [] }), "*"); } catch (e) {} };
     P.now = function () { return P.state === 1 && P.at ? P.t + (performance.now() - P.at) / 1000 * P.rate : P.t; };
-    P.seek = function (t) { P.t = t; P.at = 0; P.state = 3; P.cmd("seekTo", [t, true]); P.cmd("playVideo"); };
+    P.seek = function (t) { P.goal = t; P.t = t; P.at = 0; P.state = 3; P.cmd("seekTo", [t, true]); P.cmd("playVideo"); };
     P.on = function (e) {
       if (e.source !== f.contentWindow) return; var d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch (er) { return; }
-      if (!d) return; if (d.event === "onReady" || d.event === "initialDelivery") P.ok = true; if (d.event === "onError") P.err = d.info || 1;
-      var q = d.info; if (q && typeof q === "object") { P.ok = true; if (typeof q.playbackRate === "number") P.rate = q.playbackRate; if (typeof q.duration === "number" && q.duration > 0) P.dur = q.duration; if (typeof q.currentTime === "number") { P.t = q.currentTime; P.at = performance.now(); } if (typeof q.playerState === "number") { if (P.state !== q.playerState && P.at) P.at = performance.now(); P.state = q.playerState; } if (o.change) o.change(P); }
+      if (!d) return; if (d.event === "onReady" || d.event === "initialDelivery") P.ok = true; if (d.event === "onError") P.err = d.info || 1; if (d.event === "onStateChange" && typeof d.info === "number") { P.state = d.info; if (d.info === 1 && !P.at) P.at = performance.now(); }
+      var q = d.info; if (q && typeof q === "object") { P.ok = true; if (typeof q.playbackRate === "number") P.rate = q.playbackRate; if (typeof q.duration === "number" && q.duration > 0) P.dur = q.duration; if (typeof q.currentTime === "number") { P.t = q.currentTime; P.at = performance.now(); if (P.state !== 1 && P.goal != null && q.currentTime > P.goal + 0.3 && q.currentTime < P.goal + 20 && typeof q.playerState !== "number") P.state = 1; } if (typeof q.playerState === "number") { if (P.state !== q.playerState && P.at) P.at = performance.now(); P.state = q.playerState; } if (o.change) o.change(P); }
     };
     addEventListener("message", P.on);
     f.addEventListener("load", function () { var n = 0, hi = setInterval(function () { if (P.ok || n++ > 20 || !f.isConnected) return clearInterval(hi); try { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: "rg", channel: "widget" }), "*"); } catch (e) {} }, 250); });
@@ -605,7 +605,7 @@
   }
   function mkp(box, k, vid, t) { var h = box.querySelectorAll(".rg-yt")[k], P = player(h, vid, { play: true, start: Math.max(0, Math.floor(t)) }); P.sk = true; P.want = 1; var w = box.querySelector(".rg-wf"), ih = w.clientHeight * 1.12, iw = ih * 16 / 9; P.f.style.cssText = "width:" + iw + "px;height:" + ih + "px;transform:translate(" + (w.clientWidth - iw) / 2 + "px," + (w.clientHeight - ih) / 2 + "px)"; return P; }
   function watch(draw, D, g, who, V, next) {
-    var pre = PRE && PRE.vid === V.vid && !PRE.used && PRE.box.isConnected ? PRE : null, OVER = 1.12, box = pre ? pre.box : stageOf(), up = false, started = null, begun = new Promise(function (r) { started = r; });
+    var pre = PRE && PRE.vid === V.vid && !PRE.used && PRE.box.isConnected ? PRE : null, OVER = 1.2, SIDE = 0.178, box = pre ? pre.box : stageOf(), up = false, started = null, begun = new Promise(function (r) { started = r; });
     if (pre) { pre.used = true; clearInterval(pre.iv); PRE = null; } else drop();
     box.classList.add("rg-pre", "rg-ui"); if (!box.isConnected) document.body.appendChild(box);
     // (its first highlight is running: the reel pops up, with Share and Save on it)
@@ -616,42 +616,53 @@
       var p = who.slots[x.slot], t = p.real.at, at1 = who.side === "home" ? side : side === "L" ? "R" : side === "R" ? "L" : null, flip = p.per > 2;
       return { at: x.at, dur: x.dur, box: x.box, slot: x.slot, from: from[k], hit: t - from[k], to: !at1 ? 0 : (at1 === "L") !== flip ? -1 : 1 };
     });
+    // (how long before its play a player is sent there: the small window's has to lose its button first)
+    function lead(q) { return q.box[3] > q.box[2] ? 1.3 : 4.4; }
     // (player i % 2 has play i)
-    var Y = pre ? pre.Y : [null, null], T = 0, last = 0, on = -1, held = 0, PAINT = 0, t00 = performance.now(), next2 = [0, 1];
-    [0, 1].forEach(function (k) { if (Y[k] && Math.abs(Q[k].from - Y[k].now() - 1) > 4.5) jump(Y[k], Q[k].from - 4.4); }); if (!Y[0]) Y[0] = mkp(box, 0, V.vid, Q[0].from - 4.4);
+    var Y = pre ? pre.Y : [null, null], T = 0, last = 0, on = -1, held = 0, played = 0, missed = 0, PAINT = 0, t00 = performance.now(), next2 = [0, 1];
+    [0, 1].forEach(function (k) { if (Y[k] && Math.abs(Q[k].from - Y[k].now() - 1) > 4.5) jump(Y[k], Q[k].from - lead(Q[k])); }); if (!Y[0]) Y[0] = mkp(box, 0, V.vid, Q[0].from - lead(Q[0]));
     D.clip = function () { return { hole: true }; };
     function place(i, u) {
+      if (!Y[i % 2]) return;
       var q = Q[i], h = holes[i % 2], f = Y[i % 2].f, k = wf.clientWidth / W, b = q.box.map(function (v) { return v * k; }), ih = Math.max(b[3], b[2] * 9 / 16) * OVER, iw = ih * 16 / 9, pan = 0;
-      if (b[3] > b[2]) { var e = Math.max(0, Math.min(1, (u - q.hit * 0.25) / (q.hit * 0.6))); pan = q.to * 0.13 * e * e * (3 - 2 * e); }
+      if (b[3] > b[2]) pan = (q.to || 1) * SIDE;
       var x = Math.min(0, Math.max(b[2] - iw, b[2] / 2 - (0.5 + pan) * iw));
       h.style.cssText = "left:" + b[0] + "px;top:" + b[1] + "px;width:" + b[2] + "px;height:" + b[3] + "px;border-radius:" + (q.box[2] < W ? 16 * k : 0) + "px"; f.style.cssText = "width:" + iw + "px;height:" + ih + "px;transform:translate(" + x + "px," + (b[3] - ih) / 2 + "px)";
     }
+    function wait0() { if (performance.now() - PAINT < 40) return; PAINT = performance.now(); c.clearRect(0, 0, W, H); c.save(); c.globalAlpha = 1; draw(c, Q[0].at + Q[0].dur + 2.6); c.restore(); }
     function quiet(P, m) { if (P.muted !== m) { P.muted = m; P.cmd(m ? "mute" : "unMute"); } }
     // a play that's over: its player goes straight to the one after next
     function release(o) {
       var k = o % 2, j = o + 2, R = Y[k]; if (next2[k] !== o || !R) return; next2[k] = j; quiet(R, true); holes[k].classList.remove("on");
-      if (Q[j]) { place(j, 0); jump(R, Q[j].from - Math.max(4.4, Math.min(12, Q[j].at - T - 0.6))); } else R.cmd("pauseVideo");
+      if (Q[j]) { place(j, 0); jump(R, Q[j].from - Math.max(lead(Q[j]), Math.min(12, Q[j].at - T - 0.6))); } else R.cmd("pauseVideo");
     }
     function tick() {
       raf = requestAnimationFrame(tick); var n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; if (over) return;
       var i = -1; Q.forEach(function (q, k) { if (T >= q.at && T < q.at + q.dur) i = k; });
-      if (!Y[1] && Y[0] && Y[0].state === 1) Y[1] = mkp(box, 1, V.vid, Q[1].from - 4.4);
+      if (!Y[1] && Y[0] && (Y[0].state === 1 || missed || n - t00 > 6000)) { var q1 = Q[next2[1]] || Q[1]; Y[1] = mkp(box, 1, V.vid, q1.from - lead(q1)); }
       // the players out of sight: on their way to their next play, arriving as its turn comes
       Y.forEach(function (P, k) {
         if (!P) return; if (P.err) return; var j = next2[k], q = Q[j]; if (!q || on === j) return; var due = Math.max(0, q.at - T), ok = clear(P, n), left = q.from - P.now();
         if (P.ok && P.state !== 1 && P.state !== 3 && n - (P.ask || 0) > 1500) { P.ask = n; P.cmd("playVideo"); }
-        if (P.state !== 1) return; if (left < -0.6 && due > 0.2) return jump(P, q.from - Math.max(4.4, Math.min(12, due)));
+        if (P.state !== 1) return; if (left < -0.6 && due > 0.2) return jump(P, q.from - Math.max(lead(q), Math.min(12, due)));
         if (due > 0.05) speed(P, left - due > 0.35 ? 2 : left - due < -0.35 ? (ok ? 0.5 : 1) : 1); else speed(P, left > 1.2 && ok ? 2 : 1);
       });
       if (i >= 0 && on !== i) {
-        // is it there? its player running, at the play, and nothing of YouTube's over it
-        var P = Y[i % 2], q = Q[i], ok = P && clear(P, n), late = P ? q.from - P.now() : 9; place(i, 0); held = held || n;
-        if (P && P.err) return fail();
-        if (!(P && P.state === 1 && P.at && ok && late < 0.3 && late > -1.6) && n - held < 25000) {
-          if (P && P.state === 1 && P.at && late <= -1.6) jump(P, q.from - 4.2);          // (it ran past: back to just before the play)
-          if (i === 0 && next.set) next.set(0.9 + 0.1 * Math.min(1, P && P.clr ? 1 - Math.max(0, P.clr - n) / CLEAR : (n - t00) / 20000)); return;
+        // is it there? its player running, at the play (and, in the small window that shows the whole picture, its button gone)
+        var P = Y[i % 2], q = Q[i], tall = q.box[3] > q.box[2], runs = P && P.state === 1 && P.at, ok = P && clear(P, n), late = P ? q.from - P.now() : 9; place(i, 0); held = held || n;
+        var ready = runs && (tall || ok) && late < 0.35 && late > -2, waited = n - held;
+        // (the first one may take its time out of sight, but not for ever: a phone may only play what's on the screen, so the reel
+        //  comes up. Then no highlight is waited for more than a few seconds: the reel goes on with what comes after it)
+        if (!ready && !(runs && !tall && late < 0.35 && late > -2 && waited > 2500)) {
+          if (runs && late <= -2 && waited < 2500) jump(P, q.from - 0.6);
+          if (P && !runs && n - (P.ask || 0) > 900) { P.ask = n; P.cmd("playVideo"); }
+          if (P && !runs && !P.re && waited > 4000) { P.re = 1; var f2 = P.f; f2.src = f2.src.replace(/&start=\d+/, "&start=" + Math.max(0, Math.floor(q.from))) + "&r=1"; P.ok = false; P.goal = q.from; P.t = q.from; }
+          if (i === 0 && next.set) next.set(0.9 + 0.1 * Math.min(1, (n - t00) / 7000));
+          if (!up) { if (waited > 7000) { show(); held = n; } return; }
+          if (waited < (i === 0 && !played ? 5000 : 3500)) { if (i > 0) { c.clearRect(0, 0, W, H); draw(c, Math.max(0, q.at - 0.02)); } else wait0(); return; }
+          missed++; if (Y[i % 2]) { if (next2[i % 2] === i) release(i); } held = 0; T = q.at + q.dur + 0.001; on = -1; return;
         }
-        if (!P || late > 20 || P.state !== 1) return fail();
+        played++;
         if (on >= 0) release(on); on = i; held = 0; speed(P, 1); show(); holes[i % 2].classList.add("on"); holes[1 - i % 2].classList.remove("on"); if (loud) quiet(P, false); dt = 0;
       }
       if (on >= 0 && i !== on) release(on);
@@ -661,10 +672,9 @@
       if (n - PAINT < 29) return; PAINT = n; c.clearRect(0, 0, W, H); draw(c, T);
     }
     // (from the top)
-    function restart() { over = false; on = -1; T = 0; held = 0; next2 = [0, 1]; last = performance.now(); [0, 1].forEach(function (k) { if (!Y[k]) return; quiet(Y[k], true); holes[k].classList.remove("on"); jump(Y[k], Q[k].from - 4.4); }); var e = box.querySelector(".rg-end"); if (e) e.remove(); }
+    function restart() { over = false; played = missed = 0; on = -1; T = 0; held = 0; next2 = [0, 1]; last = performance.now(); [0, 1].forEach(function (k) { if (!Y[k]) return; quiet(Y[k], true); holes[k].classList.remove("on"); jump(Y[k], Q[k].from - lead(Q[k])); }); var e = box.querySelector(".rg-end"); if (e) e.remove(); }
     function panel(html) { over = true; Y.forEach(function (P) { if (P) P.cmd("pauseVideo"); }); var e = document.createElement("div"); e.className = "rg-end"; e.innerHTML = html; wf.appendChild(e); }
-    function end() { draw(c, draw.total - 0.01); panel('<button type="button" class="rg-go" data-a="re">Watch again</button><button type="button" data-a="again">Another player</button><button type="button" data-a="x">Done</button>'); }
-    function fail() { show(); panel('<p>YouTube\u2019s player isn\u2019t answering.</p><button type="button" class="rg-go" data-a="re">Try again</button><button type="button" data-a="x">Close</button>'); }
+    function end() { draw(c, draw.total - 0.01); panel((missed ? "<p>" + (played ? missed + (missed === 1 ? " highlight" : " highlights") + " didn\u2019t load in time." : "YouTube\u2019s clips didn\u2019t start on this phone. If Low Power Mode is on, turn it off in Settings > Battery.") + " <small>(" + played + "/" + Q.length + ", " + (Y[0] ? Y[0].err ? "e" + Y[0].err : "s" + Y[0].state : "-") + ")</small></p>" : "") + '<button type="button" class="rg-go" data-a="re">Watch again</button><button type="button" data-a="again">Another player</button><button type="button" data-a="x">Done</button>'); }
     function close() { cancelAnimationFrame(raf); D.clip = null; if (started) { started(); started = null; } Y.forEach(function (P) { if (P) P.end(); }); lower(box); }
     box.addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return; var a = b.getAttribute("data-a");

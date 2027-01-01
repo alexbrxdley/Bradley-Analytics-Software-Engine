@@ -53,10 +53,17 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #top-left .i-back { display: none; } #top-left.back .i-back { display: block; } #top-left.back .i-plus { display: none; }
 .brand-btn { justify-self: center; display: inline-flex; align-items: center; gap: 3px; padding: 2px 4px; min-width: 0; }
 /* (the name: room above and below for Playfair's tall letters and its y's, so nothing is clipped or blurred) */
-.brand { font: 700 25px/1.3 "Playfair Display", Georgia, serif; padding: .04em .04em .12em; letter-spacing: .003em; white-space: nowrap;
-  background: linear-gradient(calc(100deg + var(--tx) * 30deg), #fff 0 38%, var(--acc1) 50%, #FFF3C8 58%, var(--acc2) 70%, var(--acc1));
-  background-size: 200% 100%; background-position: calc(10% + var(--tx) * 30%) 0;
+.brand { font: 700 25px/1.3 "Playfair Display", Georgia, serif; padding: .04em .04em .12em; letter-spacing: .003em; white-space: nowrap; color: #fff; -webkit-text-fill-color: #fff; position: relative; display: inline-block; }
+/* white, with a wave of gold that runs from the B to the last s: every three seconds, a second long. (The gold is a second copy
+   of the name, and only a window over it moves: the phone's compositor does that by itself, so it never stutters) */
+.brand .bw { position: absolute; inset: 0; overflow: hidden; pointer-events: none; transform: translateX(-100%); animation: bwWin 3s linear infinite; will-change: transform;
+  -webkit-mask-image: linear-gradient(100deg, transparent 8%, #000 42%, #000 58%, transparent 92%); mask-image: linear-gradient(100deg, transparent 8%, #000 42%, #000 58%, transparent 92%); -webkit-mask-size: 46% 100%; mask-size: 46% 100%; -webkit-mask-position: 50% 0; mask-position: 50% 0; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.brand .bw i { position: absolute; inset: 0; padding: inherit; font-style: normal; transform: translateX(100%); animation: bwIn 3s linear infinite; will-change: transform;
+  background: linear-gradient(100deg, #B8860B, #F5D370 35%, #FFF6D2 50%, #F5D370 65%, #B8860B); background: linear-gradient(100deg, var(--acc2, #B8860B), var(--acc1, #F5D370) 35%, #FFF6D2 50%, var(--acc1, #F5D370) 65%, var(--acc2, #B8860B));
   -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+@keyframes bwWin { 0% { transform: translateX(-75%); } 34%, 100% { transform: translateX(75%); } }
+@keyframes bwIn { 0% { transform: translateX(75%); } 34%, 100% { transform: translateX(-75%); } }
+@media (prefers-reduced-motion: reduce) { .brand .bw { display: none; } }
 .chev { width: 19px; height: 19px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-top: 4px; transition: transform .2s; flex: none; }
 .brand-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .menu { position: absolute; top: calc(var(--st) + var(--top-h) - 2px); left: 50%; transform: translateX(-50%); width: min(300px, calc(100vw - 28px)); padding: 6px; border-radius: 20px;
@@ -269,7 +276,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .swatches .acc-wh i { position: absolute; inset: 7px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55); }
 /* holographic silver: real silver (greys with bright chrome highlights), shot through with strong rainbow bands that move with the tilt */
 html.acc-holo { --gold: linear-gradient(calc(115deg + var(--tx) * 120deg), #5E646C 0%, #AEB4BC 10%, #F2F4F7 16%, #8C929A 24%, #FF9FD0 31%, #B79BFF 37%, #7FDBFF 43%, #8FFFC4 49%, #FFF08A 55%, #FFB98A 60%, #C4C9D0 67%, #FBFCFD 73%, #9BA1A9 82%, #5E646C 100%); }
-html.acc-holo .brand, html.acc-holo .sp-name { background-image: linear-gradient(calc(100deg + var(--tx) * 60deg), #D9DDE2 0 30%, #FF9FD0 40%, #9FB4FF 48%, #8FFFD4 55%, #FFF08A 62%, #C9CED4 72%, #8C929A); }
+html.acc-holo .brand .bw i, html.acc-holo .sp-name { background-image: linear-gradient(calc(100deg + var(--tx) * 60deg), #D9DDE2 0 30%, #FF9FD0 40%, #9FB4FF 48%, #8FFFD4 55%, #FFF08A 62%, #C9CED4 72%, #8C929A); }
 /* the colour wheel */
 .accpick { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(0,0,0,.45); opacity: 0; transition: opacity .25s ease; }
 .accpick.on { opacity: 1; }
@@ -526,16 +533,15 @@ html.ba-pip .story-bars, html.ba-pip .story-top, html.ba-pip .story-foot, html.b
 /* while a story is open, everything under it is put away and stands still: the phone has only the highlight to show */
 html.ba-behind body > *:not(.story):not(.toast), html.ba-behind body > *:not(.story):not(.toast) * { visibility: hidden !important; animation-play-state: paused !important; transition: none !important; }
 .story-bars { will-change: transform; } .story-v { transform: translateZ(0); }
-/* a closed story keeps its two players, ready but not drawn (a hidden page part would make the phone start them over) */
-.story[hidden] { display: flex !important; visibility: hidden !important; pointer-events: none; z-index: -5; background: none; }
-.story[hidden] * { visibility: hidden !important; pointer-events: none !important; animation: none !important; }
+/* a closed story keeps its players going under the page, all but see-through (a phone doesn't play a video that's hidden) */
+.story[hidden] { display: flex !important; opacity: .004; pointer-events: none; z-index: -5; background: none; }
+.story[hidden] * { pointer-events: none !important; animation: none !important; }
 
 /* stories: each game is a side of a cube that turns under your finger */
 .story { perspective: 1400px; overflow: hidden; }
 .st-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.st-face[hidden] { display: none; } .st-nx { z-index: 2; } .story.turning .st-face { will-change: transform; }
+.st-face:not(.cur) { opacity: .004; z-index: 0; pointer-events: none; } .st-face.cur { z-index: 1; } .story.turning .st-face { opacity: 1; } .st-face { will-change: transform; }
 .st-sh { position: absolute; inset: 0; z-index: 9; background: #000; opacity: 0; pointer-events: none; }
-.st-po { position: absolute; z-index: 0; left: 50%; bottom: 22%; width: 120%; max-width: none; transform: translateX(-50%); opacity: .9; pointer-events: none; } .st-po[hidden] { display: none; }
-.st-vs { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10%; } .st-vs img { width: 38%; height: auto; }
+.story-v.live .st-vs { visibility: hidden; } .st-vs { position: absolute; z-index: 0; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10%; } .st-vs img { width: 38%; height: auto; }
 .story-foot { min-height: 92px; } .st-snd { top: 46px !important; }
 .story-v .st-f[style*="translate"] { will-change: transform; }

@@ -55,7 +55,11 @@
   // the film is kept on the phone after the first time: it never waits for the internet again
   function saved(u) {
     var net = function (c) { return fetch(u).then(function (r) { if (!r.ok) throw 0; if (c) { c.keys().then(function (K) { K.forEach(function (k) { if (k.url.indexOf(u) < 0) c.delete(k); }); }); c.put(u, r.clone()).catch(function () {}); } return r.blob(); }); };
-    if (!window.caches) return net(); return caches.open("ba-opening").then(function (c) { return c.match(u).then(function (r) { return r ? r.blob() : net(c); }); }).catch(function () { return net(); });
+    if (!window.caches) return net(); return caches.open("ba-opening").then(function (c) { return c.match(u).then(function (r) {
+      if (r) return r.blob();
+      // (a new film: the one that's on the phone plays this time, and the new one is fetched for the next, once the app is up)
+      return c.keys().then(function (K) { return K.length ? c.match(K[K.length - 1]) : null; }).then(function (o) { if (!o) return net(c); setTimeout(function () { net(c).catch(function () {}); }, 9000); return o.blob(); });
+    }); }).catch(function () { return net(); });
   }
   // it starts when it's ready to play through and the page behind it has been read: a start in the middle of that stutters
   function quiet(v, go) {
@@ -66,7 +70,7 @@
     var v = document.createElement("video"), state = 0; v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.disablePictureInPicture = true;
     function no() { if (state === 2 || done) return; state = 2; try { localStorage.setItem("ba:openpic2", String(Date.now())); } catch (e) {} moving(); }
     var late = setTimeout(function () { if (state === 0) { state = 2; still(); } }, 3400);
-    saved(B + "open.mp4" + V).then(function (b) {
+    saved(B + "open.mp4?v=5").then(function (b) {
       if (state || done) return; clearTimeout(late); state = 1; v.preload = "auto"; v.src = URL.createObjectURL(new Blob([b], { type: "video/mp4" })); put(v); v.onended = end; v.onerror = no;
       quiet(v, function () { if (done || state !== 1) return;
       // (only a phone that refuses to start a video gets the moving picture; one that is just slow to start is waited for)

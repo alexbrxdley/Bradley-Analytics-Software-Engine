@@ -1,5 +1,5 @@
-"""The app's opening, path traced: python3 open.py OUT size spp first last step   (Blender's bpy, scipy). The film: 1200, 8 samples, frames 0-149 on black, then
-   ffmpeg -framerate 60 -i %04d.png -c:v libx264 -preset veryslow -tune animation -crf 26 -profile:v high -level 4.2 -pix_fmt yuv420p -movflags +faststart open.mp4
+"""The app's opening, path traced: python3 open.py OUT size spp first last step   (Blender's bpy, scipy). The film: 1320, 8 samples, frames 0-149 on black, then
+   ffmpeg -framerate 60 -i %04d.png -c:v libx264 -preset slow -tune animation -crf 23 -profile:v high -level 5.1 -bf 2 -pix_fmt yuv420p -movflags +faststart open.mp4
 Polished metal is what it reflects: the picture on the coin is turned into real relief (bevelled letters, half-round gold
 lines), finished as mirror silver, gold and black lacquer, in a dark studio with long soft lights drawn below (studio())."""
 import bpy, math, sys, os
