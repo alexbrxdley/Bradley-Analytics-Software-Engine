@@ -269,7 +269,7 @@
         if (lines) { var sh = c.createLinearGradient(0, 0, 0, 330); sh.addColorStop(0, "rgba(0,0,0,.62)"); sh.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = sh; c.fillRect(0, 0, W, 330); title(c, lines, 128, u); }
       }, Object.assign({ slot: slot }, x || {}));
     };
-    function film(c, k, x, y, w, h) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.fillStyle = "#000"; c.fillRect(x, y, w, h); var s = Math.max(w / k.w, h / k.h), dw = k.w * s, dh = k.h * s, ox = -(k.cx == null ? 0.5 : k.cx) * dw + w / 2; ox = Math.min(0, Math.max(w - dw, ox)); c.drawImage(k.src, x + ox, y + (h - dh) / 2, dw, dh); c.restore(); }
+    function film(c, k, x, y, w, h) { if (k.hole) { c.clearRect(x, y, w, h); return; } c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.fillStyle = "#000"; c.fillRect(x, y, w, h); var s = Math.max(w / k.w, h / k.h), dw = k.w * s, dh = k.h * s, ox = -(k.cx == null ? 0.5 : k.cx) * dw + w / 2; ox = Math.min(0, Math.max(w - dw, ox)); c.drawImage(k.src, x + ox, y + (h - dh) / 2, dw, dh); c.restore(); }
     // (a highlight can be from another game of his season: its own score and date)
     var res = function (p) { return p.res || ""; }, when = function (p) { return p.date || D.date; }, won = function (p) { return p.won == null ? D.won : p.won; };
 

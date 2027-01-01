@@ -9,22 +9,14 @@
    two-man lineups (top eight) · a play · the three-, four- and five-man lineups · AND SO MUCH MORE · the coin, the site,
    the Instagram, and the app on the App Store and Google Play.
 
-   Where the plays come from: the NBA's highlights on YouTube, this game's and the rest of his season's (library below): every
-   indexed highlight video his team is in (assets/hl-index.js knows where each play is in it) and the single highlights the NBA
-   and its teams post (/shorts). Each scene then points at that very play: its spot, its game, its date.
+   Where the plays come from: this game's own NBA highlight video on YouTube, and nothing else. Who can be picked: the two
+   teams, always, and every player with at least seven plays (his baskets, and those he set up) in this game. The best play
+   for each spot is chosen by itself; the picker then jumps the video to about where each one is, and a tap as the ball
+   goes in says exactly when (mark below; kept on the device). Plays the Highlight Index has for sure are filled in.
 
-   Who can be picked: only those with a different real highlight for every one of the eight play spots -- seven baskets, one of
-   them in the fourth quarter or overtime, and an assist. (When nobody has all eight yet, it says so, and offers a reel with the
-   plays drawn.)
-
-   The film, three ways:
-     - the game's highlight video as a file you have (yours to use): one file, cut by itself -- the Highlight Index knows
-       where each of his plays starts and ends; the crowd's loudest moment lands where the basket should; and Bradley
-       Video Tracking keeps him in the upright frame. Its sound goes into the reel too;
-     - your own clips, one a play, in order;
-     - no film: each play is drawn, the shot from his spot to the rim. And "Watch it with the real highlights" plays the
-       reel here with YouTube's own player in its place (YouTube's video can't be put in a file by a web page, and the
-       NBA's footage isn't ours to hand out: that's the one thing the saved file leaves to you).
+   The reel then plays here, each highlight filling the frame in YouTube's own player (watch below). A video to keep can't
+   have YouTube's footage in it: it's made from a file or clips that are yours to use, cut at the same plays, or with the
+   plays drawn.
 
    BAReel.button(getGame, { pill, app }) */
 (function () {
@@ -54,117 +46,82 @@
   function secs(c) { if (typeof c !== "string") return c || 0; var q = c.split(":"); return q.length > 1 ? +q[0] * 60 + +q[1] : +c || 0; }
   function timeOf(per, clk) { clk = secs(clk); return per <= 4 ? per * 720 - clk : 2880 + (per - 4) * 300 - clk; }
   function clockOf(s) { var t = s[0] || 0, per = s[7] || Math.min(4, Math.floor(t / 720) + 1), left = Math.max(0, timeOf(per, 0) - t); return Math.floor(left / 60) + ":" + ("0" + Math.floor(left % 60)).slice(-2); }
-  // The single highlights the NBA and its teams post by themselves (their Shorts, found by the site's server minutes after
-  // they go up: /shorts). One is a play's own when its title names him, says that kind of play, and it's the only basket
-  // like that he made in the quarter of an hour before it was posted. Otherwise it's left out: never the wrong play.
-  var SINGLES = {};
-  var shortsP = null;
-  function shortsAll() {
-    if (!shortsP) { shortsP = fetch("/shorts").then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return fetch("/data/shorts.json").then(function (r) { return r.json(); }); }).then(function (d) { return (d && d.items) || []; }).catch(function () { return []; }); setTimeout(function () { shortsP = null; }, 3e5); }
-    return shortsP;
-  }
-  function singlesFor(g) {
-    return fetch("/shorts").then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return fetch("/data/shorts.json").then(function (r) { return r.json(); }); })
-      .then(function (d) { SINGLES[g.id] = ((d && d.items) || []).filter(function (c) { return String(c.g) === String(g.id); }); }).catch(function () {});
-  }
-  function fits(k, s) {
-    var d = dist(s[3], s[4]), x = s[9] || "";
-    return k === "THREE" ? s[6] === 3 : k === "ALLEY-OOP" ? /alley/i.test(x) || (!x && d < 5) : k === "DUNK" || k === "POSTER" ? (x ? /dunk/i.test(x) : s[6] === 2 && d < 5) : k === "AND-ONE" ? d < 27 : k !== "BLOCK" && k !== "STEAL" && k !== "ASSIST";
-  }
-  function singleMap(g) {
-    var m = {}, made = (g.shots || []).filter(function (s) { return s[5]; });
-    (SINGLES[g.id] || []).forEach(function (c) {
-      var x = " " + String(c.x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, " ") + " ", at = Date.parse(c.at) + 6e4;
-      var L = made.filter(function (s) {
-        if (!s[8] || !fits(c.k, s) || at - s[8] < 0 || at - s[8] > 22 * 6e4) return false;
-        return nameOf(g, s[1]).split(/\s+/).some(function (w) { w = fold(w); return w.length > 2 && !/^(iii|jr|sr)$/.test(w) && x.indexOf(" " + w + " ") >= 0; });
-      });
-      if (L.length > 1) L = L.filter(function (s) { return at - s[8] < 7 * 6e4; });          // (they post within minutes: the one just before)
-      if (L.length === 1) { var key = L[0][0] + ":" + L[0][1]; if (!m[key]) m[key] = { vid: c.id, up: 1, s: 0, e: c.d || 12, k: c.k === "DUNK" || c.k === "POSTER" ? "dunk" : c.k === "ALLEY-OOP" ? "oop" : "" }; }
-    });
-    return m;
-  }
   function mine(who, id) { return who.kind === "team" ? who.ids[String(id)] : String(id) === who.id; }
-  // ---- the season's highlights: every other game of these two teams with an indexed highlight video or single highlights
-  // -> { away: [{ g, ix, side }], home: [...] }, newest first. side: which side the team was on in that game.
-  function tri(t) { t = String(t || "").toUpperCase(); return TRI_NBA[t] || t; }
-  function seasonOf(day) { var y = +String(day).slice(0, 4), m = +String(day).slice(4, 6); return m >= 9 ? y : y - 1; }
-  function library(g) {
-    var none = { away: [], home: [] }, load = window.BALive && window.BALive.full;
-    if (!load) return Promise.resolve(none);
-    return Promise.all([highlightsJson(), shortsAll(), script("/assets/hl-index.js?v=4", function () { return !!window.BAHLIndex; }).then(function () { return window.BAHLIndex.list(); }).catch(function () { return {}; })]).then(function (r) {
-      var games = (r[0] && r[0].games) || {}, list = r[2] || {}, posted = {}, inx = {}, w = new Date(g.when || Date.now()), now = seasonOf(w.getFullYear() * 100 + w.getMonth() + 1 + "01"), want = {};
-      r[1].forEach(function (c) { if (c.g) (posted[c.g] = posted[c.g] || []).push(c); });
-      Object.keys(list).forEach(function (v) { var q = list[v]; if (q && q.g && q.m >= 2 && (!inx[q.g] || inx[q.g].m < q.m)) inx[q.g] = { vid: v, m: q.m }; });
-      ["away", "home"].forEach(function (sd) {
-        var T = tri(g[sd].tri), C = [];
-        Object.keys(games).forEach(function (id) { var q = games[id]; if (id !== String(g.id) && q && (q.teams || []).map(tri).indexOf(T) >= 0 && seasonOf(q.day) === now && (inx[id] || posted[id])) C.push({ id: id, day: q.day, n: (inx[id] ? inx[id].m : 0) + (posted[id] ? 2 : 0) }); });
-        Object.keys(posted).forEach(function (id) { if (!games[id] && id !== String(g.id) && (posted[id][0].t || []).map(tri).indexOf(T) >= 0) C.push({ id: id, day: String(posted[id][0].at).slice(0, 10).replace(/-/g, ""), n: 2 }); });
-        // (the twelve with the most in them, the newest first among equals)
-        C.sort(function (a, b) { return b.n - a.n || (a.day < b.day ? 1 : -1); }); C.slice(0, 12).forEach(function (q) { (want[q.id] = want[q.id] || []).push(sd); });
-      });
-      return Promise.all(Object.keys(want).map(function (id) {
-        return within(Promise.all([load(id), inx[id] ? window.BAHLIndex.get(inx[id].vid) : null]), 9000, null).then(function (x) {
-          if (!x || !x[0] || !x[0].shots) return; var og = x[0], ix = x[1] && x[1].plays && x[1].plays.length ? { vid: inx[id].vid, plays: x[1].plays } : null;
-          SINGLES[og.id] = posted[id] || [];
-          want[id].forEach(function (sd) { var T = tri(g[sd].tri), side = tri(og.home.tri) === T ? "home" : tri(og.away.tri) === T ? "away" : null; if (side) none[sd].push({ g: og, ix: ix, side: side }); });
-        });
-      })).then(function () { return none; });
-    }).catch(function () { return none; });
-  }
-  // his plays in those games that have a highlight of their own
-  function fromSeason(who, lib) {
+  function nameOf(g, id) { var p = (g.players || []).filter(function (q) { return String(q.id) === String(id); })[0]; return p ? p.name : ""; }
+  function keyOf(s) { return [s[0], s[1], s[3], s[4]].join(":"); }
+  // every play that could be his, in the order they happened: his baskets, and the baskets he set up
+  function playsFor(g, who) {
     var out = [];
-    ((lib && lib[who.side]) || []).forEach(function (L) {
-      var w = who; if (who.kind === "team") { w = { kind: "team", ids: {} }; L.g.players.forEach(function (p) { if (p.team === L.side) w.ids[String(p.id)] = 1; }); }
-      playsFor(L.g, w, L.ix).forEach(function (p) { if (p.real || p.one) { p.side = L.side; out.push(p); } });
-    });
-    return out;
-  }
-  // every play that could be his: his baskets, and the baskets he set up; with where it is in the highlight video, if it's in it
-  function playsFor(g, who, ix) {
-    var one = singleMap(g), out = [], real = ix ? ix.plays.filter(function (p) { return p.p && p.p[0] && p.k !== "ft"; }).map(function (p) { return { p: p, t: timeOf(p.per || 1, p.clk || 0) }; }) : [];
-    var find = function (s) { var best = null, bd = 14; real.forEach(function (r) { if (String(r.p.p[0][0]) !== String(s[1]) && fold(r.p.p[0][1]) !== fold(nameOf(g, s[1]))) return; var d = Math.abs(r.t - s[0]); if (d < bd) { bd = d; best = r.p; } }); return best; };
     (g.shots || []).forEach(function (s) {
       if (!s[5]) return;
       var a = (g.assists || []).filter(function (q) { return String(q[1]) === String(s[1]) && q[3] === s[3] && q[4] === s[4]; })[0];
-      if (mine(who, s[1])) out.push({ type: "score", shot: s, per: s[7] || 1, by: s[1], from: a ? a[0] : null, real: find(s), one: one[s[0] + ":" + s[1]], g: g, vid: ix && ix.vid });
-      if (a && mine(who, a[0])) out.push({ type: "pass", shot: s, per: s[7] || 1, by: s[1], from: a[0], real: find(s), one: one[s[0] + ":" + s[1]], g: g, vid: ix && ix.vid });
+      if (mine(who, s[1])) out.push({ type: "score", shot: s, per: s[7] || 1, by: s[1], from: a ? a[0] : null, g: g, key: keyOf(s) });
+      else if (a && mine(who, a[0])) out.push({ type: "pass", shot: s, per: s[7] || 1, by: s[1], from: a[0], g: g, key: keyOf(s) });
     });
-    return out;
-  }
-  function nameOf(g, id) { var p = (g.players || []).filter(function (q) { return String(q.id) === String(id); })[0]; return p ? p.name : ""; }
-  // the eight spots, a different play in each: the best, one over the app, a pass, a basket, another, the clutch one, one from the circle, another
-  // (lib: his season's highlights count too, and then every spot has to be a real one; tonight's come first among equals)
-  function slotsOf(g, who, ix, lib) {
-    var all = playsFor(g, who, ix); if (lib) all = all.filter(function (p) { return p.real || p.one; }).concat(fromSeason(who, lib)); else if (ix) all = all.filter(function (p) { return p.real; });
-    if (all.length < 8) return null;
-    var margin = function (g, t) { var h = 0, a = 0; (g.flow || []).forEach(function (f) { if (f[0] <= t) { h = f[1]; a = f[2]; } }); return Math.abs(h - a); };
-    all.forEach(function (p) {
-      var s = p.shot, d = dist(s[3], s[4]), k = (p.real || p.one || {}).k;
-      p.late = p.per >= 4; p.big = (s[6] === 3 ? 3 : d < 5 ? 1.6 : 1) + (d > 27 ? 1.2 : 0) + (k === "dunk" ? 3 : k === "oop" ? 3.5 : 0) + (p.one ? 2.5 : 0);
-      p.clutch = p.late ? 3 + 4 * (1 - Math.min(1, margin(p.g, s[0]) / 12)) + 3 * Math.max(0, (s[0] - 2400) / 480) : 0; p.v = p.big + p.clutch + (p.pop || 0) * 4; if (lib && p.g === g) { p.v += 2; p.big += 0.8; if (p.clutch) p.clutch += 1.5; }
+    var margin = function (t) { var h = 0, a = 0; (g.flow || []).forEach(function (f) { if (f[0] <= t) { h = f[1]; a = f[2]; } }); return Math.abs(h - a); };
+    out.forEach(function (p) {
+      var s = p.shot, d = dist(s[3], s[4]), x = s[9] || "";
+      p.late = p.per >= 4; p.far = d; p.big = (s[6] === 3 ? 3 : d < 5 ? 1.6 : 1) + (d > 27 ? 1.2 : 0) + (/alley/i.test(x) ? 3.5 : /dunk/i.test(x) ? 3 : 0);
+      p.clutch = p.late ? 3 + 4 * (1 - Math.min(1, margin(s[0]) / 12)) + 3 * Math.max(0, (s[0] - 2400) / 480) : 0;
     });
-    var used = [], key = function (p) { return p.g.id + ":" + p.shot[0] + ":" + p.shot[1]; }, take = function (type, by, f) {
-      var L = all.filter(function (p) { return p.type === type && used.indexOf(key(p)) < 0 && (!f || f(p)); }).sort(function (a, b) { return b[by] - a[by]; }); if (L[0]) used.push(key(L[0])); return L[0] || null;
-    };
-    var pass = take("pass", "big"), best = take("score", "v"), clutch = take("score", "clutch", function (p) { return p.late; }), circle = take("score", "big", function (p) { return dist(p.shot[3], p.shot[4]) > 14; }) || take("score", "big"),
-      three = take("score", "big"), r = [best, take("score", "big"), pass, three, take("score", "big"), clutch, circle, take("score", "big")];
-    return r.every(Boolean) ? r : null;
+    return out.sort(function (p, q) { return p.shot[0] - q.shot[0]; });
   }
-  function eligible(g, ix, lib) {
-    var out = [];
+  // the reel's eight spots, in its order; ok: what the scene after it needs; by: how good a play is for it
+  var ROLES = [
+    { n: "The best play", by: function (p) { return p.big + p.clutch; }, ok: function (p) { return p.type === "score"; } },
+    { n: "Over the live windows", by: function (p) { return p.big; } },
+    { n: "The pass", by: function (p) { return p.big + (p.type === "pass" ? 3 : 0); }, ok: function (p) { return !!p.from; }, must: true },
+    { n: "For the heat map", by: function (p) { return p.big; }, ok: function (p) { return p.type === "score"; } },
+    { n: "For the trend line", by: function (p) { return p.big; } },
+    { n: "The clutch play", by: function (p) { return p.clutch * 2 + p.shot[0] / 2880; }, ok: function (p) { return p.type === "score"; } },
+    { n: "For the circle", by: function (p) { return (p.far > 14 ? 5 : 0) + p.big; }, ok: function (p) { return p.type === "score"; } },
+    { n: "Before the lineups", by: function (p) { return p.big; } }
+  ], ORDER = [2, 0, 5, 6, 3, 1, 4, 7], NEED = 7;
+  // the best play for spot i that isn't taken (have: plays whose moment in the video is known already -- those first)
+  function best(i, all, used, have) {
+    var R = ROLES[i], L = all.filter(function (p) { return !used[p.key] && (!R.ok || R.ok(p)); });
+    var v = function (p) { return R.by(p) + (have && have[p.key] != null ? 100 : 0); };
+    return L.sort(function (a, b) { return v(b) - v(a); })[0] || null;
+  }
+  function planOf(all, have, out) {
+    var used = Object.assign({}, out || {}), r = [];
+    ORDER.forEach(function (i) { var p = best(i, all, used, have); if (p) used[p.key] = 1; r[i] = p; });
+    return r;
+  }
+  // all eight (or seven: then the best play is over the live windows too)
+  function filled(r) {
+    r = r.slice(); var n = 0; for (var i = 0; i < 8; i++) if (r[i]) n++;
+    if (n < NEED) return null;
+    for (i = 0; i < 8; i++) if (!r[i]) { if (i === 0 || ROLES[i].must) return null; r[i] = r[0]; }
+    return r;
+  }
+  // who can be picked: the two teams, always first; then the players with enough plays of their own in this game
+  function eligible(g) {
+    var T = [], P = [];
     ["away", "home"].forEach(function (sd) {
-      var T = g[sd], ids = {}; (g.players || []).forEach(function (p) { if (p.team === sd) ids[String(p.id)] = 1; });
-      var w = { kind: "team", side: sd, id: "team-" + sd, ids: ids, name: T.name || T.tri, short: T.name || T.tri, p: { pts: T.score, reb: 0, ast: 0 }, sub: T.score + " points \u00b7 the whole team" };
-      w.slots = slotsOf(g, w, ix, lib); if (w.slots) { if (lib) w.tonight = slotsOf(g, w, ix); out.push(w); }
+      var t = g[sd], ids = {}; (g.players || []).forEach(function (p) { if (p.team === sd) ids[String(p.id)] = 1; });
+      T.push({ kind: "team", side: sd, id: "team-" + sd, ids: ids, name: t.name || t.tri, short: t.name || t.tri, p: { pts: t.score, reb: 0, ast: 0 }, sub: t.score + " points \u00b7 the whole team" });
     });
-    var P = []; (g.players || []).forEach(function (p) {
-      var w = { kind: "player", side: p.team, id: String(p.id), name: p.name, short: p.short || p.name, p: p, sub: (p.pts || 0) + " PTS \u00b7 " + (p.reb || 0) + " REB \u00b7 " + (p.ast || 0) + " AST" };
-      w.slots = slotsOf(g, w, ix, lib); if (w.slots) { if (lib) w.tonight = slotsOf(g, w, ix); P.push(w); }
+    (g.players || []).forEach(function (p) {
+      P.push({ kind: "player", side: p.team, id: String(p.id), name: p.name, short: p.short || p.name, p: p, sub: (p.pts || 0) + " PTS \u00b7 " + (p.reb || 0) + " REB \u00b7 " + (p.ast || 0) + " AST" });
     });
     P.sort(function (a, b) { return (b.p.pts || 0) - (a.p.pts || 0); });
-    return P.concat(out);
+    return T.concat(P).filter(function (w) { w.all = playsFor(g, w); w.slots = filled(planOf(w.all)); return !!w.slots; });
+  }
+
+  // ------------------------------------------------------------ where each play is in this game's highlight video
+  // kept on this device: the moment each basket goes in (seconds into the video), marked in the picker below
+  function marksOf(g, vid) { var m = null; try { m = JSON.parse(localStorage.getItem("ba-reel-marks:" + g.id) || "null"); } catch (e) {} return m && m.vid === vid ? m : { vid: vid, at: {}, side: null, no: {} }; }
+  function keep(g, m) { try { localStorage.setItem("ba-reel-marks:" + g.id, JSON.stringify(m)); } catch (e) {} }
+  // the Highlight Index, when this video has been read: its own times for the plays nobody marked (only the sure ones)
+  function known(g, M, ix) {
+    var have = Object.assign({}, M.at);
+    ((ix && ix.plays) || []).forEach(function (p) {
+      if (!p.p || !p.p[0] || p.k === "ft" || p.guess || !p.ev || p.e - p.s > 16) return; var t = timeOf(p.per || 1, p.clk || 0), b = null, bd = 10;
+      (g.shots || []).forEach(function (s) { if (!s[5] || (String(p.p[0][0]) !== String(s[1]) && fold(p.p[0][1]) !== fold(nameOf(g, s[1])))) return; var d = Math.abs(t - s[0]); if (d < bd) { bd = d; b = s; } });
+      if (b && have[keyOf(b)] == null && !M.no[keyOf(b)]) have[keyOf(b)] = p.s + (p.e - p.s) * 0.55;
+    });
+    return have;
   }
 
   // ------------------------------------------------------------ the game's highlight video, cut into its plays
@@ -173,13 +130,6 @@
   function highlightsJson() {
     if (!hlJson) { hlJson = Promise.all([fetch("/data/highlights.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).catch(function () { return {}; }), fetch("/highlights").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })]).then(function (r) { var d = r[0] || {}; d.games = Object.assign({}, (r[1] || {}).games, d.games || {}); return d; }); setTimeout(function () { hlJson = null; }, 60e3); }
     return hlJson;
-  }
-  function indexFor(g) {
-    return highlightsJson().then(function (d) {
-      var v = d && d.games && d.games[g.id]; if (!v || !v.id) return null;
-      return script("/assets/hl-index.js?v=4", function () { return !!window.BAHLIndex; }).then(function () { return window.BAHLIndex.get(v.id); })
-        .then(function (ix) { return ix && ix.plays && ix.plays.length ? { vid: v.id, plays: ix.plays } : null; });
-    }).catch(function () { return null; });
   }
   // ------------------------------------------------------------ the season (the NBA's numbers through the site's server)
   function fold(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, ""); }
@@ -276,7 +226,7 @@
         F.audio = au;
         for (var i = 0; i < 8; i++) {
           var p = plays[i], v = whole ? els[0] : els[i]; if (!v || (whole && !p.real)) { F.cuts.push(null); continue; }
-          F.cuts.push({ v: v, el: whole ? 0 : i, s: whole ? p.real.s : 0, e: whole ? Math.min(p.real.e, v.duration) : v.duration, cx: [] });
+          F.cuts.push({ v: v, el: whole ? 0 : i, s: whole ? p.real.s : 0, e: whole ? Math.min(p.real.e, v.duration) : v.duration, cx: [], hit: whole ? p.real.at : null });
         }
         return F;
       });
@@ -295,7 +245,7 @@
   // each play's cut: ending just after its loudest moment (the broadcast shows replays after that: not those)
   function cutTo(F, draw) {
     draw.plays.forEach(function (p) {
-      var c = F.cuts[p.slot]; if (!c) return; var len = c.e - c.s, live = c.s + Math.min(len, Math.max(p.dur, len * 0.62)), m = pop(F.audio && F.audio[c.el], c.s, live);
+      var c = F.cuts[p.slot]; if (!c) return; if (c.hit != null) { c.at = Math.max(0, Math.min(c.hit - p.dur * 0.64, c.v.duration - p.dur - 0.05)); c.e = c.v.duration; return; } var len = c.e - c.s, live = c.s + Math.min(len, Math.max(p.dur, len * 0.62)), m = pop(F.audio && F.audio[c.el], c.s, live);
       c.at = m != null ? m - p.dur * 0.62 : c.s + len * 0.55 - p.dur * 0.6; c.at = Math.max(c.s, Math.min(c.at, Math.max(c.s, c.e - p.dur - 0.05)));
     });
   }
@@ -420,39 +370,156 @@
     return b;
   }
   var X_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#cfd3d8" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z"/></svg>';
+  // which video is this game's, and what's known of it
+  function videoFor(g) {
+    return highlightsJson().then(function (d) {
+      var v = d && d.games && d.games[g.id]; if (!v || !v.id) return null;
+      return within(script("/assets/hl-index.js?v=5", function () { return !!window.BAHLIndex; }).then(function () { return window.BAHLIndex.get(v.id); }), 4000, null).then(function (ix) { return { vid: v.id, title: v.title || "", ix: ix }; });
+    }).catch(function () { return null; });
+  }
   function pick(btn, g) {
     if (!g) return;
     busy = true; btn.classList.add("busy"); btn.style.setProperty("--p", "0"); var n = 0, turn = setInterval(function () { n += (92 - n) * 0.06; btn.style.setProperty("--p", String(Math.round(n))); }, 120);
-    Promise.all([within(Promise.all([indexFor(g), within(singlesFor(g), 3000)]), 5000, [null]), within(library(g), 14000, null)]).then(function (r) { pick2(btn, g, r[0][0], r[1]); }).catch(function (e) { if (window.console) console.warn("reel", e); })
+    within(videoFor(g), 9000, null).then(function (V) { pick2(btn, g, V); }).catch(function (e) { if (window.console) console.warn("reel", e); })
       .then(function () { clearInterval(turn); busy = false; btn.classList.remove("busy"); });
   }
-  function pick2(btn, g, ix, lib, drawn) {
-    // only those with a real highlight for every spot, from tonight and the rest of the season
-    // (drawn: nobody has them yet, and a reel with drawn plays was asked for)
-    var list = lib && !drawn ? eligible(g, ix, lib) : [], full = list.length > 0;
-    if (!full && drawn) list = eligible(g, ix);
-    // (too few of the game's plays found in its highlight video: the reel is made without it, each play drawn or clipped)
-    if (drawn && !list.length && ix) { ix = null; list = eligible(g, null); }
-    var from = function (x) { var G = {}; x.slots.forEach(function (p) { G[p.g.id] = 1; }); var k = Object.keys(G).length; return "8 highlights" + (k > 1 ? ", " + k + " games" : ""); };
-    var shade = document.createElement("div");
-    shade.className = "rg-shade";
-    shade.innerHTML = '<div class="rg-box" role="dialog" aria-label="Reel Generator"><div class="rg-h"><b>Reel Generator</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
+  function shadeOf(html, label) {
+    var shade = document.createElement("div"); shade.className = "rg-shade";
+    shade.innerHTML = '<div class="rg-box" role="dialog" aria-label="' + label + '">' + html + "</div>"; document.body.appendChild(shade); return shade;
+  }
+  // his marked plays, put in the reel's eight spots -- or null while some are missing
+  function readyWith(who, have) { return filled(planOf(who.all.filter(function (p) { return have[p.key] != null; }), have)); }
+  function pick2(btn, g, V) {
+    var list = eligible(g), have = V ? known(g, marksOf(g, V.vid), V.ix) : {};
+    var shade = shadeOf('<div class="rg-h"><b>Reel Generator</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
       '<p class="rg-sub">' + esc(g.away.tri + " " + g.away.score + " - " + g.home.tri + " " + g.home.score) + " \u00b7 a reel of:</p>" +
       (list.length ? '<div class="rg-deck"><div class="rg-cards">' + list.map(function (x, i) {
-        var T = g[x.side], n = x.slots.filter(function (q) { return q.one || q.real; }).length, pic = x.kind === "team" ? T.logo : x.p.img || "https://a.espncdn.com/i/headshots/nba/players/full/" + x.id + ".png";
-        return '<button type="button" class="rg-card" data-i="' + i + '" style="--tc:' + esc(T.color || "#333") + '">' + (full ? "<em>" + from(x) + "</em>" : n ? "<em>" + n + (n > 1 ? " highlights" : " highlight") + " found</em>" : "") + '<img alt="" class="' + (x.kind === "team" ? "logo" : "") + '" src="' + esc(pic) + '" draggable="false" onerror="this.style.visibility=\'hidden\'"><span><b>' + esc(x.name) + "</b><small>" + esc(x.sub) + "</small></span></button>"; }).join("") + '</div></div><button type="button" class="rg-go">Make this reel</button>'
-        : '<p class="rg-note">' + (drawn ? "No one in this game has the plays for a full reel yet." : "No one in this game has eight NBA highlights on YouTube yet. Players and teams show up here as the videos are split into plays.") + "</p>" + (drawn ? "" : '<button type="button" class="rg-go rg-drawn">Make one with drawn plays</button>')) +
-      '<label class="rg-clips"><input type="file" accept="video/*" multiple><span>' + (ix ? "<b>Add the highlight video</b> (a file you have the right to use): each play is cut out, framed and put in its place by itself. Or add eight clips of your own, in order." : "<b>Add eight clips</b> (yours to use), in order: the best play, one for over the app, a pass, a basket, another, the clutch play, one from the circle, another.") + " Without film, each play is drawn.</span></label>" +
-      '<label class="rg-mus"><input type="checkbox" class="rg-beat" checked> Add a beat (made here, free to post)</label>' +
-      '<p class="rg-note">' + (full ? "Listed: everyone with a different NBA highlight on YouTube for each of the reel\u2019s eight spots, from this game and the rest of the season" : !drawn ? "A full reel needs seven baskets, one of them in the fourth quarter, and an assist" : "These reels draw the plays. Listed: everyone with a different play for each spot, a pass and a fourth-quarter basket among them" + (ix ? ", all in this game\u2019s highlight video" : "")) + ". The ring around the button fills while the reel is made.</p></div>";
-    document.body.appendChild(shade);
-    var files = [];
-    shade.querySelector(".rg-clips input").addEventListener("change", function () { files = Array.prototype.slice.call(this.files || []).slice(0, 8); this.nextElementSibling.textContent = files.length === 1 ? files[0].name + (ix ? " added: his plays will be cut from it." : " added.") : files.length + " clips added, in this order: " + files.map(function (f) { return f.name; }).join(", "); });
-    var close = function () { shade.remove(); }, dr = shade.querySelector(".rg-drawn"); if (dr) dr.addEventListener("click", function () { close(); pick2(btn, g, ix, lib, true); });
+        var T = g[x.side], pic = x.kind === "team" ? T.logo : x.p.img || "https://a.espncdn.com/i/headshots/nba/players/full/" + x.id + ".png";
+        return '<button type="button" class="rg-card" data-i="' + i + '" style="--tc:' + esc(T.color || "#333") + '">' + (V && readyWith(x, have) ? "<em>Ready</em>" : "") + '<img alt="" class="' + (x.kind === "team" ? "logo" : "") + '" src="' + esc(pic) + '" draggable="false" onerror="this.style.visibility=\'hidden\'"><span><b>' + esc(x.name) + "</b><small>" + esc(x.sub) + "</small></span></button>"; }).join("") + "</div></div>" +
+        (V ? '<button type="button" class="rg-go">Next</button>' : "") : "") +
+      '<p class="rg-note">' + (!list.length ? "Not enough baskets in this game yet. Try again later in the game." : V ? "Both teams, and every player with at least " + NEED + " plays in this game. The plays come from this game\u2019s NBA highlight video only." : "The NBA hasn\u2019t posted this game\u2019s highlight video yet. It\u2019s usually up soon after the final buzzer.") + "</p>", "Reel Generator");
+    var close = function () { shade.remove(); };
     shade.addEventListener("click", function (e) { if (e.target === shade || e.target.closest(".rg-x")) close(); });
-    var go = function (i) { close(); make(btn, g, list[i], files, ix, shade.querySelector(".rg-beat").checked); }, deck = shade.querySelector(".rg-cards"), dp = null; if (!deck) return;
+    var go = function (i) { if (!V) return; close(); var x = list[i], r = readyWith(x, have); if (r) { tune(); make(btn, g, x, r, V, have); } else mark(btn, g, x, V); }, deck = shade.querySelector(".rg-cards"), dp = null; if (!deck) return;
     script("/assets/depth.js?v=2", function () { return !!window.BADepth; }).then(function () { dp = window.BADepth(deck, { start: 0, onOpen: function (c, i) { go(i); } }); });
-    shade.querySelector(".rg-go").addEventListener("click", function () { go(dp ? dp.at() : 0); });
+    var b = shade.querySelector(".rg-go"); if (b) b.addEventListener("click", function () { go(dp ? dp.at() : 0); });
+  }
+  // (the beat plays from a tap: the sound is opened by the tap that starts the reel)
+  var AUD = null;
+  function tune() { try { AUD = AUD || new (window.AudioContext || window.webkitAudioContext)(); if (AUD.state === "suspended") AUD.resume(); } catch (e) {} }
+
+  // ------------------------------------------------------------ YouTube's player, driven by messages
+  function player(host, vid, o) {
+    var f = document.createElement("iframe"), P = { f: f, t: 0, at: 0, state: -1, dur: 0, rate: 1, ok: false, muted: true }; f.allow = "autoplay; encrypted-media"; f.title = "Highlights";
+    P.cmd = function (fn, a) { try { f.contentWindow.postMessage(JSON.stringify({ event: "command", func: fn, args: a || [] }), "*"); } catch (e) {} };
+    P.now = function () { return P.state === 1 && P.at ? P.t + (performance.now() - P.at) / 1000 * P.rate : P.t; };
+    P.seek = function (t) { P.t = t; P.at = 0; P.state = 3; P.cmd("seekTo", [t, true]); P.cmd("playVideo"); };
+    P.on = function (e) {
+      if (e.source !== f.contentWindow) return; var d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch (er) { return; }
+      if (!d) return; if (d.event === "onReady" || d.event === "initialDelivery") P.ok = true; if (d.event === "onError") P.err = d.info || 1;
+      var q = d.info; if (q && typeof q === "object") { P.ok = true; if (typeof q.playbackRate === "number") P.rate = q.playbackRate; if (typeof q.duration === "number" && q.duration > 0) P.dur = q.duration; if (typeof q.currentTime === "number") { P.t = q.currentTime; P.at = performance.now(); } if (typeof q.playerState === "number") { if (P.state !== q.playerState && P.at) P.at = performance.now(); P.state = q.playerState; } if (o.change) o.change(P); }
+    };
+    addEventListener("message", P.on);
+    f.addEventListener("load", function () { var n = 0, hi = setInterval(function () { if (P.ok || n++ > 20 || !f.isConnected) return clearInterval(hi); try { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: "rg", channel: "widget" }), "*"); } catch (e) {} }, 250); });
+    f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(vid) + "?autoplay=" + (o.play ? 1 : 0) + "&mute=1&controls=" + (o.controls ? 1 : 0) + "&disablekb=1&fs=0&iv_load_policy=3&rel=0&playsinline=1&enablejsapi=1&start=" + Math.max(0, Math.floor(o.start || 0)) + "&origin=" + encodeURIComponent(location.origin);
+    host.appendChild(f); P.end = function () { removeEventListener("message", P.on); f.remove(); };
+    return P;
+  }
+
+  // ------------------------------------------------------------ marking the plays: this game's highlight video, one play at a time
+  // The best eight plays are chosen already. For each, the video jumps to about where it is, and one tap as the ball goes
+  // in says exactly when. Kept on this device, for every reel of this game.
+  function mark(btn, g, who, V, redo) {
+    var M = marksOf(g, V.vid), have = known(g, M, V.ix), all = who.all, plan = planOf(all, have, M.no), cur = -1, team = g[who.side];
+    var every = (g.shots || []).filter(function (s) { return s[5]; }).sort(function (a, b) { return a[0] - b[0]; }).map(keyOf);
+    var box = document.createElement("div"); box.className = "rg-mark";
+    box.innerHTML = '<div class="rg-mh"><div><b>' + esc(who.name) + '</b><small></small></div><button type="button" class="rg-x" aria-label="Close">' + X_SVG + '</button></div><div class="rg-mv"></div>' +
+      '<div class="rg-mc"><button type="button" data-s="-10">\u221210s</button><button type="button" data-s="-3">\u22123s</button><button type="button" data-p="1">Pause</button><button type="button" data-s="3">+3s</button><button type="button" data-s="10">+10s</button><button type="button" data-r="1">1\u00d7</button></div>' +
+      '<div class="rg-mb"><div class="rg-dots"></div><div class="rg-now"></div>' +
+      '<div class="rg-side"><span>1st quarter: ' + esc(team.tri) + ' shoot at the</span><button type="button" data-d="L">Left basket</button><button type="button" data-d="R">Right basket</button></div>' +
+      '<div class="rg-alt"></div></div>';
+    document.body.appendChild(box);
+    var q = function (x) { return box.querySelector(x); }, P = player(q(".rg-mv"), V.vid, { play: true, controls: true, start: 0, change: function (p) { q("[data-p]").textContent = p.state === 1 || p.state === 3 ? "Pause" : "Play"; } });
+    var what = function (p) { var s = p.shot, d = Math.round(p.far), x = s[6] === 3 ? "3-pointer" : d < 5 ? (/dunk/i.test(s[9] || "") ? "dunk" : "at the rim") : d + "-footer"; return lastName(nameOf(g, p.by)) + ", " + x + (p.from ? " (pass: " + lastName(nameOf(g, p.from)) + ")" : ""); };
+    var when = function (p) { return (p.per > 4 ? "OT" : "Q" + p.per) + " " + clockOf(p.shot); };
+    var mmss = function (t) { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2); };
+    // about where a play is: the video runs in the game's order, so between the plays already marked around it
+    function guess(p) {
+      var dur = P.dur || 600, A = [[0, 6], [every.length, dur - 15]], i = every.indexOf(p.key);
+      every.forEach(function (k, j) { if (have[k] != null && k !== p.key) A.push([j, have[k]]); }); A.sort(function (a, b) { return a[0] - b[0]; });
+      for (var j = 1; j < A.length; j++) if (i <= A[j][0]) { var a = A[j - 1], b = A[j]; return a[1] + (b[1] - a[1]) * (b[0] === a[0] ? 0 : (i - a[0]) / (b[0] - a[0])); }
+      return dur / 2;
+    }
+    function go(i) { cur = i; var p = plan[i]; if (p && P.ok) P.seek(Math.max(0, have[p.key] != null ? have[p.key] - 3 : guess(p) - 6)); draw(); }
+    function next() { for (var k = 1; k <= 8; k++) { var i = (cur + k + 8) % 8; if (plan[i] && have[plan[i].key] == null) return go(i); } draw(); }
+    function setPlay(i, p) { plan.forEach(function (x, j) { if (j !== i && x && x.key === p.key) plan[j] = plan[i]; }); plan[i] = p; go(i); }
+    function done() { return filled(plan.map(function (p) { return p && have[p.key] != null ? p : null; })) || readyWith(who, have); }
+    function draw() {
+      var n = plan.filter(function (p) { return p && have[p.key] != null; }).length, p = plan[cur], ok = p && have[p.key] != null, r = done();
+      q(".rg-mh small").textContent = n + " of 8 plays marked";
+      q(".rg-dots").innerHTML = plan.map(function (x, i) { return '<button type="button" data-i="' + i + '" class="' + (x && have[x.key] != null ? "ok" : "") + (i === cur ? " on" : "") + '" aria-label="' + esc(ROLES[i].n) + '">' + (i + 1) + "</button>"; }).join("");
+      q(".rg-now").innerHTML = (p ? "<small>" + esc((cur + 1) + ". " + ROLES[cur].n) + "</small><b>" + esc(what(p)) + "</b><i>Look for " + esc(when(p)) + " on the score bug" + (ok ? " \u00b7 marked at " + mmss(have[p.key]) : "") + "</i>" +
+        '<button type="button" class="rg-tap' + (ok ? " ok" : "") + '">' + (ok ? "Mark it again" : "Tap as the ball goes in") + '</button><button type="button" class="rg-skip">Not in the video: give me another</button>' : "<b>Pick a play below</b>") +
+        (r ? '<button type="button" class="rg-go rg-make">Make the reel</button>' : "");
+      [].forEach.call(box.querySelectorAll(".rg-side button"), function (b) { b.classList.toggle("on", b.getAttribute("data-d") === sideNow()); });
+      var R = ROLES[cur] || ROLES[1], L = all.filter(function (x) { return !R.ok || R.ok(x); });
+      q(".rg-alt").innerHTML = "<small>Or choose a different play for this spot</small>" + L.map(function (x) { return '<button type="button" data-k="' + esc(x.key) + '" class="' + (p && x.key === p.key ? "on" : "") + '"><i>' + when(x) + "</i><span>" + esc(what(x)) + "</span>" + (have[x.key] != null ? "<em>" + mmss(have[x.key]) + "</em>" : "") + "</button>"; }).join("");
+    }
+    // (kept as the home team's: the other team shoots at the other basket)
+    function sideNow() { return !M.side ? null : who.side === "home" ? M.side : M.side === "L" ? "R" : "L"; }
+    function close() { P.end(); box.remove(); }
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return; var p = plan[cur], a = function (k) { return b.getAttribute(k); };
+      if (b.classList.contains("rg-x")) return close();
+      if (a("data-s")) { var t = P.now() + +a("data-s"); return P.seek(Math.max(0, t)); }
+      if (a("data-p")) return P.cmd(P.state === 1 || P.state === 3 ? "pauseVideo" : "playVideo");
+      if (a("data-r")) { var v = P.rate >= 2 ? 1 : 2; b.textContent = v + "\u00d7"; P.rate = v; return P.cmd("setPlaybackRate", [v]); }
+      if (a("data-i")) return go(+a("data-i"));
+      if (a("data-k")) { var x = all.filter(function (y) { return y.key === a("data-k"); })[0]; if (x) { delete M.no[x.key]; setPlay(Math.max(0, cur), x); } return; }
+      if (a("data-d")) { var d = a("data-d"); M.side = who.side === "home" ? d : d === "L" ? "R" : "L"; keep(g, M); return draw(); }
+      if (b.classList.contains("rg-tap")) { if (!P.at) return; have[p.key] = M.at[p.key] = Math.max(0, Math.round((P.now() - 0.3 * P.rate) * 10) / 10); delete M.no[p.key]; keep(g, M); return next(); }
+      if (b.classList.contains("rg-skip")) {
+        M.no[p.key] = 1; delete M.at[p.key]; delete have[p.key]; keep(g, M);
+        var used = Object.assign({}, M.no); plan.forEach(function (y) { if (y) used[y.key] = 1; }); plan[cur] = best(cur, all, used, have); return plan[cur] && have[plan[cur].key] == null ? go(cur) : next();
+      }
+      if (b.classList.contains("rg-make")) { var r = done(); close(); tune(); make(btn, g, who, r, V, have); }
+    });
+    draw(); var n = 0, w = setInterval(function () { if (!box.isConnected || n++ > 60) return clearInterval(w); if (P.ok && P.dur) { clearInterval(w); if (redo) { cur = 0; go(0); } else { cur = -1; next(); if (cur < 0) go(0); } } }, 250);
+  }
+
+  // ------------------------------------------------------------ the reel
+  // (have: each play's moment in the video. files: your own video file, or clips, for a video to keep)
+  function make(btn, g, who, slots, V, have, files, drawn) {
+    who = Object.assign({}, who, { slots: slots.map(function (p) { var t = have[p.key]; return Object.assign({}, p, { real: t != null ? { s: Math.max(0, t - 7), e: t + 2.5, at: t } : null }); }) });
+    busy = true; btn.classList.add("busy"); btn.style.setProperty("--p", "0");
+    var wait = document.createElement("div"); wait.className = "rg-wait"; wait.innerHTML = '<div><i></i><b>Getting ' + esc(who.name) + "\u2019s reel ready</b><small></small></div>"; document.body.appendChild(wait);
+    var set = function (p) { p = Math.round(p * 100); btn.style.setProperty("--p", String(p)); wait.querySelector("i").style.setProperty("--p", p + "%"); };
+    var opp = g[who.side === "home" ? "away" : "home"], F = null, D, draw, own = files || drawn; set(0.02);
+    script("/assets/reel-scenes.js?v=7", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gather(g, who, set), filmFrom(files, who.slots)]); }).then(function (r) {
+      D = r[0]; F = r[1]; set(own ? 0.1 : 0.9); if (F) D.clip = clipper(F); draw = window.BAReelScenes.plan(D);
+      if (!own) return soundtrack(null, draw).then(function (snd) { set(1); watch(draw, D, g, who, V, snd, { again: function () { mark(btn, g, who, V, true); }, save: function () { saveAs(btn, g, who, slots, V, have); } }); });
+      return (F ? (cutTo(F, draw), frameIt(F, draw, D.who, g, function (p) { set(0.1 + 0.2 * p); })) : Promise.resolve()).then(function () { return soundtrack(F, draw); }).then(function (snd) {
+        var from = F ? 0.3 : 0.1, prog = function (p) { set(from + (1 - from) * p); };
+        return encodeFast(draw, prog, F, snd).catch(function (e) { if (window.console) console.warn("reel: recording instead", e); return record(draw, prog, F, snd); });
+      }).then(function (blob) {
+        var nm = (who.name + "-vs-" + opp.tri + "-bradley-analytics").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        return poster(draw).then(function (pic) { done(blob, nm, pic, g, who, opp); });
+      });
+    }).catch(function (e) { alert((e && e.message) || "Couldn't make the reel."); })
+      .then(function () { wait.remove(); busy = false; btn.classList.remove("busy"); btn.classList.add("done"); setTimeout(function () { btn.classList.remove("done"); }, 2500); });
+  }
+  // a video to keep: what can be in it
+  function saveAs(btn, g, who, slots, V, have) {
+    var shade = shadeOf('<div class="rg-h"><b>Save a video</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
+      '<p class="rg-sub">The highlights play from YouTube, and a website can\u2019t put YouTube\u2019s video in a file. Add footage you have the right to use, and the same plays are cut from it.</p>' +
+      '<label class="rg-clips"><input type="file" accept="video/*" multiple><span>One file: this game\u2019s full highlight video. Or eight clips, in the reel\u2019s order.</span></label>' +
+      '<button type="button" class="rg-go" disabled>Make the video</button><button type="button" class="rg-plain">Save it with the plays drawn on a court instead</button>', "Save a video"), files = [], go = shade.querySelector(".rg-go");
+    shade.querySelector("input").addEventListener("change", function () { files = [].slice.call(this.files || [], 0, 8); go.disabled = !files.length; this.nextElementSibling.textContent = files.length === 1 ? files[0].name : files.length + " clips, in this order: " + files.map(function (f) { return f.name; }).join(", "); });
+    shade.addEventListener("click", function (e) {
+      if (e.target === shade || e.target.closest(".rg-x")) return shade.remove();
+      if (e.target === go && files.length) { shade.remove(); make(btn, g, who, slots, V, have, files); }
+      if (e.target.closest(".rg-plain")) { shade.remove(); make(btn, g, who, slots, V, have, null, true); }
+    });
   }
   function clipEls(files) {
     return Promise.all(files.map(function (f) {
@@ -462,98 +529,88 @@
       });
     }));
   }
-  function make(btn, g, who, files, ix, beat) {
-    // (one long file is this game's video: then the plays have to be this game's)
-    if (files && files.length === 1 && who.tonight) who = Object.assign({}, who, { slots: who.tonight });
-    else if (files && files.length === 1 && who.slots.some(function (p) { return p.g !== g; })) { alert("These highlights come from several games, so one video can't hold them all. Add eight clips, one for each play, or none."); return; }
-    var real = { vid: ix ? ix.vid : "", slots: who.slots.map(function (p) { return p.one || (p.real ? { vid: p.vid, s: p.real.s, e: p.real.e, k: p.real.k } : null); }) }; if (!real.slots.some(Boolean)) real = null;
-    busy = true; btn.classList.add("busy"); btn.style.setProperty("--p", "0");
-    var set = function (p) { btn.style.setProperty("--p", String(Math.round(p * 100))); };
-    var team = g[who.side], opp = g[who.side === "home" ? "away" : "home"], draw = null, F = null;
-    set(0.02);
-    script("/assets/reel-scenes.js?v=6", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gather(g, who, set), filmFrom(files, who.slots)]); }).then(function (r) {
-      var D = r[0]; F = r[1]; set(0.1); if (F) D.clip = clipper(F); draw = window.BAReelScenes.plan(D);
-      // every spot has its highlight: it plays straight away, with them; the file to save is made after
-      if (!F && real && real.slots.every(Boolean)) return new Promise(function (res) { watch(draw, real, res); }).then(function () { return soundtrack(null, draw, beat); });
-      if (!F) return soundtrack(null, draw, beat);
-      cutTo(F, draw); return frameIt(F, draw, D.who, g, function (p) { set(0.1 + 0.2 * p); }).then(function () { return soundtrack(F, draw, beat); });
-    }).then(function (snd) {
-      var from = F ? 0.3 : 0.1, prog = function (p) { set(from + (1 - from) * p); };
-      return encodeFast(draw, prog, F, snd).catch(function (e) { if (window.console) console.warn("reel: recording instead", e); return record(draw, prog, F, snd); });
-    }).then(function (blob) {
-      var nm = (who.name + "-vs-" + opp.tri + "-bradley-analytics").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-      return poster(draw).then(function (pic) { done(blob, nm, pic, g, who, team, opp, draw, F ? null : real); });
-    }).catch(function (e) { alert((e && e.message) || "Couldn't make the reel."); })
-      .then(function () { busy = false; btn.classList.remove("busy"); btn.classList.add("done"); setTimeout(function () { btn.classList.remove("done"); }, 2500); });
-  }
   function poster(draw) {
     return new Promise(function (res) {
       try { var cv = document.createElement("canvas"); cv.width = W; cv.height = H; draw(cv.getContext("2d"), draw.starts[1] + 3.2); cv.toBlob(function (b) { res(b); }, "image/jpeg", 0.82); }
       catch (e) { res(null); }
     });
   }
-  function done(blob, nm, pic, g, who, team, opp, draw, real) {
+  function done(blob, nm, pic, g, who, opp) {
     var url = URL.createObjectURL(blob), file = fileOf(blob, nm);
     var shade = document.createElement("div"); shade.className = "rg-shade";
     shade.innerHTML = '<div class="rg-box rg-done" role="dialog" aria-label="Your reel"><div class="rg-h"><b>Your reel is ready</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
       '<video class="rg-vid" src="' + url + '" playsinline autoplay muted loop controls></video>' +
-      (real ? '<button type="button" class="rg-real">\u25B6 Watch it with the real highlights</button>' : "") +
       '<div class="rg-acts"><button type="button" class="rg-save">Save video</button><button type="button" class="rg-post">Post to Community</button></div></div>';
     document.body.appendChild(shade);
     var close = function () { shade.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000); };
     shade.addEventListener("click", function (e) { if (e.target === shade || e.target.closest(".rg-x")) close(); });
     shade.querySelector(".rg-save").addEventListener("click", function () { deliver(file, blob, nm); });
-    if (real) shade.querySelector(".rg-real").addEventListener("click", function () { watch(draw, real); });
     shade.querySelector(".rg-post").addEventListener("click", function () {
       var title = who.name + " vs " + opp.tri + (g.final ? "" : " (live)");
       community().then(function (C) { close(); C.share({ kind: "reel", title: title, video: blob, poster: pic, game_id: g.id }); }).catch(function () { alert("Couldn't open Community."); });
     });
   }
-  // ------------------------------------------------------------ watching the reel with the real highlights
-  // The reel plays here, drawn as it goes, and at each of its plays the NBA's own highlight video (YouTube's player)
-  // shows that very play -- his, from the Highlight Index -- in the middle of the frame. Nothing is copied: the video is
-  // YouTube's, played where it is.
-  function watch(draw, real, after) {
-    var box = document.createElement("div"); box.className = "rg-watch";
-    box.innerHTML = '<div class="rg-wf"><canvas width="' + W + '" height="' + H + '"></canvas><div class="rg-yt"><iframe allow="autoplay; encrypted-media" title="Highlights"></iframe></div>' +
-      '<button type="button" class="rg-x" aria-label="Close">' + X_SVG + '</button><button type="button" class="rg-snd" hidden>Tap for sound</button></div>';
+  // ------------------------------------------------------------ the reel, with the highlights
+  // Like the Kyrie reel: each highlight fills the frame, edge to edge. YouTube's own player is under the drawing, and the
+  // drawing has a hole where a highlight goes. Two players take turns: while one plays, the other is already running, a few
+  // seconds before its play, so each highlight starts on time and with nothing of YouTube's buttons over it. When a play
+  // isn't there yet, the reel waits for it. Nothing is copied: the video is YouTube's, played where it is.
+  function watch(draw, D, g, who, V, snd, next) {
+    var LEAD = 4.5, OVER = 1.12, box = document.createElement("div"); box.className = "rg-watch";
+    box.innerHTML = '<div class="rg-wf"><div class="rg-yt"></div><div class="rg-yt"></div><canvas width="' + W + '" height="' + H + '"></canvas></div><button type="button" class="rg-x" aria-label="Close">' + X_SVG + '</button><button type="button" class="rg-snd" hidden>Tap for sound</button>';
     document.body.appendChild(box);
-    var c = box.querySelector("canvas").getContext("2d"), yt = box.querySelector(".rg-yt"), f = yt.querySelector("iframe"), state = -1, raf = 0, on = -1, ahead = false, loud = false;
-    var TOUCH = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    var first = real.slots.filter(Boolean)[0], now = first.vid || real.vid;
-    f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(now) + "?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&playsinline=1&enablejsapi=1" + "&start=" + Math.floor(first.s) + "&origin=" + encodeURIComponent(location.origin);
-    var cmd = function (fn, a) { try { f.contentWindow.postMessage(JSON.stringify({ event: "command", func: fn, args: a || [] }), "*"); } catch (e) {} };
-    f.addEventListener("load", function () { try { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: "rg", channel: "widget" }), "*"); } catch (e) {} });
-    var onMsg = function (e) {
-      if (e.source !== f.contentWindow) return;
-      var d; try { d = JSON.parse(e.data); } catch (er) { return; }
-      if (d && d.event === "onReady") { cmd("pauseVideo"); if (!TOUCH) { loud = true; cmd("unMute"); } else box.querySelector(".rg-snd").hidden = false; }
-      if (d && d.info && typeof d.info.playerState === "number") { state = d.info.playerState; if (state === 1 && on >= 0) yt.classList.add("on"); if (state === 1 && ahead) { ahead = false; cmd("pauseVideo"); } }
-    };
-    addEventListener("message", onMsg);
-    var t0 = 0, started = false;
-    // (a play's moment: its last stretch of live action -- the basket -- before the replays)
-    var startOf = function (p, dur) { return Math.max(p.s, p.s + (p.e - p.s) * 0.55 - dur * 0.6); };
-    function tick() {
-      raf = requestAnimationFrame(tick);
-      if (!started) { if (state === -1 && performance.now() - t0 < 4000) { draw(c, 0); return; } started = true; t0 = performance.now(); }
-      var t = (performance.now() - t0) / 1000;
-      if (t >= draw.total) { close(); return; }
-      draw(c, t);
-      var q = null; draw.plays.forEach(function (x) { if (t >= x.at && t < x.at + x.dur) q = x; });
-      var sc = q ? q.scene : -1, p = q ? real.slots[q.slot] : null;
-      if (p && on !== sc) { on = sc; yt.classList.remove("on"); yt.classList.toggle("top", q.box[2] < 700); var dur = q.dur, v = p.vid || real.vid, st0 = startOf(p, dur); yt.classList.toggle("up", !!p.up); ahead = false; if (loud) cmd("unMute"); if (v !== now) { now = v; state = -1; cmd("loadVideoById", [{ videoId: v, startSeconds: st0 }]); } else { cmd("seekTo", [st0, true]); cmd("playVideo"); } }
-      if (!p && on !== -1) {
-        on = -1; yt.classList.remove("on"); cmd("pauseVideo");
-        // (the next highlight is another video: loaded now, silent and out of sight, so it's there on time)
-        var nx = draw.plays.filter(function (x) { return x.at > t; }).sort(function (a, b) { return a.at - b.at; })[0], np = nx && real.slots[nx.slot], nv = np && (np.vid || real.vid);
-        if (nv && nv !== now) { now = nv; state = -1; ahead = true; cmd("mute"); cmd("loadVideoById", [{ videoId: nv, startSeconds: startOf(np, nx.dur) }]); }
-      }
+    var wf = box.querySelector(".rg-wf"), cv = box.querySelector("canvas"), c = cv.getContext("2d"), holes = box.querySelectorAll(".rg-yt"), TOUCH = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent), loud = !TOUCH, raf = 0, over = false;
+    var side = marksOf(g, V.vid).side, Q = draw.plays.map(function (x) {
+      var p = who.slots[x.slot], t = p.real.at, from = Math.max(0, t - x.dur * (x.box[2] < W ? 0.45 : 0.64)), at1 = who.side === "home" ? side : side === "L" ? "R" : side === "R" ? "L" : null, flip = p.per > 2;
+      return { at: x.at, dur: x.dur, box: x.box, slot: x.slot, from: from, hit: t - from, to: !at1 ? 0 : (at1 === "L") !== flip ? -1 : 1 };
+    });
+    // (player i % 2 has play i)
+    var Y = [0, 1].map(function (k) { return player(holes[k], V.vid, { play: true, start: Math.max(0, Q[k].from - LEAD) }); }), T = 0, last = 0, on = -1, held = 0, prep = [0], A = null;
+    D.clip = function () { return { hole: true }; };
+    function place(i, u) {
+      var q = Q[i], h = holes[i % 2], f = Y[i % 2].f, k = wf.clientWidth / W, b = q.box.map(function (v) { return v * k; }), ih = Math.max(b[3], b[2] * 9 / 16) * OVER, iw = ih * 16 / 9, pan = 0;
+      if (b[3] > b[2]) { var e = Math.max(0, Math.min(1, (u - q.hit * 0.25) / (q.hit * 0.6))); pan = q.to * 0.2 * e * e * (3 - 2 * e); }
+      var x = Math.min(0, Math.max(b[2] - iw, b[2] / 2 - (0.5 + pan) * iw));
+      h.style.cssText = "left:" + b[0] + "px;top:" + b[1] + "px;width:" + b[2] + "px;height:" + b[3] + "px;border-radius:" + (q.box[2] < W ? 16 * k : 0) + "px"; f.style.cssText = "width:" + iw + "px;height:" + ih + "px;transform:translate(" + x + "px," + (b[3] - ih) / 2 + "px)";
     }
-    t0 = performance.now(); tick();
-    function close() { if (!box.isConnected) return; cancelAnimationFrame(raf); removeEventListener("message", onMsg); box.remove(); if (after) after(); }
-    box.querySelector(".rg-x").addEventListener("click", close);
-    box.querySelector(".rg-snd").addEventListener("click", function () { loud = true; cmd("unMute"); if (on >= 0) cmd("playVideo"); this.hidden = true; });
+    function quiet(P, m) { if (P.muted !== m) { P.muted = m; P.cmd(m ? "mute" : "unMute"); } }
+    function beat(t) { if (!AUD || !snd) return; try { A = AUD.createBufferSource(); var v = AUD.createGain(); v.gain.value = 0.55; A.buffer = snd; A.connect(v); v.connect(AUD.destination); A.start(0, t); } catch (e) { A = null; } }
+    function hush() { if (A) { try { A.stop(); } catch (e) {} A = null; } }
+    function tick() {
+      raf = requestAnimationFrame(tick); var n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; if (over) return;
+      var i = -1; Q.forEach(function (q, k) { if (T >= q.at && T < q.at + q.dur) i = k; });
+      if (i >= 0 && on !== i) {
+        // is it there? its player running, and at the play
+        var P = Y[i % 2], q = Q[i], late = q.from - P.now(); place(i, 0); held = held || n;
+        if (!(P.state === 1 && P.at && late < 0.25) && n - held < 25000) {
+          if (P.state !== 1 && n - (P.ask || 0) > 2500) { if (P.ask) P.cmd("playVideo"); P.ask = n; } if (P.err) return fail(); hush();
+          if (i === 0) { c.fillStyle = "#000"; c.fillRect(0, 0, W, H); if (D.pics.coin) { c.globalAlpha = 0.65 + 0.35 * Math.sin(n / 300); c.drawImage(D.pics.coin, W / 2 - 110, H / 2 - 110, 220, 220); c.globalAlpha = 1; } } return;
+        }
+        if (late > 20) return fail();
+        on = i; held = 0; holes[i % 2].classList.add("on"); holes[1 - i % 2].classList.remove("on"); if (loud) quiet(P, false); dt = 0;
+      }
+      // the next play's player: put at its play, a few seconds early
+      var nx = on + 1; if (nx < 8 && nx > 0 && prep.indexOf(nx) < 0 && (i < 0 || i % 2 !== nx % 2) && Q[nx].at - T < LEAD + 0.4) { prep.push(nx); quiet(Y[nx % 2], true); place(nx, 0); Y[nx % 2].seek(Math.max(0, Q[nx].from - Math.max(0.6, Q[nx].at - T - 0.4))); }
+      if (i < 0 && on >= 0) { quiet(Y[on % 2], true); if (holes[on % 2].classList.contains("on")) holes[on % 2].classList.remove("on"); }
+      T += dt; if (!A && (i !== 0 || T > 0)) beat(T);
+      if (T >= draw.total) return end();
+      if (i >= 0 && on === i) place(i, T - Q[i].at);
+      c.clearRect(0, 0, W, H); draw(c, T);
+    }
+    // (from the top)
+    function restart() { over = false; on = -1; T = 0; held = 0; prep = [0]; hush(); [0, 1].forEach(function (k) { quiet(Y[k], true); Y[k].seek(Math.max(0, Q[k].from - LEAD)); }); var e = box.querySelector(".rg-end"); if (e) e.remove(); }
+    function panel(html) { over = true; hush(); Y.forEach(function (P) { P.cmd("pauseVideo"); }); var e = document.createElement("div"); e.className = "rg-end"; e.innerHTML = html; wf.appendChild(e); }
+    function end() { draw(c, draw.total - 0.01); panel('<button type="button" class="rg-go" data-a="re">Watch again</button><button type="button" data-a="again">Change the plays</button><button type="button" data-a="save">Save a video</button><button type="button" data-a="x">Done</button>'); }
+    function fail() { panel('<p>YouTube\u2019s player isn\u2019t answering.</p><button type="button" class="rg-go" data-a="re">Try again</button><button type="button" data-a="x">Close</button>'); }
+    function close() { cancelAnimationFrame(raf); hush(); D.clip = null; Y.forEach(function (P) { P.end(); }); document.removeEventListener("visibilitychange", vis); box.remove(); }
+    function vis() { if (document.hidden) hush(); }
+    document.addEventListener("visibilitychange", vis);
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return; var a = b.getAttribute("data-a");
+      if (b.classList.contains("rg-snd")) { loud = true; tune(); if (on >= 0) quiet(Y[on % 2], false); b.hidden = true; return; }
+      if (a === "re") return restart(); close(); if (a === "again") next.again(); if (a === "save") next.save();
+    });
+    box.querySelector(".rg-snd").hidden = !TOUCH; last = performance.now(); tick();
   }
 
   function community() {
@@ -562,5 +619,5 @@
     return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=5"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
   }
 
-  window.BAReel = { button: button, eligible: eligible, library: library, _watch: watch, _gather: gather, _film: filmFrom, _cut: cutTo, _clipper: clipper, _ready: ready, _frame: frameIt, _sound: soundtrack, _record: record, _encode: encodeFast };
+  window.BAReel = { button: button, eligible: eligible, _plan: planOf, _watch: watch, _gather: gather, _film: filmFrom, _cut: cutTo, _clipper: clipper, _ready: ready, _frame: frameIt, _sound: soundtrack, _make: make, _mark: mark, _record: record, _encode: encodeFast };
 })();
