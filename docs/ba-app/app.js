@@ -469,7 +469,31 @@
   function loadHL() {
     // (the site's server finds new ones every few minutes; the file published with the site is the spare)
     return fetch("/shorts").then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return fetch("data/shorts.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; }); })
-      .then(function (d) { CL = (d && d.items) || []; drawStories(); setTimeout(warmUp, 2500); }).catch(function () {});
+      .then(function (d) { CL = (d && d.items) || []; drawStories(); setTimeout(warmUp, 2500); setTimeout(loadPlays, 900); }).catch(function () {});
+  }
+  // ---- a dozen highlights a game: once a game's full highlight video has been read (assets/reel-scan.js: when every basket
+  //      goes in), its best plays are stories too, each one played from its own ten seconds of that video
+  var PLAYS = {}, KINDS = { "3": "3-POINTER", dunk: "DUNK", oop: "ALLEY-OOP", lay: "LAYUP", "2": "BUCKET", blk: "BLOCK", stl: "STEAL" }, askedPlays = 0;
+  function loadPlays() {
+    if (Date.now() - askedPlays < 6e5) return; askedPlays = Date.now();
+    var j = function (u, d) { return fetch(u).then(function (r) { return r.ok ? r.json() : d; }).catch(function () { return d; }); };
+    Promise.all([j("/highlights", {}), j("/data/highlights.json", {}), j("/data/reel/ready.json", []), j("/hlidx/list", {})]).then(function (r) {
+      var G = Object.assign({}, r[0].games, r[1].games), kept = {}, L; (r[2] || []).forEach(function (v) { kept[v] = "/data/reel/" + encodeURIComponent(v) + ".json"; });
+      Object.keys(r[3] || {}).forEach(function (v) { var x = r[3][v]; if (!kept[v] && x && (x.n || 0) >= 20 && Date.parse(x.at || 0) > Date.parse("2027-01-01T04:20Z")) kept[v] = "/hlidx/" + encodeURIComponent(v); });
+      L = Object.keys(G).filter(function (id) { return G[id] && kept[G[id].id] && !PLAYS[id]; }).sort(function (a, b) { return G[a].day < G[b].day ? 1 : G[a].day > G[b].day ? -1 : b - a; }).slice(0, 14);
+      return L.reduce(function (pr, id) { return pr.then(function () { return j(kept[G[id].id], null).then(function (ix) { var c = ix && bestOf(ix, id, G[id]); if (c && c.length) { PLAYS[id] = c; if (gAt < 0) drawStories(); } }); }); }, Promise.resolve());
+    }).catch(function () {});
+  }
+  function bestOf(ix, id, G) {
+    var side = null, W = { oop: 9, dunk: 8, "3": 6, blk: 5.5, lay: 4, stl: 3, "2": 4 }, t = (G.teams || []).map(function (x) { return { NY: "NYK", SA: "SAS", GS: "GSW", NO: "NOP", WSH: "WAS", UTAH: "UTA" }[x] || x; }), d = String(G.day || ""), at = d.length === 8 ? d.slice(0, 4) + "-" + d.slice(4, 6) + "-" + d.slice(6) + "T23:59Z" : "", seenP = {};
+    (ix.plays || []).forEach(function (p) { var m = /^side:([LR])$/.exec(p.x || ""); if (m) side = m[1]; });
+    var L = (ix.plays || []).filter(function (p) { return p.p && p.p[0] && W[p.k] && Math.abs(p.e - p.s - 10) < 0.06; }).map(function (p) {
+      var ft = +(/(\d+)-foot/.exec(p.x || "") || [])[1] || 0, late = (p.per || 1) >= 4 ? (/^(\d+):/.test(p.clk) && +p.clk.split(":")[0] >= 4 ? 1 : 3) : 0, blk = p.k === "blk" ? p.p.filter(function (q) { return (p.x || "").indexOf(q[1]) === 0 || / blocks/.test(p.x || "") && (p.x || "").indexOf(q[1] + " blocks") >= 0; })[0] : null, home = p.tm && p.tm === (G.teams || [])[1];
+      var L1 = side && p.per ? (home === (side === "L")) !== (p.per > 2) : null;          // (true: this team shoots at the left basket)
+      return { id: ix.vid + "@" + p.s, v: ix.vid, seg: 1, s: Math.max(0, p.s - 0.2), e: p.e - 1.2, k: KINDS[p.k], w: (blk || p.p[0])[1], q: (p.per > 4 ? "OT" : "Q" + p.per) + " \u00b7 " + p.clk, tm: p.tm, at: at, g: id, t: t, to: L1 == null ? 0 : L1 ? -1 : 1, sc: W[p.k] + late + (ft > 27 ? 2.5 : 0) };
+    }).sort(function (a, b) { return b.sc - a.sc; }), out = [];
+    L.forEach(function (x) { if (out.length >= 14) return; seenP[x.w] = (seenP[x.w] || 0) + 1; if (seenP[x.w] > 4 && L.length > 20) return; if (out.some(function (o) { return Math.abs(o.s - x.s) < 6; })) return; out.push(x); });
+    return out;
   }
   function cover(a, h, logoA, logoH) {
     var ca = (B.colors && B.colors[a]) || "#333", ch = (B.colors && B.colors[h]) || "#333";
@@ -480,8 +504,11 @@
     var day = {}, games = L ? L.games() : [], by = {}, list = [], top;
     games.forEach(function (g) { day[g.id] = g; });
     CL.forEach(function (c) { if (c.g) (by[c.g] = by[c.g] || []).push(c); });
+    Object.keys(PLAYS).forEach(function (id) { if (!by[id]) by[id] = []; });
     Object.keys(by).forEach(function (id) {
-      var c = by[id].slice().sort(function (x, y) { return x.at < y.at ? -1 : 1; });         // (in the order they happened)
+      var c = by[id].slice().sort(function (x, y) { return x.at < y.at ? -1 : 1; }), more = PLAYS[id];         // (in the order they happened)
+      // (the clips the NBA and the teams posted by themselves, then the game's best plays, in its order: a dozen or more in all)
+      if (more && c.length < 16) c = c.concat(more.slice(0, Math.max(4, 16 - c.length)).sort(function (x, y) { return x.s - y.s; }));
       list.push({ id: id, g: day[id], a: c[0].t[0], h: c[0].t[1], c: c, when: c[c.length - 1].at });
     });
     list.sort(function (x, y) { return y.when < x.when ? -1 : 1; });
@@ -495,7 +522,7 @@
     stories = makeStories();
     var has = {}; stories.forEach(function (s) { has[s.id] = 1; });
     var later = games.filter(function (g) { return !has[g.id] && !g.final; });
-    var key = stories.map(function (s) { return s.id + s.c.length + (seenAll(s, seen) ? "s" : ""); }).join() + "|" + later.map(function (g) { return g.id + (g.live ? "L" : ""); }).join();
+    var key = stories.map(function (s) { return s.id + ":" + s.c.length + (seenAll(s, seen) ? "s" : ""); }).join() + "|" + later.map(function (g) { return g.id + (g.live ? "L" : ""); }).join();
     if (key === storyKey) return;
     storyKey = key;
     var html = stories.map(function (s, i) {
@@ -528,7 +555,8 @@
   function nowP() { return gAt >= 0 ? slotOf(gAt, iAt) : null; }
   function isCur(P) { return !!P && gAt >= 0 && P.key === keyOf(gAt, iAt); }
   function onScreen() { for (var i = 0; i < SLOT.length; i++) if (SLOT[i].f.classList.contains("on")) return SLOT[i]; return null; }
-  function tNow(P) { return P.t + (P.state === 1 ? (performance.now() - P.at) / 1000 * P.rate : 0); }
+  function tNow(P) { return P.t + (P.state === 1 ? (performance.now() - P.at) / 1000 * P.rate : 0); }      // (seconds into the highlight)
+  function vidOf(it) { return it.v || it.id; }
   function nextOf(g, c) { return clip(g, c + 1) ? [g, c + 1] : clip(g + 1, 0) ? [g + 1, 0] : null; }
   function prevOf(g, c) { return c > 0 ? [g, c - 1] : g > 0 ? [g - 1, SL[g - 1].c.length - 1] : null; }
   function rate(P, r) { if (P.want === r) return; P.t = tNow(P); P.at = performance.now(); P.want = r; ytCmd(P, "setPlaybackRate", [r]); }
@@ -548,15 +576,21 @@
   // puts a highlight in a player: rolling from its start, unheard
   function aim(P, g, c) {
     var it = clip(g, c);
-    P.key = keyOf(g, c); P.it = it; P.state = -1; P.t = 0; P.at = performance.now(); P.on1 = 0; P.dur = it.d || 0; P.rate = 1; P.want = 0; P.born = performance.now(); P.vid = it.id;
+    P.key = keyOf(g, c); P.it = it; P.state = -1; P.t = 0; P.at = performance.now(); P.on1 = 0; P.dur = it.seg ? it.e - it.s : it.d || 0; P.rate = 1; P.want = 0; P.born = performance.now(); P.vid = vidOf(it); P.base = it.seg ? it.s : 0; P.in = !it.seg; P.raw = -1; fit(P);
     if (P.ready) start(P);                                   // (one still being made starts it as soon as it answers)
     return P;
   }
-  function start(P) { ytCmd(P, "mute"); ytCmd(P, "loadVideoById", [P.vid, 0]); }
+  function start(P) { ytCmd(P, "mute"); ytCmd(P, "loadVideoById", [P.vid, Math.max(0, P.base - (P.base ? 0.8 : 0))]); }
+  // a play of the full highlight video is wide: it fills the frame, and looks toward the basket it goes to
+  function fit(P, go) {
+    var it = P.it, f = P.f; if (!it || !it.seg) { f.style.cssText = ""; return; }
+    var v = $("#story .story-v"), w = v.clientWidth || innerWidth, h = v.clientHeight || w * 16 / 9, ih = h * 1.2, iw = ih * 16 / 9;
+    f.style.cssText = "top:0;left:0;max-width:none;width:" + Math.round(iw) + "px;height:" + Math.round(ih) + "px;transition:" + (go ? "transform 2.2s cubic-bezier(.45,0,.3,1) 1.2s" : "none") + ";transform:translate(" + Math.round(w / 2 - (0.5 + (go ? it.to * 0.13 : 0)) * iw) + "px," + Math.round((h - ih) / 2) + "px)";
+  }
   function rest(P) { P.key = ""; P.want = 0; P.f.classList.remove("on"); ytCmd(P, "mute"); ytCmd(P, "pauseVideo"); }      // (kept, doing nothing)
   function put3(g, c, keep) {
     var P = slotOf(g, c); if (P) return P;
-    if (SLOT.length < 2) return aim(newPlayer(clip(g, c).id), g, c);
+    if (SLOT.length < 2) return aim(newPlayer(vidOf(clip(g, c))), g, c);
     var free = SLOT.filter(function (q) { return !isCur(q) && !q.f.classList.contains("on") && !(keep && keep[q.key]); })[0];
     return free ? aim(free, g, c) : null;
   }
@@ -583,8 +617,11 @@
     if (!P.key) { if (inf.playerState === 1) ytCmd(P, "pauseVideo"); return; }                                       // (nobody's watching)
     if (inf.videoData && inf.videoData.video_id && inf.videoData.video_id !== P.vid) return;                         // (still speaking of the video before)
     if (typeof inf.playbackRate === "number") P.rate = inf.playbackRate;
-    if (typeof inf.duration === "number" && inf.duration > 0) P.dur = inf.duration;
-    if (typeof inf.currentTime === "number") { P.t = inf.currentTime; P.at = now; }
+    var seg = P.it && P.it.seg; if (!seg && typeof inf.duration === "number" && inf.duration > 0) P.dur = inf.duration;
+    if (typeof inf.playerState === "number") P.raw = inf.playerState;
+    // (a player that stays on the same video first tells where it was: not listened to until it's at this play)
+    if (!P.in) { if (typeof inf.currentTime !== "number" || inf.currentTime < P.base - 4 || inf.currentTime > P.base + P.dur) return; P.in = true; inf = { currentTime: inf.currentTime, playerState: P.raw === 3 ? 1 : P.raw }; }
+    if (typeof inf.currentTime === "number") { P.t = inf.currentTime - P.base; P.at = now; }
     if (typeof inf.playerState !== "number") return;
     P.state = inf.playerState;
     if (P.state === 1 && !P.on1) { P.on1 = now; if (isCur(P)) { rate(P, 1); if (soundOn) ytCmd(P, "unMute"); reveal(P); } else rate(P, SLOW); }
@@ -592,11 +629,11 @@
     if ((P.state === 2 || P.state === 5) && now - (P.nudge || 0) > 600) { P.nudge = now; ytCmd(P, "playVideo"); }
   });
   // a waiting highlight that has rolled too far goes back to its start (and its four seconds with it)
-  function again(P) { P.t = 0; P.at = performance.now(); P.on1 = performance.now(); ytCmd(P, "seekTo", [0, true]); ytCmd(P, "playVideo"); }
+  function again(P) { P.t = 0; P.at = performance.now(); P.on1 = performance.now(); ytCmd(P, "seekTo", [Math.max(0, P.base - (P.base ? 0.8 : 0)), true]); ytCmd(P, "playVideo"); }
   function reveal(P) {
     if (!isCur(P) || P.f.classList.contains("on")) return;
     SLOT.forEach(function (q) { if (q !== P && q.f.classList.contains("on")) { q.f.classList.remove("on"); ytCmd(q, "mute"); q.want = 0; rate(q, SLOW); again(q); } });
-    P.f.classList.add("on"); var v = $("#story .story-v"); v.classList.add("live"); v.classList.remove("wait");
+    fit(P, true); P.f.classList.add("on"); var v = $("#story .story-v"); v.classList.add("live"); v.classList.remove("wait");
     around();
   }
   // the other player: the next highlight
@@ -608,21 +645,21 @@
     aroundT = setTimeout(function () {
       if (gAt !== g || iAt !== c) return;
       if (nx) put3(nx[0], nx[1], keep);                    // (only the next one waits ready: a phone plays two videos easily, not three)
-      [nx && nextOf(nx[0], nx[1])].forEach(function (x) { if (x) { new Image().src = pic(clip(x[0], x[1])); } });
+      [nx && nextOf(nx[0], nx[1])].forEach(function (x) { if (x && pic(clip(x[0], x[1]))) { new Image().src = pic(clip(x[0], x[1])); } });
     }, 350);                                                 // (once the one you're watching is under way)
   }
-  function pic(it) { return "https://i.ytimg.com/vi/" + encodeURIComponent(it.id) + "/oar2.jpg"; }
+  function pic(it) { return it.seg ? "" : "https://i.ytimg.com/vi/" + encodeURIComponent(it.id) + "/oar2.jpg"; }
   function ago(at) { var m = Math.max(1, Math.round((Date.now() - Date.parse(at)) / 60000)); return m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; }
   function paint() {
     var s = SL[gAt], it = clip(gAt, iAt), box = $("#story"), g = null, a = s.a || (it.t || [])[0], h = s.h || (it.t || [])[1];
     (L ? L.games() : []).forEach(function (x) { if (x.id === (it.g || s.id)) g = x; });
     var score = g && (g.final || g.live) ? " " + g.away.score + "-" + g.home.score : "";
-    box.querySelector(".story-who").innerHTML = (a ? '<img alt="" src="' + esc(B.logo(a)) + '"><span>' + esc(a + " @ " + h + score) : '<span>Top plays') + " <small>" + ago(it.at) + "</small></span>" + (h ? '<img alt="" src="' + esc(B.logo(h)) + '">' : "");
+    box.querySelector(".story-who").innerHTML = (a ? '<img alt="" src="' + esc(B.logo(a)) + '"><span>' + esc(a + " @ " + h + score) : '<span>Top plays') + (it.at ? " <small>" + ago(it.at) + "</small>" : "") + "</span>" + (h ? '<img alt="" src="' + esc(B.logo(h)) + '">' : "");
     box.style.setProperty("--ca", (B.colors && B.colors[a]) || "#2a2618"); box.style.setProperty("--ch", (B.colors && B.colors[h]) || "#2a2618");
     var n = s.c.length, el = box.querySelector(".story-bars");
     if (el.children.length !== n) el.innerHTML = new Array(n + 1).join("<i><b></b></i>");
     box.querySelector(".story-n").textContent = n > 1 ? (iAt + 1) + " / " + n : "";
-    box.querySelector(".story-foot").innerHTML = '<div class="st-cap"><span class="st-k">' + esc(it.k) + "</span>" + (it.w ? "<b>" + esc(it.w) + "</b>" : "") + "</div>" + (g ? '<button class="chip" type="button" data-to-game="' + g.id + '">See the game windows</button>' : "");
+    box.querySelector(".story-foot").innerHTML = '<div class="st-cap"><span class="st-k">' + esc(it.k) + "</span>" + (it.w ? "<b>" + esc(it.w) + "</b>" : "") + (it.q ? "<small>" + esc(it.q) + "</small>" : "") + "</div>" + (g ? '<button class="chip" type="button" data-to-game="' + g.id + '">See the game windows</button>' : "");
   }
   function bars() {
     storyRaf = 0;
@@ -654,30 +691,51 @@
     if (!P) { var keep = {}; P = put3(g, c, keep); }
     if (!P) { var q = SLOT.filter(function (x) { return !x.f.classList.contains("on"); })[0] || SLOT[0]; P = aim(q, g, c); }
     if (was && was !== P) ytCmd(was, "mute");
-    stage.style.backgroundImage = 'url("' + pic(it) + '")';     // (its own first picture, for the moment a slow connection needs)
+    stage.style.backgroundImage = pic(it) ? 'url("' + pic(it) + '")' : "none";     // (its own first picture, for the moment a slow connection needs)
     if (P === was) { again(P); around(); }
     else if (P.state === 1 && P.on1) { rate(P, 1); if (soundOn) ytCmd(P, "unMute"); reveal(P); }
     else { P.born = performance.now(); if (was) was.f.classList.remove("on"); ytCmd(P, "playVideo"); }
     paint();
     $("#story .st-snd").hidden = soundOn;
-    if (!first && dir && changed && stage.animate)
-      stage.animate([{ transform: "translateX(" + (dir * 18) + "%) scale(.96)", opacity: 0.4 }, { transform: "none", opacity: 1 }], { duration: 240, easing: "cubic-bezier(.22,1,.36,1)" });
     if (!storyRaf) storyRaf = requestAnimationFrame(bars);
   }
-  function openGame(g, dir) { if (g < 0) g = 0; if (g >= SL.length) { closeStory(); return; } show(g, 0, dir); }
+  // ---- from game to game: the screen turns like a cube under your finger, as on Instagram
+  var cube = document.createElement("div"), nxf = document.createElement("div"), turning = false; cube.className = "st-face st-cube"; nxf.className = "st-face st-nx"; nxf.hidden = true;
+  (function () { var b = $("#story"); while (b.firstChild) cube.appendChild(b.firstChild); b.appendChild(cube); b.appendChild(nxf); })();
+  // (a game you've half watched opens where you left off)
+  function firstOf(g) { var s = SL[g], seen = get("seenC", {}); return s && !seenAll(s, seen) ? Math.max(0, s.c.findIndex(function (x) { return !seen[x.id]; })) : 0; }
+  function sideOf(g, c) {                                     // the cube's next side: that game's names, its bars, its first picture
+    var s = SL[g], it = clip(g, c), a = s.a || (it.t || [])[0], h = s.h || (it.t || [])[1]; if (nxf._k === g + ":" + c) return; nxf._k = g + ":" + c;
+    nxf.style.setProperty("--ca", (B.colors && B.colors[a]) || "#2a2618"); nxf.style.setProperty("--ch", (B.colors && B.colors[h]) || "#2a2618");
+    nxf.innerHTML = '<div class="story-bars">' + s.c.map(function (x, i) { return "<i><b" + (i < c ? ' style="transform:scaleX(1)"' : "") + "></b></i>"; }).join("") + '</div><div class="story-top"><div class="story-who">' + (a ? '<img alt="" src="' + esc(B.logo(a)) + '"><span>' + esc(a + " @ " + h) + "</span>" + '<img alt="" src="' + esc(B.logo(h)) + '">' : "<span>Top plays</span>") + '</div></div><div class="story-stage"><div class="story-v"' + (pic(it) ? " style=\"background-image:url('" + pic(it) + "')\"" : "") + ">" + (pic(it) || !a ? "" : '<span class="st-vs"><img alt="" src="' + esc(B.logo(a)) + '"><img alt="" src="' + esc(B.logo(h)) + '"></span>') + '</div></div><div class="story-foot"></div>';
+  }
+  function angle(x) {                                          // x: -1 (the next game is here) .. 0 .. 1 (the last one is)
+    var R = innerWidth / 2, d = x < 0 ? 90 : -90, a = x * 90; cube.style.transform = "translateZ(" + -R + "px) rotateY(" + a + "deg) translateZ(" + R + "px)"; nxf.style.transform = "translateZ(" + -R + "px) rotateY(" + (a + d) + "deg) translateZ(" + R + "px)";
+    cube.style.setProperty("--sh", Math.min(0.6, Math.abs(x) * 0.7)); nxf.style.setProperty("--sh", Math.min(0.6, (1 - Math.abs(x)) * 0.7));
+  }
+  function flat() { cube.style.transform = nxf.style.transform = ""; cube.style.setProperty("--sh", 0); nxf.hidden = true; nxf._k = ""; $("#story").classList.remove("turning"); turning = false; }
+  function face(d) { var g = gAt + d; if (!SL[g]) { nxf.hidden = true; nxf._k = ""; return false; } var c = firstOf(g); sideOf(g, c); if (nxf.hidden) { nxf.hidden = false; $("#story").classList.add("turning"); var k = {}; k[keyOf(g, c)] = 1; put3(g, c, k); } return true; }
+  // from: how far it's turned already; d: to the next game (1), or the last (-1)
+  function turn(d, from, c) {
+    var g = gAt + d, t0 = performance.now(), a = from || 0, to = -d; if (!SL[g]) { if (d > 0) closeStory(); else unturn(a); return; }
+    if (c == null) c = firstOf(g); face(d); nxf._k = ""; sideOf(g, c); turning = true; var ms = Math.max(140, 320 * Math.abs(to - a)), P0 = nowP(); if (P0) ytCmd(P0, "mute");
+    (function go() { if (gAt < 0) return flat(); var k = Math.min(1, (performance.now() - t0) / ms), e = 1 - Math.pow(1 - k, 3); angle(a + (to - a) * e); if (k < 1) return requestAnimationFrame(go); show(g, c, d); flat(); })();
+  }
+  function unturn(a) { var t0 = performance.now(); turning = true; (function go() { if (gAt < 0) return flat(); var k = Math.min(1, (performance.now() - t0) / 200), e = 1 - Math.pow(1 - k, 3); angle(a * (1 - e)); if (k < 1) requestAnimationFrame(go); else flat(); })(); }
+  function openGame(g, dir) { if (turning) return; turn(dir, 0); }
   function step(d) {
-    var o = d > 0 ? nextOf(gAt, iAt) : prevOf(gAt, iAt);
+    if (turning) return; var o = d > 0 ? nextOf(gAt, iAt) : prevOf(gAt, iAt);
+    if (o && o[0] !== gAt) return turn(d, 0, o[1]);
     if (o) show(o[0], o[1], d); else if (d > 0) closeStory(); else show(gAt, iAt, 0);
   }
   function startStories(i) {
     if (!SL.length) SL = stories.slice();
     // (a game you've half watched opens where you left off, as on Instagram)
-    var seen = get("seenC", {}), s = SL[i], c = s && !seenAll(s, seen) ? s.c.findIndex(function (x) { return !seen[x.id]; }) : 0;
-    show(i, Math.max(0, c), 0);
+    show(i, firstOf(i), 0);
   }
   function closeStory() {
     $("#story").hidden = true; document.body.classList.remove("story-on"); document.documentElement.classList.remove("ba-behind"); document.dispatchEvent(new Event("ba:back")); gAt = -1; held = false; $("#story").classList.remove("held");
-    clearTimeout(aroundT); restAll(); SL = [];
+    clearTimeout(aroundT); flat(); restAll(); SL = [];
     var v = $("#story .story-v"); $("#story .story-bars").innerHTML = ""; v.classList.remove("live", "wait"); v.style.backgroundImage = "";
     storyKey = ""; drawStories();
   }
@@ -693,13 +751,19 @@
   });
   ["l", "r"].forEach(function (k) {
     var b = document.createElement("button"); b.type = "button"; b.className = "st-ar " + k; b.setAttribute("aria-label", k === "l" ? "Last highlight" : "Next highlight"); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + (k === "l" ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7") + '"/></svg>';
-    b.addEventListener("click", function (e) { e.stopPropagation(); step(k === "l" ? -1 : 1); }); $("#story").appendChild(b);
+    b.addEventListener("click", function (e) { e.stopPropagation(); step(k === "l" ? -1 : 1); }); cube.appendChild(b);
   });
   document.addEventListener("keydown", function (e) { if (gAt < 0) return; if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); step(e.key === "ArrowLeft" ? -1 : 1); } else if (e.key === "Escape") closeStory(); });
   (function gestures() {                                     // tap, hold, swipe -- as on Instagram
-    var el = $("#story"), x0 = null, y0 = 0, hold = null;
+    var el = $("#story"), x0 = null, y0 = 0, hold = null, drag = false, vx = 0, lx = 0, lt = 0;
+    el.addEventListener("pointermove", function (e) {
+      if (x0 == null || turning) return; var dx = e.clientX - x0, dy = e.clientY - y0, n = performance.now();
+      if (!drag) { if (held || Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.2) return; drag = true; clearTimeout(hold); lx = e.clientX; lt = n; try { el.setPointerCapture(e.pointerId); } catch (er) {} }
+      if (n > lt) { vx = 0.6 * vx + 0.4 * (e.clientX - lx) / (n - lt); lx = e.clientX; lt = n; }
+      var x = Math.max(-1, Math.min(1, dx / innerWidth)), ok = face(x < 0 ? 1 : -1); if (!ok) { el.classList.add("turning"); x *= 0.18; } angle(x);
+    });
     el.addEventListener("pointerdown", function (e) {
-      if (e.target.closest("button, a")) return;
+      if (turning || e.target.closest("button, a")) return; drag = false; vx = 0;
       x0 = e.clientX; y0 = e.clientY;
       hold = setTimeout(function () { held = true; var P = nowP(); if (P) rate(P, SLOW); el.classList.add("held"); }, 230);
     });
@@ -707,10 +771,11 @@
       if (x0 == null) return;
       clearTimeout(hold);
       var dx = e.clientX - x0, dy = e.clientY - y0, wasHeld = held; x0 = null;
+      if (drag) { drag = false; var x = Math.max(-1, Math.min(1, dx / innerWidth)), d = x < 0 ? 1 : -1, far = Math.abs(x) > 0.3 || Math.abs(vx) > 0.35 && vx * x > 0; if (!SL[gAt + d]) { if (d > 0 && far) return closeStory(); return unturn(x * 0.18); } if (far) { hap(); return turn(d, x); } return unturn(x); }
       if (wasHeld) { held = false; var P = nowP(); if (P) rate(P, 1); el.classList.remove("held"); }
       if (cancel) return;
       if (dy > 110 && Math.abs(dy) > Math.abs(dx)) { closeStory(); return; }
-      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) { hap(); openGame(dx < 0 ? gAt + 1 : gAt - 1, dx < 0 ? 1 : -1); return; }
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) { hap(); openGame(0, dx < 0 ? 1 : -1); return; }
       if (wasHeld || Math.abs(dx) > 12 || Math.abs(dy) > 12) return;
       hap();
       var r = $("#story .story-v").getBoundingClientRect(), third = r.width > 0 ? r.left + r.width * 0.36 : innerWidth * 0.36;

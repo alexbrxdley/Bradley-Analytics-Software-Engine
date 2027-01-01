@@ -108,6 +108,7 @@ html.bq-js-ready .page-content :is(.game-card, .cs-card, .cs-steps, .cs-form, .p
 .game-card { display: flex; flex-direction: column; overflow: hidden; color: #ECECEA; text-decoration: none; transition: transform .25s ease, box-shadow .25s ease; }
 a.game-card:hover { transform: translateY(-4px); box-shadow: 0 16px 40px rgba(0,0,0,.55), 0 0 0 1px rgba(212,175,55,.25); }
 .game-art { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px 10px 0 0; background: #0b0b0d; }
+.game-art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .game-art svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .blacktop-ball { position: absolute; width: 22%; left: 50%; top: 52%; transform: translate(-50%, -50%); filter: drop-shadow(0 8px 14px rgba(0,0,0,.6));
   animation: pg-dribble 1.6s cubic-bezier(.45,0,.55,1) infinite; }

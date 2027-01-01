@@ -456,5 +456,7 @@
     if (i === 1) { ["Total Salary", "Cap Space", "1st Apron Space", "2nd Apron Space"].forEach(function (s, j) { var x = 14 + (j % 2) * 170, y = 170 + Math.floor(j / 2) * 74; rr(c, x, y, 160, 60, 6); c.fillStyle = D.color; c.fill(); txt(c, s, x + 80, y + 36, 14, "#fff", 800, "center"); }); }
     R.forEach(function (p, j) { var y = (i === 1 ? 340 : 186) + j * 34, im = D.pics.heads && D.pics.heads[p.id]; if (im) cover(c, im, 14, y - 18, 32, 24, true); txt(c, p.short || p.name, 54, y, 13, "#eee", 600); if (i === 3) { var v = Math.min(1, (+p.min || 0) / 42); c.fillStyle = "#333"; rr(c, 160, y - 7, 140, 5, 2); c.fill(); c.fillStyle = D.color; rr(c, 160, y - 7, 140 * v, 5, 2); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.arc(160 + 140 * v, y - 4, 6, 0, 7); c.fill(); txt(c, String(p.min || 0), 332, y, 13, "#fff", 700, "right"); } else if (i === 0) [p.pts, p.reb, p.ast, p.stl, p.blk].forEach(function (v, z) { txt(c, String(v || 0), 196 + z * 34, y, 13, "#ddd", 600, "right"); }); else { rr(c, 210, y - 17, 130, 24, 4); c.fillStyle = j % 3 === 1 ? "#6fae3f" : j % 4 === 2 ? "#d9534f" : "#222"; c.fill(); } });
   }
-  window.BAReelScenes = { plan: plan, fonts: fonts, zone: zone, ftOf: ftOf };
+  // (the first two highlights, before there's anything to draw: their players are sent on their way early)
+  function first() { return [{ slot: 0, dur: 4.1, box: [0, 0, W, H] }, { slot: 1, dur: 9, box: [60, 110, 600, 338] }]; }
+  window.BAReelScenes = { first: first, plan: plan, fonts: fonts, zone: zone, ftOf: ftOf };
 })();

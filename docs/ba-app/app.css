@@ -320,7 +320,7 @@ html.acc-holo .brand, html.acc-holo .sp-name { background-image: linear-gradient
 .story-stage { position: relative; z-index: 2; display: flex; justify-content: center; }
 /* (the highlight as it was posted: upright, whole, never zoomed or cropped, in a rounded frame as on Instagram. The player
    itself is taller than its frame, so the bar YouTube keeps along a player's top and bottom edges is never in the picture) */
-.story { background: radial-gradient(120% 60% at 0% 0%, color-mix(in srgb, var(--ca, #333) 55%, transparent), transparent 60%),
+.st-face { background: radial-gradient(120% 60% at 0% 0%, color-mix(in srgb, var(--ca, #333) 55%, transparent), transparent 60%),
   radial-gradient(120% 60% at 100% 100%, color-mix(in srgb, var(--ch, #333) 55%, transparent), transparent 60%), #050505; }
 .story-v { position: relative; width: min(100vw, calc((100vh - var(--st) - var(--sb) - 150px) * 9 / 16)); width: min(100vw, calc((100svh - var(--st) - var(--sb) - 150px) * 9 / 16)); aspect-ratio: 9 / 16; border-radius: 14px;
   overflow: hidden; background: #000 center / cover no-repeat; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
@@ -531,3 +531,12 @@ html.ba-behind body > *:not(.story):not(.toast), html.ba-behind body > *:not(.st
 /* a closed story keeps its two players, ready but not drawn (a hidden page part would make the phone start them over) */
 .story[hidden] { display: flex !important; visibility: hidden !important; pointer-events: none; z-index: -5; background: none; }
 .story[hidden] * { visibility: hidden !important; pointer-events: none !important; animation: none !important; }
+
+/* stories: each game is a side of a cube that turns under your finger */
+.story { perspective: 1400px; overflow: hidden; }
+.st-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.st-face[hidden] { display: none; } .st-nx { z-index: 2; } .story.turning .st-face { will-change: transform; }
+.st-face::after { content: ""; position: absolute; inset: 0; z-index: 9; background: #000; opacity: var(--sh, 0); pointer-events: none; }
+.st-vs { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10%; } .st-vs img { width: 38%; height: auto; }
+.story-foot { min-height: 92px; } .st-snd { top: 46px !important; }
+.story-v .st-f[style*="translate"] { will-change: transform; }

@@ -15,11 +15,12 @@ sitemap: false
 <script src="../assets/logos.js?v=1"></script>
 <script src="../assets/in-store-app.js?v=3"></script>
 <link rel="stylesheet" href="streamlit.css?v=4">
-<link rel="stylesheet" href="dashboard.css?v=8">
+<link rel="stylesheet" href="dashboard.css?v=9">
 <script>window.BA_DASH_VERSION = "23"; window.BA_SUPABASE = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}" };</script>
 </head>
 <body class="embedded">
 <script>if (/[?&]bg=none\b/.test(location.search)) { document.documentElement.className += " bg-none"; document.documentElement.style.colorScheme = "dark"; }</script>
+<script>try { if (/[?&]embed=true\b/.test(location.search) && parent !== self && /^\/(index\.html)?$/.test(parent.location.pathname)) document.documentElement.className += " in-home"; } catch (e) {}</script>
 <div id="root"></div>
 <script src="../assets/dash/st-tpl.js?v=2"></script>
 <script src="../assets/dash/st.js?v=9"></script>

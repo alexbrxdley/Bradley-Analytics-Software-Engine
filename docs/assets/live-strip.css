@@ -1033,3 +1033,8 @@ html.rg-up { background: #0b0a0d !important; } html.rg-up body { background: #0b
 .rg-go { width: 100%; height: 48px; margin: 10px 0 14px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #C9A23A, #F5D370 50%, #FFF0B8); color: #1a1408; font: 700 16px/1 Inter, Helvetica, Arial, sans-serif; cursor: pointer; }
 
 .rg-snd[hidden] { display: none; }
+/* the reel's players, started while you're still choosing: behind the sheet */
+.rg-watch.rg-pre { z-index: 9400; pointer-events: none; }
+.rg-ready { margin-top: 14px; text-align: left; color: #ECECEA; font: 600 13px/1.3 Inter, Helvetica, Arial, sans-serif; } .rg-ready:empty { display: none; }
+.rg-ready > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin-top: 8px; }
+.rg-ready button { padding: 10px 8px; border: 1px solid rgba(220,224,230,.28); border-radius: 12px; background: #17161a; color: #ECECEA; font: 700 13px/1.2 Inter, Helvetica, Arial, sans-serif; cursor: pointer; } .rg-ready button:hover { border-color: #F5D370; } .rg-ready small { display: block; margin-top: 3px; color: #a9a39a; font-weight: 500; font-size: 11px; }
