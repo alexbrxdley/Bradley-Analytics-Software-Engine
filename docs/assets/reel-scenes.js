@@ -44,14 +44,15 @@
   function gold(c, y0, y1) { var g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#FFE9A6"); g.addColorStop(0.45, "#EBC254"); g.addColorStop(1, "#B98A1E"); return g; }
   function spacedW(c, s, sp) { var w = 0; for (var i = 0; i < s.length; i++) w += c.measureText(s[i]).width + sp; return w - sp; }
   function spaced(c, s, cx, y, sp) { var x = cx - spacedW(c, s, sp) / 2; c.textAlign = "left"; for (var i = 0; i < s.length; i++) { c.fillText(s[i], x, y); x += c.measureText(s[i]).width + sp; } }
+  // (each line is drawn once, gold and shadow and all, and then only placed: the soft shadow is slow to draw)
+  var LINES = {}, SK = 1.5;
+  function lineOf(l, size) {
+    var key = size + l; if (LINES[key]) return LINES[key]; var o = document.createElement("canvas"); o.width = W * SK; o.height = Math.ceil(size * 2 * SK); var c = o.getContext("2d"), sz = size, sp = size * 0.19, yy = size * 1.35; c.scale(SK, SK); c.textBaseline = "alphabetic";
+    c.font = "800 " + sz + "px " + TITLE; var w = spacedW(c, l, sp); if (w > W - 50) { sz *= (W - 50) / w; sp *= (W - 50) / w; c.font = "800 " + sz + "px " + TITLE; }
+    c.shadowColor = "rgba(0,0,0,.85)"; c.shadowBlur = 16 * SK; c.shadowOffsetY = 3 * SK; c.fillStyle = gold(c, yy - sz * 0.75, yy + 3); spaced(c, l, W / 2, yy, sp); return (LINES[key] = o);
+  }
   function title(c, lines, y, u, size) {
-    size = size || 45; c.save(); c.textBaseline = "alphabetic";
-    lines.forEach(function (l, i) {
-      var k = out3((u - i * 0.09) / 0.38), sz = size, sp = size * 0.19; if (k <= 0) return;
-      c.font = "800 " + sz + "px " + TITLE; var w = spacedW(c, l, sp); if (w > W - 50) { sz *= (W - 50) / w; sp *= (W - 50) / w; c.font = "800 " + sz + "px " + TITLE; }
-      var yy = y + i * size * 1.28 + (1 - k) * 26; c.globalAlpha = k; c.shadowColor = "rgba(0,0,0,.85)"; c.shadowBlur = 16; c.shadowOffsetY = 3; c.fillStyle = gold(c, yy - sz * 0.75, yy + 3); spaced(c, l, W / 2, yy, sp);
-    });
-    c.restore();
+    size = size || 45; lines.forEach(function (l, i) { var k = out3((u - i * 0.09) / 0.38); if (k <= 0) return; var o = lineOf(l, size); c.save(); c.globalAlpha *= k; c.drawImage(o, 0, y + i * size * 1.28 + (1 - k) * 26 - size * 1.35, W, o.height / SK); c.restore(); });
   }
   var wall = null;
   function bg(c) {
@@ -273,6 +274,7 @@
     // (a highlight can be from another game of his season: its own score and date)
     var res = function (p) { return p.res || ""; }, when = function (p) { return p.date || D.date; }, won = function (p) { return p.won == null ? D.won : p.won; };
 
+    var DOTS = null;
     // 1. the best play, whole; then the ball's flight becomes the chart
     play(0, 4.1);
     var CH = half(W / 2, 1056, 1.37), bs = best.shot, bp = CH.P(bs[3], bs[4]);
@@ -280,7 +282,9 @@
     add(3.5, function (c, u) {
       bg(c); var z = 1 + 1.9 * (1 - io(u / 0.95)), r = 0.42 * (1 - io(u / 0.95)); c.save(); c.translate(mix(W / 2, bp[0], cl(z - 1)), mix(H / 2, bp[1], cl(z - 1))); c.rotate(-r); c.scale(z, z); c.translate(-bp[0] * cl(z - 1) - W / 2 * (1 - cl(z - 1)), -bp[1] * cl(z - 1) - H / 2 * (1 - cl(z - 1)));
       courtLines(c, CH, 1, "#fff", 2.6); var n = shots.length, up = (u - 0.55) / 1.0 * n;
-      shots.forEach(function (s, i) { var order = (i * 7919) % n; if (order > up) return; var q = CH.P(s.x, s.y), k = cl((up - order) / (n * 0.12)); c.globalAlpha = k; c.fillStyle = s.made ? col : "#8b8b8b"; c.beginPath(); c.arc(q[0], q[1] - (1 - k) * 60, 4.7, 0, 7); c.fill(); }); c.globalAlpha = 1; ring(c, bp[0], bp[1], 11, u + 0.2, col); c.restore();
+      // (the dots that have landed are kept in one picture)
+      if (!DOTS || DOTS.up > up) { DOTS = document.createElement("canvas"); DOTS.width = W * 1.5; DOTS.height = H * 1.5; DOTS.up = -1; DOTS.on = new Uint8Array(n); DOTS.getContext("2d").scale(1.5, 1.5); } DOTS.up = up; var dx = DOTS.getContext("2d");
+      shots.forEach(function (s, i) { if (DOTS.on[i]) return; var order = (i * 7919) % n; if (order > up) return; var q = CH.P(s.x, s.y), k = cl((up - order) / (n * 0.12)); if (k >= 1) { DOTS.on[i] = 1; dx.fillStyle = s.made ? col : "#8b8b8b"; dx.beginPath(); dx.arc(q[0], q[1], 4.7, 0, 7); dx.fill(); return; } c.globalAlpha = k; c.fillStyle = s.made ? col : "#8b8b8b"; c.beginPath(); c.arc(q[0], q[1] - (1 - k) * 60, 4.7, 0, 7); c.fill(); }); c.globalAlpha = 1; c.drawImage(DOTS, 0, 0, W, H); ring(c, bp[0], bp[1], 11, u + 0.2, col); c.restore();
       title(c, ["LIVE", "SHOT CHARTS"], 236, u - 0.7); header(c, D, 372, u - 0.85);
       card(c, bp[0] + (bp[0] < W / 2 ? 2 : -372), bp[1] + 34, 372, [[(bs[5] ? "Make" : "Miss") + " \u00b7 " + (bs[6] === 3 ? "3PT" : "2PT") + ", " + Math.round(ftOf(bs[3], bs[4])) + " ft", 26, GOLD, 800], Object.assign([res(best), 24, "#fff", 600], { win: won(best) }), [day(when(best)), 21, "#9a968c", 500], [clockTxt(best), 21, "#9a968c", 500]], u - 1.75, D, { hint: false });
     });
