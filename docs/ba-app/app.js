@@ -539,19 +539,22 @@
     var j = e.target.closest("[data-jump-g]"); if (j && L) { L.select(j.getAttribute("data-jump-g")); var ls = $("#live-strip"); scrollTo({ top: ls.getBoundingClientRect().top + scrollY - 90, behavior: "smooth" }); }
   });
   // ---- the stories, as on Instagram. Tap the right side: the next highlight (after the last, the next game). The left
-  //      side: the one before. Swipe sideways: the next / last game. Hold: slow motion. Swipe down: close.
+  //      side: the one before. Swipe sideways: the next / last game. Hold: pause. Swipe down: close.
   //      Two players are made once, while the app has nothing else to do, and stay for good (making one is what takes a phone
   //      a second or two): the highlight you're watching and the next one. YouTube puts
   //      its title and buttons over a video for its first four seconds, so the one you can't see is already rolling, in
   //      slow motion: when you tap, that's long over and the highlight has hardly begun. A tap only changes which player you
   //      see. (Paused, or jumped to, a video gets its title again: so neither is ever done to one that's about to be seen.)
-  var SL = [], gAt = -1, iAt = 0, held = false, storyRaf = 0, SLOT = [], CLEAR = 4300, SLOW = 0.25, MAXP = (navigator.deviceMemory || 8) >= 4 ? 4 : 3;
+  var SL = [], gAt = -1, iAt = 0, held = false, storyRaf = 0, SLOT = [], CLEAR = 4200, SLOW = 0.25, MAXP = (navigator.deviceMemory || 8) >= 6 ? 5 : (navigator.deviceMemory || 8) >= 4 ? 4 : 3, froze = null;
   var IOS_WEB = /iPhone|iPad|iPod/.test(navigator.userAgent) && !(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
   var soundOn = !IOS_WEB;
   function ytCmd(P, func, args) { try { P.f.contentWindow.postMessage(JSON.stringify({ event: "command", func: func, args: args || [] }), "*"); } catch (e) {} }
   function keyOf(g, c) { return g + ":" + c; }
   function clip(g, c) { return SL[g] && SL[g].c[c]; }
   function slotOf(g, c) { var k = keyOf(g, c); for (var i = 0; i < SLOT.length; i++) if (SLOT[i].key === k) return SLOT[i]; return null; }
+  // YouTube puts a pause button over a video for its first seconds, every time it starts, jumps or goes on after a pause. So a
+  // video is only ever shown once that's gone (until then: its player's picture).
+  function clean(P) { return !!P && P.state === 1 && !P.sk && P.on1 > 0 && performance.now() - P.on1 > CLEAR; }
   function nowP() { return gAt >= 0 ? slotOf(gAt, iAt) : null; }
   function isCur(P) { return !!P && gAt >= 0 && P.key === keyOf(gAt, iAt); }
   function onScreen() { for (var i = 0; i < SLOT.length; i++) if (SLOT[i].f.classList.contains("on")) return SLOT[i]; return null; }
@@ -574,15 +577,16 @@
     return P;
   }
   // puts a highlight in a player: rolling from its start, unheard
-  function aim(P, g, c) {
+  // (tw: a second copy of the highlight you're watching, this many seconds into it: see twin)
+  function aim(P, g, c, tw) {
     var it = clip(g, c);
-    P.key = keyOf(g, c); P.it = it; P.state = -1; P.t = 0; P.at = performance.now(); P.on1 = 0; P.dur = it.seg ? it.e - it.s : it.d || 0; P.rate = 1; P.want = 0; P.born = performance.now(); P.vid = vidOf(it); P.base = it.seg ? it.s : 0; P.in = !it.seg; P.raw = -1; fit(P);
+    P.from = tw == null ? null : Math.max(0, tw); P.sk = false; P.key = keyOf(g, c) + (tw == null ? "" : "~"); P.it = it; P.state = -1; P.t = 0; P.at = performance.now(); P.on1 = 0; P.dur = it.seg ? it.e - it.s : it.d || 0; P.rate = 1; P.want = 0; P.born = performance.now(); P.vid = vidOf(it); P.base = it.seg ? it.s : 0; P.in = !it.seg; P.raw = -1; fit(P);
     if (P.ready) start(P);                                   // (one still being made starts it as soon as it answers)
     return P;
   }
   // (already on that game's video: only moved along in it, which takes a fraction of the time of loading it again)
   function start(P) {
-    var t = Math.max(0, P.base - (P.base ? 0.8 : 0)); ytCmd(P, "mute");
+    var t = P.from != null ? P.base + P.from : Math.max(0, P.base - (P.base ? 0.8 : 0)); ytCmd(P, "mute");
     if (P.has === P.vid && P.base) { ytCmd(P, "seekTo", [t, true]); ytCmd(P, "playVideo"); } else ytCmd(P, "loadVideoById", [P.vid, t, "large"]);
     P.has = P.vid;
   }
@@ -608,7 +612,17 @@
     var c = navigator.connection || {}; if (warmed || !CL.length || c.saveData || /2g|3g/.test(c.effectiveType || "")) return; warmed = true;
     ["https://www.youtube-nocookie.com", "https://i.ytimg.com", "https://www.google.com"].forEach(function (u) { var l = document.createElement("link"); l.rel = "preconnect"; l.href = u; document.head.appendChild(l); });
     var idle = window.requestIdleCallback || function (f) { setTimeout(f, 1500); };
-    [0, 2200, 4400, 6600].slice(0, MAXP).forEach(function (ms, i) { setTimeout(function () { idle(function () { if (SLOT.length === i && gAt < 0 && CL[i]) newPlayer(CL[i].id); }, { timeout: 5000 }); }, ms); });
+    setTimeout(roll, 3200); [0, 2200, 6400, 9000, 12000].slice(0, MAXP).forEach(function (ms, i) { setTimeout(function () { idle(function () { if (SLOT.length === i && gAt < 0 && CL[i]) newPlayer(CL[i].id); }, { timeout: 5000 }); }, ms); });
+  }
+  // (the first two stories are rolling, unseen, for the first minute the app is open: tapped, they start at once)
+  var rolling = 1;
+  function roll() {
+    var n = 0, iv = setInterval(function () {
+      if (!rolling || ++n > 75 || gAt >= 0) { clearInterval(iv); if (gAt < 0 && rolling) { restAll(); SL = []; } rolling = 0; return; }
+      if (document.hidden || SLOT.length < 2 || !stories || !stories.length) return; SL = stories.slice(); var k = {}, now = performance.now(), W = [0, 1].filter(function (g) { return SL[g]; }).map(function (g) { return [g, firstOf(g)]; });
+      W.forEach(function (x) { k[keyOf(x[0], x[1])] = 1; }); W.forEach(function (x) { var q = slotOf(x[0], x[1]); if (q && q.it.id !== clip(x[0], x[1]).id) { rest(q); q = null; } if (!q) put3(x[0], x[1], k); });
+      SLOT.forEach(function (q) { if (!q.key) return; if (!k[q.key]) return rest(q); if (q.state === 1 && q.on1 && now - q.on1 > CLEAR && tNow(q) > 2.4) again(q); });
+    }, 1000);
   }
   function restAll() { SLOT.forEach(rest); }
   addEventListener("message", function (e) {
@@ -631,27 +645,51 @@
     if (typeof inf.currentTime === "number") { P.t = inf.currentTime - P.base; P.at = now; }
     if (typeof inf.playerState !== "number") return;
     P.state = inf.playerState;
-    if (P.state === 1 && !P.on1) { P.on1 = now; if (isCur(P)) { rate(P, 1); if (soundOn) ytCmd(P, "unMute"); reveal(P); } else rate(P, SLOW); }
-    if (P.state === 0) { if (isCur(P)) step(1); else again(P); }
-    if ((P.state === 2 || P.state === 5) && now - (P.nudge || 0) > 600) { P.nudge = now; ytCmd(P, "playVideo"); }
+    if (P.state === 1 && P.sk) { P.sk = false; P.on1 = now; }
+    if (P.state === 1 && !P.on1) { P.on1 = now; rate(P, P.from != null && !froze ? 1 : SLOW); }
+    if (P.state === 0) { if (isCur(P)) step(1); else if (P.from == null) again(P); }
+    if ((P.state === 2 || P.state === 5) && !(froze && froze.P === P) && now - (P.nudge || 0) > 600) { P.nudge = now; ytCmd(P, "playVideo"); }
   });
   // a waiting highlight that has rolled too far goes back to its start (and its four seconds with it)
-  function again(P) { P.t = 0; P.at = performance.now(); P.on1 = performance.now(); ytCmd(P, "seekTo", [Math.max(0, P.base - (P.base ? 0.8 : 0)), true]); ytCmd(P, "playVideo"); }
+  function again(P, to) { P.t = to || 0; P.at = P.on1 = P.jump = performance.now(); P.sk = true; var Q = P; setTimeout(function () { if (Q.sk && Q.state === 1) { Q.sk = false; } }, 900); ytCmd(P, "seekTo", [Math.max(0, P.base + (to != null ? to : P.base ? -0.8 : 0)), true]); ytCmd(P, "playVideo"); }
   function reveal(P) {
-    if (!isCur(P) || P.f.classList.contains("on")) return;
+    if (!isCur(P) || P.f.classList.contains("on") || !clean(P)) return;
+    rate(P, 1); if (soundOn) ytCmd(P, "unMute");
     SLOT.forEach(function (q) { if (q !== P && q.f.classList.contains("on")) { q.f.classList.remove("on"); ytCmd(q, "mute"); q.want = 0; rate(q, SLOW); again(q); } });
     fit(P, true); P.f.classList.add("on"); var v = $("#story .story-v"); v.classList.add("live"); v.classList.remove("wait");
     around();
+  }
+  // ---- hold: the picture stands still (a pause is clean). Going on again would bring YouTube's button back, so a second copy of
+  //      the same highlight runs half a second behind, unseen: let go, and that one is what you see, going on from there.
+  function twin(force) {
+    var P = nowP(); if (!P || !P.f.classList.contains("on")) return null; var q = slotOf2(P.key + "~"); if (q) return q;
+    var nx = nextOf(gAt, iAt), sw = clip(gAt + 1, 0) ? [gAt + 1, firstOf(gAt + 1)] : null, n2 = nx && nextOf(nx[0], nx[1]), keep = {}; [nx, sw, force ? null : n2].forEach(function (x) { if (x) keep[keyOf(x[0], x[1])] = 1; });
+    q = SLOT.filter(function (x) { return x !== P && !x.f.classList.contains("on") && !keep[x.key]; })[0]; if (!q && SLOT.length < MAXP) q = newPlayer(P.vid); if (!q && force) q = SLOT.filter(function (x) { return x !== P && !x.f.classList.contains("on"); })[0];
+    return q ? aim(q, gAt, iAt, tNow(P) - (force ? 0.9 : 0.6)) : null;
+  }
+  function slotOf2(k) { return SLOT.filter(function (q) { return q.key === k; })[0] || null; }
+  function freeze() { var P = nowP(); if (!P || !P.f.classList.contains("on") || P.state !== 1) return; froze = { P: P, t: tNow(P), go: false }; ytCmd(P, "pauseVideo"); P.t = froze.t; P.at = performance.now(); var q = twin(true); if (q) rate(q, SLOW); }
+  function thaw() { if (froze) froze.go = true; }
+  function follow(now) {                                      // (each frame: the copy stays just behind, or waits at the spot while it's paused)
+    var P = nowP(), q = P && slotOf2(P.key + "~"); if (froze && froze.P !== P) froze = null; if (!q || !q.on1) return;
+    if (froze) {
+      if (froze.go && clean(q)) {                             // let go: the copy takes over
+        var f = froze.P; froze = null; q.key = f.key; q.from = null; f.key = ""; q.f.style.cssText = f.f.style.cssText; q.f.classList.add("on"); f.f.classList.remove("on"); ytCmd(f, "mute"); rate(q, 1); if (soundOn) ytCmd(q, "unMute");
+        aim(f, gAt, iAt, tNow(q) - 0.4); return;
+      }
+      rate(q, SLOW); if (tNow(q) > froze.t + 0.5 && now - (q.jump || 0) > 1500) again(q, Math.max(0, froze.t - 1)); return;
+    }
+    var lag = tNow(P) - tNow(q); rate(q, 1); if (q.state === 1 && P.state === 1 && (lag > 2 || lag < -0.2) && now - (q.jump || 0) > 3000 && tNow(P) < P.dur - 3) again(q, Math.max(0, tNow(P) - 0.3));
   }
   // the other player: the next highlight
   var aroundT = 0;
   function around() {
     clearTimeout(aroundT);
     // the next one at once, then the one after it, then where a swipe would go: each rolling unseen, so a tap or a swipe only changes which you see
-    var g = gAt, c = iAt, nx = nextOf(g, c), n2 = nx && nextOf(nx[0], nx[1]), sw = clip(g + 1, 0) ? [g + 1, firstOf(g + 1)] : null, W = [nx, MAXP > 3 ? n2 : null, sw || n2].filter(Boolean), keep = {};
+    var g = gAt, c = iAt, nx = nextOf(g, c), n2 = nx && nextOf(nx[0], nx[1]), sw = clip(g + 1, 0) ? [g + 1, firstOf(g + 1)] : null, W = [nx, MAXP > 3 ? n2 : null, sw || n2].filter(Boolean), keep = {}; keep[keyOf(g, c) + "~"] = 1;
     W.forEach(function (x) { keep[keyOf(x[0], x[1])] = 1; });
     (function go(i) {
-      if (gAt !== g || iAt !== c || i >= W.length) return; put3(W[i][0], W[i][1], keep); var it = clip(W[i][0], W[i][1]), u = pic(it) || face0(it); if (u) new Image().src = u;
+      if (gAt !== g || iAt !== c) return; if (i >= W.length) { if (MAXP > 4) twin(); return; } put3(W[i][0], W[i][1], keep); var it = clip(W[i][0], W[i][1]), u = pic(it) || face0(it); if (u) new Image().src = u;
       aroundT = setTimeout(function () { go(i + 1); }, 650);
     })(0);
   }
@@ -673,17 +711,23 @@
   function bars() {
     storyRaf = 0;
     if (gAt < 0) return;
-    var P = nowP(), el = $("#story .story-bars"), now = performance.now();
+    var now = performance.now(); follow(now); var P = nowP(), el = $("#story .story-bars");
     if (P) {
       var t = tNow(P), up = P.f.classList.contains("on");
-      if (up && P.dur && P.state === 1 && !held && t >= P.dur - 0.3) { step(1); storyRaf = storyRaf || requestAnimationFrame(bars); return; }       // (gone before YouTube's end screen comes)
+      if (up && P.dur && P.state === 1 && !held && !froze && t >= P.dur - 0.3) { step(1); storyRaf = storyRaf || requestAnimationFrame(bars); return; }       // (gone before YouTube's end screen comes)
       for (var j = 0; j < el.children.length; j++) {
         var b = el.children[j].firstChild, v = "scaleX(" + (j < iAt ? 1 : j > iAt ? 0 : up && P.dur ? Math.max(0, Math.min(1, t / P.dur)) : 0).toFixed(4) + ")";
         if (b._v !== v) { b._v = v; b.style.transform = v; }
       }
-      if (!up && P.state === 1 && P.on1) reveal(P);
+      if (!up && clean(P)) reveal(P);
       else if (!up && now - P.born > 900) $("#story .story-v").classList.add("wait");
-      SLOT.forEach(function (q) { if (q !== P && q.state === 1 && q.on1 && now - q.on1 > CLEAR && tNow(q) > Math.min(3.4, 0.4 * (q.dur || 9))) again(q); });
+      // (the ones waiting roll in slow motion; one that has gone too far starts over, which takes it four seconds: so the next one
+      //  does that early, while there's time, not as its turn comes)
+      var nx = nextOf(gAt, iAt), nk = nx && keyOf(nx[0], nx[1]), left = up && P.dur ? P.dur - t : 0;
+      SLOT.forEach(function (q) {
+        if (q === P || q.from != null || !q.key || !clean(q) || q.f.classList.contains("on")) return; var tq = tNow(q), far = Math.min(4, 0.45 * (q.dur || 9));
+        if (tq > far || q.key === nk && !froze && left > 5.5 && t > 1.5 && tq > 1.2 && tq + left * SLOW > far) again(q);
+      });
     }
     storyRaf = requestAnimationFrame(bars);
   }
@@ -696,15 +740,15 @@
     if (first) setTimeout(function () { if (gAt >= 0) document.documentElement.classList.add("ba-behind"); }, 450);     // (then everything under the story stands still, once the story is up: app.css)
     if (first && window.BAMini && BAMini.vid()) BAMini.close();
     var seen = get("seenC", {}); seen[it.id] = 1; setTimeout(function () { var o = get("seenC", {}); o[it.id] = 1; put("seenC", o); }, 400);
-    var P = slotOf(g, c);
+    froze = null; var P = slotOf(g, c); if (P && P.it && P.it.id !== it.id) { P.key = ""; P = null; }
     if (!P) { var keep = {}; P = put3(g, c, keep); }
     if (!P) { var q = SLOT.filter(function (x) { return !x.f.classList.contains("on"); })[0] || SLOT[0]; P = aim(q, g, c); }
     if (was && was !== P) ytCmd(was, "mute");
     var po = stage.querySelector(".st-po"), fu = face0(it); if (!po) { po = document.createElement("img"); po.className = "st-po"; po.alt = ""; po.onerror = function () { this.hidden = true; }; stage.insertBefore(po, stage.firstChild); } if (po._u !== fu) { po._u = fu; po.hidden = !fu; if (fu) po.src = fu; }
     stage.style.backgroundImage = pic(it) ? 'url("' + pic(it) + '")' : "none";     // (its own first picture, for the moment a slow connection needs)
     if (P === was) { again(P); around(); }
-    else if (P.state === 1 && P.on1) { rate(P, 1); if (soundOn) ytCmd(P, "unMute"); reveal(P); }
-    else { P.born = performance.now(); if (was) was.f.classList.remove("on"); stage.classList.remove("live"); ytCmd(P, "playVideo"); }
+    else if (clean(P)) reveal(P);
+    else { P.born = performance.now(); if (was) was.f.classList.remove("on"); stage.classList.remove("live"); ytCmd(P, "playVideo"); around(); }
     paint();
     $("#story .st-snd").hidden = soundOn;
     if (!storyRaf) storyRaf = requestAnimationFrame(bars);
@@ -761,7 +805,7 @@
     var c = e.target.closest("[data-story]"); if (!c || gAt >= 0) return;
     var i = +c.getAttribute("data-story"), seen = get("seenC", {}); SL = stories.slice();
     var s = SL[i]; if (!s) return;
-    restAll(); put3(i, seenAll(s, seen) ? 0 : Math.max(0, s.c.findIndex(function (x) { return !seen[x.id]; })));
+    var c0 = firstOf(i), q0 = slotOf(i, c0); rolling = 0; SLOT.forEach(function (q) { if (q !== q0) rest(q); }); if (q0 && (!q0.it || q0.it.id !== s.c[c0].id)) { rest(q0); } put3(i, c0);
     setTimeout(function () { if (gAt < 0) { restAll(); SL = []; } }, 2500);   // (it was a scroll, not a tap)
   });
   ["l", "r"].forEach(function (k) {
@@ -780,14 +824,14 @@
     el.addEventListener("pointerdown", function (e) {
       if (turning || e.target.closest("button, a")) return; drag = false; vx = 0;
       x0 = e.clientX; y0 = e.clientY;
-      hold = setTimeout(function () { held = true; var P = nowP(); if (P) rate(P, SLOW); el.classList.add("held"); }, 230);
+      hold = setTimeout(function () { held = true; freeze(); el.classList.add("held"); }, 230);
     });
     function up(e, cancel) {
       if (x0 == null) return;
       clearTimeout(hold);
       var dx = e.clientX - x0, dy = e.clientY - y0, wasHeld = held; x0 = null;
       if (drag) { drag = false; var x = Math.max(-1, Math.min(1, dx / innerWidth)), d = x < 0 ? 1 : -1, far = Math.abs(x) > 0.3 || Math.abs(vx) > 0.35 && vx * x > 0; if (!SL[gAt + d]) { if (d > 0 && far) return closeStory(); return unturn(x * 0.18); } if (far) { hap(); return turn(d, x); } return unturn(x); }
-      if (wasHeld) { held = false; var P = nowP(); if (P) rate(P, 1); el.classList.remove("held"); }
+      if (wasHeld) { held = false; thaw(); el.classList.remove("held"); }
       if (cancel) return;
       if (dy > 110 && Math.abs(dy) > Math.abs(dx)) { closeStory(); return; }
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) { hap(); openGame(0, dx < 0 ? 1 : -1); return; }

@@ -4,6 +4,7 @@
 import fs from "node:fs"; import path from "node:path"; import zlib from "node:zlib";
 const plat = process.argv[2], plain = process.argv.includes("--plain");
 const N = JSON.parse(fs.readFileSync("native.json", "utf8")), CAP = JSON.parse(fs.readFileSync("capacitor.config.json", "utf8"));
+const ipad = process.argv.includes("--ipad");   // (chosen when the build is started: .github/workflows/app-iphone.yml)
 const build = String(process.env.BUILD_NUMBER || 1), rd = (f) => fs.readFileSync(f, "utf8"), wr = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
 const must = (s, a, b, what) => { if (!s.includes(a)) throw new Error("native_setup: couldn't find " + what); return s.replace(a, b); };
 const xml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -25,10 +26,10 @@ if (plat === "ios") {
   if ((N.iosBackgroundModes || []).length) add.push("<key>UIBackgroundModes</key>" + arr(N.iosBackgroundModes));
   add.push(`<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>${CAP.appId}</string><key>CFBundleURLSchemes</key>${arr([N.scheme])}</dict></array>`);
   add.push("<key>ITSAppUsesNonExemptEncryption</key><false/>");                 // (only ordinary https: no export paperwork)
-  s = s.replace(/<key>UISupportedInterfaceOrientations(~ipad)?<\/key>\s*<array>[\s\S]*?<\/array>/g, (m, pad) => pad ? "" : "<key>UISupportedInterfaceOrientations</key>" + arr(N.iosOrientations));
+  s = s.replace(/<key>UISupportedInterfaceOrientations(~ipad)?<\/key>\s*<array>[\s\S]*?<\/array>/g, (m, pad) => pad ? (ipad ? "<key>UISupportedInterfaceOrientations~ipad</key>" + arr(["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]) : "") : "<key>UISupportedInterfaceOrientations</key>" + arr(N.iosOrientations));
   s = s.replace(/<\/dict>\s*<\/plist>\s*$/, add.join("\n\t") + "\n</dict>\n</plist>\n"); wr(P, s);
   let j = rd(J);
-  j = j.replace(/MARKETING_VERSION = [^;]+;/g, `MARKETING_VERSION = ${N.version};`).replace(/CURRENT_PROJECT_VERSION = [^;]+;/g, `CURRENT_PROJECT_VERSION = ${build};`).replace(/TARGETED_DEVICE_FAMILY = "1,2";/g, 'TARGETED_DEVICE_FAMILY = "1";');
+  j = j.replace(/MARKETING_VERSION = [^;]+;/g, `MARKETING_VERSION = ${N.version};`).replace(/CURRENT_PROJECT_VERSION = [^;]+;/g, `CURRENT_PROJECT_VERSION = ${build};`).replace(/TARGETED_DEVICE_FAMILY = "1,2";/g, `TARGETED_DEVICE_FAMILY = "${ipad ? "1,2" : "1"}";`);
   wr(J, j);
   fs.rmSync(A + "Assets.xcassets/AppIcon.appiconset", { recursive: true, force: true });
   fs.cpSync("native/ios/AppIcon.appiconset", A + "Assets.xcassets/AppIcon.appiconset", { recursive: true });

@@ -501,8 +501,6 @@ html.app-menu .bam.float { z-index: 25 !important; }
 .st-cap b { display: block; font: 800 22px/1.15 -apple-system, "Helvetica Neue", sans-serif; letter-spacing: -.01em; }
 .st-cap p { margin: 4px 0 0; color: rgba(255,255,255,.82); font-size: 14.5px; line-height: 1.35; }
 .st-cap small { display: block; margin-top: 6px; color: rgba(255,255,255,.55); font: 600 12.5px/1.2 -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
-.story.held .story-v::after { content: "SLOW-MO"; position: absolute; right: 10px; top: 10px; z-index: 3; font: 800 11px/1 -apple-system, sans-serif; letter-spacing: .14em;
-  padding: 6px 9px; border-radius: 6px; background: rgba(0,0,0,.55); color: #fff; }
 .story.held .story-foot .chip { opacity: 0; }
 
 /* the top: nothing frosted at all around the name, the + and the bell (an iPhone softens whatever sits near a frosted

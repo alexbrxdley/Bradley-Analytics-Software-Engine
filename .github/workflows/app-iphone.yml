@@ -9,6 +9,12 @@ name: iPhone app
 
 on:
   workflow_dispatch:
+    inputs:
+      devices:
+        description: "Which devices this version is for"
+        type: choice
+        default: "iPhone"
+        options: ["iPhone", "iPhone + iPad"]
 
 permissions:
   contents: read
@@ -46,7 +52,8 @@ jobs:
       - name: Build
         run: |
           npm install --no-audit --no-fund
-          project() { rm -rf ios build && npx cap add ios && node tools/native_setup.mjs ios $1 && ruby tools/ios_widgets.rb $2; }
+          PAD=""; if [ "${{ inputs.devices }}" = "iPhone + iPad" ]; then PAD="--ipad"; fi
+          project() { rm -rf ios build && npx cap add ios && node tools/native_setup.mjs ios $1 $PAD && ruby tools/ios_widgets.rb $2; }
           archive() { xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination "generic/platform=iOS" -archivePath build/App.xcarchive archive CODE_SIGNING_ALLOWED=NO > build.log 2>&1; }
           problems() { grep -E "error:|\*\* ARCHIVE" build.log | sort -u | head -30; }
           project "" BAWidgets || exit 1
