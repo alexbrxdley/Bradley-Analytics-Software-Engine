@@ -17,6 +17,7 @@
    website's notifications from its home screen app (iOS 16.4 and later). Opening the app goes to the home page. */
 (function () {
   "use strict";
+  if (window.BA_GUEST) return;      // (a page under the menu bar: the bar's own page has the bell and the messages)
   var CFG = window.BA_PUSH || {};
   var WORKER = (CFG.worker || "").replace(/\/+$/, ""), KEY = CFG.key || "";
   var STORE = "ba-notify", SEEN = "ba-notify-state", LOCK = "ba-notify-lock", NUDGED = "ba-notify-nudged";

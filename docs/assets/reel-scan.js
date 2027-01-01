@@ -1,10 +1,10 @@
 /* Reading a game's highlight video: when each basket goes in, found by itself. Used by the Reel Generator.
 
-   On a computer (Chrome or Edge). The video plays in YouTube's own player, in eight places at once, muted, with only the
+   On a computer (Chrome or Edge). The video plays in YouTube's own player, in four places at once, muted, with only the
    bottom of the picture (the score bug) showing; the tab is shared with the page itself ("Share this tab"), and the game
    clock on the bug is read from the picture a few times a second. Nothing is downloaded or kept but numbers.
 
-   1. The clock: two dots, one over the other, with digits on both sides -- any network's bug, wherever it sits.
+   1. The clock: every network keeps it in one place (SPOTS); a new look is found by its two dots between digits.
    2. Each reading is a moment of the video and a game clock. The video runs in the game's order, so the quarter follows
       from the clock starting over; readings that don't fit are dropped.
    3. ESPN's play-by-play has the clock of every basket: between the readings around it, that's the moment it goes in.
@@ -17,7 +17,7 @@
   "use strict";
   if (window.BAReelScan) return;
   var BASE = ((document.currentScript && document.currentScript.src) || "/assets/reel-scan.js").replace(/reel-scan\.js(\?.*)?$/, ""), TESS = BASE + "vendor/tesseract/";
-  var N = 8, PW = 640, PH = 360, CROP_X = 66, CROP_H = 92, RATE = 2;
+  var N = 4, TOPY = 248, LOW = 112, RATES = [2, 1.5, 1.25, 1];
   function can() { return !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && (window.CropTarget || window.RestrictionTarget) && !/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) && innerWidth >= 700); }
 
   // ------------------------------------------------------------ the reader
@@ -28,7 +28,7 @@
       if (window.Tesseract) return res(); var s = document.createElement("script"); s.src = TESS + "tesseract.min.js"; s.onload = res; s.onerror = function () { rej(new Error("The clock reader couldn't load. Check your connection and try again.")); }; document.head.appendChild(s);
     }).then(function () {
       var n = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 4) >> 1)), L = [];
-      for (var i = 0; i < n; i++) L.push(Tesseract.createWorker("eng", 1, { workerPath: TESS + "worker.min.js", corePath: TESS, langPath: TESS, gzip: true, workerBlobURL: false }).then(function (w) { return w.setParameters({ tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789:." }).then(function () { return w; }); }));
+      for (var i = 0; i < n; i++) L.push(Tesseract.createWorker("eng", 1, { workerPath: TESS + "worker.min.js", corePath: TESS, langPath: TESS, gzip: true, workerBlobURL: false }).then(function (w) { return w.setParameters({ tessedit_pageseg_mode: "6", tessedit_char_whitelist: "0123456789:." }).then(function () { return w; }); }));
       return Promise.all(L);
     });
     pool.catch(function () { pool = null; });
@@ -37,7 +37,7 @@
   function grayOf(cv) { var d = cv.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height).data, n = cv.width * cv.height, g = new Uint8Array(n); for (var i = 0, j = 0; i < n; i++, j += 4) g[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8; return g; }
   // the connected shapes lighter (or darker) than a level: [x0, y0, x1, y1, pixels]
   var LAB = null, STK = null;
-  function shapes(g, w, h, th, light) {
+  function shapes(g, w, h, th, light, all) {
     var n = w * h, out = []; if (!LAB || LAB.length < n) { LAB = new Uint8Array(n); STK = new Int32Array(n); } LAB.fill(0, 0, n);
     for (var i = 0; i < n; i++) {
       if (LAB[i] || (light ? g[i] < th : g[i] > th)) continue;
@@ -49,55 +49,84 @@
         if (y > 0 && !LAB[p - w] && (light ? g[p - w] >= th : g[p - w] <= th)) { LAB[p - w] = 1; STK[sp++] = p - w; }
         if (y < h - 1 && !LAB[p + w] && (light ? g[p + w] >= th : g[p + w] <= th)) { LAB[p + w] = 1; STK[sp++] = p + w; }
       }
-      if (c >= 2 && y1 - y0 < h * 0.6 && x1 - x0 < w * 0.25) out.push([x0, y0, x1, y1, c]);
+      if (all ? c > 30 : c >= 2 && y1 - y0 < h * 0.6 && x1 - x0 < w * 0.25) out.push([x0, y0, x1, y1, c]);
     }
     return out;
   }
-  // clocks in the picture: [x0, y0, x1, y1] round the digits and the colon. near: where the last ones were (only looked at there)
-  function clocks(g, w, h, near) {
-    var found = [], lv = [70, 100, 130, 160, 190, 215];
+  // the strip, three times bigger: the smallest bugs' colons are two points tall
+  var UP = 3;
+  function big(cv, b) {
+    b = b || [0, 0, cv.width, cv.height]; var o = document.createElement("canvas"); o.width = Math.round(b[2] * UP); o.height = Math.round(b[3] * UP); var c = o.getContext("2d", { willReadFrequently: true }); c.imageSmoothingQuality = "high"; c.drawImage(cv, b[0], b[1], b[2], b[3], 0, 0, o.width, o.height); return o;
+  }
+  // clocks in the (bigger) picture: [x0, y0, x1, y1, digits before the colon] round the digits and the colon
+  function clocks(g, w, h) {
+    var found = [], lv = [60, 80, 100, 120, 140, 160, 180, 200, 220];
     for (var k = 0; k < lv.length * 2; k++) {
-      var light = k < lv.length, S = shapes(g, w, h, lv[k % lv.length], light), dots = S.filter(function (s) { var a = s[2] - s[0] + 1, b = s[3] - s[1] + 1; return b <= 8 && a <= 8 && a <= b * 2.2 && b <= a * 2.6; });
+      var light = k < lv.length, S = shapes(g, w, h, lv[k % lv.length], light), dots = S.filter(function (s) { var a = s[2] - s[0] + 1, b = s[3] - s[1] + 1; return b <= 17 && a <= 17 && b >= 2 && a >= 2 && a <= b * 2.4 && b <= a * 2.6; });
+      if (dots.length > 900) continue; dots.sort(function (a, b) { return a[0] - b[0]; });
       for (var i = 0; i < dots.length; i++) for (var j = 0; j < dots.length; j++) {
-        var a = dots[i], b = dots[j]; if (i === j || b[1] <= a[3]) continue;
-        var ah = a[3] - a[1] + 1, bh = b[3] - b[1] + 1, cx = (a[0] + a[2]) / 2; if (Math.abs(cx - (b[0] + b[2]) / 2) > 1.6 || Math.abs(ah - bh) > 2) continue;
-        var C = b[3] - a[1] + 1, mid = (a[1] + b[3]) / 2; if (C < 5 || C > 30 || b[1] - a[3] < 1.5 || C > ah * 9) continue;
-        var D = S.filter(function (s) { var sh = s[3] - s[1] + 1, sw = s[2] - s[0] + 1; return sh >= C * 1.05 && sh <= C * 3 && sw <= sh * 1.15 && Math.abs((s[1] + s[3]) / 2 - mid) < sh * 0.28; });
+        var a = dots[i], b = dots[j]; if (b[0] - a[0] > 8) break; if (i === j || b[0] - a[0] < -8 || b[1] <= a[3]) continue;
+        var ah = a[3] - a[1] + 1, bh = b[3] - b[1] + 1, cx = (a[0] + a[2]) / 2; if (Math.abs(cx - (b[0] + b[2]) / 2) > 3.6 || Math.abs(ah - bh) > 5) continue;
+        var Ch = b[3] - a[1] + 1, mid = (a[1] + b[3]) / 2; if (Ch < 10 || Ch > 90 || b[1] - a[3] < 3) continue;
+        var D = S.filter(function (s) { var sh = s[3] - s[1] + 1, sw = s[2] - s[0] + 1; return sh >= Ch * 1.02 && sh <= Ch * 3 && sh >= 20 && sw <= sh * 1.25 && sw >= sh * 0.12 && Math.abs((s[1] + s[3]) / 2 - mid) < sh * 0.3; });
         if (D.length < 2) continue;
-        var R = D.filter(function (s) { return s[0] > a[2] - 1; }).sort(function (p, q) { return p[0] - q[0]; }), L = D.filter(function (s) { return s[2] < a[0] + 1; }).sort(function (p, q) { return q[2] - p[2]; });
-        if (!R.length) continue; var H = R[0][3] - R[0][1] + 1, same = function (s) { return Math.abs(s[3] - s[1] + 1 - H) <= Math.max(2, H * 0.18); };
-        if (R[0][0] - a[2] > H * 0.55) continue; var x1 = R[0][2], n = 1; if (R[1] && same(R[1]) && R[1][0] - x1 < H * 0.45) { x1 = R[1][2]; n++; } if (n < 2) continue;
-        var x0 = a[0], m = 0; for (var q = 0; q < 2 && L[q] && same(L[q]) && x0 - L[q][2] < H * 0.5; q++) { x0 = L[q][0]; m++; }
-        if (!m) { if (R[2] && same(R[2]) && R[2][0] - x1 < H * 0.7) x1 = R[2][2]; else continue; x0 = R[0][0]; }        // (":58.6", the last minute)
+        var R = D.filter(function (s) { return s[0] > cx; }).sort(function (p, q) { return p[0] - q[0]; }), L = D.filter(function (s) { return s[2] < cx; }).sort(function (p, q) { return q[2] - p[2]; });
+        if (!R.length) continue; var H = R[0][3] - R[0][1] + 1, same = function (s) { return Math.abs(s[3] - s[1] + 1 - H) <= Math.max(4, H * 0.2) && Math.abs(s[3] - R[0][3]) < H * 0.25; };
+        if (R[0][0] - a[2] > H * 0.6) continue; var x1 = R[0][2], n = 1; if (R[1] && same(R[1]) && R[1][0] - x1 < H * 0.5) { x1 = R[1][2]; n++; } if (n < 2) continue;
+        var x0 = a[0], m = 0; for (var q = 0; q < 2 && L[q] && same(L[q]) && x0 - L[q][2] < H * 0.55; q++) { x0 = L[q][0]; m++; }
+        if (!m) { if (R[2] && same(R[2]) && R[2][0] - x1 < H * 0.85) x1 = R[2][2]; else continue; x0 = R[0][0]; }        // (":58.6", the last minute)
         found.push([x0, R[0][1], x1, R[0][3], m]);
       }
-      if (found.length && near) break;
     }
     return found;
   }
-  // one clock, made black on white and big
-  var OC = [];
-  function cut(cv, b) {
-    var p = 3, sx = Math.max(0, b[0] - p), sy = Math.max(0, b[1] - p), sw = Math.min(cv.width, b[2] + p + 1) - sx, sh = Math.min(cv.height, b[3] + p + 1) - sy, K = 40 / (b[3] - b[1] + 1), o = document.createElement("canvas"); o.width = Math.round(sw * K) + 24; o.height = Math.round(sh * K) + 24;
-    var c = o.getContext("2d", { willReadFrequently: true }); c.imageSmoothingQuality = "high"; c.fillStyle = "#fff"; c.fillRect(0, 0, o.width, o.height); var W = o.width - 24, H = o.height - 24; c.drawImage(cv, sx, sy, sw, sh, 12, 12, W, H);
-    var d = c.getImageData(12, 12, W, H), v = d.data, hist = new Uint32Array(256), i, T = W * H, sum = 0, wb = 0, sb = 0, mx = 0, th = 127;
-    for (i = 0; i < v.length; i += 4) { var g = (v[i] * 77 + v[i + 1] * 150 + v[i + 2] * 29) >> 8; v[i] = g; hist[g]++; } for (i = 0; i < 256; i++) sum += i * hist[i];
+  // runs of digit-sized shapes side by side, colon or not: where a clock could be (used once it's known where to look)
+  function runs(g, w, h) {
+    var out = [], lv = [80, 120, 160, 200];
+    for (var k = 0; k < lv.length * 2; k++) {
+      var S = shapes(g, w, h, lv[k % lv.length], k < lv.length).filter(function (s) { var sh = s[3] - s[1] + 1, sw = s[2] - s[0] + 1; return sh >= h * 0.3 && sw <= sh * 1.25; }).sort(function (a, b) { return a[0] - b[0]; });
+      if (S.length < 3 || S.length > 7) continue; out.push([S[0][0], Math.min.apply(null, S.map(function (s) { return s[1]; })), S[S.length - 1][2], Math.max.apply(null, S.map(function (s) { return s[3]; })), 0]);
+    }
+    return out;
+  }
+  // where the networks put their clock, in a picture 640 wide (x0, y0, x1, y1): tried first. Anything else is looked for
+  var SPOTS = [[534, 329, 578, 343], [300, 311, 340, 327], [303, 304, 339, 318], [411, 320, 459, 334], [304, 313, 339, 330], [568, 292, 599, 306], [521, 304, 548, 317], [580, 299, 611, 313], [582, 318, 613, 332], [571, 307, 608, 322], [446, 312, 480, 328], [409, 310, 451, 326], [20, 285, 55, 300], [114, 294, 158, 310], [32, 309, 69, 325], [98, 333, 131, 347], [512, 329, 552, 345], [563, 307, 606, 323]];
+  // one clock, made black on white and big. Only what's digit-sized is kept: not the panel's edge, not the shot clock beside it
+  function cut(cv, b, x) {
+    var h = b[3] - b[1], p = x == null ? h * 0.35 : x, sx = Math.max(0, b[0] - p), sy = Math.max(0, b[1] - p * 0.95), sw = Math.min(cv.width, b[2] + p) - sx, sh = Math.min(cv.height, b[3] + p * 0.95) - sy, K = 46 / h, W = Math.round(sw * K), H = Math.round(sh * K), t = document.createElement("canvas"); if (W < 20 || H < 20) return null; t.width = W; t.height = H;
+    var c = t.getContext("2d", { willReadFrequently: true }); c.imageSmoothingQuality = "high"; c.drawImage(cv, sx, sy, sw, sh, 0, 0, W, H); var g = grayOf(t), hist = new Uint32Array(256), i, T = W * H, sum = 0, wb = 0, sb = 0, mx = 0, th = 127; for (i = 0; i < T; i++) hist[g[i]]++; for (i = 0; i < 256; i++) sum += i * hist[i];
     for (i = 0; i < 256; i++) { wb += hist[i]; if (!wb) continue; var wf = T - wb; if (!wf) break; sb += i * hist[i]; var z = wb * wf * Math.pow(sb / wb - (sum - sb) / wf, 2); if (z > mx) { mx = z; th = i; } }
-    // (the background: what's along the edge)
-    var eg = 0, en = 0; for (i = 0; i < W; i++) { eg += v[i * 4] + v[((H - 1) * W + i) * 4]; en += 2; } var inv = eg / en < th;
-    for (i = 0; i < v.length; i += 4) { var q = inv ? 255 - v[i] : v[i], t = inv ? 255 - th : th; q = Math.max(0, Math.min(255, (q - t) * 4 + 128)); v[i] = v[i + 1] = v[i + 2] = q; v[i + 3] = 255; }
-    c.putImageData(d, 12, 12); return o;
+    var lo = 0, hi = 0, nl = 0, nh = 0; for (i = 0; i < T; i++) if (g[i] <= th) { lo += g[i]; nl++; } else { hi += g[i]; nh++; } lo /= nl || 1; hi /= nh || 1; if (hi - lo < 38) return null;          // (nothing written here)
+    var ways = []; [[nl > nh, 0.5], [nl <= nh, 0.5], [nl > nh, 0.72], [nl > nh, 0.32], [nl > nh, 0.9], [nl > nh, 1.16]].forEach(function (q) { ways.push(q); }); return ways.map(function (way) {
+      var light = way[0];
+      // (light: light digits on a dark panel)
+      var mid = light ? lo + (hi - lo) * way[1] : hi - (hi - lo) * way[1], D = shapes(g, W, H, light ? mid : Math.floor(mid), light, 1).filter(function (s) { var a = s[3] - s[1] + 1, q = s[2] - s[0] + 1; return a >= 18 && a <= 60 && q <= a * 4.6 && q >= a * 0.1 && s[0] > 0 && s[2] < W - 1 && s[1] > 0 && s[3] < H - 1; });
+      // (the row they stand in: the one nearest the middle that holds the most of them)
+      var row = null; D.forEach(function (s) { var R = D.filter(function (q) { return Math.abs(q[1] - s[1]) < 6 && Math.abs(q[3] - s[3]) < 6; }), wd = R.reduce(function (z, q) { return z + q[2] - q[0]; }, 0) - Math.abs((s[1] + s[3]) / 2 - H / 2) * 1.5; if (!row || wd > row.wd) { row = R; row.wd = wd; } }); if (!row) return null; D = row;
+      D.sort(function (a, b) { return a[0] - b[0]; }); var x0 = D[0][0], x1 = D[D.length - 1][2], y0 = Math.min.apply(null, D.map(function (s) { return s[1]; })), y1 = Math.max.apply(null, D.map(function (s) { return s[3]; })), dh = y1 - y0 + 1; if (x1 - x0 < dh * 1.15) return null;
+      var o = document.createElement("canvas"); o.width = x1 - x0 + 41; o.height = dh + 40; var q = o.getContext("2d", { willReadFrequently: true }); q.fillStyle = "#fff"; q.fillRect(0, 0, o.width, o.height); var w2 = x1 - x0 + 9, h2 = dh + 8, d = q.createImageData(w2, h2), k = 255 / (hi - lo);
+      for (var y = 0; y < h2; y++) for (var xx = 0; xx < w2; xx++) { var gx = x0 - 4 + xx, gy = y0 - 4 + y, v = 255, j = (y * w2 + xx) * 4; if (gx >= 0 && gy >= y0 - 1 && gx < W && gy <= y1 + 1 && gy < H) { v = (g[gy * W + gx] - lo) * k; v = light ? 255 - v : v; v = Math.max(0, Math.min(255, (v - 128) * 0.8 + 128)); } d.data[j] = d.data[j + 1] = d.data[j + 2] = v; d.data[j + 3] = 255; }
+      q.putImageData(d, 16, 16); return o;
+    });
   }
-  function secsOf(t, m) {
-    t = String(t || "").replace(/\s/g, ""); var q;
-    if (m) { q = /^(\d{1,2}):([0-5]\d)$/.exec(t); return q && +q[1] <= 12 && (+q[1] < 12 || q[2] === "00") ? +q[1] * 60 + +q[2] : null; }
-    q = /^:?([0-5]?\d)\.(\d)$/.exec(t); if (q) return +q[1] + +q[2] / 10; q = /^([0-5]\d)(\d)$/.exec(t); return q ? +q[1] + +q[2] / 10 : null;
+  // what was read -> the seconds left it can mean, the likeliest first ("137": 1:37, or 13.7 in the last minute)
+  function meanings(t) {
+    t = String(t || "").replace(/[^0-9:.]/g, ""); var q, out = [], add = function (v) { if (v != null && v <= 720 && out.indexOf(v) < 0) out.push(v); }, ms = function (a, b) { return +b < 60 ? +a * 60 + +b : null; };
+    if ((q = /^(\d{1,2}):(\d\d)$/.exec(t))) { add(ms(q[1], q[2])); return out; }
+    if ((q = /^:?(\d{1,2})\.(\d)$/.exec(t))) { if (+q[1] < 60) add(+q[1] + +q[2] / 10); return out; }
+    t = t.replace(/[:.]/g, ""); if (t.length === 3) { add(ms(t[0], t.slice(1))); if (+t.slice(0, 2) < 60) add(+t.slice(0, 2) + +t[2] / 10); } else if (t.length === 4) add(ms(t.slice(0, 2), t.slice(2))); return out;
   }
-  // a strip's clock -> Promise<seconds left | null>
-  function readStrip(w, cv) {
-    var L = clocks(grayOf(cv), cv.width, cv.height), tried = [], out = null;
-    L = L.filter(function (b) { if (tried.some(function (t) { return Math.abs(t[0] - b[0]) + Math.abs(t[1] - b[1]) + Math.abs(t[2] - b[2]) < 7; })) return false; tried.push(b); return true; }).sort(function (a, b) { return b[4] - a[4] || (b[3] - b[1]) - (a[3] - a[1]); }).slice(0, 4);
-    return L.reduce(function (pr, b) { return pr.then(function () { if (out) return; return w.recognize(cut(cv, b)).then(function (r) { var s = secsOf(r.data.text, b[4]); if (s != null && r.data.confidence > (b[4] ? 55 : 30)) out = { clk: s, box: b, conf: r.data.confidence }; }); }); }, Promise.resolve()).then(function () { return out; });
+  var WAY = [0, 1, 2, 3, 4, 5], WON = [0, 0, 0, 0, 0, 0];
+  function readBox(w, cv, b, x) {
+    var L = cut(cv, b, x) || [], out = null;
+    return WAY.slice().reduce(function (pr, i) { return pr.then(function () { var o = L[i]; if (!o || (out && out.conf > 82)) return; return w.recognize(o).then(function (r) { var t = r.data.text.trim(), c = r.data.confidence, M = meanings(t), sure = /^\d{1,2}:\d\d$|^:?\d{1,2}\.\d$/.test(t); if (!sure) c -= 12; if (M.length && c > 45 && (!out || c > out.conf)) { if (c > 80) { WON[i]++; WAY.sort(function (a, b) { return WON[b] - WON[a]; }); } out = { clk: M[0], alt: M[1], conf: c, sure: sure, box: b, txt: t }; } }); }); }, Promise.resolve()).then(function () { return out; });
+  }
+  // a picture's clock. cv: the bottom of the picture, 640 wide scale k, its top at y0. spot: the place it's in, once known -- else every place, and what looks like a clock
+  function readStrip(w, cv, k, y0, spot) {
+    var at = function (b) { return [b[0] * k, (b[1] - y0) * k, b[2] * k, (b[3] - y0) * k]; };
+    if (spot) return readBox(w, cv, at(spot));
+    var got = [], B = big(cv), C = clocks(grayOf(B), B.width, B.height), L = SPOTS.slice(); C.sort(function (a, b) { return b[4] - a[4]; }).slice(0, 6).forEach(function (c) { var q = [c[0] / UP / k, c[1] / UP / k + y0, c[2] / UP / k, c[3] / UP / k + y0]; if (!L.some(function (s) { return Math.abs(s[0] + s[2] - q[0] - q[2]) < 22 && Math.abs(s[1] + s[3] - q[1] - q[3]) < 7; })) L.push(q); });
+    return L.reduce(function (pr, b) { return pr.then(function () { return readBox(w, cv, at(b)).then(function (r) { if (r) { r.box = b; got.push(r); } }); }); }, Promise.resolve()).then(function () { return got; });
   }
 
   // ------------------------------------------------------------ from readings to baskets
@@ -105,7 +134,7 @@
   // the quarter of each reading, and the ones that don't fit dropped: the longest run that only goes forward in the game
   function chain(reads, pers, dur) {
     var R = reads.slice().sort(function (a, b) { return a.t - b.t; }), end = elapsed(pers, 0), P = [], i, j;
-    R.forEach(function (r) { for (var p = 1; p <= pers; p++) { if (p > 4 && r.clk > 300) continue; var el = elapsed(p, r.clk); P.push({ t: r.t, el: el, per: p, clk: r.clk, w: 1 - 0.35 * Math.min(1, Math.abs(el / end - r.t / dur) * 2) }); } });
+    R.forEach(function (r) { [r.clk, r.alt].forEach(function (clk, n) { if (clk != null) for (var p = 1; p <= pers; p++) { if (p > 4 && clk > 300) continue; var el = elapsed(p, clk); P.push({ t: r.t, el: el, per: p, clk: clk, w: (n ? 0.5 : r.sure === false ? 0.7 : 1) * (1 - 0.35 * Math.min(1, Math.abs(el / end - r.t / dur) * 2)) }); } }); });
     for (i = 0; i < P.length; i++) { P[i].s = P[i].w; P[i].b = -1; for (j = i - 1; j >= 0 && j > i - 900; j--) { var dt = P[i].t - P[j].t, de = P[i].el - P[j].el; if (dt <= 0.01 || de < -1.2) continue; var run = Math.abs(de - dt) < 1.6 || Math.abs(de) < 1.1 ? 0.25 : 0; if (P[j].s + P[i].w + run > P[i].s) { P[i].s = P[j].s + P[i].w + run; P[i].b = j; } } }
     var top = -1; for (i = 0; i < P.length; i++) if (top < 0 || P[i].s > P[top].s) top = i; var out = []; while (top >= 0) { out.unshift(P[top]); top = P[top].b; } return out;
   }
@@ -145,12 +174,13 @@
     });
   }
   function read(o) {
-    var dead = false, reads = [], jobs = [], P = [], dur = 0, t0 = performance.now(), cap = o.cap, v = cap.video, ended = null;
+    var dead = false, reads = [], jobs = [], P = [], dur = 0, t0 = performance.now(), cap = o.cap, v = cap.video, ended = null, gear = 0, stalls = [], spot = null, seen = [], held = [], pers = o.periods || 4, made = [];
     cap.stream.getVideoTracks()[0].addEventListener("ended", function () { ended = new Error("Sharing was stopped before the video was read."); });
-    // the players: as many columns as fit, the whole width of the picture when there's room
-    var full = innerWidth >= 2 * PW + 8, sw = full ? PW : PW - 2 * CROP_X, cols = Math.max(1, Math.min(4, Math.floor(innerWidth / (sw + 4)))), host = o.box; host.innerHTML = ""; host.style.width = cols * (sw + 4) - 4 + "px"; host.style.height = Math.ceil(N / cols) * (CROP_H + 4) - 4 + "px";
+    var espn = Promise.resolve(o.espn || fetch("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=" + encodeURIComponent(o.g)).then(function (x) { return x.json(); })); espn.then(function (j) { (j.plays || []).forEach(function (p) { if (p.period && p.period.number > pers) pers = p.period.number;  if (p.scoringPlay && p.period && p.clock && !/free throw/i.test((p.type && p.type.text) || "")) made.push(elapsed(p.period.number, clockOf(p.clock.displayValue))); }); }, function () {});
+    // four players, the whole width of the picture (the score can be in either corner), the bottom third of it
+    var cols = innerWidth >= 1140 ? 2 : 1, PW = Math.min(640, Math.floor((innerWidth - 4 * (cols - 1)) / cols), cols === 1 ? Math.floor((innerHeight - 130) / N / LOW * 640) : 640), K = PW / 640, PH = Math.round(360 * K), sw = PW, CROP_H = Math.round(LOW * K), host = o.box; host.innerHTML = ""; host.style.width = cols * (sw + 4) - 4 + "px"; host.style.height = Math.ceil(N / cols) * (CROP_H + 4) - 4 + "px";
     for (var i = 0; i < N; i++) { var d = document.createElement("div"); d.style.cssText = "position:absolute;overflow:hidden;background:#000;left:" + (i % cols) * (sw + 4) + "px;top:" + Math.floor(i / cols) * (CROP_H + 4) + "px;width:" + sw + "px;height:" + CROP_H + "px"; host.appendChild(d); P.push({ d: d, pl: null, seg: null, last: -9 }); }
-    var mk = function (q, at) { q.pl = o.player(q.d, o.vid, { play: true, start: at }); q.pl.f.style.cssText = "position:absolute;border:0;max-width:none;width:" + PW + "px;height:" + PH + "px;left:" + (full ? 0 : -CROP_X) + "px;top:" + (CROP_H - PH) + "px"; };
+    var mk = function (q, at) { q.pl = o.player(q.d, o.vid, { play: true, start: at }); q.pl.f.style.cssText = "position:absolute;border:0;max-width:none;left:0;width:" + PW + "px;height:" + PH + "px;top:" + (CROP_H - PH) + "px"; };
     // the first player says how long the video is; then each gets its part
     mk(P[0], 0);
     var todo = [];
@@ -162,7 +192,15 @@
       return new Promise(function (res, rej) {
         var busy = W.map(function () { return false; }), pass = 1, tick = setInterval(function () { try { step(); } catch (e) { stop(); rej(e); } }, 120), slow = performance.now();
         function stop() { dead = true; clearInterval(tick); P.forEach(function (q) { if (q.pl) q.pl.end(); }); }
-        function pump() { W.forEach(function (w, i) { if (busy[i] || !jobs.length) return; busy[i] = true; var j = jobs.shift(); readStrip(w, j.cv).then(function (r) { if (r) reads.push({ t: j.t, clk: r.clk }); }).catch(function () {}).then(function () { busy[i] = false; pump(); }); }); }
+        // (first: where this broadcast keeps its clock. Pictures are looked at everywhere until one place has given enough clocks;
+        //  the pictures seen so far are then read again, just there)
+        function found(L, t) {
+          L.forEach(function (r) { seen.push({ b: r.box, c: r.conf, clk: r.clk, t: t }); }); var best = null, all = {};
+          seen.forEach(function (x) { var k = x.b.map(Math.round).join(), q = all[k] || (all[k] = { b: x.b, n: 0, c: 0, v: {} }); q.n++; q.c += x.c; q.v[Math.round(x.clk)] = 1; }); Object.keys(all).forEach(function (k) { var q = all[k]; q.s = Object.keys(q.v).length * q.c / q.n; if (!best || q.s > best.s) best = q; });
+          if (best && Object.keys(best.v).length >= 7) { spot = best.b; jobs = held.concat(jobs); held = []; }
+        }
+        if (window.BAReelScan) BAReelScan.state = function () { return { spot: spot, reads: reads.length, jobs: jobs.length, held: held.length, seen: seen.length, rate: RATES[gear], dur: dur }; };
+        function pump() { W.forEach(function (w, i) { if (busy[i] || !jobs.length) return; busy[i] = true; var j = jobs.shift(), known = spot; readStrip(w, j.cv, K, TOPY, known).then(function (r) { if (known) { if (r) reads.push({ t: j.t, clk: r.clk, alt: r.alt, sure: r.sure }); } else { if (held.length < 400) held.push(j); if (!spot) found(r, j.t); else { jobs.unshift(held.pop()); } } }).catch(function () {}).then(function () { busy[i] = false; pump(); }); }); }
         function step() {
           var now = performance.now(); if (o.stopped && o.stopped()) { stop(); return rej(new Error("stopped")); } if (ended) { stop(); return rej(ended); }
           if (document.hidden) { slow = now; return; }
@@ -170,13 +208,15 @@
           var left = 0, rest = 0;
           P.forEach(function (q) {
             if (!q.pl) { left++; rest += q.seg[1] - q.seg[0]; return; } if (!q.seg) return;
-            if (q.pl.ok && q.pl.rate !== RATE && now - (q.rt || 0) > 1500) { q.rt = now; q.pl.cmd("setPlaybackRate", [RATE]); }
+            if (q.pl.ok && q.pl.rate !== RATES[gear] && now - (q.rt || 0) > 1500) { q.rt = now; q.pl.cmd("setPlaybackRate", [RATES[gear]]); }
+            // (the connection can't keep up: YouTube's buttons come up over the clock each time it waits -- a little slower, then)
+            if (q.pl.state === 3 && q.was === 1) { stalls.push(now); stalls = stalls.filter(function (x) { return now - x < 15000; }); if (stalls.length >= 3 && gear < 3) { gear++; stalls = []; } } q.was = q.pl.state;
             var t = q.pl.now(); if (q.pl.state !== 1 && q.pl.state !== 3 && now - (q.kick || 0) > 3000 && t < q.seg[1]) { q.kick = now; q.pl.cmd("playVideo"); }
             if (t >= q.seg[1] || q.pl.state === 0) { q.seg = null; return; } left++; rest += q.seg[1] - Math.max(t, q.seg[0]);
             if (q.pl.state !== 1 || !v.videoWidth || t - q.last < 0.9 && t >= q.last) return;
             // (the picture shared is a moment old: about a tenth of a second)
             var b = q.d.getBoundingClientRect(), kx = v.videoWidth / innerWidth, ky = v.videoHeight / innerHeight, cv = document.createElement("canvas"); cv.width = sw; cv.height = CROP_H; cv.getContext("2d", { willReadFrequently: true }).drawImage(v, b.left * kx, b.top * ky, b.width * kx, b.height * ky, 0, 0, sw, CROP_H);
-            q.last = t; if (jobs.length > 60) jobs.splice(Math.floor(Math.random() * 50), 1); jobs.push({ t: t - 0.15 * q.pl.rate, cv: cv });
+            q.last = t; if (jobs.length > 400) jobs.splice(Math.floor(Math.random() * 300), 1); jobs.push({ t: t - 0.15 * q.pl.rate, cv: cv });
           });
           pump();
           // a player that's finished takes a part that's still unread, or half of the longest one left
@@ -186,17 +226,18 @@
             q.last = -9; q.pl.seek(q.seg[0]); left++;
           });
           if (pass === 1) o.on(Math.min(0.88, Math.max(0, 1 - rest / dur) * 0.88), reads.length);
+          if (!left && !todo.length && held.length && !spot) { jobs = []; held = []; }
           if (!left && !todo.length && !jobs.length && busy.indexOf(true) < 0) {
-            var C = chain(reads, o.periods || 4, dur); if (pass === 1) { pass = 2; todo = gaps().filter(function (G) { var a = null, b = null; C.forEach(function (c) { if (c.t <= G[0] + 0.1) a = c; if (!b && c.t >= G[1] - 0.1) b = c; }); return b || a && a.el < elapsed(o.periods || 4, 0) - 20; }).slice(0, 40); o.on(0.92, reads.length); if (todo.length) return; }
+            var C = chain(reads, pers, dur); if (pass === 1) { pass = 2; todo = gaps().filter(function (G) { var a = null, b = null; C.forEach(function (c) { if (c.t <= G[0] + 0.1) a = c; if (!b && c.t >= G[1] - 0.1) b = c; }); var lo = a ? a.el + 6 : 0, hi = b ? b.el - 2.5 : elapsed(pers, 0); return made.some(function (e) { return e > lo && e < hi; }); }).sort(function (x, y) { return (y[1] - y[0]) - (x[1] - x[0]); }).slice(0, 10); gear = Math.min(gear, 1); o.on(0.92, reads.length); if (todo.length) return; }
             clearInterval(tick); return res({ chain: C, dur: dur, reads: reads });
           }
-          if (now - slow > 6 * 60e3) { clearInterval(tick); res({ chain: chain(reads, o.periods || 4, dur), dur: dur, reads: reads }); }
+          if (now - slow > 12 * 60e3) { clearInterval(tick); res({ chain: chain(reads, pers, dur), dur: dur, reads: reads }); }
         }
       });
     }).then(function (r) {
       if (r.chain.length < 20) throw new Error("The score bug couldn\u2019t be read in this video. Mark the plays yourself instead.");
       o.on(0.95, r.reads.length); dur = r.dur;
-      return Promise.resolve(o.espn || fetch("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=" + encodeURIComponent(o.g)).then(function (x) { return x.json(); })).then(function (j) {
+      return espn.then(function (j) {
         var L = plays(r.chain, j); return ends(L).then(function (side) {
           L.forEach(function (p) { delete p.at; delete p.hm; delete p.made; }); if (side) L.unshift({ s: 0, e: 0.1, x: "side:" + side });
           o.on(1, r.reads.length); return { vid: o.vid, g: String(o.g), dur: Math.round(r.dur), at: new Date().toISOString(), v: 1, plays: L };
@@ -221,5 +262,5 @@
       function cols2() { return innerWidth >= 980 ? 3 : 2; }
     }
   }
-  window.BAReelScan = { can: can, share: share, read: read, ready: readers, _strip: readStrip, _readers: readers, _chain: chain, _place: place, _plays: plays, _floor: floorAt };
+  window.BAReelScan = { can: can, share: share, read: read, ready: readers, _strip: readStrip, _box: readBox, SPOTS: SPOTS, _readers: readers, _chain: chain, _place: place, _plays: plays, _floor: floorAt };
 })();

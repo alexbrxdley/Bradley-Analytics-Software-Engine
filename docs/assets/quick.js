@@ -22,16 +22,18 @@
   }
   function link(e) { var a = e.target.closest && e.target.closest("a[href]"); return a && box.contains(a) && a.origin === location.origin && a.target !== "_blank" ? a : null; }
   function gold(a) { [].forEach.call(box.querySelectorAll("a.active,a.ba-tapped"), function (x) { if (x !== a) x.classList.remove("active", "ba-tapped"); }); a.classList.add("active"); }
+  // (computers: the bar stays and only the page under it changes, assets/frame.js)
+  function F(a) { return window.BAFrames && BAFrames.can(a); }
   function start() {
     box = document.querySelector(".site-nav .nav-links"); if (!box) return; was = box.querySelector("a.active");
-    box.addEventListener("pointerover", function (e) { if (e.pointerType !== "mouse") return; var a = link(e); clearTimeout(rest); if (a) rest = setTimeout(function () { build(a); }, 35); });
+    box.addEventListener("pointerover", function (e) { if (e.pointerType !== "mouse") return; var a = link(e); clearTimeout(rest); if (a) rest = setTimeout(function () { if (F(a)) BAFrames.near(a); else build(a); }, 35); });
     box.addEventListener("pointerdown", function (e) {
-      var a = link(e); if (!a || a.pathname === location.pathname) return;
-      if (e.pointerType !== "mouse") { build(a); return; }                  // (a finger may be scrolling: it opens on the tap itself)
+      var a = link(e); if (!a || (a.pathname === location.pathname && !a.search)) return;
+      if (e.pointerType !== "mouse") { if (!F(a)) build(a); return; }                  // (a finger may be scrolling: it opens on the tap itself)
       if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      box.dispatchEvent(new CustomEvent("ba:pick", { detail: a })); gold(a); went = Date.now(); location.href = a.href;
+      box.dispatchEvent(new CustomEvent("ba:pick", { detail: a })); gold(a); went = Date.now(); if (F(a)) BAFrames.go(a.href); else location.href = a.href;
     });
-    box.addEventListener("click", function (e) { if (link(e) && Date.now() - went < 1500 && !e.metaKey && !e.ctrlKey && !e.shiftKey) e.preventDefault(); });      // (already on its way)
+    box.addEventListener("click", function (e) { var a = link(e); if (a && F(a) && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && Date.now() - went >= 1500) { e.preventDefault(); if (a.pathname !== location.pathname) box.dispatchEvent(new CustomEvent("ba:pick", { detail: a })); gold(a); BAFrames.go(a.href); return; } if (link(e) && Date.now() - went < 1500 && !e.metaKey && !e.ctrlKey && !e.shiftKey) e.preventDefault(); });      // (already on its way)
     addEventListener("pageshow", function (e) { if (e.persisted) { went = 0; if (was) gold(was); } });
     var later = function () { (window.requestIdleCallback || function (f) { setTimeout(f, 200); })(download, { timeout: 1200 }); };
     var ready = function () { if (document.readyState === "complete") later(); else addEventListener("load", later, { once: true }); };

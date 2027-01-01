@@ -24,7 +24,7 @@
     var kept = 0; try { kept = +localStorage.getItem(key) || 0; } catch (e) {}
     return Math.max(1, (kept > 0 && kept < 400 ? kept : GAP) + Math.max(0, bottom - el.offsetHeight));
   }
-  function measure() { T = threshold(); }
+  function measure() { if (window.BAFrames && BAFrames.win && T < 1e8) return; T = threshold(); }
 
   // ------------------------------------------------------------ the lens (Chromium only: SVG filters behind glass)
   var lensOK = !!(window.chrome && /Chrome\//.test(navigator.userAgent)) &&
@@ -61,7 +61,7 @@
 
   // ------------------------------------------------------------ the pill's size: hugging what's in it
   function fit() {
-    var w = document.documentElement.clientWidth, phone = w <= 800;
+    var w = document.documentElement.clientWidth - (window.BAFrames && BAFrames.win ? BAFrames.bar() : 0), phone = w <= 800;
     var acct = nav.querySelector(".ba-acct:not([hidden])"), ham = nav.querySelector(".hamburger-btn");
     var right = phone ? ham : (acct || nav.querySelector(".ba-bell:not([hidden])"));
     var size = phone ? 38 : 40;
@@ -170,13 +170,15 @@
     }
   }
 
-  function update() { ticking = false; setGlass((window.pageYOffset || 0) >= T); }
+  // (the page can be in a frame under the bar: assets/frame.js. A new page starts at its top; the bar keeps the shape it has until you've scrolled)
+  function Y() { var F = window.BAFrames; if (F && F.win) try { return F.win.pageYOffset || 0; } catch (e) {} return window.pageYOffset || 0; }
+  function update() { ticking = false; var y = Y(), F = window.BAFrames; if (F && F.hold) { if (y < T && (glass || y < 1)) return; F.hold = false; } setGlass(y >= T); }
   function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
 
   function go() {
     nav = document.querySelector(".site-nav"); if (!nav) return;
     measure();
-    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true }); document.addEventListener("ba:scroll", onScroll);
     var rz;
     window.addEventListener("resize", function () {
       clearTimeout(rz);

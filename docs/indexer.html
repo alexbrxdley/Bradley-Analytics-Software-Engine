@@ -11,6 +11,7 @@
 <!-- The Highlight Indexer: cuts each NBA highlight video into its single plays and matches each play to the
      play-by-play (assets/hl-index.js), for the app's stories, the Reel Generator and the tracking. Runs on a computer
      (Chrome or Edge): open it, share this tab once, and leave it running -- it goes through every new video by itself. -->
+<link rel="stylesheet" href="assets/live-strip.css?v=58">
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; background: #070707; color: #ECECEA; font: 15px/1.5 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; }
@@ -23,6 +24,7 @@
   button:disabled { opacity: .45; cursor: default; }
   /* (always whole on the screen: the score bug is at the bottom of the picture, and what's off the screen can't be read) */
   .stage { position: relative; width: min(1280px, 100%, calc((100vh - 24px) * 16 / 9)); isolation: isolate; transform-style: flat; scroll-margin: 12px; aspect-ratio: 16 / 9; background: #000; border: 1px solid #2a2830; border-radius: 10px; overflow: hidden; }
+  body:not(.trk) .stage { display: none; }
   .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
   .state { margin: 12px 0 18px; color: #F5D370; font-weight: 600; min-height: 1.5em; }
   .grid { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 18px; align-items: start; }
@@ -34,26 +36,27 @@
   .row .st.ok { color: #7EE2B0; } .row .st.run { color: #F5D370; }
   .plays { margin-top: 14px; background: #0e0d10; border: 1px solid #23212a; border-radius: 12px; padding: 10px 12px; max-height: 360px; overflow: auto; font-size: 13px; }
   .plays div { padding: 3px 0; border-bottom: 1px solid #18171c; } .plays b { color: #F5D370; font-variant-numeric: tabular-nums; }
+  .who { margin: -4px 0 14px; padding: 10px 14px; border-radius: 12px; background: #121116; border: 1px solid #2a2830; font-size: 13.5px; } .who.no { border-color: #E5484D; } .who.ok { border-color: #2f7d5b; } .who a { color: #F5D370; }
   .note { color: #8d8a84; font-size: 13px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Bradley Highlight Indexer</h1>
-  <p class="sub">Cuts every NBA highlight video into its single plays and matches each play to the play-by-play: who, what, when. The app's stories, the Reel Generator and the tracking all use it. Leave this tab open (in front) on a computer: it plays each video muted, reads it, saves the plays, and moves on to the next by itself.</p>
+  <p class="sub">Reads each NBA highlight video once and finds when every basket goes in. The Reel Generator (every team and player of the game), the app's stories and the tracking all use it, on every device. Press Start, choose “Share this tab”, and leave this tab open and in front: each game takes 2 to 4 minutes, and it moves on to the next by itself.</p>
   <div class="bar">
-    <button class="go" id="start" type="button">Share this tab and start</button>
+    <button class="go" id="start" type="button">Start</button>
     <button id="pause" type="button" disabled>Pause</button>
-    <label class="note">Speed <select id="rate"><option value="2" selected>2x (fastest)</option><option value="1.5">1.5x</option><option value="1">1x</option></select></label>
-    <label class="note"><input type="checkbox" id="redo"> Index again the ones already done</label>
-    <label class="note"><input type="checkbox" id="auto" checked> Keep going: index each new video as soon as the NBA posts it</label>
-    <label class="note"><input type="checkbox" id="track" checked> Track the players too (at normal speed): then the tracking switch works at once, for everyone, phones too</label>
+    <label class="note"><input type="checkbox" id="redo"> Read again the ones already done</label>
+    <label class="note"><input type="checkbox" id="auto" checked> Keep going: read each new video as soon as the NBA posts it</label>
+    <label class="note"><input type="checkbox" id="track"> When everything is read, track the players too (at normal speed, 10 to 15 minutes a video): then the tracking switch works at once, for everyone, phones too</label>
     <span class="note" id="count"></span>
   </div>
+  <p class="who" id="who"></p>
   <div class="grid">
     <div style="position:relative">
       <div class="stage" id="stage"><iframe id="yt" title="Highlight video" allow="autoplay; encrypted-media"></iframe></div>
-      <canvas id="ov" style="position:absolute;pointer-events:none;z-index:5"></canvas><div class="state" id="state">Pick “Share this tab” when your browser asks: only this video's rectangle is read, on this computer.</div>
+      <canvas id="ov" style="position:absolute;pointer-events:none;z-index:5"></canvas><div class="state" id="state">Press Start.</div>
       <div class="plays" id="plays" hidden></div>
     </div>
     <div class="list" id="list"></div>
@@ -64,20 +67,25 @@
 <script src="assets/account.js?v=10"></script>
 <script src="assets/hl-index.js?v=5"></script>
 <script src="assets/highlight-track.js?v=14"></script>
+<script src="assets/reel-scan.js?v=2"></script>
+<script src="assets/reel-generator.js?v=22"></script>
 <script>
 (function () {
   "use strict";
   var $ = function (s) { return document.querySelector(s); };
   var games = [], done = {}, queue = [], running = false, paused = false, cap = null, cur = null, tries = {}, hidPause = false, saved = 0;
+  var NEW = Date.parse("2027-01-01T04:20:00Z");
   var asked = false, yt = $("#yt"), info = { t: 0, at: 0, state: -1, dur: 0, rate: 1 };
+  var games0 = {};
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function say(t) { $("#state").textContent = t; }
 
   // ---- the games with highlights (data/highlights.json), newest first, and what's indexed already
   function refresh() { return Promise.all([fetch("data/highlights.json?t=" + Date.now(), { cache: "no-cache" }).then(function (r) { return r.json(); }), BAHLIndex.list()]).then(function (r) {
-    // (a video kept with no play matched to the play-by-play is done again: its bug wasn't read -- at most twice a visit)
-    var L = r[1] || {}; Object.keys(L).forEach(function (v) { if (L[v] && L[v].m === 0 && (tries[v] || 0) < 2) delete L[v]; });
-    var G = r[0].games || {}; done = Object.assign(done, L);
+    // (what the indexer before this one kept is read again: its times weren't exact)
+    var L = r[1] || {}; Object.keys(L).forEach(function (v) { if (!L[v] || !(Date.parse(L[v].at) > NEW)) delete L[v]; });
+    var G = r[0].games || {}; done = Object.assign(done, L); games0 = G;
+    [].forEach.call(Object.keys(G), function (id) { var v = G[id].id; if (v && !done[v]) try { var l = JSON.parse(localStorage.getItem("ba-reel-ix:" + v) || "null"); if (BAReel._read(l)) done[v] = { g: id, n: l.plays.length, m: l.plays.filter(function (p) { return p.ev; }).length, at: l.at, here: !l.kept }; } catch (e) {} });
     games = Object.keys(G).map(function (id) { var v = G[id]; return { g: id, vid: v.id, day: v.day, teams: v.teams || [], title: v.title || "" }; })
       .filter(function (x) { return x.vid; }).sort(function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : 0; });
     draw();
@@ -114,9 +122,9 @@
   });
   function draw() {
     var n = games.filter(function (x) { return done[x.vid]; }).length;
-    $("#count").textContent = n + " of " + games.length + " videos indexed";
+    $("#count").textContent = n + " of " + games.length + " videos read";
     $("#list").innerHTML = games.map(function (x) {
-      var d = done[x.vid], st = cur && cur.vid === x.vid ? '<span class="st run">indexing…</span>' : d ? '<span class="st ok">' + d.n + " plays" + (d.m != null ? " · " + d.m + " matched" : "") + "</span>" : '<span class="st">not yet</span>';
+      var d = done[x.vid], st = cur && cur.vid === x.vid ? '<span class="st run">reading…</span>' : d ? '<span class="st ok">' + d.m + " plays" + (d.here ? " · on this computer only" : "") + "</span>" : '<span class="st">not yet</span>';
       return '<div class="row"><input type="checkbox" data-v="' + esc(x.vid) + '"' + (d ? "" : " checked") + '><span>' + esc(x.teams.join(" at ")) + "<small>" + esc(x.day.slice(0, 4) + "-" + x.day.slice(4, 6) + "-" + x.day.slice(6)) + "</small></span>" + st + "</div>";
     }).join("");
   }
@@ -135,7 +143,7 @@
       if (typeof d.info.playbackRate === "number") info.rate = d.info.playbackRate;
     }
   });
-  function speed() { return $("#track").checked ? 1 : +$("#rate").value; }
+  function speed() { return 1; }
   function clock() { return info.state === 1 && info.at ? info.t + (performance.now() - info.at) / 1000 * (info.rate || 1) : info.t; }
   function load(vid) {
     info = { t: 0, at: 0, state: -1, dur: 0, rate: speed() };
@@ -164,19 +172,9 @@
     if (window.__hlFeedMode) return feed();
     var opts = { video: { frameRate: { ideal: 30, max: 30 } }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", monitorTypeSurfaces: "exclude" };
     return navigator.mediaDevices.getDisplayMedia(opts).then(function (stream) {
-      var track = stream.getVideoTracks()[0], how = Promise.resolve("none");
-      if (window.RestrictionTarget && track.restrictTo) how = RestrictionTarget.fromElement($("#stage")).then(function (t) { return track.restrictTo(t); }).then(function () { return "element"; }).catch(function () { return "none"; });
-      return how.then(function (h) { return h;
-      }).then(function (h) {
-        var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = stream; v.play().catch(function () {});
-        track.addEventListener("ended", function () { cap = null; say("Sharing stopped. Press start to go on."); $("#start").disabled = false; });
-        var c = { stream: stream, video: v, how: h };
-        // (Element Capture gives no picture at all when the player can't be captured on its own: then Region Capture)
-        return pictures(v).then(function (ok) {
-          if (ok || h !== "element") return c;
-          return track.restrictTo(null).catch(function () {}).then(function () { c.how = "none"; }).then(function () { return pictures(v); }).then(function () { return c; });
-        });
-      });
+      var track = stream.getVideoTracks()[0], v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = stream; v.play().catch(function () {});
+      track.addEventListener("ended", function () { cap = null; running = false; cur = null; draw(); say("Sharing stopped. Press Start to go on."); $("#start").disabled = false; });
+      return pictures(v).then(function (ok) { if (!ok) { track.stop(); throw new Error("no picture came from the tab. Close other screen sharing and try again."); } return { stream: stream, video: v, how: "none", stop: function () { stream.getTracks().forEach(function (t) { t.stop(); }); } }; });
     });
   }
   function pictures(v) {
@@ -188,15 +186,39 @@
     return [Math.max(0, b.left * kx), Math.max(0, b.top * ky), b.width * kx, b.height * ky];
   }
 
+  // ---- reading a video: assets/reel-scan.js, shown over the page as it goes
+  function read(item) {
+    var left = queue.length, tot = nRead + left + 1; nRead++;
+    BAReel._scan({ id: item.g, away: { tri: item.teams[0] || "" }, home: { tri: item.teams[1] || "" } }, { vid: item.vid }, cap, item.teams.join(" at ") + ", " + item.day.slice(4, 6) + "/" + item.day.slice(6) + (tot > 1 ? " · game " + nRead + " of " + tot : "")).then(function (ix) {
+      done[item.vid] = { g: item.g, n: ix.plays.length, m: ix.plays.filter(function (p) { return p.ev; }).length, at: ix.at, here: !ix.kept }; saved++; show(ix, item);
+      say(item.teams.join(" at ") + ": " + done[item.vid].m + " plays found" + (ix.kept ? " and saved for every device." : ", kept on this computer only. Sign in with your admin account to save them for every device."));
+      setTimeout(next, 600);
+    }, function (e) {
+      var m = String(e && e.message); cur = null;
+      if (/^stopped$/.test(m)) { running = false; cap = null; queue.unshift(item); draw(); $("#start").disabled = false; say("Stopped. Press Start to go on."); return; }
+      bad.push(item.teams.join(" at ")); say("Couldn't read " + item.teams.join(" at ") + ": " + m + " Moving on."); if (!cap) { running = false; draw(); return; } setTimeout(next, 1500);
+    });
+  }
+  var nRead = 0, bad = [];
+  // ---- who's signed in: only the admin's readings are saved for everyone
+  function who() {
+    var el = $("#who"), u = null; try { u = window.BAAccount && BAAccount.user && BAAccount.user(); } catch (e) {}
+    el.className = "who " + (u ? "ok" : "no"); if (u) send(); el.innerHTML = u ? "You're signed in. What's read here is saved for every device (if this is your admin account)." : "You're not signed in on this browser, so what's read would stay on this computer. <a href=\"/account\" target=\"_blank\" rel=\"noopener\">Sign in with your admin account</a> first, then come back to this tab.";
+  }
+  // (read before you signed in: sent now)
+  var sending = false;
+  function send() { var v = Object.keys(done).filter(function (k) { return done[k].here; })[0]; if (!v || sending) return; sending = true; try { var l = JSON.parse(localStorage.getItem("ba-reel-ix:" + v)); BAHLIndex.save(l).then(function () { l.kept = true; localStorage.setItem("ba-reel-ix:" + v, JSON.stringify(l)); done[v].here = false; sending = false; draw(); send(); }, function () { setTimeout(function () { sending = false; }, 30000); }); } catch (e) {} }
+  who(); setTimeout(who, 1500); setInterval(who, 4000);
   // ---- one video after another
   function next() {
     if (paused || !cap) { running = false; return; }
     if (document.hidden) { hidPause = paused = true; running = false; say("Waiting: bring this tab to the front and indexing goes on."); return; }
     var item = queue.shift();
-    if (!item) { running = false; cur = null; draw(); if ($("#auto").checked && $("#track").checked && !asked) { asked = true; untracked().then(function (x) { asked = false; if (x && !running && !paused) { queue.push(x); next(); } }); } say($("#auto").checked ? "All done. Waiting for the next video: it's indexed as soon as the NBA posts it (leave this tab open, in front)." : "All done."); return; }
+    if (!item) { running = false; cur = null; draw(); if ($("#auto").checked && $("#track").checked && !asked) { asked = true; untracked().then(function (x) { asked = false; if (x && !running && !paused) { queue.push(x); next(); } }); } say(($("#auto").checked ? "All done. Waiting for the next video: it's read as soon as the NBA posts it (leave this tab open, in front)." : "All done.") + (bad.length ? " Couldn't be read: " + bad.join(", ") + "." : "")); return; }
     running = true; cur = item; { var tk = (item.only ? "t" : "") + item.vid; tries[tk] = (tries[tk] || 0) + 1; } draw();
-    say("Indexing " + item.teams.join(" at ") + "…");
-    load(item.vid);
+    if (!item.only) return read(item);
+    say("Tracking " + item.teams.join(" at ") + "…");
+    document.body.classList.add("trk"); load(item.vid);
     var S = item.only ? null : window.__hlS = BAHLIndex.session({ video: cap.video, crop: crop, clock: clock, playing: function () { return info.state === 1; }, vid: item.vid, onProgress: function (p) {
       say("Indexing " + item.teams.join(" at ") + " · " + Math.round(p.t) + "s" + (info.dur ? " of " + Math.round(info.dur) + "s" : "") + " · " + p.cuts + " cuts · " + p.reads + " clock readings" + (p.box ? "" : " · finding the score bug") + kept());
     } });
@@ -242,25 +264,24 @@
     }).join("");
   }
   $("#start").addEventListener("click", function () {
-    var b = this; b.disabled = true; $("#stage").scrollIntoView({ block: "start" });
+    var b = this; b.disabled = true; nRead = 0; bad = [];
     var want = [].slice.call(document.querySelectorAll("#list input:checked")).map(function (i) { return i.getAttribute("data-v"); });
     var redo = $("#redo").checked;
     queue = games.filter(function (x) { return want.indexOf(x.vid) >= 0 && (redo || !done[x.vid]); });
     (cap ? Promise.resolve(cap) : share()).then(function (c) { cap = c; awake(); $("#pause").disabled = false; if (!running) next(); })
-      .catch(function (e) { b.disabled = false; say(/NotAllowed|denied/i.test(String(e && (e.name || e.message))) ? "Sharing wasn't allowed. Press start and pick “This tab”." : "Couldn't share this tab: " + (e && e.message)); });
+      .catch(function (e) { b.disabled = false; say(/NotAllowed|denied/i.test(String(e && (e.name || e.message))) ? "Sharing wasn't allowed. Press Start and choose “Share this tab”." : "Couldn't share this tab: " + (e && e.message)); });
   });
   $("#pause").addEventListener("click", function () {
     paused = !paused; this.textContent = paused ? "Go on" : "Pause";
     if (paused) cmd("pauseVideo"); else { cmd("playVideo"); if (!running) next(); }
   });
-  $("#rate").addEventListener("change", function () { cmd("setPlaybackRate", [speed()]); });
   $("#track").addEventListener("change", function () { cmd("setPlaybackRate", [speed()]); });
 
   // ---- automatic: indexer.html?auto=1 is opened by .github/workflows/index-highlights.yml on a computer in the cloud
   //      (Chrome started so that sharing this tab is allowed by itself). It indexes every video not done yet, newest
   //      first, at 1.5x, and keeps going with each new one; window.__hlAuto tells the workflow how it's going.
   if (/[?&]auto=1\b/.test(location.search)) {
-    $("#track").checked = false; $("#rate").value = "1.5"; $("#auto").checked = true;
+    $("#track").checked = false; $("#auto").checked = true;
     window.__hlAuto = function () { return { state: $("#state").textContent, running: running, queue: queue.length, saved: saved, cur: cur && cur.vid, games: games.length, done: Object.keys(done).length }; };
     (function go(n) {
       if (!games.length) { if (n < 60) setTimeout(function () { go(n + 1); }, 1000); return; }

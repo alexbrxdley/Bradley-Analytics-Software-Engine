@@ -16,6 +16,7 @@
    a run, the biggest lead of the night, the last minutes of a close one. */
 (function () {
   if (window.BARadio) return;
+  if (window.BA_GUEST) { window.BARadio = window.parent.BARadio; return; }      // (a page under the menu bar: one radio, the bar's, so it plays on from page to page)
   var KEY = "ba:radio", ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/";
   var st = {};
   try { st = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { st = {}; }

@@ -448,7 +448,7 @@
   // a video that was playing on the page before this one picks up where it was
   var was = ss(KEY);
   // (never inside a frame -- the app's game windows and its screens share this tab's memory with the app itself)
-  var framed = true; try { framed = window.self !== window.top; } catch (e) {}
+  var framed = true; try { framed = window.self !== window.top && !window.BA_GUEST; } catch (e) {}
   if (was && was.vid && Date.now() - was.at < 30 * 60e3 && was.playing && !framed) {
     var go = function () { api.open({ vid: was.vid, title: was.title, start: was.t, anchor: null }); };
     if (document.body) (window.BAShown || function (f) { f(); })(go); else document.addEventListener("DOMContentLoaded", function () { (window.BAShown || function (f) { f(); })(go); });

@@ -370,7 +370,7 @@
   var CLAP = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="rgSilver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#c9ced4"/><stop offset=".7" stop-color="#8f969f"/><stop offset="1" stop-color="#eef1f4"/></linearGradient></defs>' +
     '<path fill="url(#rgSilver)" d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm1.2-6.1 14.6-1.7a1 1 0 0 1 1.1.9L20.2 6 4.6 7.9 4.3 5a1 1 0 0 1 .9-1.1zM7.1 4.6l1.6 2.9 2.3-.3-1.6-2.9zm4.6-.5 1.6 2.9 2.3-.3-1.6-2.9z"/></svg>';
   var busy = false;
-  function warm() { return Promise.all([script("/assets/hl-index.js?v=5", function () { return !!window.BAHLIndex; }), script("/assets/reel-scan.js?v=1", function () { return !!window.BAReelScan; }), script("/assets/reel-scenes.js?v=8", function () { return !!window.BAReelScenes; }), script("/assets/depth.js?v=2", function () { return !!window.BADepth; })]).catch(function () {}); }
+  function warm() { return Promise.all([script("/assets/hl-index.js?v=5", function () { return !!window.BAHLIndex; }), script("/assets/reel-scan.js?v=2", function () { return !!window.BAReelScan; }), script("/assets/reel-scenes.js?v=8", function () { return !!window.BAReelScenes; }), script("/assets/depth.js?v=2", function () { return !!window.BADepth; })]).catch(function () {}); }
   // the sheet is up at once; the game and its video are filled in as they come
   function open(b, game) {
     var shade = shadeOf('<div class="rg-h"><b>Reel Generator</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + '</button></div><div class="rg-in"><div class="rg-load"></div></div>', "Reel Generator");
@@ -415,26 +415,29 @@
     var read = V && wasRead(V.ix), have = V ? known(g, marksOf(g, V.vid), V.ix) : {}, list = eligible(g); if (read) list = list.filter(function (x) { return readyWith(x, have); });
     var can = canRead(), ok = V && (read || can), some = V && !read && list.some(function (x) { return readyWith(x, have); });
     shade.querySelector(".rg-in").innerHTML = '<p class="rg-sub">' + esc(g.away.tri + " " + g.away.score + " - " + g.home.tri + " " + g.home.score) + " \u00b7 a reel of:</p>" +
-      (list.length && V ? '<div class="rg-deck"><div class="rg-cards">' + list.map(function (x, i) {
+      (list.length ? '<div class="rg-deck"><div class="rg-cards">' + list.map(function (x, i) {
         var T = g[x.side], pic = x.kind === "team" ? T.logo : x.p.img || "https://a.espncdn.com/i/headshots/nba/players/full/" + x.id + ".png";
         return '<button type="button" class="rg-card" data-i="' + i + '" style="--tc:' + esc(T.color || "#333") + '"><img alt="" class="' + (x.kind === "team" ? "logo" : "") + '" src="' + esc(pic) + '" draggable="false" onerror="this.style.visibility=\'hidden\'"><span><b>' + esc(x.name) + "</b><small>" + esc(x.sub) + "</small></span></button>"; }).join("") + "</div></div>" +
-        (ok || some ? '<button type="button" class="rg-go">Make the reel</button>' : "") : "") +
+        '<button type="button" class="rg-go">Make the reel</button>' : "") +
       '<p class="rg-note">' + (!V ? "The NBA hasn\u2019t posted this game\u2019s highlight video yet. It\u2019s usually up soon after the final buzzer." : !list.length ? "Not enough highlights in this game for a reel." :
-        read ? "Everyone with enough highlights in this game\u2019s NBA video." : can ? "First reel of this game: your browser asks to share this tab. Click <b>Share</b> or <b>Allow</b>. Every basket in the video is then found for you, in about 2 minutes. Every other reel of this game starts right away." :
-        "This game\u2019s plays haven\u2019t been found in the video yet. That\u2019s done once, on a computer: open this game there in Chrome or Edge, click the Reel Generator and make any reel. After that it works here too.") + "</p>" +
-      (V && !read && list.length ? '<button type="button" class="rg-plain rg-self">Or mark the plays yourself</button>' : "") + (V && can ? '<button type="button" class="rg-plain rg-every">Get all the latest games ready (about 2 minutes each)</button>' : "");
+        read ? "Everyone with enough highlights in this game\u2019s NBA video." : can ? "First reel of this game: your browser asks to share this tab. Click <b>Share</b> or <b>Allow</b>. Every basket in the video is then found for you, in 2 to 4 minutes. Every other reel of this game starts right away." :
+        "This game\u2019s plays haven\u2019t been found in the video yet. That\u2019s done once, on a computer: open this game there in Chrome or Edge, click the Reel Generator and make any reel (or open bradley-analytics.com/indexer). After that it works here too.") + "</p>" +
+      (V && !read && list.length ? '<button type="button" class="rg-plain rg-self">Or mark the plays yourself</button>' : "") + (V && can ? '<button type="button" class="rg-plain rg-every">Get all the latest games ready (2 to 4 minutes each)</button>' : "");
     var at = function () { return dp ? dp.at() : 0; }, deck = shade.querySelector(".rg-cards"), dp = null, b = shade.querySelector(".rg-go");
     var go = function (i) {
-      var x = list[i], r = V && readyWith(x, have); if (r) { lower(shade); return make(btn, g, x, r, V, have); } if (!ok) return;
+      var x = list[i], r = V && readyWith(x, have); if (r) { lower(shade); return make(btn, g, x, r, V, have); }
+      // (never a tap that does nothing: what it needs, and the other way to do it)
+      if (!V) return told(shade, "The NBA hasn\u2019t posted this game\u2019s highlight video yet. It\u2019s usually up soon after the final buzzer.", function () { pick(btn, g); });
+      if (!ok) return told(shade, "This game isn\u2019t ready for reels yet. Its video has to be read once, on a computer: open bradley-analytics.com/indexer there in Chrome or Edge and press Start. Then it works here too, for every player.", function () { pick(btn, g); }, ["Mark the plays myself", function () { mark(btn, g, x, V); }]);
       // (asked for straight from the click: the browser wants it that way)
       window.BAReelScan.share().then(function (cap) { lower(shade); return scan(g, V, cap).then(function (ix) { cap.stop(); V.ix = ix; have = known(g, marksOf(g, V.vid), ix); r = readyWith(x, have); if (r) return make(btn, g, x, r, V, have); return pick(btn, g); }); }).catch(function (e) { if (/stopped/.test(e && e.message)) return; told(shade, /NotAllowed|denied/i.test(String(e && (e.name + e.message))) ? "Sharing wasn\u2019t allowed, so the video can\u2019t be read. Click Make the reel again and choose Share." : (e && e.message) || "Something went wrong. Try again.", function () { pick(btn, g); }); });
     };
     if (b) b.addEventListener("click", function () { go(at()); });
     var self = shade.querySelector(".rg-self"); if (self) self.addEventListener("click", function () { var x = list[at()]; lower(shade); mark(btn, g, x, V); });
     var all = shade.querySelector(".rg-every"); if (all) all.addEventListener("click", function () { window.BAReelScan.share().then(function (cap) { lower(shade); return every(cap); }).catch(function () {}); });
-    if (deck) script("/assets/depth.js?v=2", function () { return !!window.BADepth; }).then(function () { dp = window.BADepth(deck, { start: 0, onOpen: function (c, i) { if (ok || some) go(i); } }); });
+    if (deck) script("/assets/depth.js?v=2", function () { return !!window.BADepth; }).then(function () { dp = window.BADepth(deck, { start: 0, onOpen: function (c, i) { go(i); } }); });
   }
-  function told(shade, text, next) { if (shade.isConnected) lower(shade); var s = shadeOf('<div class="rg-h"><b>Reel Generator</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + '</button></div><p class="rg-sub">' + esc(text) + '</p><button type="button" class="rg-go">OK</button>', "Reel Generator"); s.querySelector(".rg-go").addEventListener("click", function () { lower(s); if (next) next(); }); }
+  function told(shade, text, next, other) { if (shade.isConnected) lower(shade); var s = shadeOf('<div class="rg-h"><b>Reel Generator</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + '</button></div><p class="rg-sub">' + esc(text) + '</p><button type="button" class="rg-go">OK</button>' + (other ? '<button type="button" class="rg-plain rg-other">' + esc(other[0]) + "</button>" : ""), "Reel Generator"); if (other) s.querySelector(".rg-other").addEventListener("click", function () { lower(s); other[1](); }); s.querySelector(".rg-go").addEventListener("click", function () { lower(s); if (next) next(); }); }
   // reading this game's video, shown as it goes; kept on this computer, and on the site's server when the admin is signed in
   function scan(g, V, cap, label) {
     var box = document.createElement("div"), off = false; box.className = "rg-scan"; raise(box);
@@ -444,7 +447,7 @@
     return script("/assets/hl-index.js?v=5", function () { return !!window.BAHLIndex; }).then(function () { return window.BAReelScan.read({ vid: V.vid, g: g.id, periods: Math.max(4, g.period || 4), home: g.home.tri, cap: cap, box: box.querySelector(".rg-sv"), player: player, stopped: function () { return off; }, on: function (p, n) { bar.style.setProperty("--p", Math.round(p * 100) + "%"); if (n) small.textContent = Math.round(p * 100) + "% \u00b7 keep this tab in front. This is done once for each game."; } }); }).then(function (ix) {
       if (!wasRead(ix)) throw new Error("Too few baskets could be found in this video. Mark the plays yourself instead.");
       MEM[V.vid] = ix; try { localStorage.setItem("ba-reel-ix:" + V.vid, JSON.stringify(ix)); } catch (e) {}
-      return script("/assets/account.js?v=10", function () { return !!window.BAAccount; }).then(function () { return script("/assets/hl-index.js?v=5", function () { return !!window.BAHLIndex; }); }).then(function () { return within(window.BAHLIndex.save(ix).then(function () { ix.kept = true; }), 9000, null); }).catch(function () {}).then(function () { return ix; });
+      return script("/assets/account.js?v=10", function () { return !!window.BAAccount; }).then(function () { return script("/assets/hl-index.js?v=5", function () { return !!window.BAHLIndex; }); }).then(function () { return within(window.BAHLIndex.save(ix).then(function () { ix.kept = true; try { localStorage.setItem("ba-reel-ix:" + V.vid, JSON.stringify(ix)); } catch (e) {} }), 9000, null); }).catch(function () {}).then(function () { return ix; });
     }).then(function (ix) { lower(box); return ix; }, function (e) { lower(box); if (off) cap.stop(); throw e; });
   }
   // the latest games, one after the other
@@ -667,5 +670,5 @@
     return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=5"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
   }
 
-  window.BAReel = { button: button, eligible: eligible, _plan: planOf, _watch: watch, _gather: gather, _film: filmFrom, _cut: cutTo, _clipper: clipper, _ready: ready, _frame: frameIt, _sound: soundtrack, _make: make, _mark: mark, _open: open, _known: known, _with: readyWith, _scan: scan, _record: record, _encode: encodeFast };
+  window.BAReel = { button: button, eligible: eligible, _plan: planOf, _watch: watch, _gather: gather, _film: filmFrom, _cut: cutTo, _clipper: clipper, _ready: ready, _frame: frameIt, _sound: soundtrack, _make: make, _mark: mark, _open: open, _known: known, _with: readyWith, _scan: scan, _read: wasRead, _index: indexOf, _record: record, _encode: encodeFast };
 })();

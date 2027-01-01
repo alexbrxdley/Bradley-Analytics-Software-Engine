@@ -17,14 +17,15 @@
       // it stretches toward where it's going, then gathers itself there
       var l = Math.min(from.x, to.x), r = Math.max(from.x + from.w, to.x + to.w), mid = { x: l + (r - l) * (to.x > from.x ? .22 : 0), w: (r - l) * .78, y: to.y };
       anim = bar.animate([{ transform: css(from) }, { transform: css(mid), offset: .45 }, { transform: css(to) }], { duration: ms || MS, easing: "cubic-bezier(.3,.7,.2,1)" }); }
-    function home(first) { if (!wide()) { bar.hidden = true; return; } bar.hidden = false; var to = under(act), from = null; if (!to.w) return;
+    function home(first) { if (!act) return; if (!wide()) { bar.hidden = true; return; } bar.hidden = false; var to = under(act), from = null; if (!to.w) return;
       if (first) try { var k = JSON.parse(sessionStorage.getItem(KEY)); sessionStorage.removeItem(KEY); if (k && Date.now() - k.t < 6000) from = k; } catch (e) {}
       document.documentElement.classList.add("has-nav-line"); if (from && Math.abs(from.x - to.x) > 2) slide({ x: from.x, w: from.w, y: to.y }, to); else if (!anim || anim.playState !== "running") put(to); }
     home(true); if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { home(); });
     addEventListener("resize", function () { home(); });
     if (window.ResizeObserver) new ResizeObserver(function () { home(); }).observe(box);
-    box.addEventListener("click", function (e) { var a = e.target.closest("a"); if (!a || !wide() || a === act || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; slide(now(), under(a)); });
-    box.addEventListener("ba:pick", function (e) { if (wide() && e.detail !== act) slide(now(), under(e.detail)); });      // (assets/quick.js: on the press)
+    box.addEventListener("click", function (e) { var a = e.target.closest("a"); if (!a || !wide() || a === act || e.defaultPrevented || (window.BAFrames && BAFrames.can(a)) || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; slide(now(), under(a)); });
+    box.addEventListener("ba:pick", function (e) { if (wide() && e.detail !== act) { slide(now(), under(e.detail)); if (window.BAFrames && BAFrames.can(e.detail)) act = e.detail; } });      // (assets/quick.js: on the press)
+    box.addEventListener("ba:here", function (e) { if (!e.detail) { act = null; bar.style.opacity = "0"; return; } bar.style.opacity = ""; if (e.detail === act) return; var p = now(); act = e.detail; if (wide()) slide(p, under(act)); });      // (a link inside the page, Back, Forward)
     addEventListener("pagehide", function () { if (!bar.hidden && cur) { var p = now(); p.t = Date.now(); try { sessionStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} } });
     addEventListener("pageshow", function (e) { if (e.persisted) { if (anim) anim.cancel(); home(true); } });
   }
