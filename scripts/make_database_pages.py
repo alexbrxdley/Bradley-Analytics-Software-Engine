@@ -24,6 +24,9 @@ import sys
 import time
 import unicodedata
 
+import advanced_stats as adv2
+import player_scores
+
 # a player's season row, as saved (fetch_database.CAREER_COLS)
 SEASON, TID, ABBR, AGE, GP, GS, MIN, FGM, FGA, FG3M, FG3A, FTM, FTA, OREB, DREB, REB, AST, STL, BLK, TOV, PF, PTS = range(22)
 # a team's game, as saved (fetch_database.LOG_COLS)
@@ -404,6 +407,29 @@ def build(folder, site):
     tots = team_season_totals(db)
     cur = db.season_list[-1]
 
+    # ---- PER, win shares, box plus/minus, ratings, strength of schedule (scripts/advanced_stats.py)
+    stints = {}
+    for pid, p in db.players.items():
+        for r in p.get("rs") or []:
+            if r[ABBR] != "TOT" and r[TID]:
+                stints.setdefault(r[SEASON], []).append((pid, r, (p.get("info") or {}).get("pos")))
+    adv_lg = {s: adv2.League(s, tots, db.seasons[s]["rs"]) for s in db.season_list}
+    adv_of = {s: adv_lg[s].players(stints.get(s, [])) for s in db.season_list}
+
+    def more(s, pid, tid=None):
+        v = adv_of.get(s, {}).get((pid, int(tid)) if tid else pid)
+        return [v[k] for k in adv2.KEYS] if v else None
+    # his career: shares and value add up; the rates are averaged by minutes
+    adv_car = {}
+    for pid, p in db.players.items():
+        got = [(r[MIN] or 0, adv_of[s][pid]) for s, r in season_rows(p).items() if pid in adv_of.get(s, {})]
+        mn = sum(m for m, _ in got)
+        if got and mn:
+            c = {k: round(sum(m * v[k] for m, v in got if v[k] is not None) / mn, 1) for k in adv2.KEYS}
+            c.update({k: round(sum(v[k] for _, v in got), 1) for k in ("OWS", "DWS", "WS", "VORP")})
+            c["WS/48"] = round(48 * c["WS"] / mn, 3)
+            adv_car[pid] = dict(c, n=len(got), mp=mn)
+
     # ---- every player-season: per game numbers, advanced numbers, the qualified pool for percentiles and leaders
     max_g = {s: max((t["g"] for (tid, ss), t in tots.items() if ss == s), default=82) for s in db.season_list}
     pool = {s: [] for s in db.season_list}             # (pid, per-game dict, row)
@@ -466,6 +492,24 @@ def build(folder, site):
     with open(os.path.join(site, "db", "index.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False, separators=(",", ":"))
 
+    # ---- similar careers: whose seasons, best to worst by win shares, look most like his
+    arcs = {pid: sorted((adv_of[s][pid]["WS"] for s in season_rows(db.players[pid]) if pid in adv_of.get(s, {})), reverse=True) for pid in adv_car}
+    arcs = {pid: a for pid, a in arcs.items() if len(a) >= 3 and len(a) == len(season_rows(db.players[pid]))}      # (whole careers only)
+    by_ws = sorted(arcs, key=lambda q: sum(arcs[q]))
+    place = {pid: i for i, pid in enumerate(by_ws)}
+
+    def similar(pid):
+        if pid not in place:
+            return []
+        a, i, got = arcs[pid], place[pid], []
+        for q in by_ws[max(0, i - 140):i + 141]:
+            if q != pid:
+                b = arcs[q]
+                m = max(len(a), len(b))
+                d = sum(abs((a[j] if j < len(a) else 0) - (b[j] if j < len(b) else 0)) for j in range(m))
+                got.append((100 * (1 - d / max(1.0, sum(map(abs, a)) + sum(map(abs, b)))), q))
+        return [[q, db.players[q]["name"], db.pslug(q), round(x, 1), adv_car[q]["WS"], len(arcs[q])] for x, q in sorted(got, reverse=True)[:10]]
+
     # ---- players
     directory = []
     for pid, p in db.players.items():
@@ -477,7 +521,8 @@ def build(folder, site):
             rows = []
             for r in p.get(kind) or []:
                 t = tots.get((int(r[TID] or 0), r[SEASON])) if kind == "rs" else None
-                rows.append(list(r) + [advanced(r, t) if t else advanced(r, None)])
+                rows.append(list(r) + [advanced(r, t) if t else advanced(r, None)]
+                            + ([more(r[SEASON], pid, None if r[ABBR] == "TOT" else r[TID])] if kind == "rs" else []))
             # a traded player's TOT row: his teams' advanced numbers, weighted by minutes
             for r in rows:
                 if r[ABBR] == "TOT":
@@ -500,7 +545,7 @@ def build(folder, site):
         data = {"kind": "player", "id": pid, "name": p["name"], "slug": slug, "from": p.get("from"), "to": p.get("to"),
                 "active": p.get("active"), "info": p.get("info") or {}, "rs": out_rows["rs"], "po": out_rows["po"], "aw": aw,
                 "tn": tn, "pct": pct_by, "lg": {s: lg_avg.get(s, {}) for s in seasons}, "rank": ranks.get(pid, {}),
-                "career": career.get(pid, {})}
+                "career": career.get(pid, {}), "advc": [adv_car[pid][k] for k in adv2.KEYS] if pid in adv_car else None, "sim": similar(pid)}
         info = p.get("info") or {}
         bits = [b for b in [info.get("pos"), info.get("height"), f"{info.get('weight')} lb" if info.get("weight") else None,
                             career_years(p.get("from"), p.get("to"), p.get("active"))] if b]
@@ -659,7 +704,7 @@ def build(folder, site):
             for pid, r in sorted(roster_of.get((tid, s), []), key=lambda x: -((x[1][PTS] or 0))):
                 ros.append([pid, db.players[pid]["name"], db.pslug(pid), r[AGE], r[GP], r[GS], r[MIN], r[FGM], r[FGA], r[FG3M],
                             r[FG3A], r[FTM], r[FTA], r[OREB], r[DREB], r[REB], r[AST], r[STL], r[BLK], r[TOV], r[PF], r[PTS],
-                            advanced(r, t)])
+                            advanced(r, t), more(s, pid, tid)])
             games = []
             for kind, rows in (("R", db.seasons[s]["rs"]), ("P", db.seasons[s].get("po") or [])):
                 by_game = {}
@@ -680,7 +725,7 @@ def build(folder, site):
                     "tm": {k: v for k, v in me.items() if k != "_rank"}, "rank": me.get("_rank", {}), "op": op,
                     "n": len([k for k in team_lines if k[1] == s]), "lg": lg_avg.get(s, {}),
                     "prev": fr["seasons"][i - 1] if i > 0 else None, "next": fr["seasons"][i + 1] if i + 1 < len(fr["seasons"]) else None,
-                    "franchise": fr["name"]}
+                    "franchise": fr["name"], "x": adv_lg[s].team(tid)}
             trs = [[f'<a href="/players/{esc(x[2])}">{esc(x[1])}</a>', fmt(x[4]), fmt(div(x[21], x[4])), fmt(div(x[15], x[4])),
                     fmt(div(x[16], x[4]))] for x in ros]
             desc = f"{s} {name} roster, schedule and stats: {t['w']}-{t['l']}" + (f", {po_res[s][tid]}" if po_res[s].get(tid) else "") + "."
@@ -715,6 +760,23 @@ def build(folder, site):
                     crumbs=[("Home", ""), ("Teams", "teams")])
         team_dir.append((fr["name"], fslug, fr["seasons"][0], fr["seasons"][-1]))
 
+    # ---- the league, season by season: what an average team's game looked like
+    league_hist = []
+    for s in db.season_list:
+        v, hs, g = [0.0] * 24, [True] * 24, 0
+        for (tid, ss), t in tots.items():
+            if ss == s:
+                g += t["g"]
+                for i in range(7, 23):
+                    v[i] += t["tm"][i]
+                    hs[i] = hs[i] and t["has"][i]
+        pg = lambda i: round(v[i] / g, 1) if hs[i] and g else None  # noqa: E731
+        pc = lambda a, b: round(100 * v[a] / v[b], 1) if hs[a] and hs[b] and v[b] else None  # noqa: E731
+        L = adv_lg[s]
+        league_hist.append([s, pg(L_PTS), pg(L_FGA), pc(L_FGM, L_FGA), pg(L_FG3A) if s >= "1979-80" else None, pc(L_FG3M, L_FG3A) if s >= "1979-80" else None,
+                            pg(L_FTA), pc(L_FTM, L_FTA), pg(L_REB), pg(L_AST), pg(L_STL), pg(L_BLK), pg(L_TOV),
+                            round(L.pace, 1) if L.ok else None, round(100 * L.ppp, 1) if L.ok else None])
+
     # ---- seasons
     LEAD = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "FG%", "3P%", "FT%", "TS%", "PPS", "MIN"]
     for i, s in enumerate(db.season_list):
@@ -734,6 +796,10 @@ def build(folder, site):
                     continue
                 cand.append([pid, db.players[pid]["name"], db.pslug(pid), r[ABBR], v])
             leaders[k] = sorted(cand, key=lambda x: -x[4])[:10]
+        for k in ("PER", "WS", "WS/48", "BPM", "VORP", "ORTG", "DRTG"):
+            cand = [[pid, db.players[pid]["name"], db.pslug(pid), r[ABBR], adv_of[s][pid][k]] for pid, pg, r in pool[s]
+                    if pid in adv_of[s] and adv_of[s][pid][k] is not None and (r[MIN] or 0) >= 1500 * tg / 82]
+            leaders[k] = sorted(cand, key=lambda x: x[4] if k == "DRTG" else -x[4])[:10]
         aw = []
         for desc, num, pid, team in sorted(awards.get(s, []), key=lambda a: (a[0], str(a[1] or ""))):
             if desc in MAJOR_AWARDS or desc in TEAM_AWARDS or desc in ("NBA All-Star", "NBA Champion"):
@@ -743,10 +809,10 @@ def build(folder, site):
             if ss == s:
                 name, abbr = db.team_names[(tid, s)]
                 t = tots[(tid, s)]
-                teams.append([tid, name, tslug.get(tid), abbr, t["w"], t["l"], {k: v for k, v in me.items() if k != "_rank"}, op])
+                teams.append([tid, name, tslug.get(tid), abbr, t["w"], t["l"], dict({k: v for k, v in me.items() if k != "_rank"}, **{k: v for k, v in adv_lg[s].team(tid).items() if k in ("MOV", "SOS", "SRS", "PW", "PL")}), op])
         ch = champs[s]
         data = {"kind": "season", "season": s, "standings": standings[s], "teams": sorted(teams, key=lambda x: x[1]),
-                "leaders": leaders, "awards": aw, "lg": lg_avg.get(s, {}), "dist": dist.get(s, {}),
+                "leaders": leaders, "awards": aw, "lg": lg_avg.get(s, {}), "hist": league_hist, "dist": dist.get(s, {}),
                 "champ": [ch, db.team_names[(ch, s)][0], tslug.get(ch)] if ch and (ch, s) in db.team_names else None,
                 "po": {str(k): v for k, v in po_res[s].items()},
                 "prev": db.season_list[i - 1] if i > 0 else None, "next": db.season_list[i + 1] if i + 1 < len(db.season_list) else None}
@@ -803,6 +869,18 @@ def build(folder, site):
                     if k == "FT%" and (r[FTM] or 0) < 125:
                         continue
                     cand.append([pid, db.players[pid]["name"], db.pslug(pid), s, pg[k], r[ABBR]])
+        lead["season"][k] = sorted(cand, key=lambda x: -x[4])[:100]
+    for k in ("WS", "VORP"):
+        lead["career"][k] = [[pid, db.players[pid]["name"], db.pslug(pid), adv_car[pid][k], db.players[pid].get("from"), db.players[pid].get("to"),
+                              db.players[pid].get("active")] for pid in sorted(adv_car, key=lambda x: -adv_car[x][k])[:100]]
+        lead["active"][k] = [[pid, db.players[pid]["name"], db.pslug(pid), adv_car[pid][k]]
+                             for pid in sorted([x for x in adv_car if db.players[x].get("active")], key=lambda x: -adv_car[x][k])[:25]]
+    for k in ("PER", "BPM", "WS/48"):
+        lead["career_pg"][k] = [[pid, db.players[pid]["name"], db.pslug(pid), adv_car[pid][k]]
+                                for pid in sorted([x for x in adv_car if adv_car[x]["mp"] >= 15000], key=lambda x: -adv_car[x][k])[:100]]
+    for k in ("PER", "WS", "WS/48", "BPM", "VORP"):
+        cand = [[pid, db.players[pid]["name"], db.pslug(pid), s, adv_of[s][pid][k], r[ABBR]] for s in db.season_list for pid, pg, r in pool[s]
+                if pid in adv_of[s] and (r[MIN] or 0) >= 1500 * max_g[s] / 82 and s != cur]
         lead["season"][k] = sorted(cand, key=lambda x: -x[4])[:100]
     lead["kind"] = "leaders"
     trs = [[str(i + 1), f'<a href="/players/{esc(r[2])}">{esc(r[1])}</a>', fmt(r[3])] for i, r in enumerate(lead["career"]["PTS"][:50])]
@@ -894,6 +972,7 @@ def build(folder, site):
     guess_player_data(db, site, po_res, champs, standings, tslug)
     krillion_data(db, site)
     fantasy_seasons(db, site)
+    player_scores.write(db, adv_of, tots, awards, season_rows, site)      # (the 82-0 draft's Scores)
     print(f"{pages.count} Database pages written in {time.time() - t0:.0f}s "
           f"({len(db.players)} players, {len(db.franchises)} teams, {len(db.season_list)} seasons).")
 

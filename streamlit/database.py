@@ -28,8 +28,10 @@ _KIND_PAGE = {"players": "Player Stats", "teams": "Team Stats", "seasons": "Team
               "leaders": "Player Stats", "shot-charts": "Search by Player"}
 
 # a player's season row (scripts/make_database_pages.py)
-SEASON, TID, ABBR, AGE, GP, GS, MIN, FGM, FGA, FG3M, FG3A, FTM, FTA, OREB, DREB, REB, AST, STL, BLK, TOV, PF, PTS, ADVR = range(23)
+SEASON, TID, ABBR, AGE, GP, GS, MIN, FGM, FGA, FG3M, FG3A, FTM, FTA, OREB, DREB, REB, AST, STL, BLK, TOV, PF, PTS, ADVR, ADV2 = range(24)
 ADV_NAMES = ["USG%", "AST%", "REB%", "STL%", "BLK%", "TOV%"]
+# (worked out on our side from the NBA's totals: scripts/advanced_stats.py; from 1977-78 on)
+ADV2_NAMES = ["PER", "ORTG", "DRTG", "OWS", "DWS", "WS", "WS/48", "OBPM", "DBPM", "BPM", "VORP", "ORB%", "DRB%"]
 COUNT = {"MIN": MIN, "PTS": PTS, "REB": REB, "OREB": OREB, "DREB": DREB, "AST": AST, "STL": STL, "BLK": BLK, "TOV": TOV,
          "PF": PF, "FGM": FGM, "FGA": FGA, "3PM": FG3M, "3PA": FG3A, "FTM": FTM, "FTA": FTA}
 STAT_NAMES = {"PTS": "Points", "REB": "Rebounds", "AST": "Assists", "STL": "Steals", "BLK": "Blocks", "TOV": "Turnovers",
@@ -37,7 +39,8 @@ STAT_NAMES = {"PTS": "Points", "REB": "Rebounds", "AST": "Assists", "STL": "Stea
               "TS%": "True shooting %", "GP": "Games played", "OREB": "Offensive rebounds", "DREB": "Defensive rebounds",
               "FGA": "Field goal attempts", "3PA": "3-point attempts", "FTA": "Free throw attempts", "PF": "Fouls",
               "FGM": "Field goals made", "FTM": "Free throws made", "PPS": "Points per shot",
-              "PRA": "Points + rebounds + assists", "STOCKS": "Stocks (steals + blocks)"}
+              "PRA": "Points + rebounds + assists", "PER": "Player efficiency rating", "WS": "Win shares", "WS/48": "Win shares per 48 minutes",
+              "BPM": "Box plus/minus", "VORP": "Value over replacement", "ORTG": "Offensive rating", "DRTG": "Defensive rating", "STOCKS": "Stocks (steals + blocks)"}
 RATE_STATS = {"FG%", "3P%", "FT%", "TS%", "PPS", "eFG%"}
 MAJOR = [("NBA Most Valuable Player", "MVP"), ("NBA Finals Most Valuable Player", "Finals MVP"), ("NBA Champion", "Champion"),
          ("NBA All-Star", "All-Star"), ("All-NBA", "All-NBA"), ("All-Defensive Team", "All-Defensive"),
@@ -105,6 +108,24 @@ def _fetch_page(origin, path):
     r.encoding = "utf-8"
     m = re.search(r'<script type="application/json" id="ba-db-data">(.*?)</script>', r.text, re.S)
     return json.loads(m.group(1).replace("<\\/", "</")) if m else None
+
+
+@st.cache_data(ttl=3600, show_spinner=False, max_entries=8)
+def _fetch_bbref(origin, name):
+    r = requests.get(f"{origin}/data/bbref/{name}.json", timeout=30)
+    if r.status_code == 404:
+        return None
+    r.raise_for_status()
+    return r.json()
+
+
+def bbref(name):
+    """What was read from Basketball Reference, with its permission (scripts/fetch_sources.py): "index" -> its seasons; a season -> its coaches,
+    referees and transactions. None until it's been read."""
+    try:
+        return _fetch_bbref(_origin(), name)
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def index():
@@ -392,6 +413,8 @@ def _derived(r, mode):
     adv = r[ADVR] if len(r) > ADVR and isinstance(r[ADVR], list) else [None] * 6
     for i, k in enumerate(ADV_NAMES):
         out[k] = adv[i]
+    more = r[ADV2] if len(r) > ADV2 and isinstance(r[ADV2], list) else [None] * len(ADV2_NAMES)
+    out.update(zip(ADV2_NAMES, more))
     return out
 
 
@@ -403,8 +426,13 @@ TABLE_COLS = {
     "Totals": ["MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "PF", "FGM", "FGA", "FG%", "3PM", "3PA", "3P%", "FTM", "FTA",
                "FT%", "PPS", "OREB", "DREB", "PRA"],
     "Advanced": ["TS%", "eFG%", "PPS", "3PAr", "FTr", "USG%", "AST%", "REB%", "STL%", "BLK%", "TOV%", "AST/TO", "GmSc"],
+    "Impact": ["PER", "ORTG", "DRTG", "OWS", "DWS", "WS", "WS/48", "OBPM", "DBPM", "BPM", "VORP", "ORB%", "DRB%"],
 }
-LOWER_BETTER = {"TOV", "PF", "TOV%"}
+IMPACT_NOTE = ("PER: everything he does per minute, 15 = average. ORTG/DRTG: points he produces / allows per 100 possessions. OWS + DWS = WS: the "
+               "wins he was worth. BPM: points per 100 possessions better than an average player (OBPM on offense, DBPM on defense). VORP: that, "
+               "over a whole season, against a replacement player. Worked out from the NBA's box scores with the published formulas, from 1977-78 "
+               "on, so they can differ slightly from other sites'.")
+LOWER_BETTER = {"TOV", "PF", "TOV%", "DRTG"}
 
 
 def _cell(k, v, mode):
@@ -414,6 +442,12 @@ def _cell(k, v, mode):
         return fi(v)
     if k in ("AST/TO", "PPS"):
         return f"{v:.2f}"
+    if k == "WS/48":
+        return f"{v:.3f}".replace("0.", ".", 1)
+    if k in ("ORTG", "DRTG"):
+        return f"{v:.0f}"
+    if k in ("OBPM", "DBPM", "BPM"):
+        return f"{v:+.1f}"
     if mode == "Totals" and k == "PRA":
         return fi(v)
     return f"{v:.1f}"
@@ -910,10 +944,14 @@ def render_player(d):
     _h("Career Stats")
     c1, c2 = st.columns([3, 1.4])
     with c1:
-        mode = _seg("Measure:", ["Per Game", "Per 36", "Totals", "Advanced"], "dbx_p_mode", "Per Game")
+        mode = _seg("Measure:", ["Per Game", "Per 36", "Totals", "Advanced", "Impact"], "dbx_p_mode", "Per Game")
     with c2:
         kind = _seg("Season type:", ["Regular Season", "Playoffs"], "dbx_p_kind", "Regular Season")
     rows_src = rs if kind == "Regular Season" else (d.get("po") or [])
+    if mode == "Impact" and kind == "Playoffs":
+        st.caption("The impact stats are for the regular season.")
+        rows_src = rs
+        kind = "Regular Season"
     if not rows_src:
         st.caption("No playoff games." if kind == "Playoffs" else "No games.")
     else:
@@ -941,6 +979,7 @@ def render_player(d):
             cls.append(["", "", "", "", ""] + [("best" if (not sub_row and best.get(k) is not None and v.get(k) == best[k]) else "") for k in cols])
         ctot = _sum_rows([r for r in rows_src if r[ABBR] == "TOT" or r[SEASON] not in multi])
         ctot.append(tot[ADVR] if kind == "Regular Season" else [None] * 6)
+        ctot.append(d.get("advc") if kind == "Regular Season" else None)
         cv = _derived(ctot, mode)
         foot = ["Career", "", "", fi(ctot[GP]), fi(ctot[GS])] + [_cell(k, cv.get(k), mode) for k in cols]
         # the latest season on top (a traded season keeps its TOT row first, then each team's)
@@ -953,7 +992,8 @@ def render_player(d):
         out = [o for _s, g in seasons_ for o, _c in g]
         cls = [c for _s, g in seasons_ for _o, c in g]
         _table(["Season", "Team", "Age", "GP", "GS"] + cols, out, cls, foot, left=(0, 1), sharp=True)
-        st.caption("Gold = his best season in that column. PPS = points per shot (points / field goal attempts). " + (
+        st.caption("Gold = his best season in that column. " + ("" if mode == "Impact" else "PPS = points per shot (points / field goal attempts). ") + (
+            IMPACT_NOTE if mode == "Impact" else
             "Advanced: TS% true shooting, eFG% effective FG%, 3PAr/FTr 3-point/free-throw attempt rates, USG% share of team plays "
             "used, AST%/REB%/STL%/BLK% shares while on the floor, GmSc Game Score per game." if mode == "Advanced" else
             "Some stats weren't counted in the NBA's early years (3-pointers before 1979-80, steals, blocks and offensive rebounds "
@@ -964,16 +1004,16 @@ def render_player(d):
     labels = [season_short(s) for s in seasons]
     lg = d.get("lg") or {}
     modern = [s for s in seasons if s >= "1996-97"]
-    tabs = ["Career Arc", "Percentiles", "Scoring & Shooting"] + (["Shot Charts", "Game Log"] if modern else []) + ["Compare", "More Charts"]
+    tabs = ["Career Arc", "Percentiles", "Scoring & Shooting"] + (["Shot Charts", "Game Log"] if modern else []) + (["Similar Careers"] if d.get("sim") else []) + ["Compare", "More Charts"]
     view = _seg("Chart:", tabs, "dbx_p_view", "Career Arc")
-    stat_opts = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "TOV", "MIN", "FG%", "3P%", "FT%", "TS%", "PPS", "PRA", "STOCKS"]
+    stat_opts = ["PTS", "REB", "AST", "STL", "BLK", "3PM", "TOV", "MIN", "FG%", "3P%", "FT%", "TS%", "PPS", "PRA", "STOCKS"] + (["PER", "WS", "WS/48", "BPM", "VORP"] if d.get("advc") else [])
     if view == "Career Arc":
         v1, v2 = st.columns([2, 2])
         with v1:
             stat = st.selectbox("Stat:", stat_opts, format_func=lambda k: STAT_NAMES.get(k, k), key="dbx_p_stat")
         with v2:
             meas = _seg("Counted:", ["Per Game", "Per 36", "Totals"], "dbx_p_meas", "Per Game")
-        rate = stat in RATE_STATS
+        rate = stat in RATE_STATS or stat in ADV2_NAMES
         vals = [(_derived(seasons_rows[s], meas if not rate else "Per Game") or {}).get(stat) for s in seasons]
         series = [(d["name"].split(" ")[-1], vals, GOLD, False)]
         if (meas == "Per Game" or rate) and any(lg.get(s, {}).get(stat) is not None for s in seasons):
@@ -1060,6 +1100,11 @@ def render_player(d):
                 st.caption(f"Every game of {gs}, in order; dashed line: his average.")
         except Exception as e:  # noqa: BLE001
             st.warning(f"The NBA's game log couldn't be loaded right now ({type(e).__name__}).")
+    elif view == "Similar Careers":
+        _table(["Player", "Alike", "Win shares", "Seasons"], [[headshot(x[0], "dbx-face-s") + link(f"players/{x[2]}", esc(x[1])), f"{x[3]:.0f}%", f1(x[4]), fi(x[5])]
+                                                              for x in d["sim"]], left=(0,))
+        st.caption("Careers of the same shape: each player's seasons lined up from best to worst by win shares and compared. It says who was worth as "
+                   "much for as long, not who played alike.")
     elif view == "Compare":
         idx = index() or {}
         labels_, paths = _player_options(idx)
@@ -1160,18 +1205,20 @@ def render_team_season(d):
             ("Off Rating", f1(tm.get("ORTG")), rtxt("ORTG")), ("Def Rating", f1(tm.get("DRTG")), rtxt("DRTG")),
             ("Net Rating", (("+" if (tm.get("NET") or 0) > 0 else "") + f1(tm.get("NET"))) if tm.get("NET") is not None else "&ndash;", rtxt("NET")),
             ("Pace", f1(tm.get("PACE")), rtxt("PACE"))], row=True)
-    tab = _seg("Show:", ["Roster", "Schedule", "Team Stats", "Visualizations"], "dbx_t_tab", "Roster")
+    tab = _seg("Show:", ["Roster", "Schedule", "Splits", "Team Stats", "Visualizations"], "dbx_t_tab", "Roster")
     ros = d.get("roster") or []
     if tab == "Roster":
-        mode = _seg("Measure:", ["Per Game", "Per 36", "Totals", "Advanced"], "dbx_t_mode", "Per Game")
+        mode = _seg("Measure:", ["Per Game", "Per 36", "Totals", "Advanced", "Impact"], "dbx_t_mode", "Per Game")
         cols = TABLE_COLS[mode]
         out = []
         for r in ros:
-            rr = [s, d["tid"], d["abbr"]] + r[3:22] + [r[22]]
+            rr = [s, d["tid"], d["abbr"]] + r[3:22] + r[22:24]
             v = _derived(rr, mode)
             name = (headshot(r[0], "dbx-face-s") + link(f"players/{r[2]}", esc(r[1]))) if r[2] else esc(r[1])
             out.append([name, fi(r[3]), fi(r[4]), fi(r[5])] + [_cell(k, v.get(k), mode) for k in cols])
         _table(["Player", "Age", "GP", "GS"] + cols, out, left=(0,))
+        if mode == "Impact":
+            st.caption(IMPACT_NOTE)
     elif tab == "Schedule":
         games = d.get("games") or []
         w = l_ = 0
@@ -1184,7 +1231,21 @@ def render_team_season(d):
             out.append([esc(g[0]), ("vs " if g[5] else "@ ") + opp, f'<span class="{"w" if g[6] == "W" else "lo"}">{esc(g[6])}</span>',
                         f"{fi(g[7])}-{fi(g[8])}", f"{w}-{l_}" if g[9] == "R" else "Playoffs"])
         _table(["Date", "Opponent", "W/L", "Score", "Record"], out, left=(0, 1))
+    elif tab == "Splits":
+        _team_splits(d, s)
     elif tab == "Team Stats":
+        x = d.get("x") or {}
+        if x:
+            sg = lambda v: ("+" if (v or 0) > 0 else "") + f"{v:.2f}" if v is not None else "&ndash;"  # noqa: E731
+            _tiles([("Margin", sg(x.get("MOV")), "points a game"), ("Schedule", sg(x.get("SOS")), "opponents' rating"), ("Simple rating", sg(x.get("SRS")), "margin + schedule"),
+                    ("Expected W-L", f"{x['PW']}-{x['PL']}" if x.get("PW") is not None else "&ndash;", "from points scored and allowed")], row=True)
+        if x.get("eFG%") is not None:
+            _h("The four factors")
+            _table(["", "eFG%", "TOV%", "ORB% / DRB%", "FT per FGA"], [[esc(d["abbr"]), f1(x["eFG%"]), f1(x["TOV%"]), f1(x["ORB%"]), f"{x['FT/FGA']:.3f}"],
+                                                                   ["Opponents", f1(x["O_eFG%"]), f1(x["O_TOV%"]), f1(x["DRB%"]), f"{x['O_FT/FGA']:.3f}"]], left=(0,))
+            st.caption("What decides games: shooting, turnovers, rebounding, free throws. The rebound column is the share of available boards "
+                       f"{esc(d['abbr'])} took: on offense in its own row, on defense in the opponents'.")
+            _h("Every team stat")
         op = d.get("op") or {}
         keys = ["PTS", "REB", "OREB", "DREB", "AST", "STL", "BLK", "TOV", "PF", "FGM", "FGA", "FG%", "3PM", "3PA", "3P%", "FTM",
                 "FTA", "FT%", "PPS", "PACE", "ORTG", "DRTG", "NET"]
@@ -1221,6 +1282,44 @@ def render_team_season(d):
                     items.append((lab, round(100 * (nteams - rk[k]) / max(1, nteams - 1)), f"{rk[k]}{_ord(rk[k])}"))
             _html(_percentiles(items))
     return f"{s} {d['name']}"
+
+
+def _team_splits(d, s):
+    """A team's record and scoring at home and away, by month, in close games and blowouts, after wins and losses, against each team."""
+    G = [g for g in d.get("games") or [] if g[9] == "R" and g[7] is not None and g[8] is not None]
+    if not G:
+        st.caption("No games on record.")
+        return
+    G.sort(key=lambda g: str(g[0]))
+
+    def row(name, L):
+        w, n_ = sum(g[6] == "W" for g in L), len(L)
+        mg = sum(g[7] - g[8] for g in L) / n_
+        return [name, f"{w}-{n_ - w}", f"{100 * w / n_:.1f}", f1(sum(g[7] for g in L) / n_), f1(sum(g[8] for g in L) / n_), ("+" if mg > 0 else "") + f1(mg)]
+    head = ["Split", "W-L", "Win %", "PTS", "Allowed", "Margin"]
+    sets = [("All games", G), ("Home", [g for g in G if g[5]]), ("Road", [g for g in G if not g[5]]),
+            ("Decided by 3 or fewer", [g for g in G if abs(g[7] - g[8]) <= 3]), ("Decided by 10 or more", [g for g in G if abs(g[7] - g[8]) >= 10]),
+            ("After a win", [b for a, b in zip(G, G[1:]) if a[6] == "W"]), ("After a loss", [b for a, b in zip(G, G[1:]) if a[6] == "L"]),
+            ("Last 10", G[-10:])]
+    _table(head, [row(n_, L) for n_, L in sets if L], left=(0,))
+    best = {"W": 0, "L": 0}
+    run, last = 0, None
+    for g in G:
+        run = run + 1 if g[6] == last else 1
+        last = g[6]
+        best[last] = max(best.get(last, 0), run)
+    st.caption(f"Longest winning streak: {best['W']}. Longest losing streak: {best['L']}.")
+    _h("By month")
+    names = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    months = {}
+    for g in G:
+        months.setdefault(str(g[0])[:7], []).append(g)
+    _table(["Month"] + head[1:], [row(names[int(m[5:7])], L) for m, L in months.items() if m[5:7].isdigit()], left=(0,))
+    _h("Against each team")
+    opp = {}
+    for g in G:
+        opp.setdefault((g[4], g[3]), []).append(g)
+    _table(["Opponent"] + head[1:], [row(link(f"teams/{sl}/{s}", esc(ab)) if sl else esc(ab), L) for (ab, sl), L in sorted(opp.items())], left=(0,))
 
 
 def _ord(n_):
@@ -1281,6 +1380,27 @@ def render_team_landing(idx):
 
 
 # ------------------------------------------------------------------------------------------------ Season Stats
+def _bbref_tab(tab, s):
+    d = bbref(s) or {}
+    if tab == "Coaches":
+        _table(["Coach", "Team", "Season here", "Season overall", "W-L", "Career W-L", "Career W%", "Playoffs", "Career playoffs"],
+               [[esc(r[0]), esc(r[1]), esc(r[2]), esc(r[3]), f"{r[4]}-{r[5]}", f"{r[6]}-{r[7]}", esc(r[8]), f"{r[9]}-{r[10]}" if r[9] else "&ndash;",
+                 f"{r[11]}-{r[12]}" if r[11] else "&ndash;"] for r in d.get("coaches") or []], left=(0, 1))
+    elif tab == "Referees":
+        rows = sorted(d.get("referees") or [], key=lambda r: -float(r[1] or 0))
+        _table(["Referee", "Games", "FGA", "FTA", "Fouls", "Points", "FTA vs avg", "Fouls vs avg", "Points vs avg", "Home W%"], [[esc(v) or "&ndash;" for v in r] for r in rows], left=(0,))
+        st.caption("Both teams together, per game he worked. \"vs avg\": against the league's average game that season.")
+    else:
+        days = list(reversed(d.get("transactions") or []))
+        q = (st.text_input("Find a player or team:", key="dbx_s_tx") or "").strip().lower()
+        out = [[esc(day), esc(t)] for day, lines in days for t in lines if q in t.lower()]
+        _table(["Date", "Transaction"], out[:150], left=(0, 1))
+        if len(out) > 150:
+            st.caption(f"The latest 150 of {len(out):,}. Search to find the rest.")
+    _html(f'<div style="color:#8D877D;font-size:.8rem;margin-top:6px">Data: <a href="https://www.basketball-reference.com/leagues/NBA_{int(s[:4]) + 1}.html" '
+          'target="_blank" rel="noopener">Basketball-Reference.com</a></div>')
+
+
 def render_season(d, idx):
     _css()
     s = d["season"]
@@ -1302,7 +1422,11 @@ def render_season(d, idx):
         sub.append("MVP: " + (link(f"players/{mvp[4]}", esc(mvp[3]), "dbx-a g") if mvp[4] else esc(mvp[3])))
     _html(f'<div class="dbx-hero"><div class="dbx-hero-t"><div class="dbx-eyebrow">NBA season</div><h1 class="dbx-name">{esc(s)}</h1>'
           f'<div class="dbx-sub">{" &middot; ".join(sub)}</div></div></div>')
-    tab = _seg("Show:", ["Standings", "Team Stats", "Leaders", "Awards", "Visualizations"], "dbx_s_tab", "Standings")
+    more_tabs = []
+    if s in (bbref("index") or []):
+        extra = bbref(s) or {}
+        more_tabs = [t for t, k in (("Coaches", "coaches"), ("Transactions", "transactions"), ("Referees", "referees")) if extra.get(k)]
+    tab = _seg("Show:", ["Standings", "Team Stats", "Leaders", "Awards", "League History"] + more_tabs + ["Visualizations"], "dbx_s_tab", "Standings")
     if tab == "Standings":
         rows = d.get("standings") or []
         groups = {}
@@ -1319,25 +1443,36 @@ def render_season(d, idx):
                             esc(po.get(str(r[0]), "") or "")])
             _table(["#", "Team", "W", "L", "Pct", "GB", "Playoffs"], out, left=(1, 6))
     elif tab == "Team Stats":
-        key = st.selectbox("Sort by:", ["NET", "ORTG", "DRTG", "PTS", "PPS", "REB", "AST", "3PM", "3P%", "FG%", "PACE"], key="dbx_s_sort",
-                           format_func=lambda k: {"NET": "Net rating", "ORTG": "Offensive rating", "DRTG": "Defensive rating",
+        key = st.selectbox("Sort by:", ["NET", "SRS", "SOS", "ORTG", "DRTG", "PTS", "PPS", "REB", "AST", "3PM", "3P%", "FG%", "PACE"], key="dbx_s_sort",
+                           format_func=lambda k: {"SRS": "Simple rating (margin + schedule)", "SOS": "Strength of schedule", "NET": "Net rating", "ORTG": "Offensive rating", "DRTG": "Defensive rating",
                                                   "PACE": "Pace"}.get(k, STAT_NAMES.get(k, k)))
         teams = sorted(d.get("teams") or [], key=lambda t: (t[6].get(key) is None, (t[6].get(key) or 0) * (1 if key == "DRTG" else -1)))
-        cols = ["PTS", "REB", "AST", "STL", "BLK", "TOV", "FG%", "3PM", "3P%", "FT%", "PPS", "PACE", "ORTG", "DRTG", "NET"]
+        cols = ["PTS", "REB", "AST", "STL", "BLK", "TOV", "FG%", "3PM", "3P%", "FT%", "PPS", "PACE", "ORTG", "DRTG", "NET", "SOS", "SRS"]
         out = [[team_logo(t[0], t[3], 22) + "&nbsp;&nbsp;" + link(f"teams/{t[2]}/{s}", esc(t[1])), f"{t[4]}-{t[5]}"]
                + [f1(t[6].get(k), 2 if k == "PPS" else 1) for k in cols] for t in teams]
         _table(["Team", "W-L"] + cols, out, left=(0,))
     elif tab == "Leaders":
         lead = d.get("leaders") or {}
-        keys = [k for k in ["PTS", "REB", "AST", "STL", "BLK", "3PM", "FG%", "3P%", "FT%", "TS%", "MIN"] if lead.get(k)]
+        keys = [k for k in ["PTS", "REB", "AST", "STL", "BLK", "3PM", "FG%", "3P%", "FT%", "TS%", "MIN", "PER", "BPM", "WS", "VORP", "WS/48", "DRTG"] if lead.get(k)]
         for i in range(0, len(keys), 2):
             cs = st.columns(2)
             for c, k in zip(cs, keys[i:i + 2]):
                 with c:
-                    st.markdown(f'<div class="dbx-h">{esc(STAT_NAMES.get(k, k))}{" per game" if "%" not in k else ""}</div>', unsafe_allow_html=True)
+                    st.markdown(f'<div class="dbx-h">{esc(STAT_NAMES.get(k, k))}{" per game" if "%" not in k and k not in ADV2_NAMES else ""}</div>', unsafe_allow_html=True)
                     _html(_bar_list([((link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1])) + f' <small style="color:#8D877D">{esc(x[3])}</small>', x[4])
-                                     for x in lead[k]]))
+                                     for x in lead[k]], fmt="{:.3f}" if k == "WS/48" else "{:.1f}"))
         st.caption("Qualified players: 70% of the season's games (and enough makes for the percentages).")
+    elif tab in more_tabs:
+        _bbref_tab(tab, s)
+    elif tab == "League History":
+        H = d.get("hist") or []
+        cols = ["Season", "PTS", "FGA", "FG%", "3PA", "3P%", "FTA", "FT%", "REB", "AST", "STL", "BLK", "TOV", "Pace", "Off Rtg"]
+        pick = st.selectbox("Chart:", cols[1:], index=3, key="dbx_s_hist")
+        i_ = cols.index(pick)
+        _html(_line_chart([season_short(r[0]) for r in H], [("League average", [r[i_] for r in H], GOLD, False)], height=230, fmt="{:.1f}"))
+        _table(cols, [[link(f"seasons/{r[0]}", esc(r[0]))] + [f1(v) for v in r[1:]] for r in reversed(H)], left=(0,),
+               classes=[(["best"] * len(cols) if r[0] == s else [""] * len(cols)) for r in reversed(H)])
+        st.caption(f"An average team's game, every season since {H[0][0] if H else ''}. Gold: {s}. Pace = possessions per 48 minutes; Off Rtg = points per 100 possessions.")
     elif tab == "Awards":
         aw = d.get("awards") or []
         if not aw:
@@ -1391,7 +1526,7 @@ def render_leaders(d):
     _html('<div class="dbx-eyebrow">All-time</div><h1 class="dbx-name">NBA Leaders</h1>')
     c1, c2 = st.columns([1.2, 2])
     with c1:
-        stat = st.selectbox("Stat:", ["PTS", "REB", "AST", "STL", "BLK", "3PM", "GP", "MIN", "FG%", "3P%", "FT%", "TS%", "PPS"],
+        stat = st.selectbox("Stat:", ["PTS", "REB", "AST", "STL", "BLK", "3PM", "GP", "MIN", "FG%", "3P%", "FT%", "TS%", "PPS"] + (["PER", "WS", "WS/48", "BPM", "VORP"] if (d.get("career") or {}).get("WS") else []),
                             format_func=lambda k: STAT_NAMES.get(k, k), key="dbx_l_stat")
     pct = "%" in stat
     kinds = (["Single season"] if pct else ["Career totals", "Career per game", "Single season", "Active players"])
@@ -1399,12 +1534,23 @@ def render_leaders(d):
         kinds = ["Career totals", "Active players"]
     if stat == "PPS":
         kinds = ["Career", "Single season"]
+    if stat in ("WS", "VORP"):
+        kinds = ["Career totals", "Single season", "Active players"]
+    if stat in ("PER", "BPM", "WS/48"):
+        kinds = ["Career average", "Single season"]
+    imp = stat in ADV2_NAMES
     with c2:
-        kind = _seg("Kind:", kinds, default=kinds[0], key=f"dbx_l_kind_{len(kinds)}") or kinds[0]
+        kind = _seg("Kind:", kinds, default=kinds[0], key=f"dbx_l_kind_{kinds[0][-5:]}{len(kinds)}") or kinds[0]
     if kind == "Career totals":
         rows = [((link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1])) + f' <small style="color:#8D877D">{career_years(x[4], x[5], len(x) > 6 and x[6])}</small>', x[3])
                 for x in (d.get("career") or {}).get(stat, [])[:50]]
-        _html(_bar_list(rows, fmt="{:,.0f}"))
+        _html(_bar_list(rows, fmt="{:,.1f}" if imp else "{:,.0f}"))
+        if imp:
+            st.caption("From 1977-78 on: seasons before that aren't counted.")
+    elif kind == "Career average":
+        rows = [(link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1]), x[3]) for x in (d.get("career_pg") or {}).get(stat, [])[:50]]
+        _html(_bar_list(rows, fmt="{:.3f}" if stat == "WS/48" else "{:.1f}"))
+        st.caption("At least 15,000 minutes, from 1977-78 on.")
     elif kind == "Career per game":
         rows = [(link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1]), x[3]) for x in (d.get("career_pg") or {}).get(stat, [])[:50]]
         _html(_bar_list(rows))
@@ -1412,15 +1558,15 @@ def render_leaders(d):
     elif kind == "Single season":
         rows = [((link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1])) + f' <small style="color:#8D877D">{esc(x[3])} {esc(x[5])}</small>', x[4])
                 for x in (d.get("season") or {}).get(stat, [])[:50]]
-        _html(_bar_list(rows, fmt="{:.2f}" if stat == "PPS" else "{:.1f}"))
-        st.caption("Per game, qualified seasons." + (" Points per shot: points / field goal attempts, at least 400 shots." if stat == "PPS" else ""))
+        _html(_bar_list(rows, fmt="{:.2f}" if stat == "PPS" else "{:.3f}" if stat == "WS/48" else "{:.1f}"))
+        st.caption(("Finished seasons, 1,500 minutes or more, from 1977-78 on." if imp else "Per game, qualified seasons.") + (" Points per shot: points / field goal attempts, at least 400 shots." if stat == "PPS" else ""))
     elif kind == "Career":
         rows = [(link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1]), x[3]) for x in (d.get("career_pg") or {}).get("PPS", [])[:50]]
         _html(_bar_list(rows, fmt="{:.2f}"))
         st.caption("Points per shot over a whole career (points / field goal attempts), at least 4,000 shots.")
     else:
         rows = [(link(f"players/{x[2]}", esc(x[1])) if x[2] else esc(x[1]), x[3]) for x in (d.get("active") or {}).get(stat, [])]
-        _html(_bar_list(rows, fmt="{:,.0f}"))
+        _html(_bar_list(rows, fmt="{:,.1f}" if imp else "{:,.0f}"))
     return "NBA All-Time Leaders"
 
 

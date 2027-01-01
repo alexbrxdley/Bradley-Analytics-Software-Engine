@@ -6,11 +6,16 @@
    decade for the whole draft. Every spin is random (three slot reels, the team, the decade and the season, spin and land); the daily leaderboard keeps
    each player's best record of the day.
 
-   The record: each player's value is his points (era-adjusted: scoring is worth more in the low-scoring years around
-   2000 than in today's), rebounds, assists, steals and blocks per game that season, the starters at full weight and
-   the bench at 70%. The team's total turns into wins out of 82 (an average NBA eight is about 160, so 41-41; every 3
-   more is about a win, and 82-0 takes eight near-MVP seasons), plus or minus the fit of the eight: a playmaker, a rim
-   protector, rebounding, a go-to scorer, defensive hands, and not too many players who need the ball.
+   The Score: each player season's own number, 60 to 99 (scripts/player_scores.py, data/scores/<year>.json), worked out from the
+   NBA's box scores and that season's honors: impact (box plus/minus, value over replacement, PER, win shares), scoring for his
+   minutes and how well he shot, playmaking and minutes, each against the league that same year, so 1965 and 2025 count alike.
+   Beside it, D: very high perimeter or interior defense (90 in one, or 85 for the two together); 3: a high 3-point rating and
+   he takes them.
+
+   The record: each Score is turned into what a player that good is worth, the starters at full weight and the bench at 70%.
+   The team's total turns into wins out of 82 (a real team's best eight average about 154, so 41-41; every 3 more is about a
+   win, and 82-0 takes eight near-MVP seasons), plus or minus the fit of the eight: a playmaker, a rim protector, rebounding,
+   a go-to scorer, defensive hands, and not too many players who need the ball.
 
    Stats: ESPN, by season (1996-97 on); before that the site's own Database (the NBA's numbers), back to 1959-60 (the NBA
    kept no steals or blocks before 1973-74). */
@@ -71,7 +76,35 @@
   // (before 1996-97 rebounds are era-adjusted too: the fast 1960s had far more missed shots to rebound)
   function areb(p, y) { y = y || p.year; return y && y < 1997 ? p.reb * Math.min(1, era(y)) : p.reb; }
   function line(p, y) { return apts(p, y) + areb(p, y) + p.ast + p.stl + p.blk; }
-  var AVG = 160 / 7.1;                                        // an average player's value in one spot
+  // value <-> Score: what the 24,000 player seasons with each Score averaged on that line
+  var CURVE = [[6, 60], [8, 66], [9.8, 70], [13.1, 72], [17, 74], [20.7, 76], [24, 78], [27.2, 80], [29.4, 82], [31.6, 84], [33.9, 86], [35.7, 88], [37.2, 90], [39, 92], [41.4, 94], [44, 96], [47, 98], [51, 99]];
+  function along(v, a, b) {
+    for (var i = 1; i < CURVE.length; i++) if (v <= CURVE[i][a] || i === CURVE.length - 1) {
+      var p = CURVE[i - 1], q = CURVE[i], t = (v - p[a]) / (q[a] - p[a]);
+      return p[b] + Math.max(0, Math.min(1, t)) * (q[b] - p[b]);
+    }
+  }
+  var SC = {};                                                // season (the year it ended) -> name -> [Score, marks, perimeter D, interior D]
+  function loadScores(y) {
+    if (SC[y]) return Promise.resolve();
+    var u = "data/scores/" + y + ".json?v=1";
+    return (B.getJSON ? B.getJSON(u) : fetch(u).then(function (r) { if (!r.ok) throw 0; return r.json(); })).then(function (d) { SC[y] = (d && d.s) || {}; }).catch(function () {});
+  }
+  // [Score, marks, perimeter D, interior D] (a season that didn't load: from his stat line, no marks)
+  function entry(p, y) {
+    if (p.sc) return p.sc;
+    var s = SC[y || p.year], k = nkey(p.name);
+    return (s && (s[k + "|" + p.gp] || s[k])) || [Math.round(along(line(p, y), 0, 1)), "", 0, 0];
+  }
+  function score(p, y) { return entry(p, y)[0]; }
+  function value(p, y) { return along(score(p, y), 1, 0); }
+  function marks(p, y) {
+    var e = entry(p, y), m = e[1] || "";
+    return (m.indexOf("D") >= 0 ? '<i class="fd-mk d" title="Elite defender' + (e[2] ? ": perimeter " + e[2] + ", interior " + e[3] : "") + '" aria-label="Elite defender">D</i>' : "") +
+      (m.indexOf("3") >= 0 ? '<i class="fd-mk t" title="High 3-point rating, and he takes them" aria-label="3-point shooter">3</i>' : "");
+  }
+  function teamScore(team) { var a = 0, w = 0; SLOTS.forEach(function (s, i) { if (team[i]) { a += score(team[i]) * s[2]; w += s[2]; } }); return w ? a / w : 0; }
+  var AVG = 154 / 7.1;                                        // an average player's value in one spot
   function fit(team) {                                       // what the eight has, and what it's missing
     var t = team.filter(Boolean), st = team.slice(0, 5).filter(Boolean), out = [];
     if (t.length < 3) return out;
@@ -100,10 +133,10 @@
   }
   function record(team) {
     var tot = 0, proj = 0;                                     // (an open spot counts as an average player, for the projection)
-    SLOTS.forEach(function (s, i) { var p = team[i]; if (p) { tot += line(p) * s[2]; proj += line(p) * s[2]; } else proj += AVG * s[2]; });
+    SLOTS.forEach(function (s, i) { var p = team[i]; if (p) { var v = value(p); tot += v * s[2]; proj += v * s[2]; } else proj += AVG * s[2]; });
     var f = fit(team), bonus = f.reduce(function (a, x) { return a + x.w; }, 0);
-    // a real team's eight adds up to about 160 (41-41); the best real teams about 200 (~54 wins); every win is ~3.1 more
-    var w = Math.round(Math.max(0, Math.min(82, 41 + (proj - 160) * 0.32 + bonus))); if (proj < 285 && w >= 82) w = 81;
+    // a real team's best eight adds up to about 154 (41-41); every win is ~3.1 more
+    var w = Math.round(Math.max(0, Math.min(82, 41 + (proj - 154) * 0.32 + bonus))); if (proj < 275 && w >= 82) w = 81;
     return { wins: w, total: tot, fit: f, bonus: bonus };
   }
   function tier(w) { return w >= 82 ? "82-0" : w >= 62 ? "Title favorite" : w >= 52 ? "Contender" : w >= 44 ? "Playoffs" : w >= 37 ? "Play-in" : "Lottery"; }
@@ -113,14 +146,14 @@
   function reset() { rnd = Math.random; state = { team: Array(8).fill(null), pick: 0, spin: null, respin: { team: 1, decade: 1 }, free: 1, picks: [] }; }
   var seasons = {};
   function loadSeason(y) {
-    if (!seasons[y]) seasons[y] = B.players(y).then(function (list) {
+    if (!seasons[y]) seasons[y] = Promise.all([B.players(y), loadScores(y)]).then(function (r) { return r[0]; }).then(function (list) {
       var teams = {};
       list.filter(function (p) { return p.gp >= 10; }).forEach(function (p) {
         (p.teams && p.teams.length ? p.teams : [{ tri: p.team, name: B.names[p.team] || p.team }]).forEach(function (t) {
           (teams[t.tri] = teams[t.tri] || { tri: t.tri, name: t.name || B.names[t.tri] || t.tri, logo: t.logo || "", players: [] }).players.push(p);
         });
       });
-      Object.keys(teams).forEach(function (k) { if (teams[k].players.length < 8) delete teams[k]; else teams[k].players.sort(function (a, b) { return line(b) - line(a); }); });
+      Object.keys(teams).forEach(function (k) { if (teams[k].players.length < 8) delete teams[k]; else teams[k].players.sort(function (a, b) { return value(b, y) - value(a, y); }); });
       if (!Object.keys(teams).length) throw new Error("no teams");
       return teams;
     });
@@ -221,7 +254,7 @@
   function card(p, s, i) {
     return '<div class="fd-card"><span class="fd-cpos">' + B.esc(s[4]).replace(/\//g, "/<wbr>") + '</span><span class="fd-cpp">' + B.esc(posLabel(p)).replace(/\//g, "/<wbr>") + "</span>" +
       '<div class="fd-cimg"><span class="fd-cini">' + B.esc(initials(p)) + '</span><img alt="" loading="lazy" draggable="false" src="' + B.esc(B.face(p.id, 260)) + '" onerror="this.remove()"></div>' +
-      '<span class="fd-crt">' + line(p).toFixed(1) + "<small>RTG</small></span>" +
+      '<span class="fd-crt">' + score(p) + "<small>SCORE</small>" + (marks(p) ? "<em>" + marks(p) + "</em>" : "") + "</span>" +
       '<span class="fd-cyr"><img class="fd-clogo" alt="" draggable="false"' + eraAttr(p) + ' src="' + B.esc(teamLogo(p)) + '" onerror="this.style.visibility=\'hidden\'">' + yy(p.year) + "</span>" +
       '<b class="fd-cnm' + (p.name.length > 16 ? " long" : "") + '">' + B.esc(p.name) + "</b></div>";
   }
@@ -238,15 +271,15 @@
     root.innerHTML = '<div class="fd">' +
       '<div class="fd-top"><div><span class="gm-k">Pick ' + Math.min(8, state.pick + 1) + " of 8</span><div class=\"fd-day\">" + (state.pick < 8 ? "Spin, then draft" : "Your eight") + "</div></div>" + meter(rec) + "</div>" +
       '<div class="fd-grid"><div class="fd-draft">' +
-        (state.pick < 8 ? '<div class="fd-spin">' + (sp ? logoImg(sp.team, sp.year) + '<div class="fd-sn"><span class="gm-k">This spin</span><b>' + B.esc(teamName(sp.team, sp.year)) + '</b><em>' + decadeLabel(sp.decade) + " · " + season(sp.year) + '</em><small class="fd-era">' + (Math.abs(era(sp.year) - 1) < 0.02 ? "Average scoring era" : (era(sp.year) > 1 ? "Low-scoring era: points count " : "High-scoring era: points count ") + "×" + era(sp.year).toFixed(2)) + "</small></div>" : '<div class="fd-sn"><b>Spinning…</b></div>') +
+        (state.pick < 8 ? '<div class="fd-spin">' + (sp ? logoImg(sp.team, sp.year) + '<div class="fd-sn"><span class="gm-k">This spin</span><b>' + B.esc(teamName(sp.team, sp.year)) + '</b><em>' + decadeLabel(sp.decade) + " · " + season(sp.year) + '</em><small class="fd-era">' + (Math.abs(era(sp.year) - 1) < 0.02 ? "Average scoring era" : (era(sp.year) > 1 ? "Low-scoring era" : "High-scoring era") + ": Scores are set against that season") + "</small></div>" : '<div class="fd-sn"><b>Spinning…</b></div>') +
           '<div class="fd-re"><button type="button" class="gm-btn ghost fd-rt"' + (state.respin.team && sp ? "" : " disabled") + ">Respin team · " + state.respin.team + ' left</button>' +
           '<button type="button" class="gm-btn ghost fd-rd"' + (state.respin.decade && sp ? "" : " disabled") + ">Respin decade · " + state.respin.decade + ' left</button>' +
           '<button type="button" class="gm-btn ghost fd-rs"' + (state.free && sp ? "" : " disabled") + ">Respin season · " + (state.free ? "free" : "used") + "</button></div></div>" +
-          '<div class="fd-table" role="table">' + (sp ? '<div class="fd-th" role="row"><span>Player</span><span>PTS</span><span>REB</span><span>AST</span><span>STL</span><span>BLK</span><span title="PTS (era-adjusted) + REB + AST + STL + BLK">Value</span><span>Draft</span></div>' +
+          '<div class="fd-table" role="table">' + (sp ? '<div class="fd-th" role="row"><span>Player</span><span>PTS</span><span>REB</span><span>AST</span><span>STL</span><span>BLK</span><span title="How good he was that season, 60 to 99, against the league that year">Score</span><span>Draft</span></div>' +
             sp.team.players.map(function (p) {
               var y = sp.year, can = targets(p, state.team), taken = state.team.some(function (x) { return x && x.name === p.name; });
-              return '<div class="fd-tr' + (can.length && !taken ? "" : " off") + '" role="row">' + '<span class="fd-pl">' + face(p) + "<span><b>" + B.esc(p.name) + "</b><i>" + B.esc(posLabel(p, y)) + " · " + p.gp + " GP</i></span></span>" +
-                [p.pts, p.reb, p.ast, p.stl, p.blk].map(function (v) { return "<span>" + v.toFixed(1) + "</span>"; }).join("") + '<span class="fd-tot">' + line(p, y).toFixed(1) + "</span>" +
+              return '<div class="fd-tr' + (can.length && !taken ? "" : " off") + '" role="row">' + '<span class="fd-pl">' + face(p) + "<span><b>" + B.esc(p.name) + marks(p, y) + "</b><i>" + B.esc(posLabel(p, y)) + " · " + p.gp + " GP</i></span></span>" +
+                [p.pts, p.reb, p.ast, p.stl, p.blk].map(function (v) { return "<span>" + v.toFixed(1) + "</span>"; }).join("") + '<span class="fd-tot">' + score(p, y) + "</span>" +
                 '<span class="fd-to">' + (taken ? "<em>Drafted</em>" : can.length ? can.map(function (t) { return '<button type="button" class="fd-slotbtn' + (t.bench ? " bench" : "") + '" data-i="' + t.i + '" data-n="' + B.esc(p.name) + '" title="' + B.esc(SLOTS[t.i][1]) + '">' + t.label + (t.bench ? "<small>bench</small>" : "") + "</button>"; }).join("") : "<em>No open spot</em>") + "</span></div>";
             }).join("") : '<p class="gm-empty">Loading the roster…</p>') + "</div>"
         : finale()) +
@@ -255,8 +288,8 @@
         return (i === 5 ? '<div class="fd-sep">Bench</div>' : "") + '<div class="fd-slot' + (p ? " full" : "") + '" data-i="' + i + '"><span class="fd-posw"><span class="fd-pos' + (i >= 5 ? " b" : "") + '">' + s[4] + "</span>" + (p ? '<span class="fd-ppos">' + B.esc(posLabel(p)) + "</span>" : "") + "</span>" +
           (p ? '<span class="fd-dimg"><b>' + B.esc(initials(p)) + '</b><img alt="" loading="lazy" draggable="false" src="' + B.esc(B.face(p.id, 260)) + '" onerror="this.remove()"></span>' +
                '<span class="fd-sl"><b>' + twoLines(p.name) + '</b><i><img class="fd-slogo" alt="" draggable="false"' + eraAttr(p) + ' src="' + B.esc(teamLogo(p)) + '" onerror="this.style.visibility=\'hidden\'">' + yy(p.year) + "</i></span>" +
-               '<span class="fd-tot">' + line(p).toFixed(1) + "</span>" + card(p, s, i) : '<span class="fd-sl"><i>' + s[1] + "</i></span>") + "</div>";
-      }).join("") + '<div class="fd-sum">Team value <b>' + (rec ? rec.total.toFixed(1) : "0.0") + "</b><span>PTS (era-adjusted) + REB + AST + STL + BLK, bench at 70%. Open spots count as average players in the projection.</span></div>" +
+               '<span class="fd-tot">' + score(p) + marks(p) + "</span>" + card(p, s, i) : '<span class="fd-sl"><i>' + s[1] + "</i></span>") + "</div>";
+      }).join("") + '<div class="fd-sum">Team Score <b>' + (rec ? teamScore(state.team).toFixed(1) : "–") + "</b><span>Each Score is how good he was that season, from impact, scoring, shooting, playmaking and honors against the league that year. <i class=\"fd-mk d\">D</i> elite defender, <i class=\"fd-mk t\">3</i> 3-point shooter. Bench at 70%. Open spots count as average players in the projection.</span></div>" +
       chips(rec) + "</aside></div></div>";
     wire();
   }
@@ -271,7 +304,7 @@
       '<div class="fd-sim" aria-hidden="true">' + Array(83).join("<i></i>") + "</div>" +
       '<div class="fd-after"><div class="fd-tier">' + B.esc(tier(rec.wins)) + "</div>" + '<p class="fd-po">' + B.esc(playoffs(rec.wins)) + "</p>" +
       (rec.wins >= 82 ? '<p class="fd-perfect">82-0. Perfect.</p>' : "") + chips(rec) +
-      '<p class="gm-note">Team total ' + rec.total.toFixed(1) + (best ? " · your best ever: <b>" + best + "-" + (82 - best) + "</b>" : "") + "</p>" +
+      '<p class="gm-note">Team Score ' + teamScore(state.team).toFixed(1) + (best ? " · your best ever: <b>" + best + "-" + (82 - best) + "</b>" : "") + "</p>" +
       '<div class="gm-row"><button type="button" class="gm-btn fd-post">Post to the leaderboard</button><button type="button" class="gm-btn ghost fd-again">Draft again</button></div><p class="gm-note fd-saved"></p>' +
       '<p class="gm-note">Drafting again uses the same spins as your first draft today.</p></div></div>';
   }
@@ -280,7 +313,7 @@
       b.addEventListener("click", function () {
         var slot = +b.getAttribute("data-i"), name = b.getAttribute("data-n");
         var p = state.spin.team.players.filter(function (x) { return x.name === name; })[0];
-        state.team[slot] = { id: p.id, name: p.name, pos: p.pos, pts: p.pts, reb: p.reb, ast: p.ast, stl: p.stl, blk: p.blk, from: teamName(state.spin.team, state.spin.year) + " · " + season(state.spin.year), tri: state.spin.team.tri, year: state.spin.year, logo: state.spin.team.logo || "" };
+        state.team[slot] = { id: p.id, name: p.name, pos: p.pos, pts: p.pts, reb: p.reb, ast: p.ast, stl: p.stl, blk: p.blk, gp: p.gp, sc: entry(p, state.spin.year), from: teamName(state.spin.team, state.spin.year) + " · " + season(state.spin.year), tri: state.spin.team.tri, year: state.spin.year, logo: state.spin.team.logo || "" };
         var before = record(state.team.map(function (x, k) { return k === slot ? null : x; })).wins;
         state.pick++; state.spin = null; state.free = 1;
         var after = record(state.team).wins, dw = after - before;

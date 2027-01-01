@@ -46,7 +46,7 @@
   // (a summary, fetched and read by a worker; Bradley Radio uses it too)
   if (!window.__baSummary && window.Worker) (function () {
     var w = null, n = 0, wait = {};
-    var src = ((document.currentScript && document.currentScript.src) || "/assets/live-strip.js").replace(/live-strip\.js(\?.*)?$/, "espn-worker.js?v=2");
+    var src = ((document.currentScript && document.currentScript.src) || "/assets/live-strip.js").replace(/live-strip\.js(\?.*)?$/, "espn-worker.js?v=3");
     window.__baSummary = function (url) {
       return new Promise(function (res, rej) {
         try {
@@ -224,7 +224,7 @@
     var url = ESPN + "scoreboard?dates=" + day.replace(/-/g, "");
     if (!(day < today) || !window.caches || FILM) return getJSON(url);
     var k = location.origin + "/__day/" + day;
-    return caches.open("ba-games-2").then(function (c) {
+    return caches.open("ba-games-3").then(function (c) {
       return c.match(k).then(function (r) { return r ? r.json() : null; }).then(function (had) {
         if (had) return had;
         return getJSON(url).then(function (sb) {

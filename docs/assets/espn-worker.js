@@ -2,7 +2,7 @@
    for a moment at every play. It's fetched and read here, off the page, and only the parts the live windows and Bradley
    Radio use are handed over. A game that's over never changes, so its parts are kept in this browser and come up at once
    the next time (the windows open on last night's games most of the day). */
-var KEEP = ["header", "boxscore", "plays", "injuries", "situation", "winprobability"], SHELF = "ba-games-2", MOST = 40;
+var KEEP = ["header", "boxscore", "plays", "injuries", "situation", "winprobability"], SHELF = "ba-games-3", MOST = 40;
 function key(url) { return self.location.origin + "/__game/" + encodeURIComponent((/event=(\d+)/.exec(url) || ["", url])[1]); }
 function shelf() { return self.caches ? caches.open(SHELF) : Promise.reject(new Error("no shelf")); }
 function keep(url, o) {
@@ -22,7 +22,7 @@ function read(url) {
     (o.plays || []).forEach(function (p) {
       (p.participants || []).forEach(function (q) { if (q.athlete) q.athlete = { id: q.athlete.id }; });
       if (p.team) p.team = { id: p.team.id };
-      delete p.wallclock; delete p.sequenceNumber;
+      if (!p.scoringPlay) delete p.wallclock; delete p.sequenceNumber;       // (a basket keeps its time of day: that's how a posted highlight finds its play)
     });
     keep(url, o);
     return o;

@@ -1,0 +1,59 @@
+# Reads numbers from 2kratings.com, Spotrac or Basketball Reference (scripts/fetch_sources.py), once that site has given
+# permission in writing. It only runs when you start it: Actions > Sources > Run workflow.
+name: Sources
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "Which site"
+        type: choice
+        options: [ratings, contracts, bbref]
+        default: ratings
+      history:
+        description: "Past seasons too (slower; once is enough)"
+        type: boolean
+        default: false
+      permission:
+        description: "This site has given me permission in writing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sources
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      WHAT: ${{ inputs.what }}
+      HISTORY: ${{ inputs.history }}
+      BA_PERMISSION: ${{ inputs.permission }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet beautifulsoup4 openpyxl pandas nba_api
+      - name: Read it
+        id: read
+        continue-on-error: true
+        run: if [ "$HISTORY" = "true" ]; then python scripts/fetch_sources.py "$WHAT" --history; else python scripts/fetch_sources.py "$WHAT"; fi
+      - name: Save what was read
+        run: |
+          git add -A data docs/data
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Sources: $WHAT updated"
+          git pull --rebase --autostash || true
+          git push
+      - name: Say so if the site turned it away
+        if: steps.read.outcome == 'failure'
+        run: |
+          echo "::error title=Sources::Nothing more was read: the permission box was not ticked, the site turned the updater away, or its layout changed. Open the 'Read it' step to see which."
+          exit 1

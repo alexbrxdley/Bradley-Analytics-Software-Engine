@@ -9,9 +9,13 @@
    two-man lineups (top eight) · a play · the three-, four- and five-man lineups · AND SO MUCH MORE · the coin, the site,
    the Instagram, and the app on the App Store and Google Play.
 
-   Who can be picked: only those with a different play for every one of the eight play spots -- seven baskets, one of them
-   in the fourth quarter or overtime, and an assist. With the game's highlight video indexed (assets/hl-index.js), those
-   plays have to be in the highlights themselves.
+   Where the plays come from: the NBA's highlights on YouTube, this game's and the rest of his season's (library below): every
+   indexed highlight video his team is in (assets/hl-index.js knows where each play is in it) and the single highlights the NBA
+   and its teams post (/shorts). Each scene then points at that very play: its spot, its game, its date.
+
+   Who can be picked: only those with a different real highlight for every one of the eight play spots -- seven baskets, one of
+   them in the fourth quarter or overtime, and an assist. (When nobody has all eight yet, it says so, and offers a reel with the
+   plays drawn.)
 
    The film, three ways:
      - the game's highlight video as a file you have (yours to use): one file, cut by itself -- the Highlight Index knows
@@ -46,12 +50,19 @@
 
   // ------------------------------------------------------------ who can have a reel, and the plays for its eight spots
   function dist(x, y) { return Math.hypot(x, y - 52.5) / 10; }
-  function timeOf(per, clk) { return per <= 4 ? per * 720 - clk : 2880 + (per - 4) * 300 - clk; }
+  // (the Highlight Index keeps a clock as ESPN writes it, "8:13" or "17.1": the seconds left)
+  function secs(c) { if (typeof c !== "string") return c || 0; var q = c.split(":"); return q.length > 1 ? +q[0] * 60 + +q[1] : +c || 0; }
+  function timeOf(per, clk) { clk = secs(clk); return per <= 4 ? per * 720 - clk : 2880 + (per - 4) * 300 - clk; }
   function clockOf(s) { var t = s[0] || 0, per = s[7] || Math.min(4, Math.floor(t / 720) + 1), left = Math.max(0, timeOf(per, 0) - t); return Math.floor(left / 60) + ":" + ("0" + Math.floor(left % 60)).slice(-2); }
   // The single highlights the NBA and its teams post by themselves (their Shorts, found by the site's server minutes after
   // they go up: /shorts). One is a play's own when its title names him, says that kind of play, and it's the only basket
   // like that he made in the quarter of an hour before it was posted. Otherwise it's left out: never the wrong play.
   var SINGLES = {};
+  var shortsP = null;
+  function shortsAll() {
+    if (!shortsP) { shortsP = fetch("/shorts").then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return fetch("/data/shorts.json").then(function (r) { return r.json(); }); }).then(function (d) { return (d && d.items) || []; }).catch(function () { return []; }); setTimeout(function () { shortsP = null; }, 3e5); }
+    return shortsP;
+  }
   function singlesFor(g) {
     return fetch("/shorts").then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return fetch("/data/shorts.json").then(function (r) { return r.json(); }); })
       .then(function (d) { SINGLES[g.id] = ((d && d.items) || []).filter(function (c) { return String(c.g) === String(g.id); }); }).catch(function () {});
@@ -69,11 +80,47 @@
         return nameOf(g, s[1]).split(/\s+/).some(function (w) { w = fold(w); return w.length > 2 && !/^(iii|jr|sr)$/.test(w) && x.indexOf(" " + w + " ") >= 0; });
       });
       if (L.length > 1) L = L.filter(function (s) { return at - s[8] < 7 * 6e4; });          // (they post within minutes: the one just before)
-      if (L.length === 1) { var key = L[0][0] + ":" + L[0][1]; if (!m[key]) m[key] = { vid: c.id, s: 0, e: c.d || 12, k: c.k === "DUNK" || c.k === "POSTER" ? "dunk" : c.k === "ALLEY-OOP" ? "oop" : "" }; }
+      if (L.length === 1) { var key = L[0][0] + ":" + L[0][1]; if (!m[key]) m[key] = { vid: c.id, up: 1, s: 0, e: c.d || 12, k: c.k === "DUNK" || c.k === "POSTER" ? "dunk" : c.k === "ALLEY-OOP" ? "oop" : "" }; }
     });
     return m;
   }
   function mine(who, id) { return who.kind === "team" ? who.ids[String(id)] : String(id) === who.id; }
+  // ---- the season's highlights: every other game of these two teams with an indexed highlight video or single highlights
+  // -> { away: [{ g, ix, side }], home: [...] }, newest first. side: which side the team was on in that game.
+  function tri(t) { t = String(t || "").toUpperCase(); return TRI_NBA[t] || t; }
+  function seasonOf(day) { var y = +String(day).slice(0, 4), m = +String(day).slice(4, 6); return m >= 9 ? y : y - 1; }
+  function library(g) {
+    var none = { away: [], home: [] }, load = window.BALive && window.BALive.full;
+    if (!load) return Promise.resolve(none);
+    return Promise.all([highlightsJson(), shortsAll(), script("/assets/hl-index.js?v=4", function () { return !!window.BAHLIndex; }).then(function () { return window.BAHLIndex.list(); }).catch(function () { return {}; })]).then(function (r) {
+      var games = (r[0] && r[0].games) || {}, list = r[2] || {}, posted = {}, inx = {}, w = new Date(g.when || Date.now()), now = seasonOf(w.getFullYear() * 100 + w.getMonth() + 1 + "01"), want = {};
+      r[1].forEach(function (c) { if (c.g) (posted[c.g] = posted[c.g] || []).push(c); });
+      Object.keys(list).forEach(function (v) { var q = list[v]; if (q && q.g && q.m >= 2 && (!inx[q.g] || inx[q.g].m < q.m)) inx[q.g] = { vid: v, m: q.m }; });
+      ["away", "home"].forEach(function (sd) {
+        var T = tri(g[sd].tri), C = [];
+        Object.keys(games).forEach(function (id) { var q = games[id]; if (id !== String(g.id) && q && (q.teams || []).map(tri).indexOf(T) >= 0 && seasonOf(q.day) === now && (inx[id] || posted[id])) C.push({ id: id, day: q.day, n: (inx[id] ? inx[id].m : 0) + (posted[id] ? 2 : 0) }); });
+        Object.keys(posted).forEach(function (id) { if (!games[id] && id !== String(g.id) && (posted[id][0].t || []).map(tri).indexOf(T) >= 0) C.push({ id: id, day: String(posted[id][0].at).slice(0, 10).replace(/-/g, ""), n: 2 }); });
+        // (the twelve with the most in them, the newest first among equals)
+        C.sort(function (a, b) { return b.n - a.n || (a.day < b.day ? 1 : -1); }); C.slice(0, 12).forEach(function (q) { (want[q.id] = want[q.id] || []).push(sd); });
+      });
+      return Promise.all(Object.keys(want).map(function (id) {
+        return within(Promise.all([load(id), inx[id] ? window.BAHLIndex.get(inx[id].vid) : null]), 9000, null).then(function (x) {
+          if (!x || !x[0] || !x[0].shots) return; var og = x[0], ix = x[1] && x[1].plays && x[1].plays.length ? { vid: inx[id].vid, plays: x[1].plays } : null;
+          SINGLES[og.id] = posted[id] || [];
+          want[id].forEach(function (sd) { var T = tri(g[sd].tri), side = tri(og.home.tri) === T ? "home" : tri(og.away.tri) === T ? "away" : null; if (side) none[sd].push({ g: og, ix: ix, side: side }); });
+        });
+      })).then(function () { return none; });
+    }).catch(function () { return none; });
+  }
+  // his plays in those games that have a highlight of their own
+  function fromSeason(who, lib) {
+    var out = [];
+    ((lib && lib[who.side]) || []).forEach(function (L) {
+      var w = who; if (who.kind === "team") { w = { kind: "team", ids: {} }; L.g.players.forEach(function (p) { if (p.team === L.side) w.ids[String(p.id)] = 1; }); }
+      playsFor(L.g, w, L.ix).forEach(function (p) { if (p.real || p.one) { p.side = L.side; out.push(p); } });
+    });
+    return out;
+  }
   // every play that could be his: his baskets, and the baskets he set up; with where it is in the highlight video, if it's in it
   function playsFor(g, who, ix) {
     var one = singleMap(g), out = [], real = ix ? ix.plays.filter(function (p) { return p.p && p.p[0] && p.k !== "ft"; }).map(function (p) { return { p: p, t: timeOf(p.per || 1, p.clk || 0) }; }) : [];
@@ -81,38 +128,40 @@
     (g.shots || []).forEach(function (s) {
       if (!s[5]) return;
       var a = (g.assists || []).filter(function (q) { return String(q[1]) === String(s[1]) && q[3] === s[3] && q[4] === s[4]; })[0];
-      if (mine(who, s[1])) out.push({ type: "score", shot: s, per: s[7] || 1, by: s[1], from: a ? a[0] : null, real: find(s), one: one[s[0] + ":" + s[1]] });
-      if (a && mine(who, a[0])) out.push({ type: "pass", shot: s, per: s[7] || 1, by: s[1], from: a[0], real: find(s), one: one[s[0] + ":" + s[1]] });
+      if (mine(who, s[1])) out.push({ type: "score", shot: s, per: s[7] || 1, by: s[1], from: a ? a[0] : null, real: find(s), one: one[s[0] + ":" + s[1]], g: g, vid: ix && ix.vid });
+      if (a && mine(who, a[0])) out.push({ type: "pass", shot: s, per: s[7] || 1, by: s[1], from: a[0], real: find(s), one: one[s[0] + ":" + s[1]], g: g, vid: ix && ix.vid });
     });
     return out;
   }
   function nameOf(g, id) { var p = (g.players || []).filter(function (q) { return String(q.id) === String(id); })[0]; return p ? p.name : ""; }
   // the eight spots, a different play in each: the best, one over the app, a pass, a basket, another, the clutch one, one from the circle, another
-  function slotsOf(g, who, ix) {
-    var all = playsFor(g, who, ix); if (ix) all = all.filter(function (p) { return p.real; });
-    var margin = function (t) { var h = 0, a = 0; (g.flow || []).forEach(function (f) { if (f[0] <= t) { h = f[1]; a = f[2]; } }); return Math.abs(h - a); };
+  // (lib: his season's highlights count too, and then every spot has to be a real one; tonight's come first among equals)
+  function slotsOf(g, who, ix, lib) {
+    var all = playsFor(g, who, ix); if (lib) all = all.filter(function (p) { return p.real || p.one; }).concat(fromSeason(who, lib)); else if (ix) all = all.filter(function (p) { return p.real; });
+    if (all.length < 8) return null;
+    var margin = function (g, t) { var h = 0, a = 0; (g.flow || []).forEach(function (f) { if (f[0] <= t) { h = f[1]; a = f[2]; } }); return Math.abs(h - a); };
     all.forEach(function (p) {
       var s = p.shot, d = dist(s[3], s[4]), k = (p.real || p.one || {}).k;
       p.late = p.per >= 4; p.big = (s[6] === 3 ? 3 : d < 5 ? 1.6 : 1) + (d > 27 ? 1.2 : 0) + (k === "dunk" ? 3 : k === "oop" ? 3.5 : 0) + (p.one ? 2.5 : 0);
-      p.clutch = p.late ? 3 + 4 * (1 - Math.min(1, margin(s[0]) / 12)) + 3 * Math.max(0, (s[0] - 2400) / 480) : 0; p.v = p.big + p.clutch + (p.pop || 0) * 4;
+      p.clutch = p.late ? 3 + 4 * (1 - Math.min(1, margin(p.g, s[0]) / 12)) + 3 * Math.max(0, (s[0] - 2400) / 480) : 0; p.v = p.big + p.clutch + (p.pop || 0) * 4; if (lib && p.g === g) { p.v += 2; p.big += 0.8; if (p.clutch) p.clutch += 1.5; }
     });
-    var used = [], key = function (p) { return p.shot[0] + ":" + p.shot[1]; }, take = function (type, by, f) {
+    var used = [], key = function (p) { return p.g.id + ":" + p.shot[0] + ":" + p.shot[1]; }, take = function (type, by, f) {
       var L = all.filter(function (p) { return p.type === type && used.indexOf(key(p)) < 0 && (!f || f(p)); }).sort(function (a, b) { return b[by] - a[by]; }); if (L[0]) used.push(key(L[0])); return L[0] || null;
     };
     var pass = take("pass", "big"), best = take("score", "v"), clutch = take("score", "clutch", function (p) { return p.late; }), circle = take("score", "big", function (p) { return dist(p.shot[3], p.shot[4]) > 14; }) || take("score", "big"),
       three = take("score", "big"), r = [best, take("score", "big"), pass, three, take("score", "big"), clutch, circle, take("score", "big")];
     return r.every(Boolean) ? r : null;
   }
-  function eligible(g, ix) {
+  function eligible(g, ix, lib) {
     var out = [];
     ["away", "home"].forEach(function (sd) {
       var T = g[sd], ids = {}; (g.players || []).forEach(function (p) { if (p.team === sd) ids[String(p.id)] = 1; });
       var w = { kind: "team", side: sd, id: "team-" + sd, ids: ids, name: T.name || T.tri, short: T.name || T.tri, p: { pts: T.score, reb: 0, ast: 0 }, sub: T.score + " points \u00b7 the whole team" };
-      w.slots = slotsOf(g, w, ix); if (w.slots) out.push(w);
+      w.slots = slotsOf(g, w, ix, lib); if (w.slots) { if (lib) w.tonight = slotsOf(g, w, ix); out.push(w); }
     });
     var P = []; (g.players || []).forEach(function (p) {
       var w = { kind: "player", side: p.team, id: String(p.id), name: p.name, short: p.short || p.name, p: p, sub: (p.pts || 0) + " PTS \u00b7 " + (p.reb || 0) + " REB \u00b7 " + (p.ast || 0) + " AST" };
-      w.slots = slotsOf(g, w, ix); if (w.slots) P.push(w);
+      w.slots = slotsOf(g, w, ix, lib); if (w.slots) { if (lib) w.tonight = slotsOf(g, w, ix); P.push(w); }
     });
     P.sort(function (a, b) { return (b.p.pts || 0) - (a.p.pts || 0); });
     return P.concat(out);
@@ -121,9 +170,12 @@
   // ------------------------------------------------------------ the game's highlight video, cut into its plays
   // (the Highlight Index: assets/hl-index.js -- every play of the NBA's highlight video, who and what, its start and end)
   var hlJson = null;
-  function indexFor(g) {
+  function highlightsJson() {
     if (!hlJson) { hlJson = Promise.all([fetch("/data/highlights.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).catch(function () { return {}; }), fetch("/highlights").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })]).then(function (r) { var d = r[0] || {}; d.games = Object.assign({}, (r[1] || {}).games, d.games || {}); return d; }); setTimeout(function () { hlJson = null; }, 60e3); }
-    return hlJson.then(function (d) {
+    return hlJson;
+  }
+  function indexFor(g) {
+    return highlightsJson().then(function (d) {
       var v = d && d.games && d.games[g.id]; if (!v || !v.id) return null;
       return script("/assets/hl-index.js?v=4", function () { return !!window.BAHLIndex; }).then(function () { return window.BAHLIndex.get(v.id); })
         .then(function (ix) { return ix && ix.plays && ix.plays.length ? { vid: v.id, plays: ix.plays } : null; });
@@ -177,12 +229,21 @@
     }).catch(function () { return null; });
   }
 
+  // his season on Basketball Reference (docs/data/bbref/, scripts/fetch_sources.py), once it's been read: shown in the reel with its name
+  function bbref(g, who) {
+    if (who.kind === "team") return Promise.resolve(null);
+    var w = new Date(g.when || Date.now()), y = w.getFullYear() - (w.getMonth() < 8 ? 1 : 0);
+    return fetch("/data/bbref/" + y + "-" + String((y + 1) % 100).padStart(2, "0") + ".json").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      var k = d && Object.keys(d.adv || {}).filter(function (n) { return fold(n) === fold(who.name); })[0]; return k ? d.adv[k] : null;
+    }).catch(function () { return null; });
+  }
+
   // ------------------------------------------------------------ everything the scenes need, in one place
   function bright(hex, min) { var n = parseInt(String(hex || "#D4AF37").replace("#", ""), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255], L = function () { return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; }, i = 0; while (L() < min && i++ < 30) c = c.map(function (v) { return v + (255 - v) * 0.06 + 2; }); return "#" + c.map(function (v) { return ("0" + Math.min(255, Math.round(v)).toString(16)).slice(-2); }).join(""); }
   function gather(g, who, set) {
     var team = g[who.side], opp = g[who.side === "home" ? "away" : "home"], face = function (id) { return img("https://cdn.nba.com/headshots/nba/latest/260x190/" + id + ".png"); };
-    return Promise.all([window.BAReelScenes.fonts(), who.kind === "team" ? img(team.logo) : img(who.p.img), img(g.away.logo), img(g.home.logo), img("/assets/icon-512.png"), null, within(season(g, who), 30000, null), within(radar(who), 9000, null)]).then(function (r) {
-      set(0.07); var sea = r[6] || {}, rad = r[7], need = {}, heads = {};
+    return Promise.all([window.BAReelScenes.fonts(), who.kind === "team" ? img(team.logo) : img(who.p.img), img(g.away.logo), img(g.home.logo), img("/assets/icon-512.png"), null, within(season(g, who), 30000, null), within(radar(who), 9000, null), within(bbref(g, who), 6000, null)]).then(function (r) {
+      set(0.07); var sea = r[6] || {}; sea.bbref = r[8]; var rad = r[7], need = {}, heads = {};
       (sea.passes || []).concat(sea.top8 || [], sea.passer ? [sea.passer] : []).forEach(function (p) { need[p.id] = p; }); ["l3", "l4", "l5"].forEach(function (k) { var L = (sea[k] || [])[0]; if (L) L.ids.forEach(function (id) { need[id] = sea.byId[id]; }); });
       var small = (g.players || []).filter(function (p) { return p.team === who.side; }).slice(0, 14);
       return Promise.all(Object.keys(need).map(function (id) { return within(face(id), 7000, null).then(function (im) { if (need[id]) need[id].img = im; if (sea.byId && sea.byId[id]) sea.byId[id].img = im; }); }).concat(small.map(function (p) { return within(img(p.img), 7000, null).then(function (im) { heads[p.id] = im; }); }))).then(function () {
@@ -195,7 +256,7 @@
         var won = team.score > opp.score, line = Math.max(team.score, opp.score) + "-" + Math.min(team.score, opp.score) + " \u00b7 vs " + opp.tri, c = bright(team.color && /^#?[0-9a-f]{6}$/i.test(team.color) ? team.color : "#D4AF37", 0.17), oc = bright(opp.color && /^#?[0-9a-f]{6}$/i.test(opp.color) ? opp.color : "#c9ced4", 0.17), colors = {}; colors[who.side] = bright(c, 0.24); colors[who.side === "home" ? "away" : "home"] = bright(oc, 0.24);
         return { g: g, side: who.side, color: c, bright: bright(c, 0.32), colors: colors, date: new Date(g.when || Date.now()), won: won, teamFull: full, sea: sea,
           who: { kind: who.kind, id: who.id, num: sea.num, nba: sea.pid, p: who.p, pts: who.p.pts, name: who.name, short: who.short, last: who.kind === "team" ? who.name : lastName(who.name), sub: who.kind === "team" ? "Team" : full, season: S, photo: r[1], logo: who.kind === "team" ? null : (who.side === "home" ? r[3] : r[2]) },
-          plays: who.slots.map(function (p, i) { var s = p.shot, d = Math.round(dist(s[3], s[4])), by = nameOf(g, p.by); return { shot: s, per: p.per, clock: clockOf(s), res: line, pass: p.type === "pass" || (i === 2 && p.from), real: p.real, line: p.type === "pass" ? lastName(nameOf(g, p.from)) + " to " + lastName(by) + " \u00b7 " + (s[6] === 3 ? "3PT" : d < 5 ? "at the rim" : d + " ft") : lastName(by) + " \u00b7 " + (s[6] === 3 ? d + " ft three" : d < 5 ? "at the rim" : d + " ft jumper"), when: (p.per > 4 ? "OT" : "Q" + p.per) + " \u00b7 " + clockOf(s) + " \u00b7 vs " + opp.tri }; }),
+          plays: who.slots.map(function (p, i) { var s = p.shot, d = Math.round(dist(s[3], s[4])), G = p.g || g, own = G === g, by = nameOf(G, p.by), sd = own ? who.side : p.side, t1 = G[sd], t2 = G[sd === "home" ? "away" : "home"], line = Math.max(t1.score, t2.score) + "-" + Math.min(t1.score, t2.score) + " \u00b7 vs " + t2.tri; return { date: new Date(G.when || Date.now()), won: t1.score > t2.score, shot: s, per: p.per, clock: clockOf(s), res: line, pass: p.type === "pass" || (i === 2 && p.from), real: p.real, line: p.type === "pass" ? lastName(nameOf(G, p.from)) + " to " + lastName(by) + " \u00b7 " + (s[6] === 3 ? "3PT" : d < 5 ? "at the rim" : d + " ft") : lastName(by) + " \u00b7 " + (s[6] === 3 ? d + " ft three" : d < 5 ? "at the rim" : d + " ft jumper"), when: (p.per > 4 ? "OT" : "Q" + p.per) + " \u00b7 " + clockOf(s) + " \u00b7 vs " + t2.tri }; }),
           pics: { logo: { away: r[2], home: r[3] }, coin: r[4], banner: r[5], heads: heads } };
       });
     });
@@ -361,27 +422,33 @@
   var X_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="#cfd3d8" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z"/></svg>';
   function pick(btn, g) {
     if (!g) return;
-    within(Promise.all([indexFor(g), within(singlesFor(g), 3000)]), 5000, [null]).then(function (r) { var ix = r[0]; pick2(btn, g, ix); });
+    busy = true; btn.classList.add("busy"); btn.style.setProperty("--p", "0"); var n = 0, turn = setInterval(function () { n += (92 - n) * 0.06; btn.style.setProperty("--p", String(Math.round(n))); }, 120);
+    Promise.all([within(Promise.all([indexFor(g), within(singlesFor(g), 3000)]), 5000, [null]), within(library(g), 14000, null)]).then(function (r) { pick2(btn, g, r[0][0], r[1]); }).catch(function (e) { if (window.console) console.warn("reel", e); })
+      .then(function () { clearInterval(turn); busy = false; btn.classList.remove("busy"); });
   }
-  function pick2(btn, g, ix) {
-    var list = eligible(g, ix);
+  function pick2(btn, g, ix, lib, drawn) {
+    // only those with a real highlight for every spot, from tonight and the rest of the season
+    // (drawn: nobody has them yet, and a reel with drawn plays was asked for)
+    var list = lib && !drawn ? eligible(g, ix, lib) : [], full = list.length > 0;
+    if (!full && drawn) list = eligible(g, ix);
     // (too few of the game's plays found in its highlight video: the reel is made without it, each play drawn or clipped)
-    if (!list.length && ix) { ix = null; list = eligible(g, null); }
+    if (drawn && !list.length && ix) { ix = null; list = eligible(g, null); }
+    var from = function (x) { var G = {}; x.slots.forEach(function (p) { G[p.g.id] = 1; }); var k = Object.keys(G).length; return "8 highlights" + (k > 1 ? ", " + k + " games" : ""); };
     var shade = document.createElement("div");
     shade.className = "rg-shade";
     shade.innerHTML = '<div class="rg-box" role="dialog" aria-label="Reel Generator"><div class="rg-h"><b>Reel Generator</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
       '<p class="rg-sub">' + esc(g.away.tri + " " + g.away.score + " - " + g.home.tri + " " + g.home.score) + " \u00b7 a reel of:</p>" +
       (list.length ? '<div class="rg-deck"><div class="rg-cards">' + list.map(function (x, i) {
         var T = g[x.side], n = x.slots.filter(function (q) { return q.one || q.real; }).length, pic = x.kind === "team" ? T.logo : x.p.img || "https://a.espncdn.com/i/headshots/nba/players/full/" + x.id + ".png";
-        return '<button type="button" class="rg-card" data-i="' + i + '" style="--tc:' + esc(T.color || "#333") + '">' + (n ? "<em>" + n + (n > 1 ? " highlights" : " highlight") + " found</em>" : "") + '<img alt="" class="' + (x.kind === "team" ? "logo" : "") + '" src="' + esc(pic) + '" draggable="false" onerror="this.style.visibility=\'hidden\'"><span><b>' + esc(x.name) + "</b><small>" + esc(x.sub) + "</small></span></button>"; }).join("") + '</div></div><button type="button" class="rg-go">Make this reel</button>'
-        : '<p class="rg-note">' + (ix ? "No one has eight different plays in this game's highlights." : "No one in this game has the plays for a full reel yet.") + "</p>") +
+        return '<button type="button" class="rg-card" data-i="' + i + '" style="--tc:' + esc(T.color || "#333") + '">' + (full ? "<em>" + from(x) + "</em>" : n ? "<em>" + n + (n > 1 ? " highlights" : " highlight") + " found</em>" : "") + '<img alt="" class="' + (x.kind === "team" ? "logo" : "") + '" src="' + esc(pic) + '" draggable="false" onerror="this.style.visibility=\'hidden\'"><span><b>' + esc(x.name) + "</b><small>" + esc(x.sub) + "</small></span></button>"; }).join("") + '</div></div><button type="button" class="rg-go">Make this reel</button>'
+        : '<p class="rg-note">' + (drawn ? "No one in this game has the plays for a full reel yet." : "No one in this game has eight NBA highlights on YouTube yet. Players and teams show up here as the videos are split into plays.") + "</p>" + (drawn ? "" : '<button type="button" class="rg-go rg-drawn">Make one with drawn plays</button>')) +
       '<label class="rg-clips"><input type="file" accept="video/*" multiple><span>' + (ix ? "<b>Add the highlight video</b> (a file you have the right to use): each play is cut out, framed and put in its place by itself. Or add eight clips of your own, in order." : "<b>Add eight clips</b> (yours to use), in order: the best play, one for over the app, a pass, a basket, another, the clutch play, one from the circle, another.") + " Without film, each play is drawn.</span></label>" +
       '<label class="rg-mus"><input type="checkbox" class="rg-beat" checked> Add a beat (made here, free to post)</label>' +
-      '<p class="rg-note">Listed: everyone with a different play for each of the reel\u2019s eight spots, a pass and a fourth-quarter basket among them' + (ix ? ", all in this game\u2019s highlight video" : "") + ". The ring around the button fills while the reel is made.</p></div>";
+      '<p class="rg-note">' + (full ? "Listed: everyone with a different NBA highlight on YouTube for each of the reel\u2019s eight spots, from this game and the rest of the season" : !drawn ? "A full reel needs seven baskets, one of them in the fourth quarter, and an assist" : "These reels draw the plays. Listed: everyone with a different play for each spot, a pass and a fourth-quarter basket among them" + (ix ? ", all in this game\u2019s highlight video" : "")) + ". The ring around the button fills while the reel is made.</p></div>";
     document.body.appendChild(shade);
     var files = [];
     shade.querySelector(".rg-clips input").addEventListener("change", function () { files = Array.prototype.slice.call(this.files || []).slice(0, 8); this.nextElementSibling.textContent = files.length === 1 ? files[0].name + (ix ? " added: his plays will be cut from it." : " added.") : files.length + " clips added, in this order: " + files.map(function (f) { return f.name; }).join(", "); });
-    var close = function () { shade.remove(); };
+    var close = function () { shade.remove(); }, dr = shade.querySelector(".rg-drawn"); if (dr) dr.addEventListener("click", function () { close(); pick2(btn, g, ix, lib, true); });
     shade.addEventListener("click", function (e) { if (e.target === shade || e.target.closest(".rg-x")) close(); });
     var go = function (i) { close(); make(btn, g, list[i], files, ix, shade.querySelector(".rg-beat").checked); }, deck = shade.querySelector(".rg-cards"), dp = null; if (!deck) return;
     script("/assets/depth.js?v=2", function () { return !!window.BADepth; }).then(function () { dp = window.BADepth(deck, { start: 0, onOpen: function (c, i) { go(i); } }); });
@@ -396,13 +463,19 @@
     }));
   }
   function make(btn, g, who, files, ix, beat) {
-    var real = { vid: ix ? ix.vid : "", slots: who.slots.map(function (p) { return p.one || p.real || null; }) }; if (!real.slots.some(Boolean)) real = null;
+    // (one long file is this game's video: then the plays have to be this game's)
+    if (files && files.length === 1 && who.tonight) who = Object.assign({}, who, { slots: who.tonight });
+    else if (files && files.length === 1 && who.slots.some(function (p) { return p.g !== g; })) { alert("These highlights come from several games, so one video can't hold them all. Add eight clips, one for each play, or none."); return; }
+    var real = { vid: ix ? ix.vid : "", slots: who.slots.map(function (p) { return p.one || (p.real ? { vid: p.vid, s: p.real.s, e: p.real.e, k: p.real.k } : null); }) }; if (!real.slots.some(Boolean)) real = null;
     busy = true; btn.classList.add("busy"); btn.style.setProperty("--p", "0");
     var set = function (p) { btn.style.setProperty("--p", String(Math.round(p * 100))); };
     var team = g[who.side], opp = g[who.side === "home" ? "away" : "home"], draw = null, F = null;
     set(0.02);
-    script("/assets/reel-scenes.js?v=3", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gather(g, who, set), filmFrom(files, who.slots)]); }).then(function (r) {
-      var D = r[0]; F = r[1]; set(0.1); if (F) D.clip = clipper(F); draw = window.BAReelScenes.plan(D); if (!F) return soundtrack(null, draw, beat);
+    script("/assets/reel-scenes.js?v=6", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gather(g, who, set), filmFrom(files, who.slots)]); }).then(function (r) {
+      var D = r[0]; F = r[1]; set(0.1); if (F) D.clip = clipper(F); draw = window.BAReelScenes.plan(D);
+      // every spot has its highlight: it plays straight away, with them; the file to save is made after
+      if (!F && real && real.slots.every(Boolean)) return new Promise(function (res) { watch(draw, real, res); }).then(function () { return soundtrack(null, draw, beat); });
+      if (!F) return soundtrack(null, draw, beat);
       cutTo(F, draw); return frameIt(F, draw, D.who, g, function (p) { set(0.1 + 0.2 * p); }).then(function () { return soundtrack(F, draw, beat); });
     }).then(function (snd) {
       var from = F ? 0.3 : 0.1, prog = function (p) { set(from + (1 - from) * p); };
@@ -440,12 +513,12 @@
   // The reel plays here, drawn as it goes, and at each of its plays the NBA's own highlight video (YouTube's player)
   // shows that very play -- his, from the Highlight Index -- in the middle of the frame. Nothing is copied: the video is
   // YouTube's, played where it is.
-  function watch(draw, real) {
+  function watch(draw, real, after) {
     var box = document.createElement("div"); box.className = "rg-watch";
     box.innerHTML = '<div class="rg-wf"><canvas width="' + W + '" height="' + H + '"></canvas><div class="rg-yt"><iframe allow="autoplay; encrypted-media" title="Highlights"></iframe></div>' +
       '<button type="button" class="rg-x" aria-label="Close">' + X_SVG + '</button><button type="button" class="rg-snd" hidden>Tap for sound</button></div>';
     document.body.appendChild(box);
-    var c = box.querySelector("canvas").getContext("2d"), yt = box.querySelector(".rg-yt"), f = yt.querySelector("iframe"), state = -1, raf = 0, on = -1;
+    var c = box.querySelector("canvas").getContext("2d"), yt = box.querySelector(".rg-yt"), f = yt.querySelector("iframe"), state = -1, raf = 0, on = -1, ahead = false, loud = false;
     var TOUCH = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
     var first = real.slots.filter(Boolean)[0], now = first.vid || real.vid;
     f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(now) + "?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&playsinline=1&enablejsapi=1" + "&start=" + Math.floor(first.s) + "&origin=" + encodeURIComponent(location.origin);
@@ -454,8 +527,8 @@
     var onMsg = function (e) {
       if (e.source !== f.contentWindow) return;
       var d; try { d = JSON.parse(e.data); } catch (er) { return; }
-      if (d && d.event === "onReady") { cmd("pauseVideo"); if (!TOUCH) cmd("unMute"); else box.querySelector(".rg-snd").hidden = false; }
-      if (d && d.info && typeof d.info.playerState === "number") { state = d.info.playerState; if (state === 1 && on >= 0) yt.classList.add("on"); }
+      if (d && d.event === "onReady") { cmd("pauseVideo"); if (!TOUCH) { loud = true; cmd("unMute"); } else box.querySelector(".rg-snd").hidden = false; }
+      if (d && d.info && typeof d.info.playerState === "number") { state = d.info.playerState; if (state === 1 && on >= 0) yt.classList.add("on"); if (state === 1 && ahead) { ahead = false; cmd("pauseVideo"); } }
     };
     addEventListener("message", onMsg);
     var t0 = 0, started = false;
@@ -469,13 +542,18 @@
       draw(c, t);
       var q = null; draw.plays.forEach(function (x) { if (t >= x.at && t < x.at + x.dur) q = x; });
       var sc = q ? q.scene : -1, p = q ? real.slots[q.slot] : null;
-      if (p && on !== sc) { on = sc; yt.classList.remove("on"); yt.classList.toggle("top", q.box[2] < 700); var dur = q.dur, v = p.vid || real.vid, st0 = startOf(p, dur); yt.classList.toggle("up", !!p.vid); if (v !== now) { now = v; state = -1; cmd("loadVideoById", [{ videoId: v, startSeconds: st0 }]); } else { cmd("seekTo", [st0, true]); cmd("playVideo"); } }
-      if (!p && on !== -1) { on = -1; yt.classList.remove("on"); cmd("pauseVideo"); }
+      if (p && on !== sc) { on = sc; yt.classList.remove("on"); yt.classList.toggle("top", q.box[2] < 700); var dur = q.dur, v = p.vid || real.vid, st0 = startOf(p, dur); yt.classList.toggle("up", !!p.up); ahead = false; if (loud) cmd("unMute"); if (v !== now) { now = v; state = -1; cmd("loadVideoById", [{ videoId: v, startSeconds: st0 }]); } else { cmd("seekTo", [st0, true]); cmd("playVideo"); } }
+      if (!p && on !== -1) {
+        on = -1; yt.classList.remove("on"); cmd("pauseVideo");
+        // (the next highlight is another video: loaded now, silent and out of sight, so it's there on time)
+        var nx = draw.plays.filter(function (x) { return x.at > t; }).sort(function (a, b) { return a.at - b.at; })[0], np = nx && real.slots[nx.slot], nv = np && (np.vid || real.vid);
+        if (nv && nv !== now) { now = nv; state = -1; ahead = true; cmd("mute"); cmd("loadVideoById", [{ videoId: nv, startSeconds: startOf(np, nx.dur) }]); }
+      }
     }
     t0 = performance.now(); tick();
-    function close() { cancelAnimationFrame(raf); removeEventListener("message", onMsg); box.remove(); }
+    function close() { if (!box.isConnected) return; cancelAnimationFrame(raf); removeEventListener("message", onMsg); box.remove(); if (after) after(); }
     box.querySelector(".rg-x").addEventListener("click", close);
-    box.querySelector(".rg-snd").addEventListener("click", function () { cmd("unMute"); cmd("playVideo"); this.hidden = true; });
+    box.querySelector(".rg-snd").addEventListener("click", function () { loud = true; cmd("unMute"); if (on >= 0) cmd("playVideo"); this.hidden = true; });
   }
 
   function community() {
@@ -484,5 +562,5 @@
     return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "/assets/community.js?v=5"; sc.onload = function () { res(window.BACommunity); }; sc.onerror = rej; document.head.appendChild(sc); });
   }
 
-  window.BAReel = { button: button, eligible: eligible, _gather: gather, _film: filmFrom, _cut: cutTo, _clipper: clipper, _ready: ready, _frame: frameIt, _sound: soundtrack, _record: record, _encode: encodeFast };
+  window.BAReel = { button: button, eligible: eligible, library: library, _watch: watch, _gather: gather, _film: filmFrom, _cut: cutTo, _clipper: clipper, _ready: ready, _frame: frameIt, _sound: soundtrack, _record: record, _encode: encodeFast };
 })();

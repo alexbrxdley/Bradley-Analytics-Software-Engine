@@ -2939,7 +2939,7 @@ def fetch_stats_for_source(source: str, season: str, mode: str = "player", per_m
         # the Bradley Ratings / Tendencies spreadsheets (players only; 2025-26 and 2026-27)
         if mode != "player" or not ratings_data.available(season):
             return pd.DataFrame(columns=["PLAYER_ID", "PLAYER_NAME"])
-        return ratings_data.league_frame(ratings_data.kind_of_source(source))
+        return ratings_data.league_frame(ratings_data.kind_of_source(source), season)
     if source == "salary":
         return _stats_with_salary(season, mode)
     if source == "defense_tracking":
@@ -3983,7 +3983,7 @@ def _sort_by_rating_then_points(table, season, pts=None):
     rating = pd.Series(float("nan"), index=t.index)
     if ratings_data.available(season) and not t.empty:
         for kind in (ratings_data.RATINGS, ratings_data.TENDENCIES):
-            found = ratings_data.lookup(kind, t)
+            found = ratings_data.lookup(kind, t, season)
             for i in t.index:
                 hit = found.get(i)
                 if pd.isna(rating[i]) and hit is not None and "Player Rating" in hit.index:
@@ -4015,7 +4015,7 @@ def _rating_columns_for(table, kind, season):
     (table, the columns' [(label, key, fmt)])."""
     import html as _html
     cols = ratings_data.columns(kind)
-    found = ratings_data.lookup(kind, table) if ratings_data.available(season) else {}
+    found = ratings_data.lookup(kind, table, season) if ratings_data.available(season) else {}
     for c in cols + ["Player Rating"]:
         vals = []
         for i in table.index:
@@ -5754,7 +5754,7 @@ elif category == "Search by Criteria":
                 st.caption(f"(Bradley Ratings and Tendencies are for {' and '.join(sorted(ratings_data.SEASONS))} only)")
                 rating_filter_picks = []
             for kind, col in rating_filter_picks:
-                league = ratings_data.league_frame(kind)
+                league = ratings_data.league_frame(kind, season)
                 vals = dict(zip(pd.to_numeric(league["PLAYER_ID"], errors="coerce"), pd.to_numeric(league[col], errors="coerce")))
                 tag = "BR" if kind == ratings_data.RATINGS else "TD"
                 fkey = f"_{tag}_{col}"
@@ -8087,12 +8087,12 @@ elif is_tornado_chart:
                     cols = [c for k, c in rating_picks if k == kind]
                     if not cols:
                         continue
-                    hit = ratings_data.lookup(kind, who).get(0)
+                    hit = ratings_data.lookup(kind, who, season).get(0)
                     if hit is None:
                         st.warning(f"No {'Bradley Ratings' if kind == ratings_data.RATINGS else 'Tendencies'} for "
                                    f"{picked_name} yet.")
                         continue
-                    league = ratings_data.league_frame(kind)
+                    league = ratings_data.league_frame(kind, season)
                     for c in cols:
                         val = pd.to_numeric(pd.Series([hit[c]]), errors="coerce").iloc[0]
                         if pd.isna(val):

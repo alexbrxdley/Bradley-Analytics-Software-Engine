@@ -270,7 +270,8 @@
       }, Object.assign({ slot: slot }, x || {}));
     };
     function film(c, k, x, y, w, h) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.fillStyle = "#000"; c.fillRect(x, y, w, h); var s = Math.max(w / k.w, h / k.h), dw = k.w * s, dh = k.h * s, ox = -(k.cx == null ? 0.5 : k.cx) * dw + w / 2; ox = Math.min(0, Math.max(w - dw, ox)); c.drawImage(k.src, x + ox, y + (h - dh) / 2, dw, dh); c.restore(); }
-    var res = function (p) { return p.res || ""; };
+    // (a highlight can be from another game of his season: its own score and date)
+    var res = function (p) { return p.res || ""; }, when = function (p) { return p.date || D.date; }, won = function (p) { return p.won == null ? D.won : p.won; };
 
     // 1. the best play, whole; then the ball's flight becomes the chart
     play(0, 4.1);
@@ -280,8 +281,8 @@
       bg(c); var z = 1 + 1.9 * (1 - io(u / 0.95)), r = 0.42 * (1 - io(u / 0.95)); c.save(); c.translate(mix(W / 2, bp[0], cl(z - 1)), mix(H / 2, bp[1], cl(z - 1))); c.rotate(-r); c.scale(z, z); c.translate(-bp[0] * cl(z - 1) - W / 2 * (1 - cl(z - 1)), -bp[1] * cl(z - 1) - H / 2 * (1 - cl(z - 1)));
       courtLines(c, CH, 1, "#fff", 2.6); var n = shots.length, up = (u - 0.55) / 1.0 * n;
       shots.forEach(function (s, i) { var order = (i * 7919) % n; if (order > up) return; var q = CH.P(s.x, s.y), k = cl((up - order) / (n * 0.12)); c.globalAlpha = k; c.fillStyle = s.made ? col : "#8b8b8b"; c.beginPath(); c.arc(q[0], q[1] - (1 - k) * 60, 4.7, 0, 7); c.fill(); }); c.globalAlpha = 1; ring(c, bp[0], bp[1], 11, u + 0.2, col); c.restore();
-      title(c, ["LIVE AND HISTORIC", "SHOT CHARTS"], 236, u - 0.7); header(c, D, 372, u - 0.85);
-      card(c, bp[0] + (bp[0] < W / 2 ? 2 : -372), bp[1] + 34, 372, [[(bs[5] ? "Make" : "Miss") + " \u00b7 " + (bs[6] === 3 ? "3PT" : "2PT") + ", " + Math.round(ftOf(bs[3], bs[4])) + " ft", 26, GOLD, 800], Object.assign([res(best), 24, "#fff", 600], { win: D.won }), [day(D.date), 21, "#9a968c", 500], [clockTxt(best), 21, "#9a968c", 500]], u - 1.75, D, { hint: false });
+      title(c, ["LIVE", "SHOT CHARTS"], 236, u - 0.7); header(c, D, 372, u - 0.85);
+      card(c, bp[0] + (bp[0] < W / 2 ? 2 : -372), bp[1] + 34, 372, [[(bs[5] ? "Make" : "Miss") + " \u00b7 " + (bs[6] === 3 ? "3PT" : "2PT") + ", " + Math.round(ftOf(bs[3], bs[4])) + " ft", 26, GOLD, 800], Object.assign([res(best), 24, "#fff", 600], { win: won(best) }), [day(when(best)), 21, "#9a968c", 500], [clockTxt(best), 21, "#9a968c", 500]], u - 1.75, D, { hint: false });
     });
     // 3. the app: the home page, then down to the live windows
     add(1.95, function (c, u) {
@@ -327,8 +328,8 @@
     }, { slide: 1 });
     // 6. another; the season's trend and its calendar, this game pointed at on both
     play(4, 3.8, ["TRACK ALL OF", "THE BEST GAMES"]);
-    var log = sea.log && sea.log.length ? sea.log : [{ date: D.date, pts: who.pts || 0 }], gi = log.length - 1; log.forEach(function (x, i) { if (Math.abs(x.date - D.date) < 30 * 36e5) gi = i; }); var gm = log[gi], mxP = Math.ceil(log.reduce(function (m, x) { return Math.max(m, x.pts); }, 10) / 5) * 5, mnP = Math.max(0, Math.floor(log.reduce(function (m, x) { return Math.min(m, x.pts); }, 99) / 5) * 5 - 5);
-    var gameCard = function (long) { return [[gm.pts + " PTS", 25, GOLD, 800]].concat(long && gm.reb != null ? [[gm.pts + " PTS / " + gm.reb + " REB / " + gm.ast + " AST", 19, "#fff", 600]] : []).concat([Object.assign([res(best), 20, "#fff", 600], { win: D.won }), [day(D.date), 18, "#9a968c", 500]]); };
+    var log = sea.log && sea.log.length ? sea.log : [{ date: D.date, pts: who.pts || 0 }], gi = log.length - 1; log.forEach(function (x, i) { if (Math.abs(x.date - when(B[4])) < Math.abs(log[gi].date - when(B[4]))) gi = i; }); var gm = log[gi], mxP = Math.ceil(log.reduce(function (m, x) { return Math.max(m, x.pts); }, 10) / 5) * 5, mnP = Math.max(0, Math.floor(log.reduce(function (m, x) { return Math.min(m, x.pts); }, 99) / 5) * 5 - 5);
+    var gameCard = function (long) { return [[gm.pts + " PTS", 25, GOLD, 800]].concat(long && gm.reb != null ? [[gm.pts + " PTS / " + gm.reb + " REB / " + gm.ast + " AST", 19, "#fff", 600]] : []).concat([Object.assign([res(B[4]), 20, "#fff", 600], { win: won(B[4]) }), [day(when(B[4])), 18, "#9a968c", 500]]); };
     add(1.9, function (c, u) {
       bg(c); title(c, ["TRACK ALL OF", "THE BEST GAMES"], 240, u + 0.4); header(c, D, 356, u + 0.4); var x0 = 74, x1 = W - 26, y0 = 1050, y1 = 520, PX = function (i) { return log.length < 2 ? (x0 + x1) / 2 : mix(x0, x1, i / (log.length - 1)); }, PY = function (v) { return mix(y0, y1, (v - mnP) / (mxP - mnP)); }, k = io((u - 0.05) / 0.85) * (log.length - 1);
       for (var v = mnP; v <= mxP; v += Math.max(5, Math.round((mxP - mnP) / 40) * 5)) txt(c, String(v), x0 - 18, PY(v) + 6, 16, "#d8d4ca", 600, "right"); var lm = -1; log.forEach(function (q, i) { if (q.date.getMonth() !== lm) { lm = q.date.getMonth(); if (PX(i) < x1 - 20) txt(c, MON[lm], PX(i), y0 + 36, 16, "#d8d4ca", 600, "center"); } }); c.save(); c.translate(22, (y0 + y1) / 2); c.rotate(-Math.PI / 2); txt(c, who.name + " \u2013 PTS (Points), " + who.season, 0, 0, 16, "#e8e4da", 700, "center"); c.restore();
@@ -359,6 +360,11 @@
       c.beginPath(); AX.forEach(function (a, i) { var an = a[1] * Math.PI / 180, k = back((u - 0.05 - i * 0.05) / 0.5), v = R * Math.max(0.05, V[i]) * k, X = cx + Math.cos(an) * v, Y = cy + Math.sin(an) * v; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); c.closePath(); c.fillStyle = rgba(col, 0.34); c.fill(); c.strokeStyle = col; c.lineWidth = 3.5; c.stroke();
       AX.forEach(function (a, i) { var an = a[1] * Math.PI / 180; c.strokeStyle = "rgba(255,255,255,.3)"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(an) * R, cy + Math.sin(an) * R); c.stroke(); txt(c, a[0], Math.max(66, Math.min(W - 48, cx + Math.cos(an) * (R + 30))), cy + Math.sin(an) * (R + 28) + 6, 19, "#fff", 700, "center"); }); if (u > 0.6) { c.save(); c.globalAlpha = cl((u - 0.6) / 0.2); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, -0.62, 0.62); c.closePath(); c.fillStyle = rgba(blend(col, "#ffffff", 0.25), 0.5); c.fill(); c.restore(); }
       var dots = sea.dots || [], sc = sea.scoring || {}; card(c, W - 316, cy + 20, 300, [["Scoring \u00b7 " + (sc.v != null ? sc.v.toFixed(1) + " PTS" : ""), 20, GOLD, 800], [Math.round(100 * V[1]) + "th percentile", 18, GOLD, 700], ["Every player, one dot each", 17, "#fff", 500], { h: 74, draw: function (c, x, y, w) { var m = Math.max.apply(null, dots.concat([10])); dots.forEach(function (v, i) { c.fillStyle = "rgba(200,196,186,.5)"; c.beginPath(); c.arc(x + w * v / m, y + 34 + ((i * 37) % 26 - 13), 2.4, 0, 7); c.fill(); }); if (sc.v != null) { c.fillStyle = col; c.strokeStyle = "#fff"; c.lineWidth = 2.5; c.beginPath(); c.arc(x + w * sc.v / m, y + 34, 7, 0, 7); c.fill(); c.stroke(); } txt(c, "0", x, y + 68, 13, "#9a968c", 600); txt(c, m.toFixed(1), x + w, y + 68, 13, "#9a968c", 600, "right"); } }], u - 0.75, D);
+      var bb = sea.bbref, bk = bb ? out3((u - 0.35) / 0.4) : 0; if (bk > 0) {
+        c.save(); c.globalAlpha = bk; c.translate(0, (1 - bk) * 20); var N = [["PER", bb[0], 1], ["WIN SHARES", bb[1], 1], ["BPM", bb[3], 1], ["VORP", bb[4], 1]].filter(function (q) { return q[1] != null; }), bw = (W - 80) / N.length;
+        N.forEach(function (q, i) { var x = 40 + i * bw; rr(c, x + 6, 1152, bw - 12, 86, 14); c.fillStyle = "rgba(12,11,8,.9)"; c.fill(); c.strokeStyle = "rgba(212,175,55,.7)"; c.lineWidth = 2; c.stroke(); txt(c, (q[0] === "BPM" && q[1] > 0 ? "+" : "") + q[1].toFixed(q[2]), x + bw / 2, 1196, 32, "#fff", 800, "center"); txt(c, q[0], x + bw / 2, 1224, 15, GOLD, 700, "center"); });
+        txt(c, "Stats: Basketball-Reference.com", W / 2, 1262, 17, "#a9a59b", 600, "center"); c.restore();
+      }
     }, { slide: 1 });
     // 8. search by shots: the area drawn by hand, in the app; then what's in it; then the play itself
     var s6 = B[6].shot, rx = 74, ry = 34, SC = half(W / 2 + 0, 1192, 1.0), pathAt = function (C, k, z) { var o = []; for (var i = 0; i <= 60 * k; i++) { var a = -1.7 + i / 60 * 6.2832, w = 1 + 0.12 * Math.sin(a * 2 + 1) + 0.08 * Math.cos(a * 3); o.push(C.P(s6[3] + Math.cos(a) * rx * w, s6[4] + Math.sin(a) * ry * w * 1.25)); } return o; }, inside = function (s) { var a = Math.atan2((s.y - s6[4]) / 1.25 / ry, (s.x - s6[3]) / rx), w = 1 + 0.12 * Math.sin(a * 2 + 1) + 0.08 * Math.cos(a * 3); return Math.hypot((s.y - s6[4]) / 1.25 / ry, (s.x - s6[3]) / rx) < w; };
@@ -371,7 +377,7 @@
     add(1.7, function (c, u) {
       bg(c); var k = io(u / 0.7), sc = mix(1.0, 3.0, k), ctr = [mix(W / 2, W / 2 - s6[3] * sc, k), mix(1192, 760 + s6[4] * sc, k)], C = half(ctr[0], ctr[1], sc); c.save(); c.beginPath(); c.rect(0, 540, W, H); c.clip(); c.globalAlpha = 0.8; courtLines(c, C, 1, "#cfcfcf", 2.8); c.globalAlpha = 1; trace(c, pathAt(C, 1)); c.closePath(); c.fillStyle = "rgba(90,70,14,.5)"; c.fill();
       shots.forEach(function (s) { var q = C.P(s.x, s.y), ins = inside(s); if (q[0] < -9 || q[0] > W + 9 || q[1] < 540 || q[1] > H) return; c.globalAlpha = ins ? 1 : 0.22; if (s.made) { c.fillStyle = col; c.beginPath(); c.arc(q[0], q[1], ins ? 7.5 : 5, 0, 7); c.fill(); } else { c.strokeStyle = "#b9b9b9"; c.lineWidth = 2.8; c.beginPath(); c.moveTo(q[0] - 6, q[1] - 6); c.lineTo(q[0] + 6, q[1] + 6); c.moveTo(q[0] + 6, q[1] - 6); c.lineTo(q[0] - 6, q[1] + 6); c.stroke(); } }); c.globalAlpha = 1; trace(c, pathAt(C, 1)); c.closePath(); c.setLineDash([15, 10]); c.strokeStyle = GOLD; c.lineWidth = 4.5; c.stroke(); c.setLineDash([]); c.restore();
-      title(c, ["SEARCH SHOTS BY", "AREA WITH DRAWING"], 306, u - 0.1, 42); header(c, D, 414, u - 0.2); var q6 = C.P(s6[3], s6[4]); ring(c, q6[0], q6[1], 13, u - 0.65, col); card(c, q6[0] - 250, q6[1] + 44, 356, [["Make \u00b7 " + (s6[6] === 3 ? "3PT" : "2PT") + ", " + Math.round(ftOf(s6[3], s6[4])) + " ft", 25, GOLD, 800], Object.assign([res(B[6]), 23, "#fff", 600], { win: D.won }), [day(D.date), 20, "#9a968c", 500], [clockTxt(B[6]), 20, "#9a968c", 500]], u - 0.8, D, { hint: false });
+      title(c, ["SEARCH SHOTS BY", "AREA WITH DRAWING"], 306, u - 0.1, 42); header(c, D, 414, u - 0.2); var q6 = C.P(s6[3], s6[4]); ring(c, q6[0], q6[1], 13, u - 0.65, col); card(c, q6[0] - 250, q6[1] + 44, 356, [["Make \u00b7 " + (s6[6] === 3 ? "3PT" : "2PT") + ", " + Math.round(ftOf(s6[3], s6[4])) + " ft", 25, GOLD, 800], Object.assign([res(B[6]), 23, "#fff", 600], { win: won(B[6]) }), [day(when(B[6])), 20, "#9a968c", 500], [clockTxt(B[6]), 20, "#9a968c", 500]], u - 0.8, D, { hint: false });
     });
     play(6, 2.8, null, { flash: 1 });
     // 9. the lineups: two-man (the top eight), a play, then three, four and five
@@ -398,11 +404,19 @@
       c.fillStyle = "#070707"; c.fillRect(0, 0, W, H); [[0, 0, "Front Office", "Roster"], [1, 0, "Front Office", "Salary Cap"], [0, 1, "Front Office", "CBA Guide"], [1, 1, "Coaching", "Player Minutes"]].forEach(function (q, i) { c.save(); c.beginPath(); c.rect(q[0] * 360, q[1] * 640, 360, 640); c.clip(); c.translate(q[0] * 360, q[1] * 640 - u * 22 * (i % 2 ? 1 : 0.6)); mini(c, q, D, i); c.restore(); }); c.strokeStyle = GOLD; c.lineWidth = 6; c.shadowColor = GOLD; c.shadowBlur = 14; c.beginPath(); c.moveTo(360, 0); c.lineTo(360, H); c.moveTo(0, 640); c.lineTo(W, 640); c.stroke(); c.shadowBlur = 0;
       var gg = c.createLinearGradient(0, 520, 0, 760); gg.addColorStop(0, "rgba(0,0,0,0)"); gg.addColorStop(0.5, "rgba(0,0,0,.72)"); gg.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = gg; c.fillRect(0, 520, W, 240); title(c, ["AND SO", "MUCH MORE"], 624, u - 0.1, 66); var f = cl((u - d + 0.4) / 0.4); c.fillStyle = "rgba(5,5,5," + f + ")"; c.fillRect(0, 0, W, H);
     });
-    // 11. the coin turns to its face; the site and the Instagram under it (the Kyrie reel's ending)
-    add(3.0, function (c, u) {
+    // 11. the coin turns to its face; the site, the Instagram and where the app is under it (the Kyrie reel's ending)
+    add(3.6, function (c, u) {
       bg(c); var k = cl(u / 0.95), a = (1 - io(k)) * Math.PI * 2.5, sx = Math.cos(a), R = 236, cy = 524, L = D.pics.coin; c.save(); c.translate(W / 2, cy); if (u > 0.8) { c.shadowColor = "rgba(255,214,110," + 0.75 * cl((u - 0.8) / 0.4) + ")"; c.shadowBlur = 60; } c.fillStyle = "#c9ccd1"; c.beginPath(); c.ellipse(Math.sin(a) * 13, 0, Math.max(7, Math.abs(sx) * R), R, 0, 0, 7); c.fill(); c.shadowBlur = 0; if (L && Math.abs(sx) > 0.04) { c.scale(Math.abs(sx), 1); c.drawImage(L, -R, -R, R * 2, R * 2); } if (k >= 1) { var s = cl((u - 1.05) / 0.6); if (s > 0 && s < 1) { c.beginPath(); c.arc(0, 0, R, 0, 7); c.clip(); c.rotate(0.6); var g2 = c.createLinearGradient(mix(-420, 420, s) - 60, 0, mix(-420, 420, s) + 60, 0); g2.addColorStop(0, "rgba(255,255,255,0)"); g2.addColorStop(0.5, "rgba(255,255,255,.6)"); g2.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g2; c.fillRect(-500, -500, 1000, 1000); } } c.restore();
       var row = function (s, y, uu, ic) { var kk = out3(uu / 0.4); if (kk <= 0) return; c.save(); c.globalAlpha = kk; c.translate(0, (1 - kk) * 20); c.font = "700 44px " + TITLE; var w = c.measureText(s).width, x = (W - w - 62) / 2; c.strokeStyle = c.fillStyle = gold(c, y - 30, y + 6); c.lineWidth = 3.2; ic(x, y - 36); c.textAlign = "left"; c.fillText(s, x + 62, y); c.restore(); };
       row("bradley-analytics.com", 878, u - 1.05, function (x, y) { c.beginPath(); c.arc(x + 20, y + 20, 18, 0, 7); c.stroke(); c.beginPath(); c.ellipse(x + 20, y + 20, 8, 18, 0, 0, 7); c.stroke(); c.beginPath(); c.moveTo(x + 2, y + 20); c.lineTo(x + 38, y + 20); c.stroke(); }); row("@bradleyanalytics", 948, u - 1.2, function (x, y) { rr(c, x + 3, y + 3, 34, 34, 10); c.stroke(); c.beginPath(); c.arc(x + 20, y + 20, 8, 0, 7); c.stroke(); c.beginPath(); c.arc(x + 29.5, y + 10.5, 1.8, 0, 7); c.fill(); });
+      var ak = out3((u - 1.45) / 0.45); if (ak > 0) {
+        c.save(); c.globalAlpha = ak; c.translate(0, (1 - ak) * 24); txt(c, "NOW AVAILABLE ON", W / 2, 1036, 22, "#cfcbc2", 700, "center");
+        ["App Store", "Google Play"].forEach(function (s, i) {
+          var x = i ? W / 2 + 10 : W / 2 - 260, y = 1060; rr(c, x, y, 250, 74, 16); c.fillStyle = "#0c0b08"; c.fill(); c.strokeStyle = gold(c, y, y + 74); c.lineWidth = 2.6; c.stroke(); c.lineWidth = 3;
+          if (i) { c.beginPath(); c.moveTo(x + 28, y + 20); c.lineTo(x + 56, y + 37); c.lineTo(x + 28, y + 54); c.closePath(); c.fillStyle = GOLD; c.fill(); } else { rr(c, x + 28, y + 17, 24, 40, 6); c.stroke(); c.beginPath(); c.moveTo(x + 36, y + 50); c.lineTo(x + 44, y + 50); c.stroke(); }
+          txt(c, s, x + 72, y + 46, 26, "#fff", 800, "left", SANS, 168);
+        }); c.restore();
+      }
     });
 
     var total = 0, starts = S.map(function (s) { var t = total; total += s.d; return t; });

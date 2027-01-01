@@ -7,7 +7,12 @@ previous team's):
     data/Ratings.csv      Team, Name, Position, Age, Player Rating, Driving Layup, ... Potential  (the "Bradley Ratings")
     data/Tendencies.csv   Team, Name, Position, Age, Player Rating, Shot Tendency, ... Contest Shot Tendency
 
-The numbers are this season's: they are used for both 2025-26 and 2026-27 (SEASONS) -- any other season has none.
+The numbers are this season's (2K27): they are used for both 2025-26 and 2026-27 (CURRENT). Any other season is a file of
+its own, in the same layout, that is picked up by its name as soon as it's in data/:
+
+    data/Ratings_2024-25.csv       data/Tendencies_2024-25.csv      (the 2K25 numbers, and so on back)
+
+(python scripts/import_data.py ratings 2024-25 <file> turns a spreadsheet of them into one.) A season without a file has none.
 Not every player has them yet; a player without a row shows N/A.
 
 Names in the spreadsheets are written the 2K way ("T. Maxey"). data/ratings_player_names.csv gives each one's full
@@ -24,6 +29,7 @@ letter.
 import csv
 import functools
 import os
+import re
 import unicodedata
 
 import pandas as pd
@@ -34,7 +40,19 @@ RATINGS_CSV = os.path.join(_DATA, "Ratings.csv")
 TENDENCIES_CSV = os.path.join(_DATA, "Tendencies.csv")
 NAMES_CSV = os.path.join(_DATA, "ratings_player_names.csv")
 
-SEASONS = ("2026-27", "2025-26")            # the seasons these numbers stand for
+CURRENT = ("2026-27", "2025-26")            # the seasons Ratings.csv / Tendencies.csv stand for
+
+
+def _seasons():
+    """Every season there are numbers for: the current ones, and each with a file of its own."""
+    try:
+        found = {m.group(1) for m in (re.match(r"(?:Ratings|Tendencies)_(\d{4}-\d{2})\.csv$", f) for f in os.listdir(_DATA)) if m}
+    except OSError:
+        found = set()
+    return tuple(sorted(found | set(CURRENT), reverse=True))
+
+
+SEASONS = _seasons()
 ID_COLS = ("Team", "Name", "Position", "Age")
 GRADE_POINTS = {"A+": 97, "A": 93, "A-": 90, "B+": 87, "B": 83, "B-": 80, "C+": 77, "C": 73, "C-": 70,
                 "D+": 67, "D": 63, "D-": 60, "F": 50}
@@ -44,8 +62,18 @@ _SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "v"}
 
 
 def available(season) -> bool:
-    """True for a season these numbers stand for (2025-26 and 2026-27)."""
+    """True for a season there are numbers for (2025-26, 2026-27, and any with a file of its own)."""
     return str(season) in SEASONS
+
+
+def _path(kind, season=None):
+    """The spreadsheet of a season: its own file if it has one, else the current one (for the current seasons)."""
+    base = RATINGS_CSV if kind == RATINGS else TENDENCIES_CSV
+    if season:
+        own = f"{base[:-4]}_{season}.csv"
+        if os.path.exists(own) or str(season) not in CURRENT:
+            return own
+    return base
 
 
 def _fold(s) -> str:
@@ -108,6 +136,8 @@ def _full_name_for(team, name, names_map, static_by_key):
     full = names_map.get((team, name))
     if full:
         return full
+    if _fold(name) in _static_players():               # (already a full name: the season files have them)
+        return name
     i, last, suf = _key_abbr(name)
     cands = static_by_key.get(last, [])
     cands = [c for c in cands if c[0].startswith(i) and c[3]]
@@ -116,27 +146,32 @@ def _full_name_for(team, name, names_map, static_by_key):
     return cands[0][1] if len(cands) == 1 else None
 
 
-@functools.lru_cache(maxsize=4)
-def _table(kind, _mtime=None):
+@functools.lru_cache(maxsize=12)
+def _table(kind, _mtime=None, season=None):
     """The spreadsheet as a DataFrame, plus FULL_NAME and PLAYER_ID (None where nba_api doesn't know the player yet,
     e.g. a new rookie) and every number column as numbers (Potential as grade points; POTENTIAL_GRADE keeps the
     letter)."""
-    df = _read(RATINGS_CSV if kind == RATINGS else TENDENCIES_CSV)
+    df = _read(_path(kind, season))
     if df.empty:
         return df
     names_map = {}
     nm = _read(NAMES_CSV)
     if not nm.empty and {"Team", "Name", "Full Name"} <= set(nm.columns):
-        names_map = {(t, n): f for t, n, f in zip(nm["Team"], nm["Name"], nm["Full Name"]) if str(f).strip()}
+        # (two players written the same on one team, Jalen and Jaylin Williams: the first row is the first of them)
+        for t, n, f in zip(nm["Team"], nm["Name"], nm["Full Name"]):
+            if str(f).strip():
+                names_map.setdefault((t, n), []).append(f)
     static = _static_players()
     by_key = {}
     for folded, recs in static.items():
         f, last, suf = _key_full(folded)
         for pid, full, active in recs:
             by_key.setdefault(last, []).append((f, full, suf, active))
-    fulls, ids = [], []
+    fulls, ids, seen = [], [], {}
     for team, name in zip(df["Team"], df["Name"]):
-        full = _full_name_for(team, name, names_map, by_key)
+        same = names_map.get((team, name))
+        k = seen[(team, name)] = seen.get((team, name), -1) + 1
+        full = _full_name_for(team, name, {(team, name): same[min(k, len(same) - 1)]} if same else {}, by_key)
         recs = static.get(_fold(full), []) if full else []
         recs = sorted(recs, key=lambda r: not r[2])           # an active player before a retired namesake
         fulls.append(full or name)
@@ -154,18 +189,18 @@ def _table(kind, _mtime=None):
     return df
 
 
-def _mtime(kind):
+def _mtime(kind, season=None):
     try:
-        return (os.path.getmtime(RATINGS_CSV if kind == RATINGS else TENDENCIES_CSV),
+        return (os.path.getmtime(_path(kind, season)),
                 os.path.getmtime(NAMES_CSV) if os.path.exists(NAMES_CSV) else 0)
     except OSError:
         return None
 
 
-def table(kind) -> pd.DataFrame:
+def table(kind, season=None) -> pd.DataFrame:
     """The whole spreadsheet (re-read when the file changes). Columns: Team, Name, FULL_NAME, PLAYER_ID, Position,
     Age, then the numbers."""
-    return _table(kind, _mtime(kind)).copy()
+    return _table(kind, _mtime(kind, season), season).copy()
 
 
 def columns(kind) -> list:
@@ -195,25 +230,28 @@ def kind_of_source(source):
     return next((k for k, s in SOURCE_OF.items() if s == source), None)
 
 
-def league_frame(kind) -> pd.DataFrame:
+def league_frame(kind, season=None) -> pd.DataFrame:
     """One row per player with numbers, in the shape the dashboard's stat tables have: PLAYER_ID, PLAYER_NAME (full
     name), TEAM_NAME, then every column."""
-    df = table(kind)
+    df = table(kind, season)
     if df.empty:
-        return pd.DataFrame(columns=["PLAYER_ID", "PLAYER_NAME", "TEAM_NAME"])
+        return pd.DataFrame(columns=["PLAYER_ID", "PLAYER_NAME", "TEAM_NAME"] + columns(kind))
+    for c in columns(kind):                            # (a stat an older 2K didn't have: blank)
+        if c not in df.columns:
+            df[c] = float("nan")
     out = df.rename(columns={"FULL_NAME": "PLAYER_NAME", "Team": "TEAM_NAME"})
     keep = ["PLAYER_ID", "PLAYER_NAME", "TEAM_NAME", "Position", "Age"] + columns(kind) + \
         (["POTENTIAL_GRADE"] if "POTENTIAL_GRADE" in out.columns else [])
     return out[[c for c in keep if c in out.columns]].reset_index(drop=True)
 
 
-def lookup(kind, roster):
+def lookup(kind, roster, season=None):
     """{index of each roster row: that player's spreadsheet row (a pandas Series) or None}.
 
     roster: DataFrame with PLAYER (full name), and PLAYER_ID / AGE / POSITION when known (an NBA team roster, or the
     league's stat table renamed). A player is found by id, then by full name, then by "T. Maxey"-style name -- on
     the same team first; two candidates are told apart by age, then position."""
-    df = _table(kind, _mtime(kind))
+    df = _table(kind, _mtime(kind, season), season)
     out = {}
     if df.empty or roster is None or len(roster) == 0:
         return {i: None for i in (roster.index if roster is not None else [])}
