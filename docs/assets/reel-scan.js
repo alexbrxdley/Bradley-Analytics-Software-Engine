@@ -140,7 +140,10 @@
   }
   // when the game clock says el -> the moment in the video, or null when that bit of the game isn't in it
   function place(C, el) {
-    var a = null, b = null; for (var i = 0; i < C.length; i++) { if (C[i].el <= el + 0.6) a = C[i]; else { b = C[i]; break; } }
+    var a = null, b = null, n = -1; for (var i = 0; i < C.length; i++) { if (C[i].el <= el + 0.6) { a = C[i]; n = i; } else { b = C[i]; break; } }
+    // (the clock can stand still on that second after the basket -- the end of a quarter, a foul -- while the video goes on: the
+    //  basket is when the clock got there, not when it left)
+    if (a && Math.abs(a.el - el) < 1.2) { var f = n; while (f > 0 && Math.abs(C[f - 1].el - a.el) < 0.35 && a.t - C[f - 1].t < 40) f--; if (a.t - C[f].t > 1.7) return C[f].t + Math.max(0, el - C[f].el); }
     var da = a ? el - a.el : 1e9, db = b ? b.el - el : 1e9;
     if (a && b && Math.abs((b.el - a.el) - (b.t - a.t)) < 2.2 && b.t - a.t < 40) return a.t + Math.max(0, da);
     // (the clip stops being readable -- the replay -- just after the basket, or starts on it)

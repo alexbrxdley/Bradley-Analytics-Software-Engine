@@ -117,12 +117,17 @@
   // (ESPN's clock is the shot's: a three is in the air a little longer)
   function sure(p) { return p.ev && p.p && p.p[0] && p.k !== "ft" && Math.abs(p.e - p.s - 10) < 0.06; }
   function wasRead(ix) { return !!(ix && ix.plays && ix.plays.filter(sure).length >= 8); }
+  // (near the end of a quarter the clock stands still after a basket, sometimes for many seconds of the video: the moment read
+  //  from it can be the close-up afterwards, not the shot. Those plays are only used when a reel can't be made without them)
+  function stopped(p) { var c = clkOf(p.clk); return p.per >= 4 ? c <= 121 : c <= 61; }
+  function clkOf(d) { var m = /(\d+):(\d+)/.exec(String(d || "")); return m ? +m[1] * 60 + +m[2] : parseFloat(d) || 0; }
+  var LOOSE = {};
   function known(g, M, ix) {
     var have = Object.assign({}, M.at);
     if (wasRead(ix)) ix.plays.forEach(function (p) {
       if (!sure(p)) return; var t = timeOf(p.per || 1, p.clk || 0), b = null, bd = 6;
       (g.shots || []).forEach(function (s) { if (!s[5] || (String(p.p[0][0]) !== String(s[1]) && fold(p.p[0][1]) !== fold(nameOf(g, s[1])))) return; var d = Math.abs(t - s[0]); if (d < bd) { bd = d; b = s; } });
-      if (b && have[keyOf(b)] == null && !M.no[keyOf(b)]) have[keyOf(b)] = p.s + 5.5 + (b[6] === 3 ? 1.3 : 0.4);
+      if (b && have[keyOf(b)] == null && !M.no[keyOf(b)]) { have[keyOf(b)] = p.s + 5.5 + (b[6] === 3 ? 1.3 : 0.4); if (stopped(p)) LOOSE[keyOf(b)] = 1; }
     });
     return have;
   }
@@ -208,6 +213,7 @@
       (sea.passes || []).concat(sea.top8 || [], sea.passer ? [sea.passer] : []).forEach(function (p) { need[p.id] = p; }); ["l3", "l4", "l5"].forEach(function (k) { var L = (sea[k] || [])[0]; if (L) L.ids.forEach(function (id) { need[id] = sea.byId[id]; }); });
       var small = (g.players || []).filter(function (p) { return p.team === who.side; }).slice(0, 14);
       return Promise.all(Object.keys(need).map(function (id) { return within(face(id), 7000, null).then(function (im) { if (need[id]) need[id].img = im; if (sea.byId && sea.byId[id]) sea.byId[id].img = im; }); }).concat(small.map(function (p) { return within(img(p.img), 7000, null).then(function (im) { heads[p.id] = im; }); }))).then(function () {
+        (sea.passes || []).concat(sea.top8 || [], sea.passer ? [sea.passer] : []).forEach(function (p) { if (!p.img && need[p.id]) p.img = need[p.id].img; });
         var S = sea.season || (function () { var d = new Date(g.when || Date.now()), y = d.getFullYear() - (d.getMonth() < 8 ? 1 : 0); return y + "-" + String((y + 1) % 100).padStart(2, "0"); })(), full = sea.teamFull || team.name || team.tri;
         // (the season can't be reached: the game's own shots stand in, and the scenes that need the season are left out)
         if (!sea.shots || !sea.shots.length) sea.shots = (g.shots || []).filter(function (s) { return mine(who, s[1]); }).map(function (s) { return { x: s[3], y: s[4], made: s[5], v: s[6], per: s[7] }; });
@@ -376,7 +382,7 @@
     if (l) l.textContent = on ? "GENERATING " + CUR.p + "%" : "REEL GENERATOR"; else if (on && !n) { n = document.createElement("span"); n.className = "rg-n"; b.querySelector(".rg-core").appendChild(n); } if (!l && n) { if (on) n.textContent = CUR.p + "%"; else n.remove(); }
   }
   function making() { [].forEach.call(document.querySelectorAll(".ba-reel-gen"), paint); }
-  function warm() { return Promise.all([script("/assets/hl-index.js?v=5", function () { return !!window.BAHLIndex; }), script("/assets/reel-scan.js?v=2", function () { return !!window.BAReelScan; }), script("/assets/reel-scenes.js?v=9", function () { return !!window.BAReelScenes; }), script("/assets/depth.js?v=2", function () { return !!window.BADepth; })]).catch(function () {}); }
+  function warm() { return Promise.all([script("/assets/hl-index.js?v=5", function () { return !!window.BAHLIndex; }), script("/assets/reel-scan.js?v=3", function () { return !!window.BAReelScan; }), script("/assets/reel-scenes.js?v=10", function () { return !!window.BAReelScenes; }), script("/assets/depth.js?v=2", function () { return !!window.BADepth; })]).catch(function () {}); }
   // the sheet is up at once; the game and its video are filled in as they come
   function open(b, game) {
     var shade = shadeOf('<div class="rg-h"><b>Reel Generator</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + '</button></div><div class="rg-in"><div class="rg-load"></div></div>', "Reel Generator");
@@ -415,7 +421,10 @@
     shade.innerHTML = '<div class="rg-box" role="dialog" aria-label="' + label + '">' + html + "</div>"; shade.addEventListener("click", function (e) { if (e.target === shade || e.target.closest(".rg-x")) lower(shade); }); return raise(shade);
   }
   // his plays that were found in the video, put in the reel's eight spots -- or null when there aren't enough
-  function readyWith(who, have) { return filled(planOf(who.all.filter(function (p) { return have[p.key] != null; }), have)); }
+  function readyWith(who, have) {
+    var all = who.all.filter(function (p) { return have[p.key] != null; }), go = function (L) { return filled(planOf(L, have)); };
+    return go(all.filter(function (p) { return !LOOSE[p.key]; })) || go(all);
+  }
   function canRead() { return !!(window.BAReelScan && window.BAReelScan.can()); }
   function pick2(btn, g, V, shade) {
     var read = V && wasRead(V.ix), have = V ? known(g, marksOf(g, V.vid), V.ix) : {}, list = eligible(g); if (read) list = list.filter(function (x) { return readyWith(x, have); });
@@ -514,13 +523,13 @@
   // his numbers and pictures, asked for once
   var GOT = {};
   function gathered(g, who, set) {
-    var k = g.id + ":" + who.id + ":" + who.slots.map(function (p) { return p.key; }).join(), q = GOT[k]; if (!q) { q = GOT[k] = { on: [], v: 0 }; q.p = script("/assets/reel-scenes.js?v=9", function () { return !!window.BAReelScenes; }).then(function () { return gather(g, who, function (v) { q.v = v; q.on.forEach(function (f) { f(v); }); }); }); q.p.catch(function () { delete GOT[k]; }); }
+    var k = g.id + ":" + who.id + ":" + who.slots.map(function (p) { return p.key; }).join(), q = GOT[k]; if (!q) { q = GOT[k] = { on: [], v: 0 }; q.p = script("/assets/reel-scenes.js?v=10", function () { return !!window.BAReelScenes; }).then(function () { return gather(g, who, function (v) { q.v = v; q.on.forEach(function (f) { f(v); }); }); }); q.p.catch(function () { delete GOT[k]; }); }
     q.on.push(set); set(q.v); return q.p;
   }
   // On a phone the reel is made on a page of its own (reel.html), with nothing else of the app on it: the app, its live games and
   // its stories together with a reel are more than an iPhone gives one page, and it shuts such a page down in the middle.
   // TRY: how many times that page was shut down anyway; each time it asks for less, and the reel still comes.
-  var PAGE = window.BA_REEL_PAGE || null, TRY = PAGE ? PAGE.again || 0 : 0, NP = PHONE ? 1 : 2;
+  var PAGE = window.BA_REEL_PAGE || null, TRY = PAGE ? PAGE.again || 0 : 0, NP = PHONE && !(PAGE && TRY === 0) ? 1 : 2;       // (two players take turns; one, if the phone has shut the page down before)
   function ownPage(g, who, V) {
     if (!PHONE || PAGE) return false; var w = window; try { if (window.top !== window && window.top.location.origin === location.origin) w = window.top; } catch (e) {}
     try { sessionStorage.setItem("ba:reel", JSON.stringify({ g: g, who: who.id, vid: V.vid, at: Date.now() })); } catch (e) { return false; }
@@ -534,9 +543,9 @@
     var to = 0.02, sh = 0.01, mv = setInterval(function () { sh = Math.max(sh, sh + (Math.max(to, Math.min(0.94, sh + 0.02)) - sh) * (to > sh ? 0.22 : 0.05)); var q = Math.max(1, Math.min(99, Math.round(sh * 100))); if (CUR && CUR.p !== q) { CUR.p = q; making(); } }, 120), ok = false;
     var set = function (p) { to = Math.max(to, p); };
     var opp = g[who.side === "home" ? "away" : "home"], F = null, D, draw, own = files || drawn; set(0.02);
-    script("/assets/reel-scenes.js?v=9", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gathered(g, who, function (v) { set(Math.max(0.02, v * (own ? 1 : 6))); }), filmFrom(files, who.slots)]); }).then(function (r) {
-      D = r[0]; F = r[1]; set(own ? 0.1 : 0.9); if (F) D.clip = clipper(F); draw = window.BAReelScenes.plan(D);
-      if (!own) { return watch(draw, D, g, who, V, { set: set, again: function () { open(btn, g); }, save: function () { saveAs(btn, g, who, slots, V, have); } }).then(function () { ok = true; }); }
+    script("/assets/reel-scenes.js?v=10", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gathered(g, who, function (v) { set(Math.max(0.02, v * (own ? 1 : 6))); }), filmFrom(files, who.slots)]); }).then(function (r) {
+      D = r[0]; F = r[1]; set(own ? 0.1 : 0.9); if (F) D.clip = clipper(F); D.chartsOnly = !!drawn; draw = window.BAReelScenes.plan(D);
+      if (!own) { return watch(draw, D, g, who, V, { set: set, again: function () { open(btn, g); }, save: function (back, shut) { saveAs(btn, g, who, slots, V, have, back, shut); } }).then(function () { ok = true; }); }
       return (F ? (cutTo(F, draw), frameIt(F, draw, D.who, g, function (p) { set(0.1 + 0.2 * p); })) : Promise.resolve()).then(function () { return soundtrack(F, draw); }).then(function (snd) {
         var from = F ? 0.3 : 0.1, prog = function (p) { set(from + (1 - from) * p); };
         return encodeFast(draw, prog, F, snd).catch(function (e) { if (window.console) console.warn("reel: recording instead", e); return record(draw, prog, F, snd); });
@@ -547,16 +556,18 @@
     }).catch(function (e) { alert((e && e.message) || "Couldn't make the reel."); })
       .then(function () { clearInterval(mv); busy = false; CUR = null; making(); if (ok) [].forEach.call(document.querySelectorAll(".ba-reel-gen"), function (b) { b.classList.add("done"); setTimeout(function () { b.classList.remove("done"); }, 2500); }); });
   }
-  // a video to keep: what can be in it
-  function saveAs(btn, g, who, slots, V, have) {
-    var shade = shadeOf('<div class="rg-h"><b>Save a video</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
-      '<p class="rg-sub">The highlights play from YouTube, and a website can\u2019t put YouTube\u2019s video in a file. Add footage you have the right to use, and the same plays are cut from it.</p>' +
-      '<label class="rg-clips"><input type="file" accept="video/*" multiple><span>One file: this game\u2019s full highlight video. Or eight clips, in the reel\u2019s order.</span></label>' +
-      '<button type="button" class="rg-go" disabled>Make the video</button><button type="button" class="rg-plain">Save it with the plays drawn on a court instead</button>', "Save a video"), files = [], go = shade.querySelector(".rg-go");
+  // a video to keep: a real file, for the camera roll or the share sheet (Instagram, Messages...)
+  function saveAs(btn, g, who, slots, V, have, back, shut) {
+    var shade = shadeOf('<div class="rg-h"><b>Save or share the video</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
+      '<p class="rg-sub">You get a real video file for your camera roll, Instagram or Messages. YouTube\u2019s own footage can\u2019t be put in a file, so the highlights in it come from clips you add.</p>' +
+      '<label class="rg-clips"><input type="file" accept="video/*" multiple><span>Add your highlight clips (up to eight, in order)</span></label>' +
+      '<button type="button" class="rg-go" disabled>Make the video with my clips</button><button type="button" class="rg-go rg-charts">Make it now, charts only</button><button type="button" class="rg-plain">Send a link to the full reel instead</button>', "Save or share the video"), files = [], go = shade.querySelector(".rg-go"), gone = false; shade.style.zIndex = 2147483400; shade.querySelector(".rg-charts").style.cssText = "background:none;border:1.5px solid rgba(212,175,55,.7);color:#F5D370;margin-top:0";
     shade.querySelector("input").addEventListener("change", function () { files = [].slice.call(this.files || [], 0, 8); go.disabled = !files.length; this.nextElementSibling.textContent = files.length === 1 ? files[0].name : files.length + " clips, in this order: " + files.map(function (f) { return f.name; }).join(", "); });
     shade.addEventListener("click", function (e) {
-            if (e.target === go && files.length) { lower(shade); make(btn, g, who, slots, V, have, files); }
-      if (e.target.closest(".rg-plain")) { lower(shade); make(btn, g, who, slots, V, have, null, true); }
+      var made = e.target === go && files.length ? files : e.target.closest(".rg-charts") ? [] : null;
+      if (made) { gone = true; lower(shade); if (shut) shut(); make(btn, g, who, slots, V, have, made.length ? made : null, !made.length); return; }
+      if (e.target.closest(".rg-plain")) return share(g, who, e.target.closest(".rg-plain"));
+      if (e.target === shade || e.target.closest(".rg-x")) { if (!gone && back) back(); }
     });
   }
   function clipEls(files) {
@@ -599,9 +610,9 @@
   function prep(V) { if (PRE && PRE.vid === V.vid && !PRE.used && PRE.box.isConnected) return; drop(); var box = stageOf(); box.classList.add("rg-pre", "rg-ui"); document.body.appendChild(box); PRE = { vid: V.vid, box: box, Y: [null, null], from: [0, 0] }; }
   function drop() { if (!PRE) return; clearInterval(PRE.iv); if (!PRE.used) { PRE.Y.forEach(function (P) { if (P) P.end(); }); PRE.box.remove(); } PRE = null; }
   function stageOf() { var box = document.createElement("div"); box.className = "rg-watch"; box.innerHTML = '<div class="rg-wf"><div class="rg-yt on"></div><div class="rg-yt"></div><canvas width="' + W + '" height="' + H + '"></canvas></div><button type="button" class="rg-x" aria-label="Close">' + X_SVG + '</button><button type="button" class="rg-snd" hidden aria-label="Sound on">' + SND_SVG + "Sound on</button>"; return box; }
-  function startsOf(draw, who) { return draw.plays.map(function (x) { var t = who.slots[x.slot].real.at; return Math.max(0, t - x.dur * (x.box[2] < W ? 0.45 : 0.7)); }); }
+  function startsOf(draw, who) { return draw.plays.map(function (x) { var t = who.slots[x.slot].real.at; return Math.max(0, t - x.dur * (x.box[2] < W ? 0.6 : 0.7)); }); }
   function jump(P, t) { P.sk = true; P.clr = 0; P.want = 1; P.cmd("setPlaybackRate", [1]); P.seek(Math.max(0, t)); }
-  function speed(P, r) { if (P.want !== r) { P.want = r; P.cmd("setPlaybackRate", [r]); } }
+  function speed(P, r) { var n = performance.now(); if (P.want !== r && (r === 1 || n - (P.rt || 0) > 900)) { P.rt = n; P.want = r; P.cmd("setPlaybackRate", [r]); } }
   function clear(P, n) { if (P.state === 1 && P.at && P.sk !== false) { P.sk = false; P.clr = n + CLEAR; } return P.sk === false && P.clr && n >= P.clr; }
   // his first two highlights, running out of sight and waiting just before the play
   function aim(who, g, V) {
@@ -622,7 +633,8 @@
     function show() { if (up) return; up = true; if (PAGE) PAGE.shown(); box.classList.remove("rg-pre"); raise(box); if (next.set) next.set(1); if (started) { started(); started = null; } }
     var acts = document.createElement("div"); acts.className = "rg-bar"; acts.innerHTML = '<button type="button" class="rg-save" data-a="share">Share</button><button type="button" class="rg-save" data-a="save">' + (PHONE ? "Save video" : "Download video") + "</button>"; box.appendChild(acts);
     var wf = box.querySelector(".rg-wf"), cv = box.querySelector("canvas"), c = cv.getContext("2d"), holes = box.querySelectorAll(".rg-yt"), TOUCH = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent), loud = !TOUCH, raf = 0, over = false; holes[0].classList.remove("on");
-    var side = sideOf(marksOf(g, V.vid), V.ix), from = startsOf(draw, who), Q = draw.plays.map(function (x, k) {
+    var side = sideOf(marksOf(g, V.vid), V.ix), from = startsOf(draw, who); draw.plays.forEach(function (x, k) { var y = draw.plays[k + 1]; if (NP === 1 && y && Math.abs(x.at + x.dur - y.at) < 0.05) from[k] = Math.max(0, from[k + 1] - x.dur); });      // (one player, and the next highlight comes straight after: the same stretch of video, played on)
+    var Q = draw.plays.map(function (x, k) {
       var p = who.slots[x.slot], t = p.real.at, at1 = who.side === "home" ? side : side === "L" ? "R" : side === "R" ? "L" : null, flip = p.per > 2;
       return { at: x.at, dur: x.dur, box: x.box, slot: x.slot, from: from[k], hit: t - from[k], ft: dist(p.shot[3], p.shot[4]), to: !at1 ? 0 : (at1 === "L") !== flip ? -1 : 1 };
     });
@@ -649,19 +661,19 @@
     function quiet(P, m) { if (P.muted !== m) { P.muted = m; P.cmd(m ? "mute" : "unMute"); } }
     // a play that's over: its player goes straight to the one after next
     function release(o) {
-      var k = o % NP, j = o + NP, R = Y[k]; if (next2[k] !== o || !R) return; next2[k] = j; quiet(R, true); holes[k].classList.remove("on");
+      var k = o % NP, j = o + NP, R = Y[k]; if (next2[k] !== o || !R) return; next2[k] = j; if (NP === 1 && Q[j] && Math.abs(Q[o].at + Q[o].dur - Q[j].at) < 0.05) return; quiet(R, true); holes[k].classList.remove("on");
       if (Q[j]) { place(j, 0); jump(R, Q[j].from - Math.max(lead(Q[j]), Math.min(12, Q[j].at - T - 0.6))); } else R.cmd("pauseVideo");
     }
     function tick() {
       raf = requestAnimationFrame(tick); var n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; if (over) return;
       var i = -1; Q.forEach(function (q, k) { if (T >= q.at && T < q.at + q.dur) i = k; });
-      if (NP > 1 && !Y[1] && Y[0] && (Y[0].state === 1 || missed || n - t00 > 6000)) { var q1 = Q[next2[1]] || Q[1]; Y[1] = mkp(box, 1, V.vid, q1.from - lead(q1)); }
+      if (NP > 1 && !Y[1] && Y[0] && (Y[0].state === 1 || missed || n - t00 > 6000)) { var q1 = Q[next2[1]] || Q[1]; Y[1] = mkp(box, 1, V.vid, q1.from - Math.max(lead(q1), Math.min(12, q1.at - T - 0.6))); }
       // the players out of sight: on their way to their next play, arriving as its turn comes
       Y.forEach(function (P, k) {
         if (!P) return; if (P.err) return; var j = next2[k], q = Q[j]; if (!q || on === j) return; var due = Math.max(0, q.at - T), ok = clear(P, n), left = q.from - P.now();
         if (P.ok && P.state !== 1 && P.state !== 3 && n - (P.ask || 0) > 1500) { P.ask = n; P.cmd("playVideo"); }
         if (P.state !== 1) return; if (left < -0.6 && due > 0.2) return jump(P, q.from - Math.max(lead(q), Math.min(12, due)));
-        if (due > 0.05) speed(P, left - due > 0.35 ? 2 : left - due < -0.35 ? (ok ? 0.5 : 1) : 1); else speed(P, left > 1.2 && ok ? 2 : 1);
+        if (due > 0.05) speed(P, left - due > 0.5 ? 2 : left - due < -0.5 ? (ok ? 0.5 : 1) : Math.abs(left - due) < 0.2 ? 1 : P.want); else speed(P, left > 1.2 && ok ? 2 : 1);
       });
       if (on >= 0 && i !== on) { release(on); on = -1; }                       // (over: its player goes to its next play at once)
       if (noVideo && i >= 0) { show(); missed++; T = Q[i].at + Q[i].dur + 0.001; return; }
@@ -690,14 +702,14 @@
       if (n - PAINT < 29) return; PAINT = n; c.clearRect(0, 0, W, H); draw(c, T);
     }
     // (from the top)
-    function restart() { over = false; played = missed = 0; on = -1; T = 0; held = 0; next2 = [0, 1].slice(0, NP); last = performance.now(); [0, 1].slice(0, NP).forEach(function (k) { if (!Y[k]) return; quiet(Y[k], true); holes[k].classList.remove("on"); jump(Y[k], Q[k].from - lead(Q[k])); }); var e = box.querySelector(".rg-end"); if (e) e.remove(); }
+    function restart() { over = false; played = missed = 0; on = -1; T = 0; held = 0; next2 = [0, 1].slice(0, NP); last = performance.now(); [0, 1].slice(0, NP).forEach(function (k) { if (!Y[k]) return; quiet(Y[k], true); holes[k].classList.remove("on"); jump(Y[k], Q[k].from - Math.max(lead(Q[k]), Math.min(12, Q[k].at - 0.6))); }); var e = box.querySelector(".rg-end"); if (e) e.remove(); }
     function panel(html) { over = true; Y.forEach(function (P) { if (P) P.cmd("pauseVideo"); }); var e = document.createElement("div"); e.className = "rg-end"; e.innerHTML = html; wf.appendChild(e); }
     function end() { if (PAGE) PAGE.done(); draw(c, draw.total - 0.01); panel((missed ? "<p>" + (played ? missed + (missed === 1 ? " highlight" : " highlights") + " didn\u2019t load in time." : "YouTube\u2019s clips didn\u2019t start on this phone. If Low Power Mode is on, turn it off in Settings > Battery.") + " <small>(" + played + "/" + Q.length + ", " + (Y[0] ? Y[0].err ? "e" + Y[0].err : "s" + Y[0].state : "-") + ")</small></p>" : "") + '<button type="button" class="rg-go" data-a="re">Watch again</button><button type="button" data-a="again">Another player</button><button type="button" data-a="x">Done</button>'); }
     function close() { cancelAnimationFrame(raf); cancelAnimationFrame(raf + 1); D.clip = null; if (started) { started(); started = null; } Y.forEach(function (P) { if (P) P.end(); }); lower(box); }
     box.addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return; var a = b.getAttribute("data-a");
       if (b.classList.contains("rg-snd")) { loud = true; if (on >= 0) quiet(Y[on % NP], false); b.hidden = true; return; }
-      if (a === "re") return restart(); if (a === "share") return share(g, who, b); close(); if (PAGE && (a === "x" || b.classList.contains("rg-x"))) return PAGE.leave(); if (a === "again") next.again(); if (a === "save") next.save();
+      if (a === "re") return restart(); if (a === "share" || a === "save") { Y.forEach(function (P) { if (P) P.cmd("pauseVideo"); }); var was = over; over = true; return next.save(function () { over = was; last = performance.now(); if (!was) Y.forEach(function (P) { if (P) P.cmd("playVideo"); }); }, close); } close(); if (PAGE && (a === "x" || b.classList.contains("rg-x"))) return PAGE.leave(); if (a === "again") next.again();
     });
     box.querySelector(".rg-snd").hidden = !TOUCH; last = performance.now(); tick(); return begun;
   }
@@ -725,7 +737,7 @@
     var q = null; try { q = JSON.parse(sessionStorage.getItem("ba:reel") || "null"); } catch (e) {} if (!q || !q.g) return Promise.reject(new Error("none"));
     var g = q.g, b = document.createElement("button"); return within(warm(), 9000, null).then(function () { return indexOf(q.vid); }).then(function (ix) {
       var V = { vid: q.vid, ix: ix }, x = eligible(g).filter(function (z) { return z.id === q.who; })[0], have = known(g, marksOf(g, q.vid), ix), r = x && readyWith(x, have); if (!r) throw new Error("none");
-      set(x); var iv = setInterval(function () { set(null, CUR ? CUR.p : 99); if (!CUR) clearInterval(iv); }, 150); return make(b, g, x, r, V, have);
+      set(x); setInterval(function () { if (CUR) set(null, CUR.p); }, 150); return make(b, g, x, r, V, have);
     });
   }
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", linked); else setTimeout(linked, 0);

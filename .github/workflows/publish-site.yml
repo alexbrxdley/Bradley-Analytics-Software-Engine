@@ -124,10 +124,10 @@ jobs:
           # (the server checks @usernames on game scores with Supabase, when accounts are set up)
           if [ -n "$SB_URL" ] && [ -n "$SB_KEY" ]; then
             SB_URL=$(printf '%s' "$SB_URL" | sed -E 's#^(https://[^/]+).*$#\1#')
-            npx --yes wrangler@4 deploy --var "SUPABASE_URL:$SB_URL" --var "SUPABASE_KEY:$SB_KEY"
-          else
-            npx --yes wrangler@4 deploy
+            set -- --var "SUPABASE_URL:$SB_URL" --var "SUPABASE_KEY:$SB_KEY"
           fi
+          # (if Cloudflare ever refuses the leaderboards' own storage, the site still publishes, with them in KV as before)
+          npx --yes wrangler@4 deploy "$@" || { sed -i '/^# boards:start/,/^# boards:end/d' wrangler.toml; npx --yes wrangler@4 deploy "$@"; }
       - name: The dashboard's private keys (to the site's server)
         working-directory: worker
         env:

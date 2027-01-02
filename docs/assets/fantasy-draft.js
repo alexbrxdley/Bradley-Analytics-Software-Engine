@@ -343,7 +343,7 @@
         var e = { name: n, score: rec.wins, extra: { rec: rec.wins + "-" + (82 - rec.wins), tot: rec.total.toFixed(1) }, detail: detail };
         try { if (window.BAAccount && window.BAAccount.saveDraft) window.BAAccount.saveDraft(DAY, rec.wins, e.extra.rec, detail.rows); } catch (er) {}
         return B.submit(GAME, DAY, e).then(function (r) { return [r]; });
-      }).then(function (r) { root.querySelector(".fd-saved").textContent = r[0].rank ? "Posted: #" + r[0].rank + " today." : "Saved."; boards(); });
+      }).then(function (r) { root.querySelector(".fd-saved").textContent = r[0].shared ? "Posted" + (r[0].rank ? ": #" + r[0].rank + " today." : ".") : "The leaderboard didn't answer. Your team is saved, and posts by itself the next time you open this page."; boards(); });
     });
     var again = root.querySelector(".fd-again");
     if (again) again.addEventListener("click", function () { begin(); });

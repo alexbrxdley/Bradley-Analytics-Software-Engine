@@ -19,7 +19,8 @@
 // tonight). Writes only happen when something changes, which keeps it inside Cloudflare's free plan.
 import { KINDS as KIND_LIST, TEAMS, detect, detectNews, detectHighlights, due, recapFor, reminder, allowed, gameDay, pictureFor } from "./alerts.js";
 import { sendPush } from "./webpush.js";
-import { handleGames } from "./games.js";
+import { games as handleGames, GameBoards } from "./boards.js";
+export { GameBoards };
 import { handleNba, handleImg } from "./nba.js";
 import { handleAi, handleGh } from "./site_api.js";
 import { handleInstagram, refreshInstagram } from "./instagram.js";
@@ -96,7 +97,7 @@ export default {
     if (url.pathname.startsWith("/games/")) {
       if (req.method === "POST" && !h["Access-Control-Allow-Origin"]) return json({ error: "origin not allowed" }, 403, h);
       const [status, body] = await handleGames(req, env, url, ctx);
-      return json(body, status, h);
+      return json(body, status, { ...h, "Cache-Control": "no-store" });
     }
     // a Database address that has no page of its own (yet): the Database page, which opens the dashboard there
     if (req.method === "GET" && env.ASSETS && /^\/(players|teams|seasons|draft|leaders|shot-charts)(\/|$)/.test(url.pathname)) {

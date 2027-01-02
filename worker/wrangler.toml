@@ -36,3 +36,14 @@ VAPID_PUBLIC_KEY = "BD3TBooYVC-TW3CrWhCj5HEMQvIYvCjPn95Wf2QVj8qImMzQf0BbWrgUW1aJ
 [[kv_namespaces]]
 binding = "ALERTS"
 id = "16f38f18b3a64d2a8f1342c0b23e9cf0"
+
+# the games' leaderboards have their own storage (src/boards.js), so the alerts can't use up their daily writes
+# boards:start
+[[durable_objects.bindings]]
+name = "BOARDS"
+class_name = "GameBoards"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameBoards"]
+# boards:end

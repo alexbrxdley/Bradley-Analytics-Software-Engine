@@ -264,6 +264,7 @@
     var add = function (d, f, x) { S.push(Object.assign({ d: d, f: f }, x || {})); };
     // a highlight: his film if there is some, filling the frame, else the shot drawn
     var play = function (slot, d, lines, x) {
+      if (D.chartsOnly) return;                            // (a video file with the charts only)
       add(d, function (c, u) {
         var k = D.clip && D.clip(slot, u, d);
         if (k) film(c, k, 0, 0, W, H); else flight(c, u, d, B[slot], D);
@@ -285,7 +286,7 @@
       // (the dots that have landed are kept in one picture)
       if (!DOTS || DOTS.up > up) { DOTS = document.createElement("canvas"); DOTS.width = W * 1.5; DOTS.height = H * 1.5; DOTS.up = -1; DOTS.on = new Uint8Array(n); DOTS.getContext("2d").scale(1.5, 1.5); } DOTS.up = up; var dx = DOTS.getContext("2d");
       shots.forEach(function (s, i) { if (DOTS.on[i]) return; var order = (i * 7919) % n; if (order > up) return; var q = CH.P(s.x, s.y), k = cl((up - order) / (n * 0.12)); if (k >= 1) { DOTS.on[i] = 1; dx.fillStyle = s.made ? col : "#8b8b8b"; dx.beginPath(); dx.arc(q[0], q[1], 4.7, 0, 7); dx.fill(); return; } c.globalAlpha = k; c.fillStyle = s.made ? col : "#8b8b8b"; c.beginPath(); c.arc(q[0], q[1] - (1 - k) * 60, 4.7, 0, 7); c.fill(); }); c.globalAlpha = 1; c.drawImage(DOTS, 0, 0, W, H); ring(c, bp[0], bp[1], 11, u + 0.2, col); c.restore();
-      title(c, ["LIVE", "SHOT CHARTS"], 236, u - 0.7); header(c, D, 372, u - 0.85);
+      title(c, ["LIVE AND HISTORIC", "SHOT CHARTS"], 236, u - 0.7); header(c, D, 372, u - 0.85);
       card(c, bp[0] + (bp[0] < W / 2 ? 2 : -372), bp[1] + 34, 372, [[(bs[5] ? "Make" : "Miss") + " \u00b7 " + (bs[6] === 3 ? "3PT" : "2PT") + ", " + Math.round(ftOf(bs[3], bs[4])) + " ft", 26, GOLD, 800], Object.assign([res(best), 24, "#fff", 600], { win: won(best) }), [day(when(best)), 21, "#9a968c", 500], [clockTxt(best), 21, "#9a968c", 500]], u - 1.75, D, { hint: false });
     });
     // 3. the app: the home page, then down to the live windows
@@ -299,11 +300,15 @@
       win(c, 18, 1046, 300, 700, "SHOT CHART"); win(c, 340, 1046, 362, 700, "PLAYER CARD"); if (who.photo) cover(c, who.photo, 366, 1120, 100, 84, true); txt(c, who.name, 482, 1152, 25, "#fff", 700, "left", SERIF, 200); c.restore(); bar(c);
       var a = 1 - cl((u - 1.35) / 0.4); c.save(); c.globalAlpha = 0.2 * a; c.fillStyle = "#000"; c.fillRect(0, 100, W, H); c.globalAlpha = a; title(c, ["LIVE GAME", "ANALYTICS"], 690, u - 0.05, 72); c.restore();
     });
+    var scoreboard = function (c) {
+      var q = c.createLinearGradient(60, 110, 660, 448); q.addColorStop(0, rgba(blend(D.colors.away, "#000", 0.55), 1)); q.addColorStop(1, rgba(blend(D.colors.home, "#000", 0.55), 1)); c.fillStyle = q; c.fillRect(60, 110, 600, 338);
+      [["away", 190], ["home", 530]].forEach(function (z) { if (D.pics.logo[z[0]]) contain(c, D.pics.logo[z[0]], z[1] - 80, 150, 160, 160); txt(c, String(g[z[0]].score), z[1], 400, 76, "#fff", 800, "center"); }); txt(c, g.final ? "FINAL" : "LIVE", W / 2, 290, 26, GOLD, 800, "center");
+    };
     // ...every live window in turn, more of his highlights playing above them
     var each = 0.98;
     add(live.length * each + 0.1, function (c, u, d) {
       c.fillStyle = "#070707"; c.fillRect(0, 0, W, H); var i = Math.min(live.length - 1, Math.floor(u / each)), r = u - i * each, sl = i < live.length - 1 ? io((r - each + 0.17) / 0.17) : 0;
-      var kk = D.clip && D.clip(1, u, d); c.save(); rr(c, 60, 110, 600, 338, 16); c.clip(); if (kk) film(c, kk, 60, 110, 600, 338); else { c.translate(60, 110 - 230); c.scale(600 / W, 600 / W); var seg = 3.05, m = Math.floor(u / seg); flight(c, u - m * seg, seg, B[[1, 3, 4][m % 3]], D, { bare: true }); } c.restore();
+      var kk = D.clip && D.clip(1, u, d); c.save(); rr(c, 60, 110, 600, 338, 16); c.clip(); if (kk) film(c, kk, 60, 110, 600, 338); else if (D.chartsOnly) scoreboard(c); else { c.translate(60, 110 - 230); c.scale(600 / W, 600 / W); var seg = 3.05, m = Math.floor(u / seg); flight(c, u - m * seg, seg, B[[1, 3, 4][m % 3]], D, { bare: true }); } c.restore();
       c.save(); c.translate(-sl * 640, 0); live[i](c, cl((r + 0.05) / (each - 0.3))); c.restore(); if (sl > 0) { c.save(); c.translate((1 - sl) * 640, 0); live[i + 1](c, 0.02); c.restore(); } bar(c);
     }, { slot: 1, box: [60, 110, 600, 338] });
     // 4. a pass; a flash; his passing web

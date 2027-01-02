@@ -148,12 +148,12 @@
     var entry = { game: game, day: d, name: r.name, score: r.score, extra: r.extra || {}, detail: r.detail || {} };
     // (an @username is only accepted with its account's sign-in, which the server checks)
     if (String(r.name || "").charAt(0) === "@" && window.BAAccount && window.BAAccount.token) entry.token = window.BAAccount.token();
-    var local = function () {
+    var local = function (sent) {
       var multi = game === "fantasy-draft";                  // (82-0: every posted team is kept)
       var b = localBoard(game, d), id = "me-" + (r.name || "").toLowerCase() + (multi ? "-" + Date.now().toString(36) : "");
       var old = b.filter(function (x) { return x.id === id; })[0];
       if (multi || !old || old.score < r.score) {
-        b = b.filter(function (x) { return x.id !== id; }).concat([{ id: id, name: r.name, score: r.score, extra: r.extra || {}, at: Date.now(), detail: r.detail || {} }]);
+        b = b.filter(function (x) { return x.id !== id; }).concat([{ id: id, name: r.name, score: r.score, extra: r.extra || {}, at: Date.now(), detail: r.detail || {}, sent: !!sent }]);
         b.sort(function (a, c) { return c.score - a.score; });
         store(localKey(game, d), b.slice(0, 50));
       }
@@ -162,8 +162,29 @@
     if (!API) return Promise.resolve(local());
     return fetch(API + "/games/score", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entry) })
       .then(function (res) { if (!res.ok) throw new Error(); return res.json(); })
-      .then(function (j) { local(); return { board: j.board || [], shared: true, rank: j.rank }; })
-      .catch(function () { return local(); });
+      .then(function (j) { local(true); return { board: j.board || [], shared: true, rank: j.rank }; })
+      .catch(function () { return Object.assign(local(), { waiting: true }); });
+  }
+  // a result that couldn't be sent when it was posted (kept on this device): sent again by itself, the next time that
+  // day's leaderboard is opened, until the server has it
+  function sendWaiting(game, d, shared) {
+    var mine = localBoard(game, d), A = window.BAAccount, multi = game === "fantasy-draft";
+    var wait = mine.filter(function (x) {
+      if (x.sent) return false;
+      if (String(x.name || "").charAt(0) === "@" && !(A && A.token && A.token())) return false;          // (an @username needs its sign-in)
+      return !shared.some(function (r) {
+        return String(r.name || "").toLowerCase() === String(x.name || "").toLowerCase() && (multi ? r.score === x.score && (r.extra || {}).tot === (x.extra || {}).tot : r.score >= x.score);
+      });
+    }).slice(0, 5);
+    if (!wait.length || sendWaiting.busy) return Promise.resolve(null);
+    sendWaiting.busy = true; var last = null;
+    return wait.reduce(function (p, x) {
+      return p.then(function () {
+        return fetch(API + "/games/score", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ game: game, day: d, name: x.name, score: x.score, extra: x.extra || {}, detail: x.detail || {}, token: A && A.token ? A.token() : undefined }) })
+          .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+          .then(function (j) { last = j.board; store(localKey(game, d), localBoard(game, d).map(function (y) { return y.id === x.id ? Object.assign({}, y, { sent: true }) : y; })); });
+      });
+    }, Promise.resolve()).catch(function () {}).then(function () { sendWaiting.busy = false; return last; });
   }
   // the week ("2026-W44") and month of a day, and the days of this device's own results in it
   function weekOf(day) {
@@ -198,7 +219,12 @@
     var local = function () { return period === "day" ? localBoard(game, d) : localPeriod(game, d, period); };
     if (!API) return Promise.resolve({ board: local(), shared: false, period: period });
     return getJSON(API + "/games/board?game=" + encodeURIComponent(game) + "&day=" + encodeURIComponent(d) + "&period=" + period)
-      .then(function (j) { return { board: j.board || [], shared: true, period: period }; })
+      .then(function (j) {
+        var out = { board: j.board || [], shared: true, period: period }; if (period !== "day") return out;
+        var A = window.BAAccount, ok = A && A.configured && A.ready ? Promise.race([A.ready, new Promise(function (r) { setTimeout(r, 2500); })]) : Promise.resolve();
+        var unsent = localBoard(game, d).some(function (x) { return !x.sent; }); if (!unsent) return out;
+        return ok.catch(function () {}).then(function () { return sendWaiting(game, d, out.board); }).then(function (b) { if (b) out.board = b; return out; });
+      })
       .catch(function () { return { board: local(), shared: false, period: period }; });
   }
   function dayIdOf(game, d, name) {

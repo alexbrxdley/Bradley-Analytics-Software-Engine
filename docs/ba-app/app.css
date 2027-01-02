@@ -545,3 +545,5 @@ html.ba-behind body > *:not(.story):not(.toast), html.ba-behind body > *:not(.st
 .story-v.live .st-vs { visibility: hidden; } .st-vs { position: absolute; z-index: 0; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10%; } .st-vs img { width: 38%; height: auto; }
 .story-foot { min-height: 92px; } .st-snd { top: 46px !important; }
 .story-v .st-f[style*="translate"] { will-change: transform; }
+
+.story-v iframe.hands { pointer-events: auto; z-index: 3; }
