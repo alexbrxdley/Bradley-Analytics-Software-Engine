@@ -33,7 +33,7 @@
   setTimeout(release, 6500);                      // (whatever happens to the opening, the app starts)
   var B = "/assets/opening/", V = "?v=4", calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var css = document.createElement("style");
-  css.textContent = ".ba-open{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#000;opacity:1;transition:opacity .36s ease;touch-action:none}.ba-open>div{position:relative;width:min(94vw,76vh,560px);aspect-ratio:1;transform:translateZ(0);contain:strict}" +
+  css.textContent = ".ba-open{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#000;opacity:1;transition:opacity .55s ease;touch-action:none}.ba-open>div{position:relative;width:min(94vw,76vh,560px);aspect-ratio:1;transform:translateZ(0);contain:strict}" +
     ".ba-open :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}.ba-open.out{opacity:0;pointer-events:none}.ba-open .in{animation:baOpenIn .3s ease both}@keyframes baOpenIn{from{opacity:0}}";
   (document.head || H).appendChild(css);
   var box = document.createElement("div"), pic = document.createElement("div"); box.className = "ba-open"; box.setAttribute("aria-hidden", "true"); box.appendChild(pic); H.appendChild(box);
@@ -45,11 +45,13 @@
       calmN = gap > 0 && gap < 42 ? calmN + 1 : 0; if (calmN >= 5 || n - t0 > 3200) return leave(); requestAnimationFrame(look);      // (five frames in a row on time: the fade is smooth too)
     })(t0);
   }
-  function leave() { box.classList.add("out"); boot(); setTimeout(function () { box.remove(); css.remove(); }, 440); }
+  function leave() { box.classList.add("out"); boot(); setTimeout(function () { box.remove(); css.remove(); }, 620); }
+  // the logo's last second isn't shown: the app starts behind it a little before, and the logo, still turning, fades into the home page
+  var CUT = 1.5; function early() { if (done) return; release(); var t0 = performance.now(); (function look(n) { if (done) return; if (!app || up || n - t0 > 1500) { done = true; return leave(); } requestAnimationFrame(look); })(t0); }
   function put(el) { pic.textContent = ""; pic.appendChild(el); return el; }
   function still() { if (done) return; var i = new Image(); i.className = "in"; i.src = B + "still.webp" + V; put(i); setTimeout(end, 900); }
   function moving() {                                              // (the moving picture)
-    if (done) return; var i = new Image(), go = function () { if (done) return; clearTimeout(late); put(i); setTimeout(end, 2560); }, late = setTimeout(function () { i.onload = null; still(); }, 2200);
+    if (done) return; var i = new Image(), go = function () { if (done) return; clearTimeout(late); put(i); setTimeout(release, 950); setTimeout(early, CUT * 1000); }, late = setTimeout(function () { i.onload = null; still(); }, 2200);
     i.onload = go; i.onerror = function () { clearTimeout(late); still(); }; i.src = B + "open.webp" + V;
   }
   // the film is kept on the phone after the first time: it never waits for the internet again
@@ -71,7 +73,7 @@
     function no() { if (state === 2 || done) return; state = 2; try { localStorage.setItem("ba:openpic2", String(Date.now())); } catch (e) {} moving(); }
     var late = setTimeout(function () { if (state === 0) { state = 2; still(); } }, 3400);
     saved(B + "open.mp4?v=5").then(function (b) {
-      if (state || done) return; clearTimeout(late); state = 1; v.preload = "auto"; v.src = URL.createObjectURL(new Blob([b], { type: "video/mp4" })); put(v); v.onended = end; v.onerror = no;
+      if (state || done) return; clearTimeout(late); state = 1; v.preload = "auto"; v.src = URL.createObjectURL(new Blob([b], { type: "video/mp4" })); put(v); v.onended = early; v.onerror = no; (function look() { if (done) return; if (v.currentTime > 0.95) release(); if (v.currentTime >= CUT) return early(); requestAnimationFrame(look); })();
       quiet(v, function () { if (done || state !== 1) return;
       // (only a phone that refuses to start a video gets the moving picture; one that is just slow to start is waited for)
       var p = v.play(); if (p && p.catch) p.catch(function (e) { if (!e || e.name !== "AbortError") no(); });

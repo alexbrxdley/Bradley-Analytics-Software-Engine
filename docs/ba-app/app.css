@@ -537,16 +537,11 @@ html.ba-behind body > *:not(.story):not(.toast), html.ba-behind body > *:not(.st
 .story[hidden] { display: flex !important; opacity: .004; pointer-events: none; z-index: -5; background: none; }
 .story[hidden] * { pointer-events: none !important; animation: none !important; }
 
-/* stories: each game is a side of a cube that turns under your finger */
-.story { perspective: 1400px; overflow: hidden; }
-.st-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.st-face:not(.cur) { opacity: .004; z-index: 0; pointer-events: none; } .st-face.cur { z-index: 1; } .story.turning .st-face { opacity: 1; } .st-face { will-change: transform; }
 .st-sh { position: absolute; inset: 0; z-index: 9; background: #000; opacity: 0; pointer-events: none; }
 .story-v.live .st-vs { visibility: hidden; } .st-vs { position: absolute; z-index: 0; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10%; } .st-vs img { width: 38%; height: auto; }
 .story-foot { min-height: 92px; } .st-snd { top: 46px !important; }
 .story-v .st-f[style*="translate"] { will-change: transform; }
 
-.story-v iframe.hands { pointer-events: auto; z-index: 3; }
 
 /* ---------------------------------------------------------- fast: nothing on the home page is blurred or repainted all the time.
    (Glass that blurs what's behind it is worked out again whenever anything under it moves, and nineteen of them over a wallpaper that
@@ -558,10 +553,16 @@ html.ba-behind body > *:not(.story):not(.toast), html.ba-behind body > *:not(.st
 /* a story: the picture under the video, until it moves */
 .st-pic { position: absolute; inset: 0; background: #0b0b0c center / cover no-repeat; animation: stDrift 9s linear both; } .story-v.live .st-pic { animation-play-state: paused; }
 @keyframes stDrift { from { transform: scale(1.06) translateX(1.6%); } to { transform: scale(1.16) translateX(-1.6%); } }
-.story-v.up iframe.st-f { width: 150%; height: calc((100% + 300px) * 1.5); transform: scale(.66667); transform-origin: 0 0; max-width: none; }
-/* (an upright clip: YouTube's button is melted into the picture around it while it's there. Nothing is drawn over the play) */
-.story-v::after { content: ""; position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .3s;
-  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); -webkit-mask-image: radial-gradient(circle, #000 52%, transparent 71%); mask-image: radial-gradient(circle, #000 52%, transparent 71%); }
-.story-v.mark::after { opacity: 1; transition: none; }
+
 
 .story, .story * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* ---- stories, three sides with a player each (app.js). While one is open the app under it is put away altogether */
+html.ba-behind body > *:not(.story):not(.toast):not(script):not(style) { display: none !important; } html.ba-behind body { background: #000 !important; }
+.story { perspective: 1150px; perspective-origin: 50% 46%; background: #000; overflow: hidden; }
+.st-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; transform-origin: 50% 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden; will-change: transform; overflow: hidden;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ca, #333) 46%, #070707), #070707 46%, color-mix(in srgb, var(--ch, #333) 46%, #070707)); }
+.st-face:not(.cur) { opacity: .004; z-index: 0; pointer-events: none; } .st-face.cur { z-index: 1; opacity: 1; } .story.turning .st-face.cur, .story.turning .st-face.to { opacity: 1; z-index: auto; }
+.story.turning .st-face::after { content: ""; position: absolute; inset: 0; z-index: 10; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.story-v { transform: none; border-radius: 0; box-shadow: none; } .story-v iframe.st-f { opacity: .001; visibility: visible; z-index: 1; pointer-events: none; } .story-v.live iframe.st-f { opacity: 1; }
+.story[hidden] .story-v iframe.st-f { opacity: 1; } .st-sh { transition: none; }

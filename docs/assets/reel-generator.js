@@ -285,7 +285,7 @@
   // each play's cut: ending just after its loudest moment (the broadcast shows replays after that: not those)
   function cutTo(F, draw) {
     draw.plays.forEach(function (p) {
-      var c = F.cuts[p.slot]; if (!c) return; if (c.hit != null) { c.at = Math.max(0, Math.min(c.hit - p.dur * 0.64, c.v.duration - p.dur - 0.05)); c.e = c.v.duration; return; } var len = c.e - c.s, live = c.s + Math.min(len, Math.max(p.dur, len * 0.62)), m = pop(F.audio && F.audio[c.el], c.s, live);
+      var c = F.cuts[p.slot]; if (!c) return; if (c.hit != null) { c.at = Math.max(0, Math.min(c.hit - p.dur + TAIL, c.v.duration - p.dur - 0.05)); c.e = c.v.duration; return; } var len = c.e - c.s, live = c.s + Math.min(len, Math.max(p.dur, len * 0.62)), m = pop(F.audio && F.audio[c.el], c.s, live);
       c.at = m != null ? m - p.dur * 0.62 : c.s + len * 0.55 - p.dur * 0.6; c.at = Math.max(c.s, Math.min(c.at, Math.max(c.s, c.e - p.dur - 0.05)));
     });
   }
@@ -655,7 +655,14 @@
   function prep(V) { if (PRE && PRE.vid === V.vid && !PRE.used && PRE.box.isConnected) return; drop(); var box = stageOf(); box.classList.add("rg-pre", "rg-ui"); document.body.appendChild(box); PRE = { vid: V.vid, box: box, Y: [null, null], from: [0, 0] }; }
   function drop() { if (!PRE) return; clearInterval(PRE.iv); if (!PRE.used) { PRE.Y.forEach(function (P) { if (P) P.end(); }); PRE.box.remove(); } PRE = null; }
   function stageOf() { var box = document.createElement("div"); box.className = "rg-watch"; box.innerHTML = '<div class="rg-wf"><div class="rg-yt on"></div><div class="rg-yt"></div><canvas width="' + W + '" height="' + H + '"></canvas></div><button type="button" class="rg-x" aria-label="Close">' + X_SVG + '</button><button type="button" class="rg-snd" hidden aria-label="Sound on">' + SND_SVG + "Sound on</button>"; return box; }
-  function startsOf(draw, who) { return draw.plays.map(function (x) { var t = who.slots[x.slot].real.at; return Math.max(0, t - x.dur * (x.box[2] < W ? 0.6 : 0.7)); }); }
+  function startsOf(draw, who) { return draw.plays.map(function (x) { var t = who.slots[x.slot].real.at; return Math.max(0, x.box[2] < W ? t - x.dur * 0.6 : t - x.dur + TAIL); }); }
+  // (the basket goes in TAIL seconds before the highlight ends: the NBA's editor cuts to the next play 1.0 to 1.6 seconds after it)
+  var TAIL = 1.05;
+  // Where the play is in the wide picture, from its middle (-0.5 .. 0.5), x seconds from the basket: measured on 146 plays whose players and rims
+  // were tracked. With the shooter until the ball leaves his hand, then in with it to the rim. d: the side the basket is on; dp: feet out from it
+  var RIM = { 3: [0.196, 0.196, 0.18, 0.176, 0.169, 0.162, 0.154, 0.14], m: [0.2, 0.188, 0.186, 0.159, 0.153, 0.12, 0.11, 0.107], c: [0.2, 0.176, 0.154, 0.142, 0.122, 0.113, 0.1, 0.1] }, RAT = [-4, -3, -2.4, -1.8, -1.2, -0.6, 0, 0.6];
+  function rimAt(k, x) { var R = RIM[k]; if (x <= RAT[0]) return R[0]; for (var i = 1; i < RAT.length; i++) if (x <= RAT[i]) return R[i - 1] + (R[i] - R[i - 1]) * (x - RAT[i - 1]) / (RAT[i] - RAT[i - 1]); return R[7]; }
+  function playAt(d, k, dp, x) { var rim = rimAt(k, x), up = k === "3" ? -1.45 : k === "m" ? -1.05 : -0.55, far = k === "c" ? Math.max(dp, Math.min(15, -5.2 * (x + 0.45))) : dp, from = rim - 0.0205 * far, e = Math.max(0, Math.min(1, (x - up) / (-0.12 - up))); e = e * e * (3 - 2 * e); return d * Math.max(-0.33, from + (rim - 0.02 - from) * e); }
   function jump(P, t) { P.sk = true; P.clr = 0; P.want = 1; P.cmd("setPlaybackRate", [1]); P.seek(Math.max(0, t)); }
   function speed(P, r) { var n = performance.now(); if (P.want !== r && (r === 1 || n - (P.rt || 0) > 900)) { P.rt = n; P.want = r; P.cmd("setPlaybackRate", [r]); } }
   function clear(P, n) { if (P.state === 1 && P.at && P.sk !== false) { P.sk = false; P.clr = n + CLEAR; } return P.sk === false && P.clr && n >= P.clr; }
@@ -671,7 +678,7 @@
   }
   function mkp(box, k, vid, t) { var h = box.querySelectorAll(".rg-yt")[k], P = player(h, vid, { play: true, start: Math.max(0, Math.floor(t)) }); P.sk = true; P.want = 1; var w = box.querySelector(".rg-wf"), ih = w.clientHeight * 1.12, iw = ih * 16 / 9; P.f.style.cssText = "width:" + iw + "px;height:" + ih + "px;transform:translate(" + (w.clientWidth - iw) / 2 + "px," + (w.clientHeight - ih) / 2 + "px)"; return P; }
   function watch(draw, D, g, who, V, next) {
-    var pre = PRE && PRE.vid === V.vid && !PRE.used && PRE.box.isConnected ? PRE : null, OVER = 1.2, SIDE = 0.178, box = pre ? pre.box : stageOf(), up = false, started = null, begun = new Promise(function (r) { started = r; });
+    var pre = PRE && PRE.vid === V.vid && !PRE.used && PRE.box.isConnected ? PRE : null, OVER = 1.2, box = pre ? pre.box : stageOf(), up = false, started = null, begun = new Promise(function (r) { started = r; });
     if (pre) { pre.used = true; clearInterval(pre.iv); PRE = null; } else drop();
     box.classList.add("rg-pre", "rg-ui"); if (!box.isConnected) document.body.appendChild(box);
     // (its first highlight is running: the reel pops up, with Share and Save on it)
@@ -681,12 +688,12 @@
     var side = sideOf(marksOf(g, V.vid), V.ix), from = startsOf(draw, who); draw.plays.forEach(function (x, k) { var y = draw.plays[k + 1]; if (NP === 1 && y && Math.abs(x.at + x.dur - y.at) < 0.05) from[k] = Math.max(0, from[k + 1] - x.dur); });      // (one player, and the next highlight comes straight after: the same stretch of video, played on)
     var Q = draw.plays.map(function (x, k) {
       var p = who.slots[x.slot], t = p.real.at, at1 = who.side === "home" ? side : side === "L" ? "R" : side === "R" ? "L" : null, flip = p.per > 2;
-      return { at: x.at, dur: x.dur, out: x.out || 0, box: x.box, slot: x.slot, from: from[k], hit: t - from[k], ft: dist(p.shot[3], p.shot[4]), to: !at1 ? 0 : (at1 === "L") !== flip ? -1 : 1 };
+      return { at: x.at, dur: x.dur, out: x.out || 0, box: x.box, slot: x.slot, from: from[k], hit: t - from[k], ft: dist(p.shot[3], p.shot[4]), dp: Math.max(0, p.shot[4] / 10), cl: p.shot[6] === 3 ? "3" : dist(p.shot[3], p.shot[4]) > 8 ? "m" : "c", to: !at1 ? 0 : (at1 === "L") !== flip ? -1 : 1 };
     });
     // (how long before its play a player is sent there: the small window's has to lose its button first)
     function lead(q) { return q.box[3] > q.box[2] ? 0.9 : 4.4; }
     // (player i % NP has play i: two take turns, or on a phone one does them all)
-    var Y = pre ? pre.Y : [null, null], T = 0, last = 0, on = -1, held = 0, played = 0, missed = 0, PAINT = 0, t00 = performance.now(), next2 = [0, 1].slice(0, NP), noVideo = TRY >= 2;
+    var Y = pre ? pre.Y : [null, null], T = 0, last = 0, on = -1, held = 0, played = 0, missed = 0, stall = 0, PAINT = 0, t00 = performance.now(), next2 = [0, 1].slice(0, NP), noVideo = TRY >= 2;
     [0, 1].slice(0, NP).forEach(function (k) { if (Y[k] && Math.abs(Q[k].from - Y[k].now() - 1) > 4.5) jump(Y[k], Q[k].from - lead(Q[k])); }); if (!Y[0] && !noVideo) Y[0] = mkp(box, 0, V.vid, Q[0].from - lead(Q[0]));
     try { wf.style.background = "#050505 url(" + draw.wall().toDataURL("image/jpeg", 0.9) + ") 0 0/100% 100%"; } catch (e) {}
     D.clip = function () { return { hole: true }; };
@@ -694,7 +701,9 @@
       if (!Y[i % NP]) return;
       var q = Q[i], h = holes[i % NP], f = Y[i % NP].f, k = wf.clientWidth / W, b = q.box.map(function (v) { return v * k; }), ih = Math.max(b[3], b[2] * 9 / 16) * OVER, iw = ih * 16 / 9, pan = 0;
       if (b[3] > b[2]) {
-        var n = performance.now(), P = Y[i % NP], go = P.sk === false && P.clr && n >= P.clr + 200 ? follow(q, u) : (q.ft >= 15 ? -1 : 1) * (q.to || 1) * SIDE, d = Math.min(0.1, (n - (q.pn || 0)) / 1000); q.px = q.px == null || !u ? go : q.px + (go - q.px) * (1 - Math.exp(-d / 0.28)); q.pn = n; pan = q.px;
+        // (until YouTube's buttons are gone, the middle of the picture, where they are, stays outside the frame)
+        var n = performance.now(), P = Y[i % NP], ok = P.sk === false && P.clr && n >= P.clr + 200, go = q.to ? playAt(q.to, q.cl, q.dp, u - q.hit) : 0, no = 0.5 * b[2] / iw + 32 / iw, d = Math.min(0.1, (n - (q.pn || 0)) / 1000);
+        if (!ok) { if (Math.abs(go) < no) go = (q.sd || (go < 0 ? -1 : go > 0 ? 1 : q.to || 1)) * no; else q.sd = go < 0 ? -1 : 1; } q.px = q.px == null || !u ? go : q.px + (go - q.px) * (1 - Math.exp(-d / 0.24)); q.pn = n; pan = q.px;
       }
       var x = Math.min(0, Math.max(b[2] - iw, b[2] / 2 - (0.5 + pan) * iw));
       h.style.cssText = "left:" + b[0] + "px;top:" + b[1] + "px;width:" + b[2] + "px;height:" + b[3] + "px;border-radius:" + (q.box[2] < W ? 16 * k : 0) + "px"; f.style.cssText = "width:" + iw + "px;height:" + ih + "px;transform:translate(" + x + "px," + (b[3] - ih) / 2 + "px)";
@@ -702,10 +711,6 @@
       var out = q.out ? (u - q.dur + q.out) / q.out : 0; if (out > 0) { out = Math.min(1, out); var e = out * out * (3 - 2 * out); h.style.transformOrigin = "50% 60%"; h.style.transform = "perspective(" + Math.round(b[2] * 2.2) + "px) translate(" + (b[2] * 0.22 * e).toFixed(1) + "px," + (b[3] * 0.06 * e).toFixed(1) + "px) rotateY(" + (-26 * e).toFixed(2) + "deg) scale(" + (1 - 0.5 * e).toFixed(3) + ")"; h.style.opacity = (1 - Math.pow(out, 2.2)).toFixed(3); }
     }
     function wait0() { if (performance.now() - PAINT < 40) return; PAINT = performance.now(); c.clearRect(0, 0, W, H); c.save(); c.globalAlpha = 1; draw(c, Q[0].at + Q[0].dur + 2.6); c.restore(); }
-    // where the ball is, from the middle of the picture: out where the shot comes from, then in with it to the rim
-    function follow(q, u) {
-      var d = q.to || 0, hit = q.hit, far = q.ft < 6 ? 0.05 : Math.min(0.13, (q.ft - 6) * 0.0065), out = -d * far, rim = d * 0.07, e; if (u < hit - 1.7) return out; if (u < hit - 0.1) { e = (u - hit + 1.7) / 1.6; return out + (rim - out) * e * e * (3 - 2 * e); } return rim;
-    }
     function quiet(P, m) { if (P.muted !== m) { P.muted = m; P.cmd(m ? "mute" : "unMute"); } }
     // a play that's over: its player goes straight to the one after next
     function release(o) {
@@ -744,6 +749,9 @@
         if (on >= 0 && on !== i) release(on); on = i; held = 0; speed(P, 1); show(); holes[i % NP].classList.add("on"); (NP > 1 && holes[1 - i % NP].classList.remove("on")); if (loud) quiet(P, false); dt = 0;
       }
       if (on >= 0 && i !== on) release(on);
+      // (while a highlight plays the reel goes by the video's own clock: the chart comes in right after the basket, however the video runs)
+      var VP = on >= 0 && on === i ? Y[on % NP] : null;
+      if (VP && dt) { var vt = Q[on].at + VP.now() - Q[on].from; if (VP.state === 3 && (stall += dt) < 4) dt = 0; else if (VP.state === 1) { stall = 0; if (vt > T + 0.5 && vt < T + 8) { T = Math.min(vt, Q[on].at + Q[on].dur); dt = 0; } else if (Math.abs(vt - T) < 2.5) dt = Math.max(0, dt + (vt - T) * 0.07); } } else stall = 0;
       T += dt;
       if (T >= draw.total) return end();
       if (i >= 0 && on === i) place(i, T - Q[i].at);
