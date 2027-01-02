@@ -103,7 +103,8 @@
     return (m.indexOf("D") >= 0 ? '<i class="fd-mk d" title="Elite defender' + (e[2] ? ": perimeter " + e[2] + ", interior " + e[3] : "") + '" aria-label="Elite defender">D</i>' : "") +
       (m.indexOf("3") >= 0 ? '<i class="fd-mk t" title="High 3-point rating, and he takes them" aria-label="3-point shooter">3</i>' : "");
   }
-  function teamScore(team) { var a = 0, w = 0; SLOTS.forEach(function (s, i) { if (team[i]) { a += score(team[i]) * s[2]; w += s[2]; } }); return w ? a / w : 0; }
+  // the team's Score: the average of its eight players' Scores, each one counting the same
+  function teamScore(team) { var L = team.filter(Boolean); return L.length ? L.reduce(function (a, p) { return a + score(p); }, 0) / L.length : 0; }
   var AVG = 154 / 7.1;                                        // an average player's value in one spot
   function fit(team) {                                       // what the eight has, and what it's missing
     var t = team.filter(Boolean), st = team.slice(0, 5).filter(Boolean), out = [];
@@ -340,7 +341,7 @@
       var rec = record(state.team), detail = { team: state.team.map(function (p, i) { return SLOTS[i][0] + ": " + p.name + " (" + p.from + ")"; }),
           rows: state.team.map(function (p, i) { return { s: SLOTS[i][0], n: p.name, t: p.tri, y: p.year, l: p.logo || "" }; }), fit: rec.fit.map(function (x) { return x.k + " " + (x.w > 0 ? "+" : "") + x.w; }) };
       B.askName().then(function (n) {
-        var e = { name: n, score: rec.wins, extra: { rec: rec.wins + "-" + (82 - rec.wins), tot: rec.total.toFixed(1) }, detail: detail };
+        var e = { name: n, score: rec.wins, extra: { rec: rec.wins + "-" + (82 - rec.wins), avg: teamScore(state.team).toFixed(1) }, detail: detail };
         try { if (window.BAAccount && window.BAAccount.saveDraft) window.BAAccount.saveDraft(DAY, rec.wins, e.extra.rec, detail.rows); } catch (er) {}
         return B.submit(GAME, DAY, e).then(function (r) { return [r]; });
       }).then(function (r) { root.querySelector(".fd-saved").textContent = r[0].shared ? "Posted" + (r[0].rank ? ": #" + r[0].rank + " today." : ".") : "The leaderboard didn't answer. Your team is saved, and posts by itself the next time you open this page."; boards(); });
@@ -477,8 +478,24 @@
   }
   function begin() { reset(); draw(); posReady.then(function () { next(0); }, function () { next(0); }); }
 
+  // teams posted before the Total was the average Score: worked out here from the eight players on them
+  var OLD = {};
+  function olderTeams(el, board, d, long) {
+    board.forEach(function (r, i) {
+      if (r.extra && r.extra.avg != null) return; var tr = el.querySelectorAll("tbody tr")[i], td = tr && tr.children[2]; if (!td) return;
+      var day = long ? r.bd : d, id = long ? r.eid || r.id : r.id, k = day + "|" + id; if (!day) return;
+      OLD[k] = OLD[k] || Promise.resolve(r.detail ? r : B.entry(GAME, day, id)).then(function (e) {
+        var L = viewRows((e && e.detail) || {}).filter(function (x) { return x.n && x.y; }); if (!L.length) return null;
+        return Promise.all(L.map(function (x) { return loadScores(x.y); })).then(function () {
+          var V = L.map(function (x) { var s = SC[x.y] || {}, n = nkey(x.n), v = s[n]; if (!v) Object.keys(s).some(function (q) { if (q.indexOf(n + "|") === 0) { v = s[q]; return true; } }); return v && v[0]; }).filter(function (v) { return v != null; });
+          return V.length === L.length ? (V.reduce(function (a, b) { return a + b; }, 0) / V.length).toFixed(1) : null;
+        });
+      }).catch(function () { return null; });
+      OLD[k].then(function (v) { if (v && td.isConnected) td.textContent = v; });
+    });
+  }
   function boards() {
-    B.renderBoard(document.getElementById("fd-board"), GAME, DAY, { cols: [["tot", "Total"]], scoreLabel: "Record", format: function (s) { return Math.round(s) + "-" + (82 - Math.round(s)); }, onView: view, viewLabel: "Team" });
+    B.renderBoard(document.getElementById("fd-board"), GAME, DAY, { cols: [["avg", "Total"]], after: olderTeams, scoreLabel: "Record", format: function (s) { return Math.round(s) + "-" + (82 - Math.round(s)); }, onView: view, viewLabel: "Team" });
   }
   // each player of a posted team: spot, name, team (as its logo) and season. Older posts only kept a line of text
   // ("PG: Kobe Bryant (Los Angeles Lakers · 2005-06)"), read back here.

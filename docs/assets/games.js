@@ -281,15 +281,16 @@
     var fmt = sums ? function (s) { return (+s).toFixed(1).replace(/\.0$/, ""); } : (opts.format || function (s) { return s.toFixed(1) + "%"; });
     var me = (store("bag:name") || "").toLowerCase();
     var when = { day: "Today", week: "This week", month: "Past 30 days", all: "All time" }[period];
-    el.innerHTML = (b.board.length ? '<table class="gm-board"><thead><tr><th>#</th><th class="l">Name</th>' + cols.map(function (c) { return "<th>" + esc(c[1]) + "</th>"; }).join("") +
-      "<th>" + esc(sums ? "Total" : (opts.scoreLabel || "Score")) + "</th>" + (opts.onView && !long ? "<th></th>" : "") + "</tr></thead><tbody>" +
+    el.innerHTML = (b.board.length ? '<table class="gm-board"><thead><tr><th>#</th><th class="l">Name</th>' + cols.map(function (c) { return '<th class="n">' + esc(c[1]) + "</th>"; }).join("") +
+      '<th class="n">' + esc(sums ? "Total" : (opts.scoreLabel || "Score")) + "</th>" + (opts.onView && !long ? "<th></th>" : "") + "</tr></thead><tbody>" +
       b.board.slice(0, opts.limit || 25).map(function (r, i) {
         return '<tr class="' + (String(r.name).toLowerCase() === me ? "me" : "") + '"><td>' + (i + 1) + '</td><td class="l">' + who(r.name) + "</td>" +
-          cols.map(function (c) { var v = (r.extra || {})[c[0]]; return "<td>" + esc(v == null ? "–" : (c[2] ? c[2](v) : v)) + "</td>"; }).join("") +
-          '<td class="s">' + esc(fmt(+r.score)) + "</td>" + (opts.onView ? '<td>' + (!long || r.bd || r.detail ? '<button type="button" class="gm-view" data-id="' + esc(r.id) + '">' + esc(opts.viewLabel || "View") + "</button>" : "") + "</td>" : "") + "</tr>";
+          cols.map(function (c) { var v = (r.extra || {})[c[0]]; return '<td class="n">' + esc(v == null ? "–" : (c[2] ? c[2](v) : v)) + "</td>"; }).join("") +
+          '<td class="s n">' + esc(fmt(+r.score)) + "</td>" + (opts.onView ? '<td>' + (!long || r.bd || r.detail ? '<button type="button" class="gm-view" data-id="' + esc(r.id) + '">' + esc(opts.viewLabel || "View") + "</button>" : "") + "</td>" : "") + "</tr>";
       }).join("") + "</tbody></table>" : '<p class="gm-empty">No results ' + (period === "day" ? "yet today" : when.toLowerCase().replace("all time", "yet").replace("past 30 days", "in the past 30 days")) + ". Be the first.</p>") +
       '<p class="gm-board-note">' + (b.friends ? "Friends only (you and the people you follow who follow you back). " : "") + (b.shared ? when + (period === "day" ? ", " + esc(niceDay(d)) : "") + (sums ? ": every day's best score added up." : game === "fantasy-draft" ? ": every posted team." : period === "all" || long ? ": each player's best." : ".")
         : "Saved on this device. The shared leaderboard turns on once the site's server is connected.") + "</p>";
+    if (opts.after) opts.after(el, b.board.slice(0, opts.limit || 25), d, long);
     // a week's, month's or all time's row opens that player's best day (the team he drafted, the plays he drew...)
     if (opts.onView) el.querySelectorAll(".gm-view").forEach(function (btn) {
       btn.addEventListener("click", function () {

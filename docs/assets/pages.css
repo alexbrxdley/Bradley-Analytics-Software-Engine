@@ -509,7 +509,7 @@ html.bq-js-ready .page-content .gm-back, html.bq-js-ready .page-content :is(.gm-
 .gm-board { width: 100%; border-collapse: collapse; font: 14.5px/1.3 "Roboto Condensed Numbers", Helvetica Neue, Helvetica, Arial, sans-serif; color: #e6e1d6; }
 .gm-board th { font: 700 11px/1 Helvetica Neue, Helvetica, Arial, sans-serif; letter-spacing: .08em; color: #8d877d; text-align: right; padding: 8px; border-bottom: 1px solid #2c2923; text-transform: uppercase; }
 .gm-board td { text-align: right; padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,.05); }
-.gm-board .l { text-align: left; }
+.gm-board .l { text-align: left; } .gm-board .n { text-align: center; }
 .gm-board td.s { color: #F5D370; font-weight: 700; font-size: 16px; }
 .gm-board tr.me td { background: rgba(212,175,55,.08); }
 .gm-board-note { font-size: 12.5px; color: #8d877d; text-align: center; margin: 10px 0 0 !important; }

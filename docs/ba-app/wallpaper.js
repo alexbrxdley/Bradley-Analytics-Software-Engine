@@ -258,7 +258,7 @@
       return make(k).then(function (t) { if (kind !== k || !t) return; upload(t); ready = true; dirty = true; }).catch(function () { kind = "plain"; ready = true; dirty = true; });
     }
     function resize() {
-      dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      dpr = Math.min(1, window.devicePixelRatio || 1);       // (soft light on a dark wall: sharper costs the phone a lot and shows nothing)
       var w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
       if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
       dirty = true;
@@ -277,9 +277,14 @@
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     function loop() {
-      if (dirty && !document.hidden && !document.documentElement.classList.contains("br-open")) { dirty = false; draw(); }   // (not under the radio)
+      // (thirty times a second is smooth for a light sliding over a wall; never while the page is being scrolled or touched, nor
+      //  under the radio, a story or another screen: then the phone belongs to those)
+      var R = document.documentElement, b = document.body, n = performance.now();
+      if (dirty && n - drawn > 31 && n - busyAt > 220 && !document.hidden && !R.classList.contains("br-open") && !(b && (b.classList.contains("pane-open") || b.classList.contains("story-on")))) { dirty = false; drawn = n; draw(); }
       requestAnimationFrame(loop);
     }
+    var drawn = 0, busyAt = -999, touch = function () { busyAt = performance.now(); };
+    ["scroll", "touchmove"].forEach(function (ev) { addEventListener(ev, touch, { passive: true, capture: true }); });
     resize(); set(kind); requestAnimationFrame(loop);
     addEventListener("resize", resize);
     // (the phone's own bars come and go without a resize event: the drawing always matches the canvas's real size,

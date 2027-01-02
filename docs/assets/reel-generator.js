@@ -41,7 +41,8 @@
   function within(p, ms, dflt) { return Promise.race([p, new Promise(function (r) { setTimeout(function () { r(dflt); }, ms); })]).catch(function () { return dflt; }); }
 
   // ------------------------------------------------------------ who can have a reel, and the plays for its eight spots
-  function dist(x, y) { return Math.hypot(x, y - 52.5) / 10; }
+  function dist(x, y) { return Math.hypot(x, y - 7.5) / 10; }
+  function floorShot(s) { var q = s.slice(); q[4] = s[4] + 45; return q; }
   // (the Highlight Index keeps a clock as ESPN writes it, "8:13" or "17.1": the seconds left)
   function secs(c) { if (typeof c !== "string") return c || 0; var q = c.split(":"); return q.length > 1 ? +q[0] * 60 + +q[1] : +c || 0; }
   function timeOf(per, clk) { clk = secs(clk); return per <= 4 ? per * 720 - clk : 2880 + (per - 4) * 300 - clk; }
@@ -178,7 +179,10 @@
           out.top8 = Object.keys(mins).sort(function (a, b) { return (b === String(pid) ? 1e9 : mins[b]) - (a === String(pid) ? 1e9 : mins[a]); }).slice(0, 8).map(function (id) { return out.byId[id]; });
           // the best of the ones that have really played together (his own, for a player)
           ["l3", "l4", "l5"].forEach(function (k, i) { var L = lin(r[4 + i]); if (!isT) { var H0 = L.filter(function (q) { return q.ids.indexOf(String(pid)) >= 0; }); if (H0.length) L = H0; } L.sort(function (a, b) { return b.min - a.min; }); L = L.slice(0, Math.max(2, Math.min(8, Math.ceil(L.length * 0.25)))); L.sort(function (a, b) { return b.net - a.net; }); L.forEach(function (q) { var j = q.ids.indexOf(String(pid)); if (j > 0) { q.ids.unshift(q.ids.splice(j, 1)[0]); q.names.unshift(q.names.splice(j, 1)[0]); } }); out[k] = L; });
-          return out;
+          var hot = out.passes[0]; if (!hot) return out;
+          return c("shotchartdetail", { team_id: 0, player_id: +hot.id, season_nullable: S, context_measure_simple: "FGA" }).then(function (x) {
+            var Q = rows(x, "Shot_Chart_Detail"), z = {}; Q.forEach(function (q) { var k = window.BAReelScenes.zone(+q.LOC_X, +q.LOC_Y + 52.5, /3PT/.test(q.SHOT_TYPE) ? 3 : 2), o = z[k] || (z[k] = [0, 0]); o[1]++; if (+q.SHOT_MADE_FLAG) o[0]++; }); if (Q.length > 9) out.mate = { id: hot.id, n: Q.length, z: z }; return out;
+          }).catch(function () { return out; });
         });
       });
     });
@@ -206,24 +210,39 @@
 
   // ------------------------------------------------------------ everything the scenes need, in one place
   function bright(hex, min) { var n = parseInt(String(hex || "#D4AF37").replace("#", ""), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255], L = function () { return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; }, i = 0; while (L() < min && i++ < 30) c = c.map(function (v) { return v + (255 - v) * 0.06 + 2; }); return "#" + c.map(function (v) { return ("0" + Math.min(255, Math.round(v)).toString(16)).slice(-2); }).join(""); }
+  // the team's front office pages: its players' season numbers and its contracts (the site's own files)
+  function smallPic(p) { return p.id && /espncdn/.test(p.img || "") ? "https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/" + p.id + ".png&w=220&h=160" : p.img; }
+  function deep(c) { var n = parseInt(c.slice(1), 16), q = [n >> 16 & 255, n >> 8 & 255, n & 255], l = (0.2126 * q[0] + 0.7152 * q[1] + 0.0722 * q[2]) / 255, k = l > 0.36 ? 0.36 / l : 1; return "#" + q.map(function (v) { return ("0" + Math.round(v * k).toString(16)).slice(-2); }).join(""); }
+  function front(g, who) {
+    var mineP = (g.players || []).filter(function (p) { return p.team === who.side; }), T0 = g[who.side].tri, tri = { GSW: "GS", NYK: "NY", SAS: "SA", NOP: "NO", UTA: "UTAH", WAS: "WSH" }[T0] || T0;
+    return Promise.all([script("/assets/award-races.js?v=2", function () { return window.BARaces && window.BARaces.players; }).then(function () { return window.BARaces.players(); }).catch(function () { return []; }), fetch("/data/contracts.json").then(function (r) { return r.json(); }).catch(function () { return null; })]).then(function (r) {
+      var by = {}; (r[0] || []).forEach(function (q) { by[fold(q.name)] = q; }); var pic = {}; mineP.forEach(function (p) { pic[fold(p.name)] = p; });
+      var ro = mineP.map(function (p) { var q = by[fold(p.name)] || {}; return { id: p.id, name: p.name, pos: p.pos, gp: q.gp, min: q.min, pts: q.pts, reb: q.reb, ast: q.ast, stl: q.stl, blk: q.blk }; }).sort(function (a, b) { return (b.pts || 0) - (a.pts || 0); });
+      var c = r[1], rows = c ? c.players.filter(function (p) { return p.team === tri && p.years && p.years[0] && p.years[0][0]; }).sort(function (a, b) { return b.years[0][0] - a.years[0][0]; }) : [];
+      return { roster: ro, next: c && c.seasons[1], pay: { cap: c ? c.cap : {}, total: rows.reduce(function (z, p) { return z + p.years[0][0]; }, 0), rows: rows.map(function (p) { return { name: p.name, age: p.age, y: p.years, id: (pic[fold(p.name)] || {}).id, nba: p.id }; }) } };
+    });
+  }
   function gather(g, who, set) {
     var team = g[who.side], opp = g[who.side === "home" ? "away" : "home"], face = function (id) { return img("https://cdn.nba.com/headshots/nba/latest/260x190/" + id + ".png"); };
-    return Promise.all([window.BAReelScenes.fonts(), who.kind === "team" ? img(team.logo) : img(who.p.img), img(g.away.logo), img(g.home.logo), img("/assets/icon-512.png"), null, within(season(g, who), 30000, null), within(radar(who), 9000, null), within(bbref(g, who), 6000, null)]).then(function (r) {
+    return Promise.all([window.BAReelScenes.fonts(), who.kind === "team" ? img(team.logo) : img(who.p.img), img(g.away.logo), img(g.home.logo), img("/assets/icon-512.png"), null, within(season(g, who), 30000, null), within(radar(who), 9000, null), within(bbref(g, who), 6000, null), within(front(g, who), 9000, null)]).then(function (r) {
+      var more = r[9] || { roster: [], pay: null };
       set(0.07); var sea = r[6] || {}; sea.bbref = r[8]; var rad = r[7], need = {}, heads = {};
       (sea.passes || []).concat(sea.top8 || [], sea.passer ? [sea.passer] : []).forEach(function (p) { need[p.id] = p; }); ["l3", "l4", "l5"].forEach(function (k) { var L = (sea[k] || [])[0]; if (L) L.ids.forEach(function (id) { need[id] = sea.byId[id]; }); });
-      var small = (g.players || []).filter(function (p) { return p.team === who.side; }).slice(0, 14);
-      return Promise.all(Object.keys(need).map(function (id) { return within(face(id), 7000, null).then(function (im) { if (need[id]) need[id].img = im; if (sea.byId && sea.byId[id]) sea.byId[id].img = im; }); }).concat(small.map(function (p) { return within(img(p.img), 7000, null).then(function (im) { heads[p.id] = im; }); }))).then(function () {
+      var top = (g.players || []).slice().sort(function (a, b) { return (b.pts || 0) - (a.pts || 0); }).slice(0, 8), small = (g.players || []).filter(function (p) { return p.team === who.side || top.indexOf(p) >= 0; }).slice(0, 24);
+      return Promise.all(Object.keys(need).map(function (id) { return within(face(id), 7000, null).then(function (im) { if (need[id]) need[id].img = im; if (sea.byId && sea.byId[id]) sea.byId[id].img = im; }); }).concat(small.map(function (p) { return within(img(smallPic(p)), 7000, null).then(function (im) { heads[p.id] = im; }); }))).then(function () {
         (sea.passes || []).concat(sea.top8 || [], sea.passer ? [sea.passer] : []).forEach(function (p) { if (!p.img && need[p.id]) p.img = need[p.id].img; });
+        (more.roster || []).concat(more.pay ? more.pay.rows : []).forEach(function (p) { p.img = heads[p.id] || p.img; });
         var S = sea.season || (function () { var d = new Date(g.when || Date.now()), y = d.getFullYear() - (d.getMonth() < 8 ? 1 : 0); return y + "-" + String((y + 1) % 100).padStart(2, "0"); })(), full = sea.teamFull || team.name || team.tri;
         // (the season can't be reached: the game's own shots stand in, and the scenes that need the season are left out)
-        if (!sea.shots || !sea.shots.length) sea.shots = (g.shots || []).filter(function (s) { return mine(who, s[1]); }).map(function (s) { return { x: s[3], y: s[4], made: s[5], v: s[6], per: s[7] }; });
+        if (!sea.shots || !sea.shots.length) sea.shots = (g.shots || []).filter(function (s) { return mine(who, s[1]); }).map(function (s) { return { x: s[3], y: s[4] + 45, made: s[5], v: s[6], per: s[7] }; });
         if (!(sea.passes || []).length) { var by = {}; (g.assists || []).forEach(function (a) { if (mine(who, a[0])) by[a[1]] = (by[a[1]] || 0) + 1; }); sea.passes = Object.keys(by).map(function (id) { return { id: id, name: nameOf(g, id), n: by[id], ast: by[id], img: heads[id] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 5); }
         if (!sea.quarters || !Object.keys(sea.quarters).length) { sea.quarters = {}; [1, 2, 3, 4].forEach(function (q) { var L = (g.shots || []).filter(function (s) { return mine(who, s[1]) && Math.min(4, s[7] || 1) === q; }), m = L.filter(function (s) { return s[5]; }); sea.quarters[q] = { pts: m.reduce(function (z, s) { return z + s[6]; }, 0), fgp: L.length ? m.length / L.length : 0, pm: 0 }; }); }
         if (rad) { sea.radar = rad.ax; sea.dots = rad.dots; sea.scoring = { v: rad.v }; }
         var won = team.score > opp.score, line = Math.max(team.score, opp.score) + "-" + Math.min(team.score, opp.score) + " \u00b7 vs " + opp.tri, c = bright(team.color && /^#?[0-9a-f]{6}$/i.test(team.color) ? team.color : "#D4AF37", 0.17), oc = bright(opp.color && /^#?[0-9a-f]{6}$/i.test(opp.color) ? opp.color : "#c9ced4", 0.17), colors = {}; colors[who.side] = bright(c, 0.24); colors[who.side === "home" ? "away" : "home"] = bright(oc, 0.24);
-        return { g: g, side: who.side, color: c, bright: bright(c, 0.32), colors: colors, date: new Date(g.when || Date.now()), won: won, teamFull: full, sea: sea,
+        var gf = Object.assign({}, g, { shots: (g.shots || []).map(floorShot) });
+        return { g: gf, roster: more.roster, pay: more.pay, next: more.next, deep: deep(c), side: who.side, color: c, bright: bright(c, 0.32), colors: colors, date: new Date(g.when || Date.now()), won: won, teamFull: full, sea: sea,
           who: { kind: who.kind, id: who.id, num: sea.num, nba: sea.pid, p: who.p, pts: who.p.pts, name: who.name, short: who.short, last: who.kind === "team" ? who.name : lastName(who.name), sub: who.kind === "team" ? "Team" : full, season: S, photo: r[1], logo: who.kind === "team" ? null : (who.side === "home" ? r[3] : r[2]) },
-          plays: who.slots.map(function (p, i) { var s = p.shot, d = Math.round(dist(s[3], s[4])), G = p.g || g, own = G === g, by = nameOf(G, p.by), sd = own ? who.side : p.side, t1 = G[sd], t2 = G[sd === "home" ? "away" : "home"], line = Math.max(t1.score, t2.score) + "-" + Math.min(t1.score, t2.score) + " \u00b7 vs " + t2.tri; return { date: new Date(G.when || Date.now()), won: t1.score > t2.score, shot: s, per: p.per, clock: clockOf(s), res: line, pass: p.type === "pass" || (i === 2 && p.from), real: p.real, line: p.type === "pass" ? lastName(nameOf(G, p.from)) + " to " + lastName(by) + " \u00b7 " + (s[6] === 3 ? "3PT" : d < 5 ? "at the rim" : d + " ft") : lastName(by) + " \u00b7 " + (s[6] === 3 ? d + " ft three" : d < 5 ? "at the rim" : d + " ft jumper"), when: (p.per > 4 ? "OT" : "Q" + p.per) + " \u00b7 " + clockOf(s) + " \u00b7 vs " + t2.tri }; }),
+          plays: who.slots.map(function (p, i) { var s = p.shot, d = Math.round(dist(s[3], s[4])), G = p.g || g, own = G === g, by = nameOf(G, p.by), sd = own ? who.side : p.side, t1 = G[sd], t2 = G[sd === "home" ? "away" : "home"], line = Math.max(t1.score, t2.score) + "-" + Math.min(t1.score, t2.score) + " \u00b7 vs " + t2.tri; return { date: new Date(G.when || Date.now()), won: t1.score > t2.score, shot: floorShot(s), per: p.per, clock: clockOf(s), res: line, pass: p.type === "pass" || (i === 2 && p.from), real: p.real, line: p.type === "pass" ? lastName(nameOf(G, p.from)) + " to " + lastName(by) + " \u00b7 " + (s[6] === 3 ? "3PT" : d < 5 ? "at the rim" : d + " ft") : lastName(by) + " \u00b7 " + (s[6] === 3 ? d + " ft three" : d < 5 ? "at the rim" : d + " ft jumper"), when: (p.per > 4 ? "OT" : "Q" + p.per) + " \u00b7 " + clockOf(s) + " \u00b7 vs " + t2.tri }; }),
           pics: { logo: { away: r[2], home: r[3] }, coin: r[4], banner: r[5], heads: heads } };
       });
     });
@@ -382,7 +401,7 @@
     if (l) l.textContent = on ? "GENERATING " + CUR.p + "%" : "REEL GENERATOR"; else if (on && !n) { n = document.createElement("span"); n.className = "rg-n"; b.querySelector(".rg-core").appendChild(n); } if (!l && n) { if (on) n.textContent = CUR.p + "%"; else n.remove(); }
   }
   function making() { [].forEach.call(document.querySelectorAll(".ba-reel-gen"), paint); }
-  function warm() { return Promise.all([script("/assets/hl-index.js?v=5", function () { return !!window.BAHLIndex; }), script("/assets/reel-scan.js?v=3", function () { return !!window.BAReelScan; }), script("/assets/reel-scenes.js?v=10", function () { return !!window.BAReelScenes; }), script("/assets/depth.js?v=2", function () { return !!window.BADepth; })]).catch(function () {}); }
+  function warm() { return Promise.all([script("/assets/hl-index.js?v=5", function () { return !!window.BAHLIndex; }), script("/assets/reel-scan.js?v=3", function () { return !!window.BAReelScan; }), script("/assets/reel-scenes.js?v=11", function () { return !!window.BAReelScenes; }), script("/assets/depth.js?v=2", function () { return !!window.BADepth; })]).catch(function () {}); }
   // the sheet is up at once; the game and its video are filled in as they come
   function open(b, game) {
     var shade = shadeOf('<div class="rg-h"><b>Reel Generator</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + '</button></div><div class="rg-in"><div class="rg-load"></div></div>', "Reel Generator");
@@ -523,7 +542,7 @@
   // his numbers and pictures, asked for once
   var GOT = {};
   function gathered(g, who, set) {
-    var k = g.id + ":" + who.id + ":" + who.slots.map(function (p) { return p.key; }).join(), q = GOT[k]; if (!q) { q = GOT[k] = { on: [], v: 0 }; q.p = script("/assets/reel-scenes.js?v=10", function () { return !!window.BAReelScenes; }).then(function () { return gather(g, who, function (v) { q.v = v; q.on.forEach(function (f) { f(v); }); }); }); q.p.catch(function () { delete GOT[k]; }); }
+    var k = g.id + ":" + who.id + ":" + who.slots.map(function (p) { return p.key; }).join(), q = GOT[k]; if (!q) { q = GOT[k] = { on: [], v: 0 }; q.p = script("/assets/reel-scenes.js?v=11", function () { return !!window.BAReelScenes; }).then(function () { return gather(g, who, function (v) { q.v = v; q.on.forEach(function (f) { f(v); }); }); }); q.p.catch(function () { delete GOT[k]; }); }
     q.on.push(set); set(q.v); return q.p;
   }
   // On a phone the reel is made on a page of its own (reel.html), with nothing else of the app on it: the app, its live games and
@@ -543,7 +562,7 @@
     var to = 0.02, sh = 0.01, mv = setInterval(function () { sh = Math.max(sh, sh + (Math.max(to, Math.min(0.94, sh + 0.02)) - sh) * (to > sh ? 0.22 : 0.05)); var q = Math.max(1, Math.min(99, Math.round(sh * 100))); if (CUR && CUR.p !== q) { CUR.p = q; making(); } }, 120), ok = false;
     var set = function (p) { to = Math.max(to, p); };
     var opp = g[who.side === "home" ? "away" : "home"], F = null, D, draw, own = files || drawn; set(0.02);
-    script("/assets/reel-scenes.js?v=10", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gathered(g, who, function (v) { set(Math.max(0.02, v * (own ? 1 : 6))); }), filmFrom(files, who.slots)]); }).then(function (r) {
+    script("/assets/reel-scenes.js?v=11", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gathered(g, who, function (v) { set(Math.max(0.02, v * (own ? 1 : 6))); }), filmFrom(files, who.slots)]); }).then(function (r) {
       D = r[0]; F = r[1]; set(own ? 0.1 : 0.9); if (F) D.clip = clipper(F); D.chartsOnly = !!drawn; draw = window.BAReelScenes.plan(D);
       if (!own) { return watch(draw, D, g, who, V, { set: set, again: function () { open(btn, g); }, save: function (back, shut) { saveAs(btn, g, who, slots, V, have, back, shut); } }).then(function () { ok = true; }); }
       return (F ? (cutTo(F, draw), frameIt(F, draw, D.who, g, function (p) { set(0.1 + 0.2 * p); })) : Promise.resolve()).then(function () { return soundtrack(F, draw); }).then(function (snd) {
@@ -558,15 +577,15 @@
   }
   // a video to keep: a real file, for the camera roll or the share sheet (Instagram, Messages...)
   function saveAs(btn, g, who, slots, V, have, back, shut) {
-    var shade = shadeOf('<div class="rg-h"><b>Save or share the video</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
-      '<p class="rg-sub">You get a real video file for your camera roll, Instagram or Messages. YouTube\u2019s own footage can\u2019t be put in a file, so the highlights in it come from clips you add.</p>' +
-      '<label class="rg-clips"><input type="file" accept="video/*" multiple><span>Add your highlight clips (up to eight, in order)</span></label>' +
-      '<button type="button" class="rg-go" disabled>Make the video with my clips</button><button type="button" class="rg-go rg-charts">Make it now, charts only</button><button type="button" class="rg-plain">Send a link to the full reel instead</button>', "Save or share the video"), files = [], go = shade.querySelector(".rg-go"), gone = false; shade.style.zIndex = 2147483400; shade.querySelector(".rg-charts").style.cssText = "background:none;border:1.5px solid rgba(212,175,55,.7);color:#F5D370;margin-top:0";
+    var shade = shadeOf('<div class="rg-h"><b>Save the video</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
+      '<p class="rg-sub">A video file for your camera roll, Instagram or Messages.</p>' +
+      '<button type="button" class="rg-go rg-charts">Save it now</button><p class="rg-sub rg-why">Every chart, title and live window. The highlights stay out: they\u2019re YouTube\u2019s video, and it can\u2019t be copied into a file.</p>' +
+      '<label class="rg-clips"><input type="file" accept="video/*" multiple><span>Or put in highlight clips from your phone (up to eight, in order)</span></label>' +
+      '<button type="button" class="rg-go rg-mine" disabled>Save it with my clips</button>', "Save the video"), files = [], go = shade.querySelector(".rg-mine"), gone = false; shade.style.zIndex = 2147483400; go.style.cssText = "background:none;border:1.5px solid rgba(212,175,55,.7);color:#F5D370";
     shade.querySelector("input").addEventListener("change", function () { files = [].slice.call(this.files || [], 0, 8); go.disabled = !files.length; this.nextElementSibling.textContent = files.length === 1 ? files[0].name : files.length + " clips, in this order: " + files.map(function (f) { return f.name; }).join(", "); });
     shade.addEventListener("click", function (e) {
       var made = e.target === go && files.length ? files : e.target.closest(".rg-charts") ? [] : null;
       if (made) { gone = true; lower(shade); if (shut) shut(); make(btn, g, who, slots, V, have, made.length ? made : null, !made.length); return; }
-      if (e.target.closest(".rg-plain")) return share(g, who, e.target.closest(".rg-plain"));
       if (e.target === shade || e.target.closest(".rg-x")) { if (!gone && back) back(); }
     });
   }
@@ -636,13 +655,14 @@
     var side = sideOf(marksOf(g, V.vid), V.ix), from = startsOf(draw, who); draw.plays.forEach(function (x, k) { var y = draw.plays[k + 1]; if (NP === 1 && y && Math.abs(x.at + x.dur - y.at) < 0.05) from[k] = Math.max(0, from[k + 1] - x.dur); });      // (one player, and the next highlight comes straight after: the same stretch of video, played on)
     var Q = draw.plays.map(function (x, k) {
       var p = who.slots[x.slot], t = p.real.at, at1 = who.side === "home" ? side : side === "L" ? "R" : side === "R" ? "L" : null, flip = p.per > 2;
-      return { at: x.at, dur: x.dur, box: x.box, slot: x.slot, from: from[k], hit: t - from[k], ft: dist(p.shot[3], p.shot[4]), to: !at1 ? 0 : (at1 === "L") !== flip ? -1 : 1 };
+      return { at: x.at, dur: x.dur, out: x.out || 0, box: x.box, slot: x.slot, from: from[k], hit: t - from[k], ft: dist(p.shot[3], p.shot[4]), to: !at1 ? 0 : (at1 === "L") !== flip ? -1 : 1 };
     });
     // (how long before its play a player is sent there: the small window's has to lose its button first)
     function lead(q) { return q.box[3] > q.box[2] ? 0.9 : 4.4; }
     // (player i % NP has play i: two take turns, or on a phone one does them all)
     var Y = pre ? pre.Y : [null, null], T = 0, last = 0, on = -1, held = 0, played = 0, missed = 0, PAINT = 0, t00 = performance.now(), next2 = [0, 1].slice(0, NP), noVideo = TRY >= 2;
     [0, 1].slice(0, NP).forEach(function (k) { if (Y[k] && Math.abs(Q[k].from - Y[k].now() - 1) > 4.5) jump(Y[k], Q[k].from - lead(Q[k])); }); if (!Y[0] && !noVideo) Y[0] = mkp(box, 0, V.vid, Q[0].from - lead(Q[0]));
+    try { wf.style.background = "#050505 url(" + draw.wall().toDataURL("image/jpeg", 0.9) + ") 0 0/100% 100%"; } catch (e) {}
     D.clip = function () { return { hole: true }; };
     function place(i, u) {
       if (!Y[i % NP]) return;
@@ -652,6 +672,8 @@
       }
       var x = Math.min(0, Math.max(b[2] - iw, b[2] / 2 - (0.5 + pan) * iw));
       h.style.cssText = "left:" + b[0] + "px;top:" + b[1] + "px;width:" + b[2] + "px;height:" + b[3] + "px;border-radius:" + (q.box[2] < W ? 16 * k : 0) + "px"; f.style.cssText = "width:" + iw + "px;height:" + ih + "px;transform:translate(" + x + "px," + (b[3] - ih) / 2 + "px)";
+      // (the first play leaves as it does in the Kyrie reel: the picture tips back into the court that's drawn around it)
+      var out = q.out ? (u - q.dur + q.out) / q.out : 0; if (out > 0) { out = Math.min(1, out); var e = out * out * (3 - 2 * out); h.style.transformOrigin = "50% 60%"; h.style.transform = "perspective(" + Math.round(b[2] * 2.2) + "px) translate(" + (b[2] * 0.22 * e).toFixed(1) + "px," + (b[3] * 0.06 * e).toFixed(1) + "px) rotateY(" + (-26 * e).toFixed(2) + "deg) scale(" + (1 - 0.5 * e).toFixed(3) + ")"; h.style.opacity = (1 - Math.pow(out, 2.2)).toFixed(3); }
     }
     function wait0() { if (performance.now() - PAINT < 40) return; PAINT = performance.now(); c.clearRect(0, 0, W, H); c.save(); c.globalAlpha = 1; draw(c, Q[0].at + Q[0].dur + 2.6); c.restore(); }
     // where the ball is, from the middle of the picture: out where the shot comes from, then in with it to the rim

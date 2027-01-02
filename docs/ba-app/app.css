@@ -547,3 +547,18 @@ html.ba-behind body > *:not(.story):not(.toast), html.ba-behind body > *:not(.st
 .story-v .st-f[style*="translate"] { will-change: transform; }
 
 .story-v iframe.hands { pointer-events: auto; z-index: 3; }
+
+/* ---------------------------------------------------------- fast: nothing on the home page is blurred or repainted all the time.
+   (Glass that blurs what's behind it is worked out again whenever anything under it moves, and nineteen of them over a wallpaper that
+   follows the tilt is what made the app slow. These look the same and cost nothing.) */
+.glass, .round, .more-btn, .hs-bar, .top-blur { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.glass { background: var(--glass), rgba(21,21,23,.93); } .more-btn { background: var(--glass), rgba(21,21,23,.93); } .hs-bar { background: rgba(17,15,9,.9); animation: none; }
+.more-btn { box-shadow: inset 0 1px 0 rgba(255,255,255,.28); } .ba-reel-gen.pill, .ls-yt-btn { animation: none !important; }
+.ls-off, .ls-off * { animation-play-state: paused !important; }
+/* a story: the picture under the video, until it moves; and the gold mark that sits on YouTube's own button for its first seconds */
+.st-pic { position: absolute; inset: 0; background: #0b0b0c center / cover no-repeat; animation: stDrift 9s linear both; } .story-v.live .st-pic { animation-play-state: paused; }
+@keyframes stDrift { from { transform: scale(1.06) translateX(1.6%); } to { transform: scale(1.16) translateX(-1.6%); } }
+.story-v.up iframe.st-f { width: 150%; height: calc((100% + 300px) * 1.5); transform: scale(.66667); transform-origin: 0 0; max-width: none; }
+.story-v::after { content: ""; position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .35s;
+  background: #0b0b0c url(../apple-touch-icon.png) center / 100% no-repeat; box-shadow: 0 0 0 2px #D4AF37, 0 6px 22px rgba(0,0,0,.6); }
+.story-v.mark::after { opacity: 1; transition: none; }

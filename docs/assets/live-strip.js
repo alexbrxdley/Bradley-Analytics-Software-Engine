@@ -955,7 +955,9 @@
       var cur = items.filter(function (it) { return it[0] === value; })[0] || items[0];
       var says = cur ? cur[1] : "";
       if (says !== btnSays) { btnSays = says; morph(btn, el("button", null, '<span class="v">' + says + "</span>"), true); }   // (in place: no flicker)
-      if (box.classList.contains("open") && list.childNodes.length === items.length) return;   // an open list is left as it is
+      // (the list itself is only made when it's opened: a live game sets these every second, in every window)
+      if (!box.classList.contains("open")) { if (list.firstChild) list.innerHTML = ""; return; }
+      if (list.childNodes.length === items.length) return;   // an open list is left as it is
       list.innerHTML = "";
       items.forEach(function (it) {
         var o = el("button", "ls-pick-opt" + (it[0] === value ? " on" : ""), it[1]);
@@ -975,7 +977,7 @@
       var wasOpen = box.classList.contains("open");
       closePicker();
       if (!wasOpen) {
-        box.classList.add("open");
+        list.innerHTML = ""; box.classList.add("open"); paint();
         btn.setAttribute("aria-expanded", "true");
         openPicker = box;
         var on = list.querySelector(".on");
@@ -1487,17 +1489,17 @@
     // (only windows on screen, and only when they need it: a picture takes the phone a few hundred milliseconds, so
     // making them for every window, again and again, is what made the home page stutter)
     setInterval(function () {
-      if (document.hidden || Date.now() - lastTouch < 900 || Date.now() - START < 2500) return;
+      if (document.hidden || Date.now() - lastTouch < 2500 || Date.now() - START < 9000) return;
       // (not while the radio or a story covers the page: a picture is a few hundred milliseconds of the phone's time)
       var R0 = document.documentElement; if (R0.classList.contains("br-open") || (document.body && document.body.classList.contains("story-on"))) { lastTouch = Date.now(); return; }
       if (phoneCards.some(function (c) { return c._baPic && c._baPic.pending; })) return;    // (one at a time)
       var now = Date.now(), pick = null, rank = 9;
       phoneCards.forEach(function (c) {
-        if (!c.isConnected || !c._baSeen || now - c._baSeen < 400) return;  // on screen for a moment
+        if (!c.isConnected || !c._baSeen || now - c._baSeen < 2000) return;  // on screen for a moment
         var pc = c._baPic, has = pc && pc.blob, r = 9;
         if (c._baChanged) r = 0;                                          // you just changed what it shows
         else if (!has) r = 1;                                             // no picture yet
-        else if (c._baDirty && now - pc.t > 20000) r = 3;                 // its game has moved on
+        else if (c._baDirty && now - pc.t > 90000) r = 3;                 // its game has moved on
         if (r < rank) { rank = r; pick = c; }
       });
       if (!pick) return;
@@ -1647,6 +1649,8 @@
       if (!g || g.id !== state.gameId || opts.live === false) return;
       if (card._baRendering) { if (!card._baHeld || !clockOnly) card._baHeld = [g, clockOnly]; return; }   // (its picture is being made)
       if (!clockOnly) card._baDirty = true;
+      // (a window you can't see waits: it catches up the moment it comes on the screen)
+      if (card.classList.contains("ls-off") && !document.documentElement.classList.contains("ls-full-on")) { card._later = [g, clockOnly && (!card._later || card._later[1])]; return; }
       if (clockOnly && !opts.clock) return;
       if (state.pre) { if (!g.pre) draw(); return; }  // it just tipped off: the whole window
       Promise.resolve(opts.prepare && !clockOnly ? opts.prepare(g) : null).then(function () {
@@ -3878,7 +3882,7 @@
     // (what the page opened with -- the windows as you last saw them, or their empty frames -- lies over each window until
     //  that window is drawn, so nothing is ever half there)
     before.forEach(function (o, i) { var c = cards[i]; if (!c) return; var ov = el("div", "ls-over"); while (o.firstChild) ov.appendChild(o.firstChild); c.appendChild(ov); c._over = ov; setTimeout(function () { if (c._over === ov) { ov.remove(); c._over = null; } }, 9000); });
-    if (window.IntersectionObserver) { var offIO = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.classList.toggle("ls-off", !e.isIntersecting); }); }, { rootMargin: "60px" }); cards.forEach(function (c) { offIO.observe(c); }); }
+    if (window.IntersectionObserver) { var offIO = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.classList.toggle("ls-off", !e.isIntersecting); var w = e.target._later; if (e.isIntersecting && w) { e.target._later = null; e.target._liveUpdate(loaded[w[0].id] || w[0], w[1]); } }); }, { rootMargin: "60px" }); cards.forEach(function (c) { offIO.observe(c); }); }
     renderTicker();
     if (tickerTrack()) tickerTrack().addEventListener("click", function (e) {
       var b = e.target && e.target.closest ? e.target.closest(".ls-tk") : null;

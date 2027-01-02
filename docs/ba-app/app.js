@@ -52,7 +52,8 @@
   // ------------------------------------------------------------ the wallpaper, and the tilt
   var wall = window.BAWall ? window.BAWall.start($("#wall"), { kind: S.wall, accent: hexRgb(accentPair()[0]) }) : null;
   applyAccent();
-  var T = { tx: 0, ty: 0, x: 0, y: 0, b0: null, css: [9, 9] };
+  var T = { tx: 0, ty: 0, x: 0, y: 0, b0: null, css: [9, 9], cssAt: 0, busy: -999 };
+  ["scroll", "touchstart", "touchmove"].forEach(function (ev) { addEventListener(ev, function () { T.busy = performance.now(); }, { passive: true, capture: true }); });
   function clamp(v) { return Math.max(-1, Math.min(1, v)); }
   function onOrient(e) {
     if (!S.tilt || e.beta == null) return;
@@ -70,8 +71,11 @@
     var tx = S.tilt ? T.tx : 0, ty = S.tilt ? T.ty : 0;
     T.x += (tx - T.x) * 0.14; T.y += (ty - T.y) * 0.14;
     if (wall) wall.tilt(T.x, T.y);
-    if (Math.abs(T.x - T.css[0]) > 0.012 || Math.abs(T.y - T.css[1]) > 0.012) {   // (the gold's shine, everywhere)
-      T.css = [T.x, T.y];
+    // (the gold's shine, everywhere. Moving it makes the phone work the whole page out again, so it moves in steps, about three
+    //  a second, and not at all while you scroll, touch, or watch a story: at every frame it made the app slow)
+    var now = performance.now();
+    if (now - T.cssAt > 330 && now - T.busy > 400 && document.body.className.indexOf("story-on") < 0 && !document.hidden && (Math.abs(T.x - T.css[0]) > 0.07 || Math.abs(T.y - T.css[1]) > 0.07)) {
+      T.css = [T.x, T.y]; T.cssAt = now;
       var r = document.documentElement.style; r.setProperty("--tx", T.x.toFixed(3)); r.setProperty("--ty", T.y.toFixed(3));
     }
     requestAnimationFrame(loop);
@@ -156,6 +160,7 @@
     document.body.classList.toggle("pane-open", !home);
     if (home) requestAnimationFrame(function () { scrollTo(0, homeY); });
     if (tab === "db" || tab === "games" || tab === "community") ensureFrame(tab, opts.url);
+    tidyFrames(tab);
     if (tab === "me") { ensureMe(); drawSettings(); }
     if (home && homeMode === "mine") drawMine();
     updateTopLeft();
@@ -185,12 +190,22 @@
       f.setAttribute("data-tab", tab); f.title = { db: "Database", games: "Games", community: "Community" }[tab];
       f.setAttribute("allow", "autoplay; fullscreen; clipboard-write; web-share; gyroscope; accelerometer");
       f.addEventListener("load", function () { var l = p.querySelector(".loading"); if (l) l.remove(); });
-      f.src = url || ROOT[tab];
+      f.src = url || AWAY[tab] || ROOT[tab]; delete AWAY[tab];
       p.appendChild(f);
       return f;
     }
     if (url) navFrame(tab, url);
     return f;
+  }
+  // each screen is a whole page of its own, and a phone that runs out of room starts the app over: the Database or Community
+  // you left two screens ago is put away, and opens again where you left it (a game you're playing in Games always stays)
+  var used = [], AWAY = {};
+  function tidyFrames(tab) {
+    used = used.filter(function (t) { return t !== tab; }); used.push(tab); var n = 0;
+    used.slice().reverse().forEach(function (t) {
+      if (t !== "db" && t !== "community" || t === tab || ++n < 2) return; var f = frameOf(t); if (!f) return;
+      try { AWAY[t] = f.contentWindow.location.pathname + f.contentWindow.location.search; } catch (e) {} f.src = "about:blank"; f.remove();
+    });
   }
   function frameOf(tab) { return tab === "me" ? $("#me-frame iframe") : $("#p-" + tab + " > iframe"); }
   var DBPATH = /^\/(players|teams|seasons|draft|leaders|shot-charts)\//;
@@ -537,6 +552,7 @@
       return '<button class="sty later" type="button" data-jump-g="' + g.id + '">' + cover(g.away.tri, g.home.tri, g.away.logo, g.home.logo) + "</span></span><b>" + esc(g.live ? "Live" : timeOf(g)) + "</b></button>";
     })).join("");
     $("#stories").innerHTML = html; $("#stories").hidden = !html;
+    setTimeout(function () { if (gAt < 0) stories.slice(0, 10).forEach(function (q, i) { var it = q.c[Math.max(0, q.c.findIndex(function (x) { return !seen[x.id]; }))]; fetchPic(tiny(it) || pic(it)); if (i < 4) fetchPic(pic(it)); }); }, 1800);      // (small pictures: a few KB each)
   }
   $("#stories").addEventListener("click", function (e) {
     var s = e.target.closest("[data-story]"); if (s) { startStories(+s.getAttribute("data-story")); return; }
@@ -576,7 +592,7 @@
   function shown(f) { return f.P.filter(on)[0] || null; }
   function tNow(P) { return P.t + (P.state === 1 ? (performance.now() - P.at) / 1000 * P.rate : 0); }      // (seconds into the highlight)
   function clean(P) { return P.state === 1 && P.on1 > 0 && performance.now() - P.on1 > CLEAR; }
-  function good(P) { return P.it.seg && P.parked || P.state === 1 && P.on1 > 0 && (!!P.it.seg || clean(P) || isCur(P) && performance.now() - curAt > 1400); }                       // (it can be seen)
+  function good(P) { return P.parked || P.state === 1 && P.on1 > 0; }                       // (it can be seen)
   function nextOf(g, c) { return clip(g, c + 1) ? [g, c + 1] : clip(g + 1, 0) ? [g + 1, firstOf(g + 1)] : null; }
   function prevOf(g, c) { return c > 0 ? [g, c - 1] : g > 0 ? [g - 1, SL[g - 1].c.length - 1] : null; }
   // (a game you've half watched opens where you left off)
@@ -620,12 +636,14 @@
   function park(P) { P.t = tNow(P); P.at = performance.now(); P.parked = true; P.state = 2; ytCmd(P, "pauseVideo"); }
   function unpark(P) { if (!P.parked) return; P.parked = false; P.sk = true; P.x = null; P.on1 = P.fine = performance.now(); P.nudge = P.on1; ytCmd(P, "playVideo"); }
   function rest(P) { P.key = ""; P.want = 1; ytCmd(P, "mute"); ytCmd(P, "pauseVideo"); }      // (kept, doing nothing)
+  function spare() { var kept = F[cf].P[0] || F[1 - cf].P[0]; F.forEach(function (f) { f.P = f.P.filter(function (P) { if (P === kept) return true; P.key = ""; P.f.remove(); return false; }); }); cf = kept ? F.indexOf(kept.F) : cf; flat(); }
   function restAll() { all(function (P) { P.f.classList.remove("on"); rest(P); }); F.forEach(function (f) { f.key = ""; f.v.classList.remove("live"); }); }
   // the highlight, on that side: the player that has it already, or one that's free
   function want(f, g, c) {
     var it = clip(g, c), q = slot(f, g, c), v = vidOf(it); if (q) { if (q.it.id === it.id) return q; q.key = ""; }
     var L = f.P.filter(function (x) { return !isCur(x) && !(f === F[cf] && gAt >= 0 && on(x)); });
-    q = f.P.length < 2 && f.P.length && (gAt >= 0 || f.P[0].key) ? null : L.filter(function (x) { return !on(x) && x.has === v; })[0] || L.filter(function (x) { return !on(x); })[0]; if (!q && f.P.length < 2) q = newPlayer(f); q = q || L[0]; return q ? aim(q, g, c) : null;
+    // (opening a story: the player that's already running takes it, which is far quicker than starting another)
+    q = gAt >= 0 && f.P.length < 2 && f.P.length ? null : L.filter(function (x) { return !on(x) && x.has === v; })[0] || L.filter(function (x) { return !on(x); })[0]; if (!q && f.P.length < 2) q = newPlayer(f); q = q || L[0]; return q ? aim(q, g, c) : null;
   }
   // (the first two stories are playing, unseen, soon after the app opens: tapped, they're there at once; and a story's first
   //  highlight starts when your finger touches its cover)
@@ -633,11 +651,11 @@
   function roll() {
     clearInterval(rollT); var n = 0, c = navigator.connection || {}; if (c.saveData || /2g/.test(c.effectiveType || "")) return;
     var tick = function () {
-      if (gAt >= 0) return clearInterval(rollT); if (++n > 240) return clearInterval(rollT); if (document.hidden || !stories.length || !playsIn && n < 9) return;
-      SL = stories.slice(); var a = F[cf], b = F[1 - cf], now = performance.now();
-      var A = want(a, 0, firstOf(0)); if (SL[1] && A && (A.state === 1 || n > 6)) want(b, 1, firstOf(1));
-      if (n >= 4 && a.P.length < 2 && A && (A.state === 1 || A.parked)) { var s1 = nextOf(0, firstOf(0)); if (s1 && s1[0] === 0) if (!slot(a, s1[0], s1[1])) aim(newPlayer(a), s1[0], s1[1]); }        // (the second player of each side, before it's needed)
-      if (n >= 8 && b.P.length === 1 && SL[1] && (b.P[0].state === 1 || b.P[0].parked)) { var s2 = nextOf(1, firstOf(1)); if (s2 && s2[0] === 1) if (!slot(b, s2[0], s2[1])) aim(newPlayer(b), s2[0], s2[1]); }
+      if (gAt >= 0) return clearInterval(rollT); ++n; if (document.hidden || !stories.length || !playsIn && n < 9) return;
+      // (one player, not four: every YouTube player is a page of its own, and four of them under the home page made the phone slow
+      //  and, when it ran out of room, start the app over. It rests while the stories' row is off the screen)
+      var row = $("#stories").getBoundingClientRect(), now = performance.now(), a = F[cf]; if (current !== "home" || row.bottom < 0) { a.P.forEach(function (q) { if (q.state === 1) ytCmd(q, "pauseVideo"); }); return; }
+      SL = stories.slice(); want(a, 0, firstOf(0));
       all(function (q) { wake(q, now); if (q.key) idle(q); });
     }; rollT = setInterval(tick, 500); tick();
   }
@@ -705,7 +723,7 @@
   function around() {
     clearTimeout(aroundT); var g = gAt, c = iAt;
     aroundT = setTimeout(function () {
-      if (gAt !== g || iAt !== c) return; if (clip(g, c + 1)) want(F[cf], g, c + 1);
+      if (gAt !== g || iAt !== c) return; if (clip(g, c + 1)) want(F[cf], g, c + 1); [nextOf(g, c), clip(g, c + 2) ? [g, c + 2] : null, SL[g + 1] ? [g + 1, firstOf(g + 1)] : null].forEach(function (o) { var q = o && clip(o[0], o[1]); if (q) fetchPic(pic(q)); });
       aroundT = setTimeout(function () { if (gAt === g && iAt === c && !turning && SL[g + 1]) side(g + 1); }, 700);
     }, 60);
   }
@@ -723,7 +741,11 @@
     if (!froze.go) { if (q.on1 && tNow(q) > froze.t + 0.4) again(q); return; } if (!clean(q)) return;
     q.key = P.key; P.key = ""; froze = null; q.seen = true; q.loud = 0; rate(q, 1); reveal(q); rest(P); around();
   }
-  function pic(it) { return it.seg ? "" : "https://i.ytimg.com/vi/" + encodeURIComponent(it.id) + "/oar2.jpg"; }
+  // what you see the instant you tap, until the play moves (most of a second when it wasn't ready): the game itself, a picture
+  // from that same video, already drifting as the camera does. An upright clip: its own picture
+  function pic(it) { return "https://i.ytimg.com/vi/" + encodeURIComponent(vidOf(it)) + (it.seg ? "/maxres" + (1 + Math.round(it.s / 7) % 3) + ".jpg" : "/oar2.jpg"); }
+  var had = {}; function fetchPic(u) { if (!u || had[u]) return; had[u] = new Image(); had[u].src = u; }
+  function tiny(it) { return it.seg ? pic(it).replace("maxres", "mq") : ""; }
   function ago(at) { var m = Math.max(1, Math.round((Date.now() - Date.parse(at)) / 60000)); return m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; }
   // a side's names, bars and words, for a game and one of its highlights
   function paint(f, gi, c) {
@@ -737,7 +759,9 @@
     box.querySelector(".story-n").textContent = n > 1 ? (c + 1) + " / " + n : "";
     box.querySelector(".story-foot").innerHTML = '<div class="st-cap"><span class="st-k">' + esc(it.k) + "</span>" + (it.w ? "<b>" + esc(it.w) + "</b>" : "") + (it.q ? "<small>" + esc(it.q) + "</small>" : "") + "</div>" + (g ? '<button class="chip" type="button" data-to-game="' + g.id + '">See the game windows</button>' : "");
     box.querySelector(".st-snd").hidden = soundOn;
-    f.v.style.backgroundImage = pic(it) ? 'url("' + pic(it) + '")' : "none"; var vs = pic(it) || !a ? "" : '<img alt="" src="' + esc(B.logo(a)) + '"><img alt="" src="' + esc(B.logo(h)) + '">'; if (f.vs._h !== vs) { f.vs._h = vs; f.vs.innerHTML = vs; }
+    f.v.classList.toggle("up", !it.seg);
+    var ph = '<i class="st-pic" style="background-image:url(&quot;' + pic(it) + '&quot;)' + (tiny(it) ? ",url(&quot;" + tiny(it) + "&quot;)" : "") + '"></i>'; if (f._ph !== ph) { f._ph = ph; if (!f.ph) { f.ph = document.createElement("span"); f.v.insertBefore(f.ph, f.v.firstChild); } f.ph.innerHTML = ph; }
+    f.v.style.backgroundImage = "none"; var vs = 1 || !a ? "" : '<img alt="" src="' + esc(B.logo(a)) + '"><img alt="" src="' + esc(B.logo(h)) + '">'; if (f.vs._h !== vs) { f.vs._h = vs; f.vs.innerHTML = vs; }
   }
   var barT = 0;
   function bars() {
@@ -749,6 +773,7 @@
       if ((!up || !P.seen) && !turning && good(P)) live(P);
       guard(P, now);
     }
+    F.forEach(function (f) { var q = shown(f), m = !!q && !q.it.seg && !clean(q); if (f.mk !== m) { f.mk = m; f.v.classList.toggle("mark", m); } });
     all(function (q) { if (q !== P) wake(q, now); if (q !== P && q.key && !(froze && (froze.q === q || froze.P === q))) idle(q); if (q.g && q.it && (on(q) || !q.x)) pan(q, dt); });
     barT = now; storyRaf = requestAnimationFrame(bars);
   }
@@ -793,7 +818,7 @@
   function startStories(i) { clearInterval(rollT); SL = stories.slice(); show(i, firstOf(i), 0); }
   function closeStory() {
     $("#story").hidden = true; document.body.classList.remove("story-on"); document.documentElement.classList.remove("ba-behind"); document.dispatchEvent(new Event("ba:back")); gAt = -1; held = false; froze = null; $("#story").classList.remove("held");
-    clearTimeout(aroundT); flat(); restAll(); SL = []; storyKey = ""; drawStories(); setTimeout(function () { if (gAt < 0) roll(); }, 900);
+    clearTimeout(aroundT); flat(); restAll(); spare(); SL = []; storyKey = ""; drawStories(); setTimeout(function () { if (gAt < 0) roll(); }, 900);
   }
   $("#story").addEventListener("click", function (e) {
     if (e.target.closest(".story-x")) return closeStory();

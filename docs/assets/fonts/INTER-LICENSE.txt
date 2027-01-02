@@ -1,0 +1,2 @@
+Inter (inter-600.woff2, inter-800.woff2): Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).
+Licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
