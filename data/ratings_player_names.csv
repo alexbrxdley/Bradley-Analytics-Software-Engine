@@ -1,4 +1,4 @@
-Team,Name,Full Name
+﻿Team,Name,Full Name
 Philadelphia 76ers,T. Maxey,Tyrese Maxey
 Philadelphia 76ers,J. Brown,Jaylen Brown
 Philadelphia 76ers,L. James,LeBron James
@@ -269,3 +269,261 @@ Washington Wizards,B. Coulibaly,Bilal Coulibaly
 Washington Wizards,D. Ayton,Deandre Ayton
 Washington Wizards,T. Johnson,Tre Johnson
 Washington Wizards,W. Riley,Will Riley
+Atlanta Hawks,C. Kispert,Corey Kispert
+Atlanta Hawks,K. Flemings,Kingston Flemings
+Atlanta Hawks,Z. Ejiofor,Zuby Ejiofor
+Atlanta Hawks,A. Newell,Asa Newell
+Atlanta Hawks,M. Gueye,Mouhamed Gueye
+Atlanta Hawks,J. Wilson,Jalen Wilson
+Atlanta Hawks,H. Veesaar,Henri Veesaar
+Atlanta Hawks,R. Dennis,RayJ Dennis
+Atlanta Hawks,R. Castro,Rafael Castro
+Boston Celtics,J. Walsh,Jordan Walsh
+Boston Celtics,L. Garza,Luka Garza
+Boston Celtics,D. Carter,Devin Carter
+Boston Celtics,H. Gonzalez,Hugo Gonzalez
+Boston Celtics,R. Harper Jr.,Ron Harper Jr.
+Boston Celtics,C. Cenac Jr.,Chris Cenac Jr.
+Boston Celtics,A. Williams,Amari Williams
+Boston Celtics,D. Mitchell,Dillon Mitchell
+Brooklyn Nets,J. Poole,Jordan Poole
+Brooklyn Nets,M. Wagner,Moritz Wagner
+Brooklyn Nets,J. Minott,Josh Minott
+Brooklyn Nets,B. Saraf,Ben Saraf
+Brooklyn Nets,D. Powell,Drake Powell
+Brooklyn Nets,C. Johnson,Chaney Johnson
+Brooklyn Nets,G. Nelson,Grant Nelson
+Brooklyn Nets,J. Jefferson,Joshua Jefferson
+Brooklyn Nets,T. Bilodeau,Tyler Bilodeau
+Charlotte Hornets,C. Anderson,Christian Anderson
+Charlotte Hornets,G. Williams,Grant Williams
+Charlotte Hornets,T. Salaun,Tidjane Salaun
+Charlotte Hornets,S. James,Sion James
+Charlotte Hornets,H. Steinbach,Hannes Steinbach
+Charlotte Hornets,L. McNeeley,Liam McNeeley
+Charlotte Hornets,P. Hall,P.J. Hall
+Charlotte Hornets,K. Boswell,Kylan Boswell
+Charlotte Hornets,M. Ajayi,Michael Ajayi
+Chicago Bulls,N. Claxton,Nicolas Claxton
+Chicago Bulls,B. Hield,Buddy Hield
+Chicago Bulls,N. Essengue,Noa Essengue
+Chicago Bulls,L. Miller,Leonard Miller
+Chicago Bulls,J. Hawkins,Jordan Hawkins
+Chicago Bulls,P. Williams,Patrick Williams
+Chicago Bulls,D. Swain,Dailyn Swain
+Chicago Bulls,J. Sellers,Jaylin Sellers
+Chicago Bulls,T. Awaka,Tobe Awaka
+Cleveland Cavaliers,M. Thomas,Meleek Thomas
+Cleveland Cavaliers,T. Proctor,Tyrese Proctor
+Cleveland Cavaliers,C. Porter Jr.,Craig Porter Jr.
+Cleveland Cavaliers,N. Tomlin,Nae’Qwan Tomlin
+Cleveland Cavaliers,N. Omier,Norchad Omier
+Cleveland Cavaliers,Z. Austin,Zack Austin
+Cleveland Cavaliers,E. Udeh Jr.,Ernest Udeh Jr.
+Cleveland Cavaliers,K. Diop,Khalifa Diop
+Dallas Mavericks,C. Martin,Caleb Martin
+Dallas Mavericks,W. Clayton Jr.,Walter Clayton Jr.
+Dallas Mavericks,M. Johnson Jr.,Morez Johnson Jr.
+Dallas Mavericks,M. Sasser,Marcus Sasser
+Dallas Mavericks,T. Biberovic,Tarik Biberovic
+Dallas Mavericks,M. Cisse,Moussa Cisse
+Dallas Mavericks,J. Howard,Jett Howard
+Dallas Mavericks,S. De Larrea,Sergio De Larrea
+Dallas Mavericks,T. Lawal,Tobi Lawal
+Denver Nuggets,T. Brazile,Trevon Brazile
+Denver Nuggets,C. Whitmore,Cam Whitmore
+Denver Nuggets,S. Jones,Spencer Jones
+Denver Nuggets,R. Nembhard,Ryan Nembhard
+Denver Nuggets,D. Holmes II,DaRon Holmes II
+Denver Nuggets,A. Diallo,Alpha Diallo
+Denver Nuggets,B. Hopkins,Bryce Hopkins
+Detroit Pistons,R. Holland,Ron Holland
+Detroit Pistons,J. Green,Javonte Green
+Detroit Pistons,T. Prince,Taurean Prince
+Detroit Pistons,E. Okorie,Ebuka Okorie
+Detroit Pistons,T. Smith,Tolu Smith
+Detroit Pistons,I. Jones,Isaac Jones
+Detroit Pistons,E. Harkless,Elijah Harkless
+Detroit Pistons,U. Onyenso,Ugonna Onyenso
+Detroit Pistons,C. Lanier,Chaz Lanier
+Golden State Warriors,Y. Lendeborg,Yaxel Lendeborg
+Golden State Warriors,B. Williams,Brandon Williams
+Golden State Warriors,C. Bassey,Charles Bassey
+Golden State Warriors,W. Richard,Will Richard
+Golden State Warriors,G. Payton II,Gary Payton II
+Golden State Warriors,L. Cryer,L.J. Cryer
+Golden State Warriors,G. Niang,Georges Niang
+Golden State Warriors,G. Ike,Graham Ike
+Golden State Warriors,M. Leons,Malevy Leons
+Houston Rockets,B. Bogdanovic,Bogdan Bogdanovic
+Houston Rockets,S. Adams,Steven Adams
+Houston Rockets,J. Tate,Jae’Sean Tate
+Houston Rockets,O. Tshiebwe,Oscar Tshiebwe
+Houston Rockets,J. Phillips,Julian Phillips
+Houston Rockets,B. Thornton,Bruce Thornton
+Houston Rockets,I. Crawford,Isaiah Crawford
+Houston Rockets,Q. Copeland,Quadir Copeland
+Indiana Pacers,J. Huff,Jay Huff
+Indiana Pacers,Q. Jackson,Quenton Jackson
+Indiana Pacers,B. Sheppard,Ben Sheppard
+Indiana Pacers,K. Brown,Kobe Brown
+Indiana Pacers,B. Smith,Braden Smith
+Indiana Pacers,L. Nance Jr.,Larry Nance Jr.
+Indiana Pacers,J. Furphy,Johnny Furphy
+Indiana Pacers,J. Slawson,Jalen Slawson
+Indiana Pacers,B. Wesley,Blake Wesley
+Los Angeles Clippers,I. Jackson,Isaiah Jackson
+Los Angeles Clippers,G. Dick,Gradey Dick
+Los Angeles Clippers,K. Sanders,Kobe Sanders
+Los Angeles Clippers,J. Miller,Jordan Miller
+Los Angeles Clippers,Y. Konan Niederhauser,Yanic Konan Niederhauser
+Los Angeles Clippers,J. Pickett,Jalen Pickett
+Los Angeles Clippers,B. Miller,Baba Miller
+Los Angeles Clippers,Z. Nnaji,Zeke Nnaji
+Los Angeles Clippers,C. Christie,Cam Christie
+Los Angeles Clippers,N. Martinelli,Nick Martinelli
+Los Angeles Lakers,M. Thybulle,Matisse Thybulle
+Los Angeles Lakers,J. Hardy,Jaden Hardy
+Los Angeles Lakers,C. Carr,Cameron Carr
+Los Angeles Lakers,K. Looney,Kevon Looney
+Los Angeles Lakers,B. James Jr.,Bronny James Jr.
+Los Angeles Lakers,A. Thiero,Adou Thiero
+Los Angeles Lakers,C. Manon,Chris Manon
+Los Angeles Lakers,A. Kaluma,Arthur Kaluma
+Los Angeles Lakers,C. Cooper,Carson Cooper
+Memphis Grizzlies,J. Small,Javon Small
+Memphis Grizzlies,T. Hendricks,Taylor Hendricks
+Memphis Grizzlies,S. Pippen Jr.,Scotty Pippen Jr.
+Memphis Grizzlies,K. Murray,Kris Murray
+Memphis Grizzlies,O. Prosper,Olivier-Maxence Prosper
+Memphis Grizzlies,Q. Post,Quinten Post
+Memphis Grizzlies,J. Mashack,Jahmai Mashack
+Memphis Grizzlies,K. Lopez,Karim Lopez
+Memphis Grizzlies,R. Saunders,Richie Saunders
+Miami Heat,R. Conwell,Ryan Conwell
+Miami Heat,N. Jovic,Nikola Jovic
+Miami Heat,D. Smith,Dru Smith
+Miami Heat,M. Gardner,Myron Gardner
+Miami Heat,N. Richards,Nick Richards
+Miami Heat,K. Johnson,Keshad Johnson
+Miami Heat,V. Goldin,Vladislav Goldin
+Miami Heat,T. Donaldson,Tre Donaldson
+Milwaukee Bucks,B. Burries,Brayden Burries
+Milwaukee Bucks,K. Jakucionis,Kasparas Jakucionis
+Milwaukee Bucks,A. Green,A.J. Green
+Milwaukee Bucks,N. Ament,Nate Ament
+Milwaukee Bucks,P. Nance,Pete Nance
+Milwaukee Bucks,J. Sims,Jericho Sims
+Milwaukee Bucks,K. Jones,Kam Jones
+Milwaukee Bucks,C. Ryan,Cormac Ryan
+Milwaukee Bucks,B. Markovic,Bogoljub Markovic
+Minnesota Timberwolves,J. Beringer,Joan Beringer
+Minnesota Timberwolves,T. Lyles,Trey Lyles
+Minnesota Timberwolves,J. Clark,Jaylen Clark
+Minnesota Timberwolves,Z. Pullin,Zyon Pullin
+Minnesota Timberwolves,C. Williams,Cody Williams
+Minnesota Timberwolves,J. Broome,Johni Broome
+Minnesota Timberwolves,I. Evans,Isaiah Evans
+Minnesota Timberwolves,R. Zikarsky,Rocco Zikarsky
+New Orleans Pelicans,B. McGowens,Bryce McGowens
+New Orleans Pelicans,D. Jordan,DeAndre Jordan
+New Orleans Pelicans,K. Matkovic,Karlo Matkovic
+New Orleans Pelicans,T. Watford,Trendon Watford
+New Orleans Pelicans,J. Reese,Julian Reese
+New Orleans Pelicans,T. Mann,Terance Mann
+New Orleans Pelicans,A. Johnson,A.J. Johnson
+New Orleans Pelicans,J. Pierre Jr.,Jaron Pierre Jr.
+New Orleans Pelicans,M. Dia,Malik Dia
+New York Knicks,J. Clarkson,Jordan Clarkson
+New York Knicks,T. Kolek,Tyler Kolek
+New York Knicks,J. Wiseman,James Wiseman
+New York Knicks,D. Knecht,Dalton Knecht
+New York Knicks,M. Diawara,Mohamed Diawara
+New York Knicks,P. Dadiet,Pacome Dadiet
+New York Knicks,T. Nickel,Tyler Nickel
+New York Knicks,J. Akins,Jaden Akins
+Oklahoma City Thunder,A. Mara,Aday Mara
+Oklahoma City Thunder,K. Williams,Kenrich Williams
+Oklahoma City Thunder,B. Stirtz,Bennett Stirtz
+Oklahoma City Thunder,N. Topic,Nikola Topic
+Oklahoma City Thunder,M. Peavy,Micah Peavy
+Oklahoma City Thunder,T. Sorber,Thomas Sorber
+Oklahoma City Thunder,B. Barnhizer,Brooks Barnhizer
+Oklahoma City Thunder,J. Dix,Josh Dix
+Orlando Magic,J. Carter,Jevon Carter
+Orlando Magic,J. Richardson,Jase Richardson
+Orlando Magic,N. Penda,Noah Penda
+Orlando Magic,J. Cain,Jamal Cain
+Orlando Magic,J. Isaac,Jonathan Isaac
+Orlando Magic,C. Castleton,Colin Castleton
+Orlando Magic,I. Nelson,Izaiyah Nelson
+Orlando Magic,A. Morales,Alex Morales
+Philadelphia 76ers,D. Barlow,Dominick Barlow
+Philadelphia 76ers,J. Walker,Jabari Walker
+Philadelphia 76ers,J. Edwards,Justin Edwards
+Philadelphia 76ers,R. Rupert,Rayan Rupert
+Philadelphia 76ers,C. Love,Caleb Love
+Philadelphia 76ers,L. Philon Jr.,Labaron Philon Jr.
+Philadelphia 76ers,A. Hukporti,Ariel Hukporti
+Philadelphia 76ers,T. Fall,Tacko Fall
+Phoenix Suns,K. Maluach,Khaman Maluach
+Phoenix Suns,R. Dunn,Ryan Dunn
+Phoenix Suns,P. Spencer,Pat Spencer
+Phoenix Suns,R. Fleming,Rasheer Fleming
+Phoenix Suns,D. Reath,Duop Reath
+Phoenix Suns,J. Bouyea,Jamaree Bouyea
+Phoenix Suns,K. Peat,Koa Peat
+Phoenix Suns,D. Timme,Drew Timme
+Portland Trail Blazers,S. Cissoko,Sidy Cissoko
+Portland Trail Blazers,G. Trent Jr.,Gary Trent Jr.
+Portland Trail Blazers,V. Krejci,Vit Krejci
+Portland Trail Blazers,M. Potter,Micah Potter
+Portland Trail Blazers,B. Carlson,Branden Carlson
+Portland Trail Blazers,Y. Hansen,Yang Hansen
+Portland Trail Blazers,C. Youngblood,Chris Youngblood
+Portland Trail Blazers,J. Tonje,John Tonje
+Portland Trail Blazers,J. Kent,Jayson Kent
+Sacramento Kings,D. Cardwell,Dylan Cardwell
+Sacramento Kings,B. Simmons,Ben Simmons
+Sacramento Kings,E. Sharp,Emanuel Sharp
+Sacramento Kings,L. Black,Leaky Black
+Sacramento Kings,G. Vincent,Gabe Vincent
+Sacramento Kings,J. Mogbo,Jonathan Mogbo
+Sacramento Kings,D. Plowden,Daeqwon Plowden
+Sacramento Kings,A. Karaban,Alex Karaban
+Sacramento Kings,S. Pedulla,Sean Pedulla
+San Antonio Spurs,H. Barnes,Harrison Barnes
+San Antonio Spurs,C. Bryant,Carter Bryant
+San Antonio Spurs,J. McLaughlin,Jordan McLaughlin
+San Antonio Spurs,T. Reed Jr.,Tarris Reed Jr.
+San Antonio Spurs,J. Quaintance,Jayden Quaintance
+San Antonio Spurs,D. Jones-Garcia,David Jones-Garcia
+San Antonio Spurs,J. Gillespie,Ja’Kobi Gillespie
+San Antonio Spurs,M. Brown,Maliq Brown
+Toronto Raptors,A. Graves,Allen Graves
+Toronto Raptors,K. Anderson,Kyle Anderson
+Toronto Raptors,A. Martin,Alijah Martin
+Toronto Raptors,T. Jackson-Davis,Trayce Jackson-Davis
+Toronto Raptors,M. Smith,Malachi Smith
+Toronto Raptors,J. Bradley,Jaden Bradley
+Toronto Raptors,T. Key,Tyreke Key
+Toronto Raptors,N. Bittle,Nate Bittle
+Utah Jazz,J. Hayes,Jaxson Hayes
+Utah Jazz,M. Bamba,Mohamed Bamba
+Utah Jazz,J. Okogie,Josh Okogie
+Utah Jazz,C. Thomas,Cam Thomas
+Utah Jazz,S. Mykhailiuk,Sviatoslav Mykhailiuk
+Utah Jazz,J. Green,Josh Green
+Utah Jazz,H. Ingram,Harrison Ingram
+Utah Jazz,C. Hepburn,Chucky Hepburn
+Utah Jazz,J. Aidoo,Jonas Aidoo
+Washington Wizards,A. Sarr,Alexandre Sarr
+Washington Wizards,J. Champagnie,Justin Champagnie
+Washington Wizards,C. Carrington,Carlton Carrington
+Washington Wizards,T. Mann,Tre Mann
+Washington Wizards,J. Watkins,Jamir Watkins
+Washington Wizards,K. Middleton,Khris Middleton
+Washington Wizards,T. Vukcevic,Tristan Vukcevic
+Washington Wizards,A. Gill,Anthony Gill
+Washington Wizards,F. Okpara,Felix Okpara
+Washington Wizards,J. Ukomadu,John Ukomadu
