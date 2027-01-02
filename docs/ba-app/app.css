@@ -14,7 +14,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { background: #050505; }
 body { margin: 0; min-height: 100%; color: var(--ink); font: 300 15px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
-  background: radial-gradient(120% 70% at 50% 30%, #151517, #050505 70%) fixed; overscroll-behavior-y: none; -webkit-text-size-adjust: 100%; }
+  background: #050505; overscroll-behavior-y: none; -webkit-text-size-adjust: 100%; }
 body.pane-open { overflow: hidden; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 [hidden] { display: none !important; }
@@ -27,8 +27,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   background: radial-gradient(70% 90% at calc(30% + var(--tx) * 45%) calc(0% + var(--ty) * 30%), rgba(255,255,255,.12), transparent 60%); }
 
 /* ---------------------------------------------------------- the wallpaper */
-.bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
-.bg canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(120% 70% at 50% 30%, #151517, #050505 70%); transform: translateZ(0); contain: strict; }
+.bg #wall { position: absolute; inset: 0; } .bg #wall img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; } .bg #wall .wl-b { will-change: opacity; }
 .bg-shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.25), transparent 22%, transparent 70%, rgba(0,0,0,.35)); }
 
 /* ---------------------------------------------------------- the top */
@@ -262,7 +262,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* ---------------------------------------------------------- settings */
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .set-col { padding: 4px 0 12px; } .set-col > span { display: block; margin-bottom: 10px; }
-.walls { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.walls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
 .walls button { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 10.5px; color: var(--mute); font-weight: 600; }
 .walls .sw { width: 100%; aspect-ratio: .62; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.12); background-size: cover; background-position: center; }
 .walls button.on .sw { border-color: var(--acc1); box-shadow: 0 0 0 1px var(--acc1), 0 0 14px rgba(245,211,112,.3); }
@@ -322,7 +322,6 @@ html.acc-holo .brand .bw i, html.acc-holo .sp-name { background-image: linear-gr
 .story-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
 .story-who img { width: 30px; height: 30px; object-fit: contain; }
 .story-who small { color: rgba(255,255,255,.65); font-weight: 500; }
-.story-n { color: rgba(255,255,255,.6); font: 600 12px/1 -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
 .story-x { width: 44px; height: 44px; font: 300 34px/1 -apple-system, Helvetica Neue, Helvetica, Arial, sans-serif; color: #fff; }
 .story-stage { position: relative; z-index: 2; display: flex; justify-content: center; }
 /* (the highlight as it was posted: upright, whole, never zoomed or cropped, in a rounded frame as on Instagram. The player
@@ -531,7 +530,7 @@ html.ba-pip .story-bars, html.ba-pip .story-top, html.ba-pip .story-foot, html.b
 #set-native .set-row span { display: flex; flex-direction: column; } #set-native small { color: var(--mute); font-size: 11.5px; margin-top: 2px; }
 
 /* while a story is open, everything under it is put away and stands still: the phone has only the highlight to show */
-html.ba-behind body > *:not(.story):not(.toast), html.ba-behind body > *:not(.story):not(.toast) * { visibility: hidden !important; animation-play-state: paused !important; transition: none !important; }
+html.ba-behind body > *:not(.story):not(.toast):not(.reel-in), html.ba-behind body > *:not(.story):not(.toast):not(.reel-in) * { visibility: hidden !important; animation-play-state: paused !important; transition: none !important; }
 .story-bars { will-change: transform; } .story-v { transform: translateZ(0); }
 /* a closed story keeps its players going under the page, all but see-through (a phone doesn't play a video that's hidden) */
 .story[hidden] { display: flex !important; opacity: .004; pointer-events: none; z-index: -5; background: none; }
@@ -558,7 +557,7 @@ html.ba-behind body > *:not(.story):not(.toast), html.ba-behind body > *:not(.st
 .story, .story * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
 /* ---- stories, three sides with a player each (app.js). While one is open the app under it is put away altogether */
-html.ba-behind body > *:not(.story):not(.toast):not(script):not(style) { display: none !important; } html.ba-behind body { background: #000 !important; }
+html.ba-behind body > *:not(.story):not(.toast):not(.reel-in):not(script):not(style) { display: none !important; } html.ba-behind body { background: #000 !important; }
 .story { perspective: 1150px; perspective-origin: 50% 46%; background: #000; overflow: hidden; }
 .st-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; transform-origin: 50% 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden; will-change: transform; overflow: hidden;
   background: linear-gradient(160deg, color-mix(in srgb, var(--ca, #333) 46%, #070707), #070707 46%, color-mix(in srgb, var(--ch, #333) 46%, #070707)); }
@@ -566,3 +565,18 @@ html.ba-behind body > *:not(.story):not(.toast):not(script):not(style) { display
 .story.turning .st-face::after { content: ""; position: absolute; inset: 0; z-index: 10; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
 .story-v { transform: none; border-radius: 0; box-shadow: none; } .story-v iframe.st-f { opacity: .001; visibility: visible; z-index: 1; pointer-events: none; } .story-v.live iframe.st-f { opacity: 1; }
 .story[hidden] .story-v iframe.st-f { opacity: 1; } .st-sh { transition: none; }
+
+/* a reel, over the app */
+.reel-in { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 2147482000; background: #000; display: block; }
+/* ---- a story's video: as wide as the phone, its top right under the dashes, its words over its foot */
+.st-face { justify-content: flex-start; } .story-stage { margin-top: calc(var(--st) + 15px); }
+.story-v { width: 100vw; width: min(100vw, calc((100svh - var(--st) - 15px) * 9 / 16)); }
+.story-stage::before { content: ""; position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 84px; background: linear-gradient(rgba(0,0,0,.6), transparent); pointer-events: none; }
+.story-foot { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; min-height: 0; padding: 70px 16px calc(var(--sb) + 14px); gap: 12px; flex-direction: row; align-items: flex-end; justify-content: space-between; background: linear-gradient(transparent, rgba(0,0,0,.66) 55%, rgba(0,0,0,.86)); pointer-events: none; }
+.story-foot .chip { pointer-events: auto; flex: none; background: rgba(20,20,22,.86); } .st-cap { width: auto; flex: 1; min-width: 0; padding: 0; text-shadow: 0 1px 8px rgba(0,0,0,.8); } .st-cap small { color: rgba(255,255,255,.8); }
+.st-snd { top: 58px !important; } .story-who { text-shadow: 0 1px 6px rgba(0,0,0,.8); }
+.web-tile { margin: 0 12px; width: calc(100% - 24px); flex-direction: row; align-items: center; justify-content: space-between; } .web-tile .wt { display: flex; flex-direction: column; gap: 4px; } .web-tile svg { width: 22px; height: 22px; fill: none; stroke: var(--acc1); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+/* ---- the live windows: each is worked out and drawn by itself (one that changes never makes the phone draw the whole page again), and of all the
+   little red dots only the big game's and the heading's breathe */
+.ls-card { contain: layout style; } .ls-viewport, .ls-ticker, #feat { contain: layout style; } .ls-viewport, .ls-ticker { transform: translateZ(0); }
+.ls-ticker .ls-dot, .ls-card .ls-dot, .more-games .ls-dot { animation: none !important; } .ls-save svg, .ls-now .h { animation: none !important; }

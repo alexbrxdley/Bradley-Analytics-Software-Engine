@@ -14,6 +14,8 @@ layout: null
 <meta charset="utf-8">
 <!-- only the App Store / Google Play app opens this page: anyone else goes to the website (?preview=1: a look at it on a computer) -->
 <script>(function(){var p=/[?&]preview=1/.test(location.search);try{if(p)sessionStorage.setItem("ba:preview","1");p=p||sessionStorage.getItem("ba:preview");}catch(e){}if(!p&&!/BradleyAnalyticsApp/.test(navigator.userAgent)&&!window.Capacitor)location.replace("/");})();</script>
+<!-- (a reel was up and the phone shut the page down: the reel comes back, by itself this time) -->
+<script>(function(){try{var t=+sessionStorage.getItem("ba:rl")||0;sessionStorage.removeItem("ba:rl");if(t&&Date.now()-t<20000&&sessionStorage.getItem("ba:reel"))location.replace("/reel.html");}catch(e){}})();</script>
 <base href="/">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Bradley Analytics</title>
@@ -21,7 +23,7 @@ layout: null
 <meta name="color-scheme" content="dark">
 <!-- Dark, Light or the device's own (assets/theme.js) -->
 <script src="/assets/theme.js?v=3"></script>
-<script src="/assets/opening.js?v=8"></script>
+<script src="/assets/opening.js?v=9"></script>
 <script src="/assets/logos.js?v=1"></script>
 <script src="/assets/in-store-app.js?v=3"></script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -37,15 +39,11 @@ layout: null
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&text=Bradley%20Radio&display=swap" rel="stylesheet">
-<link rel="preload" as="fetch" crossorigin href="ba-app/coin.webp?v=1">
-<link rel="preload" as="image" href="assets/ba-logo-962-under.webp">
-<link rel="preload" as="image" href="assets/ba-logo-962-ball.webp">
-<link rel="preload" as="image" href="assets/ba-logo-962-letters.webp">
-<link rel="stylesheet" href="assets/live-strip.css?v=61">
+<link rel="stylesheet" href="assets/live-strip.css?v=62">
 <link rel="stylesheet" href="assets/account.css?v=11">
 <link rel="stylesheet" href="assets/community.css?v=4">
 <link rel="stylesheet" href="assets/radio.css?v=12">
-<link rel="stylesheet" href="ba-app/app.css?v=28">
+<link rel="stylesheet" href="ba-app/app.css?v=29">
 <script>
   window.BA_PUSH = { worker: "{{ site.push_worker_url }}", key: "{{ site.push_public_key }}" };
   window.BA_SB = { url: "{{ site.supabase_url }}", key: "{{ site.supabase_anon_key }}", google: "{{ site.google_client_id }}" };
@@ -55,7 +53,7 @@ layout: null
   <!-- the opening (assets/opening.js) is already on the screen: it was put there in the head -->
 
   <!-- the wallpaper (ba-app/wallpaper.js): lit by the phone's tilt -->
-  <div class="bg" aria-hidden="true"><canvas id="wall"></canvas><div class="bg-shade"></div></div>
+  <div class="bg" aria-hidden="true"><div id="wall"></div><div class="bg-shade"></div></div>
 
   <!-- the top: a round glass button each side, the name in the middle (its menu), over its own frosted layer -->
   <div class="top-cap" aria-hidden="true"></div>
@@ -138,13 +136,8 @@ layout: null
       <div class="set-col"><span>Which alerts</span><div class="al-types" id="set-types"></div></div>
       <p class="note">For your teams: the ones picked in your alert settings above, else your Personal Dashboard&rsquo;s.</p>
     </div>
-    <h2 class="h">More from Bradley Analytics</h2>
-    <div class="tiles">
-      <button class="tile glass" type="button" data-full="/portfolio.html"><b>Portfolio</b><span>Reports, the book, projects</span></button>
-      <button class="tile glass" type="button" data-full="/consulting.html"><b>Consulting</b><span>Work with Bradley Analytics</span></button>
-      <button class="tile glass" type="button" data-full="/author.html"><b>Author</b><span>The Bradley Analytics book</span></button>
-      <button class="tile glass" type="button" data-full="/index.html"><b>Website</b><span>bradley-analytics.com</span></button>
-    </div>
+    <h2 class="h">Website</h2>
+    <button class="tile glass web-tile" type="button" data-ext="https://www.bradley-analytics.com/"><span class="wt"><b>bradley-analytics.com</b><span>Opens in your phone&rsquo;s browser</span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></svg></button>
     <footer class="app-foot"></footer>
   </section>
 
@@ -165,7 +158,7 @@ layout: null
   <!-- a game's story: its highlights one at a time (tap: next / back, hold: pause, swipe sideways: the next game) -->
   <div class="story" id="story" hidden>
     <div class="story-bars"></div>
-    <div class="story-top"><div class="story-who"></div><span class="story-n"></span><button class="story-x" type="button" aria-label="Close">&times;</button></div>
+    <div class="story-top"><div class="story-who"></div><button class="story-x" type="button" aria-label="Close">&times;</button></div>
     <div class="story-stage"><div class="story-v"><i class="st-veil"></i><button class="st-snd" type="button" hidden>Tap for sound</button></div></div>
     <div class="story-foot"></div>
   </div>
@@ -174,17 +167,17 @@ layout: null
   <script type="text/ba-hold" data-src="assets/games.js?v=14"></script>
   <script type="text/ba-hold" data-src="assets/mini-player.js?v=21"></script>
   <script type="text/ba-hold" data-src="assets/alert-rules.js?v=6"></script>
-  <script type="text/ba-hold" data-src="ba-app/wallpaper.js?v=5"></script>
+  <script type="text/ba-hold" data-src="ba-app/wallpaper.js?v=6"></script>
   <script type="text/ba-hold" data-src="ba-app/widgets.js?v=4"></script>
   <script type="text/ba-hold" data-src="assets/hl-index.js?v=5"></script>
-  <script type="text/ba-hold" data-src="ba-app/app.js?v=28"></script>
+  <script type="text/ba-hold" data-src="ba-app/app.js?v=29"></script>
   <script type="text/ba-hold" data-src="ba-app/native.js?v=1"></script>
-  <script type="text/ba-hold" data-src="assets/live-strip.js?v=68"></script>
+  <script type="text/ba-hold" data-src="assets/live-strip.js?v=69"></script>
   <script type="text/ba-hold" data-src="assets/radio.js?v=14"></script>
   <script type="text/ba-hold" data-src="assets/award-races.js?v=2"></script>
   <script type="text/ba-hold" data-src="assets/account.js?v=10"></script>
   <script type="text/ba-hold" data-src="assets/community.js?v=6"></script>
   <script type="text/ba-hold" data-src="assets/highlight-track.js?v=14"></script>
-  <script type="text/ba-hold" data-src="assets/reel-generator.js?v=30"></script>
+  <script type="text/ba-hold" data-src="assets/reel-generator.js?v=31"></script>
   <script>BAOpen.ready()</script>
 </body></html>

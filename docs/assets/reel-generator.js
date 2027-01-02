@@ -62,22 +62,22 @@
     var margin = function (t) { var h = 0, a = 0; (g.flow || []).forEach(function (f) { if (f[0] <= t) { h = f[1]; a = f[2]; } }); return Math.abs(h - a); };
     out.forEach(function (p) {
       var s = p.shot, d = dist(s[3], s[4]), x = s[9] || "";
-      p.late = p.per >= 4; p.far = d; p.big = (s[6] === 3 ? 3 : d < 5 ? 1.6 : 1) + (d > 27 ? 1.2 : 0) + (/alley/i.test(x) ? 3.5 : /dunk/i.test(x) ? 3 : 0);
+      p.late = p.per >= 4; p.far = d; p.big = (s[6] === 3 ? 3 : d < 5 ? 1.6 : 1) + (d > 27 ? 1.2 : 0) + (/alley/i.test(x) ? 3.5 : /dunk/i.test(x) ? 3 : 0) + (/driving dunk|step ?back/i.test(x) ? 0.6 : 0);
       p.clutch = p.late ? 3 + 4 * (1 - Math.min(1, margin(s[0]) / 12)) + 3 * Math.max(0, (s[0] - 2400) / 480) : 0;
     });
     return out.sort(function (p, q) { return p.shot[0] - q.shot[0]; });
   }
   // the reel's eight spots, in its order; ok: what the scene after it needs; by: how good a play is for it
   var ROLES = [
-    { n: "The best play", by: function (p) { return p.big + p.clutch; }, ok: function (p) { return p.type === "score"; } },
+    { n: "The best play", by: function (p) { return p.big * 1.6 + Math.max(0, p.clutch - 3); }, ok: function (p) { return p.type === "score"; } },
     { n: "Over the live windows", by: function (p) { return p.big; } },
-    { n: "The pass", by: function (p) { return p.big + (p.type === "pass" ? 3 : 0); }, ok: function (p) { return !!p.from; }, must: true },
+    { n: "The pass", by: function (p) { return p.big + (p.type === "pass" ? 6 : 0); }, ok: function (p) { return !!p.from; }, must: true },
     { n: "For the heat map", by: function (p) { return p.big; }, ok: function (p) { return p.type === "score"; } },
     { n: "For the trend line", by: function (p) { return p.big; } },
     { n: "The clutch play", by: function (p) { return p.clutch * 2 + p.shot[0] / 2880; }, ok: function (p) { return p.type === "score"; } },
     { n: "For the circle", by: function (p) { return (p.far > 14 ? 5 : 0) + p.big; }, ok: function (p) { return p.type === "score"; } },
     { n: "Before the lineups", by: function (p) { return p.big; } }
-  ], ORDER = [2, 0, 5, 6, 3, 1, 4, 7], NEED = 7;
+  ], ORDER = [0, 2, 5, 6, 3, 1, 4, 7], NEED = 7;
   // the best play for spot i that isn't taken (have: plays whose moment in the video is known already -- those first)
   function best(i, all, used, have) {
     var R = ROLES[i], L = all.filter(function (p) { return !used[p.key] && (!R.ok || R.ok(p)); });
@@ -85,9 +85,9 @@
     return L.sort(function (a, b) { return v(b) - v(a); })[0] || null;
   }
   function planOf(all, have, out) {
-    var used = Object.assign({}, out || {}), r = [];
-    ORDER.forEach(function (i) { var p = best(i, all, used, have); if (p) used[p.key] = 1; r[i] = p; });
-    return r;
+    // (the reel opens with the best basket of the game: it's picked before anything else. Only when that would leave no pass at all is the pass picked first)
+    var go = function (L) { var used = Object.assign({}, out || {}), r = []; L.forEach(function (i) { var p = best(i, all, used, have); if (p) used[p.key] = 1; r[i] = p; }); return r; }, r = go(ORDER);
+    return r[2] ? r : go([2].concat(ORDER.filter(function (i) { return i !== 2; })));
   }
   // all eight (or seven: then the best play is over the live windows too)
   function filled(r) {
@@ -570,6 +570,8 @@
   function ownPage(g, who, V) {
     if (!PHONE || PAGE) return false; var w = window; try { if (window.top !== window && window.top.location.origin === location.origin) w = window.top; } catch (e) {}
     try { sessionStorage.setItem("ba:reel", JSON.stringify({ g: g, who: who.id, vid: V.vid, at: Date.now() })); } catch (e) { return false; }
+    // (in the app it comes up over the app, which is put away meanwhile: closing it is instant, and nothing starts over)
+    try { if (w.BAApp && w.BAApp.reel) { w.BAApp.reel(w === window ? TOP : null); return true; } } catch (e) {}
     w.location.assign("/reel.html"); return true;
   }
   function make(btn, g, who, slots, V, have, files, drawn) {
@@ -693,8 +695,8 @@
     // (how long before its play a player is sent there: the small window's has to lose its button first)
     function lead(q) { return q.box[3] > q.box[2] ? 0.9 : 4.4; }
     // (player i % NP has play i: two take turns, or on a phone one does them all)
-    var Y = pre ? pre.Y : [null, null], T = 0, last = 0, on = -1, held = 0, played = 0, missed = 0, stall = 0, PAINT = 0, t00 = performance.now(), next2 = [0, 1].slice(0, NP), noVideo = TRY >= 2;
-    [0, 1].slice(0, NP).forEach(function (k) { if (Y[k] && Math.abs(Q[k].from - Y[k].now() - 1) > 4.5) jump(Y[k], Q[k].from - lead(Q[k])); }); if (!Y[0] && !noVideo) Y[0] = mkp(box, 0, V.vid, Q[0].from - lead(Q[0]));
+    var Y = pre ? pre.Y : [null, null], T = 0, last = 0, on = -1, held = 0, played = 0, missed = 0, stall = 0, PAINT = 0, t00 = performance.now(), next2 = [0, 1].slice(0, NP);
+    [0, 1].slice(0, NP).forEach(function (k) { if (Y[k] && Math.abs(Q[k].from - Y[k].now() - 1) > 4.5) jump(Y[k], Q[k].from - lead(Q[k])); }); if (!Y[0]) Y[0] = mkp(box, 0, V.vid, Q[0].from - lead(Q[0]));
     try { wf.style.background = "#050505 url(" + draw.wall().toDataURL("image/jpeg", 0.9) + ") 0 0/100% 100%"; } catch (e) {}
     D.clip = function () { return { hole: true }; };
     function place(i, u) {
@@ -703,7 +705,7 @@
       if (b[3] > b[2]) {
         // (until YouTube's buttons are gone, the middle of the picture, where they are, stays outside the frame)
         var n = performance.now(), P = Y[i % NP], ok = P.sk === false && P.clr && n >= P.clr + 200, go = q.to ? playAt(q.to, q.cl, q.dp, u - q.hit) : 0, no = 0.5 * b[2] / iw + 32 / iw, d = Math.min(0.1, (n - (q.pn || 0)) / 1000);
-        if (!ok) { if (Math.abs(go) < no) go = (q.sd || (go < 0 ? -1 : go > 0 ? 1 : q.to || 1)) * no; else q.sd = go < 0 ? -1 : 1; } q.px = q.px == null || !u ? go : q.px + (go - q.px) * (1 - Math.exp(-d / 0.24)); q.pn = n; pan = q.px;
+        if (!ok) { if (Math.abs(go) < no) go = (q.sd || (go < 0 ? -1 : go > 0 ? 1 : q.to || 1)) * no; else q.sd = go < 0 ? -1 : 1; } q.px = q.px == null || !u || !ok && q.px * go < 0 ? go : q.px + (go - q.px) * (1 - Math.exp(-d / 0.24)); q.pn = n; pan = q.px;
       }
       var x = Math.min(0, Math.max(b[2] - iw, b[2] / 2 - (0.5 + pan) * iw));
       h.style.cssText = "left:" + b[0] + "px;top:" + b[1] + "px;width:" + b[2] + "px;height:" + b[3] + "px;border-radius:" + (q.box[2] < W ? 16 * k : 0) + "px"; f.style.cssText = "width:" + iw + "px;height:" + ih + "px;transform:translate(" + x + "px," + (b[3] - ih) / 2 + "px)";
@@ -729,20 +731,19 @@
         if (due > 0.05) speed(P, left - due > 0.5 ? 2 : left - due < -0.5 ? (ok ? 0.5 : 1) : Math.abs(left - due) < 0.2 ? 1 : P.want); else speed(P, left > 1.2 && ok ? 2 : 1);
       });
       if (on >= 0 && i !== on) { release(on); on = -1; }                       // (over: its player goes to its next play at once)
-      if (noVideo && i >= 0) { show(); missed++; T = Q[i].at + Q[i].dur + 0.001; return; }
       if (i >= 0 && on !== i) {
         // is it there? its player running, at the play (and, in the small window that shows the whole picture, its button gone)
         var P = Y[i % NP], q = Q[i], tall = q.box[3] > q.box[2], runs = P && P.state === 1 && P.at, ok = P && clear(P, n), late = P ? q.from - P.now() : 9; place(i, 0); held = held || n;
         var ready = runs && (tall || ok) && late < 0.35 && late > -2, waited = n - held;
         // (the first one may take its time out of sight, but not for ever: a phone may only play what's on the screen, so the reel
-        //  comes up. Then no highlight is waited for more than a few seconds: the reel goes on with what comes after it)
+        //  comes up. A highlight is always waited for, and its player started afresh if it has to be: a reel is its highlights)
         if (!ready && !(runs && !tall && late < 0.35 && late > -2 && waited > 2500)) {
           if (runs && (late <= -2 || late > 8) && n - (P.jp || 0) > 2600) { P.jp = n; jump(P, q.from - 0.5); }
           if (P && !runs && n - (P.ask || 0) > 900) { P.ask = n; P.cmd("playVideo"); }
-          if (P && !runs && !P.re && waited > 4000) { P.re = 1; var f2 = P.f; f2.src = f2.src.replace(/&start=\d+/, "&start=" + Math.max(0, Math.floor(q.from))) + "&r=1"; P.ok = false; P.goal = q.from; P.t = q.from; }
+          if (P && !runs && (P.re || 0) < 3 && waited > 4500 * ((P.re || 0) + 1)) { P.re = (P.re || 0) + 1; var f2 = P.f; f2.src = f2.src.replace(/&start=\d+/, "&start=" + Math.max(0, Math.floor(q.from))) .replace(/&r=\d+$/, "") + "&r=" + P.re; P.ok = false; P.goal = q.from; P.t = q.from; }
           if (i === 0 && next.set) next.set(0.9 + 0.1 * Math.min(1, (n - t00) / 7000));
-          if (!up) { if (waited > 7000) { show(); held = n; } return; }
-          if (waited < (i === 0 && !played ? 6000 : 4500)) { if (i > 0) { c.clearRect(0, 0, W, H); draw(c, Math.max(0, q.at - 0.02)); } else wait0(); return; }
+          if (!up) { if (waited > 9000) { show(); held = n; } return; }
+          if (waited < (i === 0 ? 22000 : 15000)) { if (i > 0) { c.clearRect(0, 0, W, H); draw(c, Math.max(0, q.at - 0.02)); } else wait0(); return; }
           missed++; if (Y[i % NP]) { if (next2[i % NP] === i) release(i); } held = 0; T = q.at + q.dur + 0.001; on = -1; return;
         }
         played++;

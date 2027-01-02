@@ -11,7 +11,7 @@ permalink: /reel.html
 <meta name="robots" content="noindex"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#000000">
 <title>Reel - Bradley Analytics</title>
 <script>window.BA_PUSH = { worker: "{{ site.push_worker_url }}", key: "{{ site.push_public_key }}" };</script>
-<link rel="stylesheet" href="assets/live-strip.css?v=61">
+<link rel="stylesheet" href="assets/live-strip.css?v=62">
 <style>
   html, body { margin: 0; height: 100%; background: #000; color: #ECECEA; overflow: hidden; }
   #mk { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; font: 600 15px/1.4 -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; background: radial-gradient(90% 55% at 50% 42%, #1d1708, #000 75%); }
@@ -27,12 +27,19 @@ permalink: /reel.html
   "use strict";
   var K = "ba:reeltry", q = null, t = null, mk = document.getElementById("mk"); try { q = JSON.parse(sessionStorage.getItem("ba:reel") || "null"); t = JSON.parse(localStorage.getItem(K) || "null"); } catch (e) {}
   // (the same reel, and it never got to its end: the phone shut the page down)
-  var again = q && t && t.at === q.at && !t.done ? t.n + 1 : 0;
+  var again = q && t && t.at === q.at && !t.done ? t.n + 1 : 0, APP = null; try { if (window.parent !== window && window.parent.BAApp && window.parent.BAApp.reelOff) APP = window.parent.BAApp; } catch (e) {}
+  // (over the app: how much the phone's own bar and its corners take is asked of the app)
+  if (APP) { var N = APP.notch(); document.documentElement.style.setProperty("--rst", N[0] + "px"); document.documentElement.style.setProperty("--rsb", N[1] + "px"); }
   function keep(d) { try { localStorage.setItem(K, JSON.stringify({ at: q && q.at, n: again, done: !!d })); } catch (e) {} }
-  function leave() { keep(1); try { sessionStorage.removeItem("ba:reel"); } catch (e) {} if (history.length > 1) history.back(); else location.replace("/ba-app/"); setTimeout(function () { location.replace("/ba-app/"); }, 1500); }
+  function leave() {
+    keep(1); try { sessionStorage.removeItem("ba:reel"); } catch (e) {} if (APP) return APP.reelOff();
+    // (its players go first, so that the page that opens next has the phone to itself)
+    [].forEach.call(document.querySelectorAll("iframe"), function (f) { f.src = "about:blank"; f.remove(); }); var home = function () { location.replace(/BradleyAnalyticsApp/.test(navigator.userAgent) || window.Capacitor ? "/ba-app/" : "/"); };
+    if (again || history.length < 2) setTimeout(home, 120); else { history.back(); setTimeout(home, 1500); }
+  }
   window.BA_REEL_PAGE = { again: again, leave: leave, shown: function () {}, done: function () { keep(1); } };
   mk.querySelector("button").addEventListener("click", leave);
-  if (!q || again > 3) return leave(); keep(0);
+  if (!q || again > 5) return leave(); keep(0);
   window.startReel = function () {
     BAReel.page(function (x, p) {
       if (x) { var g = q.g, im = mk.querySelector("img"); mk.querySelector("b").textContent = x.name; im.src = x.kind === "team" ? g[x.side].logo : x.p.img || "https://a.espncdn.com/i/headshots/nba/players/full/" + x.id + ".png"; im.className = x.kind === "team" ? "logo" : ""; im.hidden = false; }
@@ -41,5 +48,5 @@ permalink: /reel.html
   };
 })();
 </script>
-<script src="assets/reel-generator.js?v=30" onload="startReel()"></script>
+<script src="assets/reel-generator.js?v=31" onload="startReel()"></script>
 </body></html>

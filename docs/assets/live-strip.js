@@ -1486,26 +1486,8 @@
     var touched = function () { lastTouch = Date.now(); };
     ["touchstart", "touchmove"].forEach(function (ev) { addEventListener(ev, touched, { passive: true, capture: true }); });
     addEventListener("scroll", touched, { passive: true });     // (the page itself scrolling -- not the score ticker)
-    // (only windows on screen, and only when they need it: a picture takes the phone a few hundred milliseconds, so
-    // making them for every window, again and again, is what made the home page stutter)
-    setInterval(function () {
-      if (document.hidden || Date.now() - lastTouch < 2500 || Date.now() - START < 9000) return;
-      // (not while the radio or a story covers the page: a picture is a few hundred milliseconds of the phone's time)
-      var R0 = document.documentElement; if (R0.classList.contains("br-open") || (document.body && document.body.classList.contains("story-on"))) { lastTouch = Date.now(); return; }
-      if (phoneCards.some(function (c) { return c._baPic && c._baPic.pending; })) return;    // (one at a time)
-      var now = Date.now(), pick = null, rank = 9;
-      phoneCards.forEach(function (c) {
-        if (!c.isConnected || !c._baSeen || now - c._baSeen < 2000) return;  // on screen for a moment
-        var pc = c._baPic, has = pc && pc.blob, r = 9;
-        if (c._baChanged) r = 0;                                          // you just changed what it shows
-        else if (!has) r = 1;                                             // no picture yet
-        else if (c._baDirty && now - pc.t > 90000) r = 3;                 // its game has moved on
-        if (r < rank) { rank = r; pick = c; }
-      });
-      if (!pick) return;
-      pick._baChanged = false;
-      (window.requestIdleCallback || function (f) { setTimeout(f, 30); })(function () { prerender(pick, true); }, { timeout: 1500 });
-    }, 700);
+    // (no pictures are made ahead of time any more: each one stopped the phone for a moment, again and again, all through a live
+    //  game. A window's picture is made when a finger comes down on its save button)
   }
   function phoneWatch(card) {
     phoneCards.push(card);
@@ -1841,7 +1823,7 @@
       node.style.transformBox = "fill-box"; node.style.transformOrigin = "center";
       node._shot = s;
       layer.appendChild(node);
-      if (!REDUCE && !still && node.animate) node.animate([{ opacity: 0, transform: "scale(2.2)" }, { opacity: 1, transform: "scale(1)" }],
+      if (!REDUCE && !still && !PHONE && node.animate) node.animate([{ opacity: 0, transform: "scale(2.2)" }, { opacity: 1, transform: "scale(1)" }],
         { duration: 380, easing: "ease-out" });
       made += s[5]; if (s[6] === 3) { tpa++; tpm += s[5]; }
       var paint = Math.abs(s[3]) <= 80 && s[4] <= 142.5, ft = Math.sqrt(s[3] * s[3] + s[4] * s[4]) / 10;   // feet from the rim
@@ -1850,28 +1832,32 @@
       dist += ft;
       if (s[5]) { pts += s[6]; longest = Math.max(longest, ft); }
     }
+    // (written only where a number has changed, and on a phone a few times a second: each change makes it work the window out again)
+    var cells = {}, said = {};
+    function put1(k, v) { v = String(v); if (said[k] === v) return; said[k] = v; (cells[k] || (cells[k] = stats.querySelector("." + k))).textContent = v; }
     function tally() {
-      stats.querySelector(".n").textContent = i + "/" + shots.length;
-      stats.querySelector(".f").textContent = i ? Math.round(100 * made / i) + "%" : "–";
-      stats.querySelector(".t").textContent = tpm + "/" + tpa;
-      stats.querySelector(".e").textContent = i ? Math.round(100 * (made + 0.5 * tpm) / i) + "%" : "–";
-      stats.querySelector(".p").textContent = pm + "/" + pa;
-      stats.querySelector(".pts").textContent = pts;
-      stats.querySelector(".mr").textContent = mm + "/" + ma;
-      stats.querySelector(".ad").textContent = i ? (dist / i).toFixed(1) + " ft" : "–";
-      stats.querySelector(".lm").textContent = longest ? Math.round(longest) + " ft" : "–";
+      put1("n", i + "/" + shots.length);
+      put1("f", i ? Math.round(100 * made / i) + "%" : "–");
+      put1("t", tpm + "/" + tpa);
+      put1("e", i ? Math.round(100 * (made + 0.5 * tpm) / i) + "%" : "–");
+      put1("p", pm + "/" + pa);
+      put1("pts", pts);
+      put1("mr", mm + "/" + ma);
+      put1("ad", i ? (dist / i).toFixed(1) + " ft" : "–");
+      put1("lm", longest ? Math.round(longest) + " ft" : "–");
     }
     function restart() {
       holding = false;
       layer.innerHTML = ""; i = made = tpm = tpa = pm = pa = pts = mm = ma = dist = longest = 0; tally();
       if (REDUCE || QUIET) { shots.forEach(add); i = shots.length; tally(); holding = true; return; }
-      var gap = Math.max(35, Math.min(160, 9000 / Math.max(1, shots.length)));
+      var gap = Math.max(35, Math.min(160, 9000 / Math.max(1, shots.length))), STEP = PHONE ? Math.max(1, Math.round(170 / gap)) : 1, nth = 0;
       timer = setInterval(function () {
         if (!alive) return;
         if (card && card._hidden) return;
         if (i >= shots.length) { clearInterval(timer); holding = true; timer = setTimeout(restart, 3500); return; }
-        add(shots[i]); i++; tally();
-      }, gap);
+        if (PHONE && Date.now() - lastTouch < 250) return;                    // (a finger is moving the page: the phone is for that)
+        for (var k = 0; k < STEP && i < shots.length; k++) { add(shots[i]); i++; } if (!PHONE || ++nth % 2 === 0 || i >= shots.length) tally();
+      }, gap * STEP);
     }
     // a saved picture shows every shot of the game (not wherever the replay happens to be), then the replay carries on
     body.classList.add("ls-has-snap");
@@ -2221,10 +2207,12 @@
     var ro = window.ResizeObserver ? new ResizeObserver(function () { if (alive) draw(); }) : null;
     if (ro) ro.observe(wrap);
     if (REDUCE) return function () { alive = false; if (ro) ro.disconnect(); };
-    var t0 = performance.now();
+    var t0 = performance.now(), dr = 0;
     (function frame(now) {
       if (!alive) return;
-      if (!(card && card._hidden)) {
+      // (out of sight, or under a finger that's moving the page: looked in on a few times a second. On a phone thirty pictures a second are enough)
+      if (card && card._hidden || PHONE && (Date.now() - lastTouch < 250 || asleep())) { setTimeout(function () { frame(performance.now()); }, 250); return; }
+      if (!PHONE || now - dr > 31) { dr = now;
         dots.forEach(function (d) {
           if (!d.len) return;
           var p = ((now - t0) / d.period + d.off) % 1, pt = d.a.getPointAtLength(p * d.len);
@@ -3700,25 +3688,29 @@
     var an = null;
     function handBack() { if (!an) return; var p = an.effect.getComputedTiming().progress; if (p != null) x = -H * p; an.cancel(); an = null; track.style.transform = "translate3d(" + x.toFixed(2) + "px,0,0)"; }
     function handOver() { if (an || H < 2 || !track.animate) return; wrap(); var ms = H / SPEED * 1000; an = track.animate([{ transform: "translate3d(0,0,0)" }, { transform: "translate3d(" + (-H) + "px,0,0)" }], { duration: ms, iterations: Infinity }); an.currentTime = -x / H * ms; }
-    ["pointerdown", "wheel"].forEach(function (e) { tk.addEventListener(e, handBack, { passive: true }); });
+    // (while the browser runs it there is nothing to do here but look in four times a second: asking an animation how it's doing
+    //  makes the browser work the page out, and that was done sixty times a second)
+    var raf = 0, nap = 0, again = function () { clearTimeout(nap); nap = 0; if (!raf) { last = null; raf = requestAnimationFrame(frame); } };
+    ["pointerdown", "wheel"].forEach(function (e) { tk.addEventListener(e, function () { handBack(); again(); }, { passive: true }); });
+    function later() { clearTimeout(nap); nap = setTimeout(again, 250); }
     function frame(now) {
-      requestAnimationFrame(frame);
+      raf = 0;
       if (last === null) last = now;
-      if ((!seen || document.documentElement.classList.contains("br-open")) && !drag) { last = now; if (an && an.playState === "running") an.pause(); return; }   // (off screen, or under the radio)
+      if ((!seen || document.documentElement.classList.contains("br-open")) && !drag) { last = now; if (an && !an._p) { an._p = 1; an.pause(); } return later(); }   // (off screen, or under the radio)
       var dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (!drag && Math.abs(v) <= 8 && now >= holdUntil && track.animate) {
-        handOver(); if (an) { if (hover && an.playState === "running") an.pause(); else if (!hover && an.playState === "paused") an.play(); return; }
+        handOver(); if (an) { if (hover && !an._p) { an._p = 1; an.pause(); } else if (!hover && an._p) { an._p = 0; an.play(); } return later(); }
       } else if (an) handBack();
       if (!drag) {
         if (Math.abs(v) > 8) { x += v * dt; v *= Math.pow(0.03, dt); }        // the glide after a flick
         else { v = 0; if (!hover && now >= holdUntil) x -= SPEED * dt; }
       }
       wrap();
-      track.style.transform = "translate3d(" + x.toFixed(2) + "px,0,0)";
+      track.style.transform = "translate3d(" + x.toFixed(2) + "px,0,0)"; raf = requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
-    tk.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") hover = true; });
-    tk.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") hover = false; });
+    again();
+    tk.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") { hover = true; again(); } });
+    tk.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") { hover = false; again(); } });
     tk.addEventListener("pointerdown", function (e) {
       if (e.button !== 0) return;
       drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, start: x, moved: false, lx: e.clientX, lt: performance.now(), type: e.pointerType };
