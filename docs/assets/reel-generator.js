@@ -23,7 +23,7 @@
 (function () {
   "use strict";
   if (window.BAReel) return;
-  var W = 720, H = 1280, FPS = 30, PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent), K = PHONE ? 1 : 1.5;
+  var W = 720, H = 1280, FPS = 30, PHONE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent), K = 1.5;
   var GOLD = "#F5D370", GOLD2 = "#D4AF37", INK = "#0b0a0c";
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function img(u) {
@@ -252,6 +252,10 @@
   // one file and the game's index: his plays are found in it. More than one: a clip a play, in order.
   function filmFrom(files, plays, note) {
     if (!files || !files.length) return Promise.resolve(null);
+    if (files.length > 1) return clipEls(files).then(function (els) {
+      if (!els.some(Boolean)) throw new Error("Your phone can't play those files. An MP4 works everywhere.");
+      return sound(files, false).then(function (au) { return { els: els, audio: au, cuts: els.map(function (v, i) { return v ? { v: v, el: i, s: 0, e: v.duration, cx: [], hit: null } : null; }) }; });
+    });
     return clipEls(files).then(function (els) {
       els = els.filter(Boolean); if (!els.length) throw new Error("Your browser can't play that file. An MP4 works everywhere.");
       var whole = els.length === 1 && plays.some(function (p) { return p.real; }), F = { cuts: [], els: els, audio: null };
@@ -270,7 +274,7 @@
   }
   function sound(files, whole) {
     var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!AC) return Promise.resolve([]);
-    return Promise.all(files.slice(0, whole ? 1 : 8).map(function (f) { if (f.size > 7e8) return null; return f.arrayBuffer().then(function (b) { return new AC(2, 44100, 44100).decodeAudioData(b); }).catch(function () { return null; }); }));
+    return Promise.all(files.slice(0, whole ? 1 : 8).map(function (f) { if (!f || f.size > 7e8) return null; return f.arrayBuffer().then(function (b) { return new AC(2, 44100, 44100).decodeAudioData(b); }).catch(function () { return null; }); }));
   }
   // when the crowd is loudest between a and b (seconds): the moment of the play
   function pop(buf, a, b) {
@@ -331,13 +335,13 @@
     if (!window.VideoEncoder || !window.VideoFrame) return Promise.reject(new Error("no encoder"));
     var OW = Math.round(W * K), OH = Math.round(H * K);
     return script("/assets/vendor/mp4-muxer.js?v=1", function () { return !!window.Mp4Muxer; }).then(function () {
-      var cfgs = [["avc1.640028", K > 1 ? 10e6 : 5e6], ["avc1.4d0028", K > 1 ? 10e6 : 5e6], ["avc1.42e028", 6e6]].map(function (q) { return { codec: q[0], width: OW, height: OH, bitrate: q[1], framerate: FPS, avc: { format: "avc" } }; });
+      var cfgs = [["avc1.640028", 12e6], ["avc1.4d0028", 12e6], ["avc1.42e028", 9e6]].map(function (q) { return { codec: q[0], width: OW, height: OH, bitrate: q[1], framerate: FPS, avc: { format: "avc" } }; });
       var pickCfg = cfgs.reduce(function (p, c) { return p.then(function (got) { return got || VideoEncoder.isConfigSupported(c).then(function (s) { return s && s.supported ? c : null; }, function () { return null; }); }); }, Promise.resolve(null));
       var acfg = { codec: "mp4a.40.2", sampleRate: 44100, numberOfChannels: 2, bitrate: 160000 }, pickA = snd && window.AudioEncoder ? AudioEncoder.isConfigSupported(acfg).then(function (s) { return s && s.supported; }, function () { return false; }) : Promise.resolve(false);
       return Promise.all([pickCfg, pickA]).then(function (ok) {
         if (!ok[0]) throw new Error("no h264");
         var opt = { target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: "avc", width: OW, height: OH }, fastStart: "in-memory" }; if (ok[1]) opt.audio = { codec: "aac", sampleRate: 44100, numberOfChannels: 2 };
-        var target = opt.target, mux = new Mp4Muxer.Muxer(opt), err = null, enc = new VideoEncoder({ output: function (ch, meta) { mux.addVideoChunk(ch, meta); }, error: function (e) { err = e; } });
+        var target = opt.target, mux = new Mp4Muxer.Muxer(opt), err = null, enc = new VideoEncoder({ output: function (ch, meta) { mux.addVideoChunk(ch, tvRange(meta)); }, error: function (e) { err = e; } });
         enc.configure(ok[0]);
         var aud = ok[1] ? sing(mux, acfg, snd) : Promise.resolve(), cv = document.createElement("canvas"); cv.width = OW; cv.height = OH; var c = cv.getContext("2d"); c.imageSmoothingQuality = "high";
         var n = Math.round(draw.total * FPS), i = 0;
@@ -353,6 +357,20 @@
         return (async function () { while (i < n) await step(); await aud; await enc.flush(); mux.finalize(); return new Blob([target.buffer], { type: "video/mp4" }); })();
       });
     });
+  }
+  // (an iPhone writes the picture in video levels but labels the file as full range: every player then shows its blacks grey and its
+  //  whites dull. The label on the file says what the video's own header says, whichever that is)
+  function tvRange(m) { var d = m && m.decoderConfig, c = d && d.colorSpace; if (!c || !c.fullRange || fullInside(d.description) !== false) return m; return Object.assign({}, m, { decoderConfig: { codec: d.codec, codedWidth: d.codedWidth, codedHeight: d.codedHeight, description: d.description, colorSpace: { primaries: c.primaries || "bt709", transfer: c.transfer || "bt709", matrix: c.matrix && c.matrix !== "rgb" ? c.matrix : "bt709", fullRange: false } } }); }
+  // the video's own header: full range (true), video levels (false; also when it doesn't say, which means just that), or unreadable (null)
+  function fullInside(desc) {
+    try {
+      var A = desc instanceof ArrayBuffer ? new Uint8Array(desc) : new Uint8Array(desc.buffer, desc.byteOffset, desc.byteLength); if ((A[5] & 31) < 1) return null; var len = A[6] << 8 | A[7], B = [], z = 0;
+      for (var i = 0; i < len; i++) { var v = A[8 + i]; if (z >= 2 && v === 3) { z = 0; continue; } z = v ? 0 : z + 1; B.push(v); }
+      var p = 8, bit = function () { if (p >> 3 >= B.length) throw 0; var b = B[p >> 3] >> 7 - (p & 7) & 1; p++; return b; }, u = function (n) { var r = 0; while (n--) r = r * 2 + bit(); return r; }, ue = function () { var n = 0; while (!bit()) if (++n > 31) throw 0; return Math.pow(2, n) - 1 + u(n); };
+      var prof = u(8); u(16); ue(); if ([100, 110, 122, 244, 44, 83, 86, 118, 128].indexOf(prof) >= 0) { if (ue() === 3) bit(); ue(); ue(); bit(); if (bit()) return null; }
+      ue(); var poc = ue(); if (poc === 0) ue(); else if (poc === 1) return null; ue(); bit(); ue(); ue(); if (!bit()) bit(); bit(); if (bit()) { ue(); ue(); ue(); ue(); }
+      if (!bit()) return false; if (bit()) { if (u(8) === 255) u(32); } if (bit()) bit(); if (!bit()) return false; u(3); return !!bit();
+    } catch (e) { return null; }
   }
   function sing(mux, cfg, buf) {
     var e = null, enc = new AudioEncoder({ output: function (ch, meta) { mux.addAudioChunk(ch, meta); }, error: function (x) { e = x; } }); enc.configure(cfg); var L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, N = 4410;
@@ -401,7 +419,7 @@
     if (l) l.textContent = on ? "GENERATING " + CUR.p + "%" : "REEL GENERATOR"; else if (on && !n) { n = document.createElement("span"); n.className = "rg-n"; b.querySelector(".rg-core").appendChild(n); } if (!l && n) { if (on) n.textContent = CUR.p + "%"; else n.remove(); }
   }
   function making() { [].forEach.call(document.querySelectorAll(".ba-reel-gen"), paint); }
-  function warm() { return Promise.all([script("/assets/hl-index.js?v=5", function () { return !!window.BAHLIndex; }), script("/assets/reel-scan.js?v=3", function () { return !!window.BAReelScan; }), script("/assets/reel-scenes.js?v=11", function () { return !!window.BAReelScenes; }), script("/assets/depth.js?v=2", function () { return !!window.BADepth; })]).catch(function () {}); }
+  function warm() { return Promise.all([script("/assets/hl-index.js?v=5", function () { return !!window.BAHLIndex; }), script("/assets/reel-scan.js?v=3", function () { return !!window.BAReelScan; }), script("/assets/reel-scenes.js?v=12", function () { return !!window.BAReelScenes; }), script("/assets/depth.js?v=2", function () { return !!window.BADepth; })]).catch(function () {}); }
   // the sheet is up at once; the game and its video are filled in as they come
   function open(b, game) {
     var shade = shadeOf('<div class="rg-h"><b>Reel Generator</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + '</button></div><div class="rg-in"><div class="rg-load"></div></div>', "Reel Generator");
@@ -542,7 +560,7 @@
   // his numbers and pictures, asked for once
   var GOT = {};
   function gathered(g, who, set) {
-    var k = g.id + ":" + who.id + ":" + who.slots.map(function (p) { return p.key; }).join(), q = GOT[k]; if (!q) { q = GOT[k] = { on: [], v: 0 }; q.p = script("/assets/reel-scenes.js?v=11", function () { return !!window.BAReelScenes; }).then(function () { return gather(g, who, function (v) { q.v = v; q.on.forEach(function (f) { f(v); }); }); }); q.p.catch(function () { delete GOT[k]; }); }
+    var k = g.id + ":" + who.id + ":" + who.slots.map(function (p) { return p.key; }).join(), q = GOT[k]; if (!q) { q = GOT[k] = { on: [], v: 0 }; q.p = script("/assets/reel-scenes.js?v=12", function () { return !!window.BAReelScenes; }).then(function () { return gather(g, who, function (v) { q.v = v; q.on.forEach(function (f) { f(v); }); }); }); q.p.catch(function () { delete GOT[k]; }); }
     q.on.push(set); set(q.v); return q.p;
   }
   // On a phone the reel is made on a page of its own (reel.html), with nothing else of the app on it: the app, its live games and
@@ -562,8 +580,8 @@
     var to = 0.02, sh = 0.01, mv = setInterval(function () { sh = Math.max(sh, sh + (Math.max(to, Math.min(0.94, sh + 0.02)) - sh) * (to > sh ? 0.22 : 0.05)); var q = Math.max(1, Math.min(99, Math.round(sh * 100))); if (CUR && CUR.p !== q) { CUR.p = q; making(); } }, 120), ok = false;
     var set = function (p) { to = Math.max(to, p); };
     var opp = g[who.side === "home" ? "away" : "home"], F = null, D, draw, own = files || drawn; set(0.02);
-    script("/assets/reel-scenes.js?v=11", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gathered(g, who, function (v) { set(Math.max(0.02, v * (own ? 1 : 6))); }), filmFrom(files, who.slots)]); }).then(function (r) {
-      D = r[0]; F = r[1]; set(own ? 0.1 : 0.9); if (F) D.clip = clipper(F); D.chartsOnly = !!drawn; draw = window.BAReelScenes.plan(D);
+    script("/assets/reel-scenes.js?v=12", function () { return !!window.BAReelScenes; }).then(function () { return Promise.all([gathered(g, who, function (v) { set(Math.max(0.02, v * (own ? 1 : 6))); }), filmFrom(files, who.slots)]); }).then(function (r) {
+      D = r[0]; F = r[1]; set(own ? 0.1 : 0.9); if (F) D.clip = clipper(F); D.has = F ? F.cuts.map(Boolean) : null; D.chartsOnly = !!drawn; draw = window.BAReelScenes.plan(D);
       if (!own) { return watch(draw, D, g, who, V, { set: set, again: function () { open(btn, g); }, save: function (back, shut) { saveAs(btn, g, who, slots, V, have, back, shut); } }).then(function () { ok = true; }); }
       return (F ? (cutTo(F, draw), frameIt(F, draw, D.who, g, function (p) { set(0.1 + 0.2 * p); })) : Promise.resolve()).then(function () { return soundtrack(F, draw); }).then(function (snd) {
         var from = F ? 0.3 : 0.1, prog = function (p) { set(from + (1 - from) * p); };
@@ -575,23 +593,31 @@
     }).catch(function (e) { alert((e && e.message) || "Couldn't make the reel."); })
       .then(function () { clearInterval(mv); busy = false; CUR = null; making(); if (ok) [].forEach.call(document.querySelectorAll(".ba-reel-gen"), function (b) { b.classList.add("done"); setTimeout(function () { b.classList.remove("done"); }, 2500); }); });
   }
-  // a video to keep: a real file, for the camera roll or the share sheet (Instagram, Messages...)
+  // a video to keep: a real file, for the camera roll or the share sheet (Instagram, Messages...). It's the same reel, in the same
+  // order; its highlights are clips of yours, one for each spot (a spot without one is left out)
   function saveAs(btn, g, who, slots, V, have, back, shut) {
+    var got = [null, null, null, null, null, null, null, null], all = null, WHAT = ["The best highlight", "Over the live windows", "The pass", "Before the heat map", "Before the trend line", "The clutch highlight", "From inside the circle", "Before the 3\u20135 man lineups"];
+    var say = function (p) { var G = p.g || g, s = p.shot, d = Math.round(dist(s[3], s[4])), w = lastName(nameOf(G, p.by)), f = p.type === "pass" ? lastName(nameOf(G, p.from)) + " to " + w : w; return f + " \u00b7 " + (s[6] === 3 ? d + " ft three" : d < 5 ? "at the rim" : d + " ft jumper") + " \u00b7 " + (p.per > 4 ? "OT" : "Q" + p.per) + " " + clockOf(s); };
+    var esc2 = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
     var shade = shadeOf('<div class="rg-h"><b>Save the video</b><button type="button" class="rg-x" aria-label="Close">' + X_SVG + "</button></div>" +
-      '<p class="rg-sub">A video file for your camera roll, Instagram or Messages.</p>' +
-      '<button type="button" class="rg-go rg-charts">Save it now</button><p class="rg-sub rg-why">Every chart, title and live window. The highlights stay out: they\u2019re YouTube\u2019s video, and it can\u2019t be copied into a file.</p>' +
-      '<label class="rg-clips"><input type="file" accept="video/*" multiple><span>Or put in highlight clips from your phone (up to eight, in order)</span></label>' +
-      '<button type="button" class="rg-go rg-mine" disabled>Save it with my clips</button>', "Save the video"), files = [], go = shade.querySelector(".rg-mine"), gone = false; shade.style.zIndex = 2147483400; go.style.cssText = "background:none;border:1.5px solid rgba(212,175,55,.7);color:#F5D370";
-    shade.querySelector("input").addEventListener("change", function () { files = [].slice.call(this.files || [], 0, 8); go.disabled = !files.length; this.nextElementSibling.textContent = files.length === 1 ? files[0].name : files.length + " clips, in this order: " + files.map(function (f) { return f.name; }).join(", "); });
+      '<p class="rg-sub">The same reel, as a video file for your camera roll, Instagram or Messages. YouTube\u2019s highlights can\u2019t be copied into a file, so add a clip of your own for each spot. A spot without one is left out.</p>' +
+      '<div class="rg-slots">' + slots.map(function (p, i) { return '<label class="rg-slot" data-i="' + i + '"><b>' + (i + 1) + '</b><span><em>' + WHAT[i] + "</em><small>" + esc2(say(p)) + '</small></span><i>Add</i><input type="file" accept="video/*"></label>'; }).join("") + "</div>" +
+      '<label class="rg-clips"><input type="file" accept="video/*" multiple><span>Add several at once, in this order</span></label>' +
+      '<button type="button" class="rg-go rg-charts">Save without highlights</button>', "Save the video"), go = shade.querySelector(".rg-go"), gone = false; shade.style.zIndex = 2147483400;
+    var draw = function () { var n = 0; got.forEach(function (f, i) { var r = shade.querySelector('.rg-slot[data-i="' + i + '"]'); r.classList.toggle("in", !!f); r.querySelector("i").textContent = f ? "\u2713" : "Add"; if (f) n++; }); go.textContent = all ? "Save it with this video" : n === 8 ? "Save the full reel" : n ? "Save it with " + n + (n === 1 ? " clip" : " clips") : "Save without highlights"; shade.querySelector(".rg-clips span").textContent = all ? all.name : "Add several at once, in this order"; };
+    shade.addEventListener("change", function (e) {
+      var r = e.target.closest(".rg-slot"), L = [].slice.call(e.target.files || []); if (!L.length) return;
+      if (r) { got[+r.getAttribute("data-i")] = L[0]; all = null; } else if (L.length === 1) { all = L[0]; } else { all = null; var k = 0; L.slice(0, 8).forEach(function (f) { while (k < 8 && got[k]) k++; if (k < 8) got[k] = f; }); if (L.length >= 8) got = L.slice(0, 8); }
+      draw();
+    });
     shade.addEventListener("click", function (e) {
-      var made = e.target === go && files.length ? files : e.target.closest(".rg-charts") ? [] : null;
-      if (made) { gone = true; lower(shade); if (shut) shut(); make(btn, g, who, slots, V, have, made.length ? made : null, !made.length); return; }
-      if (e.target === shade || e.target.closest(".rg-x")) { if (!gone && back) back(); }
+      if (e.target === go) { gone = true; lower(shade); if (shut) shut(); var any = got.some(Boolean); make(btn, g, who, slots, V, have, all ? [all] : any ? got : null, !all && !any); return; }
+      if (e.target === shade || e.target.closest(".rg-x")) { lower(shade); if (!gone && back) back(); }
     });
   }
   function clipEls(files) {
     return Promise.all(files.map(function (f) {
-      return new Promise(function (res) {
+      if (!f) return null; return new Promise(function (res) {
         var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = URL.createObjectURL(f);
         v.onloadeddata = function () { res(v); }; v.onerror = function () { res(null); }; setTimeout(function () { res(v.readyState >= 2 ? v : null); }, 6000);
       });
