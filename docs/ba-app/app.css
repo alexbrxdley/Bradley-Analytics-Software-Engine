@@ -530,7 +530,7 @@ html.ba-pip .story-bars, html.ba-pip .story-top, html.ba-pip .story-foot, html.b
 #set-native .set-row span { display: flex; flex-direction: column; } #set-native small { color: var(--mute); font-size: 11.5px; margin-top: 2px; }
 
 /* while a story is open, everything under it is put away and stands still: the phone has only the highlight to show */
-html.ba-behind body > *:not(.story):not(.toast):not(.reel-in), html.ba-behind body > *:not(.story):not(.toast):not(.reel-in) * { visibility: hidden !important; animation-play-state: paused !important; transition: none !important; }
+html.ba-behind body > *:not(.story):not(.toast):not(.reel-in):not(.rg-ui), html.ba-behind body > *:not(.story):not(.toast):not(.reel-in):not(.rg-ui) * { visibility: hidden !important; animation-play-state: paused !important; transition: none !important; }
 .story-bars { will-change: transform; } .story-v { transform: translateZ(0); }
 /* a closed story keeps its players going under the page, all but see-through (a phone doesn't play a video that's hidden) */
 .story[hidden] { display: flex !important; opacity: .004; pointer-events: none; z-index: -5; background: none; }
@@ -557,7 +557,7 @@ html.ba-behind body > *:not(.story):not(.toast):not(.reel-in), html.ba-behind bo
 .story, .story * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
 /* ---- stories, three sides with a player each (app.js). While one is open the app under it is put away altogether */
-html.ba-behind body > *:not(.story):not(.toast):not(.reel-in):not(script):not(style) { display: none !important; } html.ba-behind body { background: #000 !important; }
+html.ba-behind body > *:not(.story):not(.toast):not(.reel-in):not(.rg-ui):not(script):not(style) { display: none !important; } html.ba-behind body { background: #000 !important; }
 .story { perspective: 1150px; perspective-origin: 50% 46%; background: #000; overflow: hidden; }
 .st-face { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; transform-origin: 50% 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden; will-change: transform; overflow: hidden;
   background: linear-gradient(160deg, color-mix(in srgb, var(--ca, #333) 46%, #070707), #070707 46%, color-mix(in srgb, var(--ch, #333) 46%, #070707)); }
@@ -567,7 +567,10 @@ html.ba-behind body > *:not(.story):not(.toast):not(.reel-in):not(script):not(st
 .story[hidden] .story-v iframe.st-f { opacity: 1; } .st-sh { transition: none; }
 
 /* a reel, over the app */
-.reel-in { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 2147482000; background: #000; display: block; }
+.reel-in { position: fixed; inset: 0; z-index: 2147482000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; color: #ECECEA; font: 600 15px/1.4 Inter, Helvetica, Arial, sans-serif; background: radial-gradient(90% 55% at 50% 42%, #1d1708, #000 75%) #000; }
+.reel-in img { width: 132px; height: 132px; object-fit: cover; object-position: top; border-radius: 50%; background: #16130b; box-shadow: 0 0 0 2px #D4AF37, 0 0 40px rgba(212,175,55,.35); } .reel-in img[hidden] { display: none; } .reel-in img.logo { object-fit: contain; padding: 18px; box-sizing: border-box; }
+.reel-in b { font-size: 21px; } .reel-in i { --p: 0%; width: 220px; height: 5px; border-radius: 9px; background: linear-gradient(90deg, #B8860B, #F5D370) 0 0 / var(--p) 100% no-repeat #2a2618; transition: background-size .3s; } .reel-in span { color: #b9b3a4; font-variant-numeric: tabular-nums; padding: 0 9%; }
+.reel-in button { margin-top: 10px; padding: 11px 24px; border-radius: 999px; border: 1px solid rgba(212,175,55,.6); background: none; color: #F5D370; font: inherit; }
 /* ---- a story's video: as wide as the phone, its top right under the dashes, its words over its foot */
 .st-face { justify-content: flex-start; } .story-stage { margin-top: calc(var(--st) + 15px); }
 .story-v { width: 100vw; width: min(100vw, calc((100svh - var(--st) - 15px) * 9 / 16)); }

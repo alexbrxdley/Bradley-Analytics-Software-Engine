@@ -88,13 +88,21 @@
   function loadScores(y) {
     if (SC[y]) return Promise.resolve();
     var u = "data/scores/" + y + ".json?v=1";
-    return (B.getJSON ? B.getJSON(u) : fetch(u).then(function (r) { if (!r.ok) throw 0; return r.json(); })).then(function (d) { SC[y] = (d && d.s) || {}; }).catch(function () {});
+    return (B.getJSON ? B.getJSON(u) : fetch(u).then(function (r) { if (!r.ok) throw 0; return r.json(); })).then(function (d) { SC[y] = (d && d.s) || {}; }).catch(function () {}).then(function () { return loadK2(y); });
+  }
+  // the 2K overalls (2kratings.com, scripts/fetch_sources.py): for every season and player they're known for, they are the Score
+  var K2 = {}, k2i = null;
+  function loadK2(y) {
+    if (K2[y]) return Promise.resolve();
+    var g = function (u) { return fetch(u).then(function (r) { if (!r.ok) throw 0; return r.json(); }); };
+    return (k2i || (k2i = g("data/k2/index.json").catch(function () { return []; }))).then(function (L) { return L.indexOf(+y) < 0 ? {} : g("data/k2/" + y + ".json?v=" + Math.floor(Date.now() / 864e5)); }).then(function (d) { K2[y] = d; }).catch(function () {});
   }
   // [Score, marks, perimeter D, interior D] (a season that didn't load: from his stat line, no marks)
   function entry(p, y) {
     if (p.sc) return p.sc;
     var s = SC[y || p.year], k = nkey(p.name);
-    return (s && (s[k + "|" + p.gp] || s[k])) || [Math.round(along(line(p, y), 0, 1)), "", 0, 0];
+    var e = (s && (s[k + "|" + p.gp] || s[k])) || [Math.round(along(line(p, y), 0, 1)), "", 0, 0], k2 = (K2[y || p.year] || {})[k];
+    return k2 ? [k2, e[1], e[2], e[3]] : e;
   }
   function score(p, y) { return entry(p, y)[0]; }
   function value(p, y) { return along(score(p, y), 1, 0); }

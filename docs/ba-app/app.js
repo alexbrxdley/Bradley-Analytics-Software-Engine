@@ -275,24 +275,28 @@
     // (something was posted to Community from anywhere in the app: the Community tab shows it)
     posted: function () { try { var f = frameOf("community"); if (f && f.contentWindow.BACommunity) f.contentWindow.BACommunity.refresh(); } catch (e) {} }
   };
-  // ------------------------------------------------------------ a reel, over the app (reel.html, in a page of its own on top)
-  // The app under it is put away first, its players let go, so the phone's memory is the reel's. Closed: that page is gone and the app
-  // is where it was; nothing is loaded again. Should the phone shut it all down in the middle, the reel comes back by itself (the head of ba-app/index.html)
+  // ------------------------------------------------------------ a reel, in the app's own page
+  // Everything else is put away first, the stories' players let go, so the phone's memory is the reel's; it plays where the stories play, with
+  // the same player. Closed: the app is where it was, and nothing is loaded again. Should the phone shut it all down in the middle, the
+  // reel comes back by itself (the head of ba-app/index.html, reel.html)
   var reelEl = null, reelT = 0, reelY = 0;
   function reelAt() { try { sessionStorage.setItem("ba:rl", String(Date.now())); } catch (e) {} }
-  BAApp.notch = function () { var d = document.createElement("div"); d.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)"; document.documentElement.appendChild(d); var c = getComputedStyle(d), r = [parseFloat(c.paddingTop) || 0, parseFloat(c.paddingBottom) || 0]; d.remove(); return r; };
   BAApp.reel = function (top) {
-    if (reelEl) return; clearInterval(homeT); F.forEach(function (f) { gone(f); f.key = f.id = ""; f.v.classList.remove("live"); }); if (window.BAMini && BAMini.vid && BAMini.vid()) BAMini.close();
-    reelY = top != null ? top : scrollY; reelEl = document.createElement("iframe"); reelEl.className = "reel-in"; reelEl.title = "Reel"; reelEl.setAttribute("allow", "autoplay; encrypted-media; fullscreen; web-share; clipboard-write"); reelEl.src = "/reel.html"; document.body.appendChild(reelEl);
+    if (reelEl) return; var R = window.BAReel, q = {}; try { q = JSON.parse(sessionStorage.getItem("ba:reel")) || {}; } catch (e) {} if (!R) { location.assign("/reel.html"); return; }
+    clearInterval(homeT); F.forEach(function (f) { gone(f); f.key = f.id = ""; f.v.classList.remove("live"); }); if (window.BAMini && BAMini.vid && BAMini.vid()) BAMini.close();
+    reelY = top != null ? top : scrollY; var el = reelEl = document.createElement("div"), pg = window.BA_REEL_PAGE = { again: 0, leave: BAApp.reelOff, shown: function () { el.style.display = "none"; }, done: function () {} }; el.className = "reel-in";
+    el.innerHTML = '<img alt="" hidden><b></b><i></i><span>Generating</span><button type="button">Cancel</button>'; el.querySelector("button").addEventListener("click", BAApp.reelOff); document.body.appendChild(el);
     document.documentElement.classList.add("ba-behind"); reelAt(); reelT = setInterval(reelAt, 2000);
+    R.page(function (x, p) {
+      if (x) { var im = el.querySelector("img"), g = q.g; el.querySelector("b").textContent = x.name; im.src = x.kind === "team" ? g[x.side].logo : x.p.img || "https://a.espncdn.com/i/headshots/nba/players/full/" + x.id + ".png"; im.className = x.kind === "team" ? "logo" : ""; im.hidden = false; }
+      if (p != null) { el.querySelector("i").style.setProperty("--p", p + "%"); el.querySelector("span").textContent = "Generating " + p + "%"; }
+    }).catch(function () { if (pg.gone) return; el.style.display = ""; el.querySelector("span").textContent = "This reel couldn\u2019t be made. Go back and pick another game."; el.querySelector("button").textContent = "Back"; });
   };
   BAApp.reelOff = function () {
-    if (!reelEl) return; var f = reelEl; reelEl = null; clearInterval(reelT); try { sessionStorage.removeItem("ba:rl"); } catch (e) {}
-    setTimeout(function () {                                    // (not from inside the page that's being taken away)
-      try { [].forEach.call(f.contentDocument.querySelectorAll("iframe"), function (y) { y.src = "about:blank"; }); } catch (e) {}
-      document.documentElement.classList.remove("ba-behind"); scrollTo(0, reelY); f.style.display = "none";
-      setTimeout(function () { f.src = "about:blank"; f.remove(); document.dispatchEvent(new Event("ba:back")); }, 60); setTimeout(function () { if (gAt < 0 && !reelEl) roll(); }, 2500);
-    }, 0);
+    if (!reelEl) return; var el = reelEl; reelEl = null; clearInterval(reelT); try { sessionStorage.removeItem("ba:rl"); sessionStorage.removeItem("ba:reel"); } catch (e) {}
+    if (window.BA_REEL_PAGE) window.BA_REEL_PAGE.gone = true; window.BA_REEL_PAGE = null;
+    [].forEach.call(document.querySelectorAll(".rg-watch"), function (w) { var x = w._off; if (x) x(); else w.remove(); }); if (window.BAReel && BAReel.off) BAReel.off();
+    document.documentElement.classList.remove("ba-behind", "rg-up"); el.remove(); scrollTo(0, reelY); setTimeout(function () { scrollTo(0, reelY); document.dispatchEvent(new Event("ba:back")); }, 60); setTimeout(function () { if (gAt < 0 && !reelEl) roll(); }, 2500);
   };
   window.BA_MINI_INSET = function () { return BAApp.insets(); };   // (the floating highlights player stays between the top bar and the tab bar)
 
@@ -521,14 +525,16 @@
       if (!L.length) playsIn = 1; var left = L.length, next = L.slice();
       var got = function () { playsIn = 1; clearTimeout(playsT); playsT = setTimeout(function () { if (gAt < 0) drawStories(); }, 120); };
       // (five at a time, the latest games first)
-      var one = function () { var id = next.shift(); if (!id) return; return j(kept[G[id].id], null).then(function (ix) { var c = ix && bestOf(ix, id, G[id]); if (c && c.length) { PLAYS[id] = c; got(); } if (!--left) { playsIn = 1; put("plays2", keepPlays()); } return one(); }); };
+      var one = function () { var id = next.shift(); if (!id) return; return j(kept[G[id].id], null).then(function (ix) { var c = ix && bestOf(ix, id, G[id]); if (c && c.length) { PLAYS[id] = c; got(); } if (!--left) { playsIn = 1; put("plays3", keepPlays()); } return one(); }); };
       for (var n = 0; n < 5; n++) one();
     }).catch(function () {});
   }
   // (nothing heavy starts while the opening is still on the screen)
   function calmly(f, ms) { var n = 0; (function look() { if (document.querySelector(".ba-open") && n++ < 60) return setTimeout(look, 120); setTimeout(f, ms); })(); }
   function keepPlays() { var o = {}; Object.keys(PLAYS).sort(function (a, b) { return PLAYS[a][0].at < PLAYS[b][0].at ? 1 : -1; }).slice(0, 18).forEach(function (id) { o[id] = PLAYS[id]; }); return o; }
-  (function () { var o = get("plays2", null), old = Date.now() - 6 * 864e5; if (o) Object.keys(o).forEach(function (id) { var c = o[id]; if (c && c.length && c[0].seg && Date.parse(c[0].at) > old) { PLAYS[id] = c; playsIn = 1; } }); })();
+  (function () { var o = get("plays3", null), old = Date.now() - 6 * 864e5; if (o) Object.keys(o).forEach(function (id) { var c = o[id]; if (c && c.length && c[0].seg && Date.parse(c[0].at) > old) { PLAYS[id] = c; playsIn = 1; } }); })();
+  // (each arena's scorer writes a play down a little sooner or later: measured, the same as in assets/reel-generator.js)
+  var ARENA = { CHA: [0.4, 1.3], WAS: [-2, 0.5], UTA: [0, 1], OKC: [-0.1, 0.9], MIL: [-0.3, 0.8], HOU: [-0.4, 0.8], NOP: [-0.6, 0.7], PHX: [-0.9, 0.6], TOR: [-1, 0.6] };
   function bestOf(ix, id, G) {
     var side = null, W = { oop: 9, dunk: 8, "3": 6, blk: 5.5, lay: 4, stl: 3, "2": 4 }, t = (G.teams || []).map(function (x) { return { NY: "NYK", SA: "SAS", GS: "GSW", NO: "NOP", WSH: "WAS", UTAH: "UTA" }[x] || x; }), d = String(G.day || ""), at = d.length === 8 ? d.slice(0, 4) + "-" + d.slice(4, 6) + "-" + d.slice(6) + "T23:59Z" : "", seenP = {};
     (ix.plays || []).forEach(function (p) { var m = /^side:([LR])$/.exec(p.x || ""); if (m) side = m[1]; });
@@ -537,8 +543,8 @@
       // (the end of a quarter: the clock stops on a basket, so its moment in the video is only known roughly: it starts earlier)
       var cm = /^(\d+):(\d+)/.exec(p.clk || ""), cs = cm ? +cm[1] * 60 + +cm[2] : parseFloat(p.clk) || 0, slow = (p.per || 1) >= 4 ? cs <= 121 : cs <= 61;
       var L1 = side && p.per ? (home === (side === "L")) !== (p.per > 2) : null;          // (true: this team shoots at the left basket)
-var far3 = p.k === "3", far = ft || (/^(dunk|oop|lay)$/.test(p.k) ? 2 : far3 ? 25 : 12), hitAt = p.s + 5.5 + (far3 ? 1.3 : p.k === "blk" || p.k === "stl" ? 0 : 0.4), S0 = Math.max(0, hitAt - (slow ? 8.2 : 5.3));
-      return { id: ix.vid + "@" + p.s, v: ix.vid, seg: 1, s: S0, e: hitAt + (p.k === "blk" || p.k === "stl" ? 2.4 : 1.25), hit: hitAt - S0, k: KINDS[p.k], w: (blk || p.p[0])[1], pid: (blk || p.p[0])[0], q: (p.per > 4 ? "OT" : "Q" + p.per) + " \u00b7 " + p.clk, tm: p.tm, at: at, g: id, t: t, to: L1 == null ? 0 : L1 ? -1 : 1, ft: far,
+var far3 = p.k === "3", far = ft || (/^(dunk|oop|lay)$/.test(p.k) ? 2 : far3 ? 25 : 12), old = p.s + 5.5 + (far3 ? 1.3 : p.k === "blk" || p.k === "stl" ? 0 : 0.4), A = ARENA[t[1]] || [-0.4, 0.8], hitAt = p.k === "blk" || p.k === "stl" ? old : p.s + 5.5 + A[far3 ? 1 : 0], S0 = Math.max(0, hitAt - (slow ? 8.2 : 5.3));
+      return { id: ix.vid + "@" + p.s, v: ix.vid, seg: 1, s: S0, e: p.k === "blk" || p.k === "stl" ? hitAt + 2.4 : Math.min(old + 1.25, hitAt + 1.9), hit: hitAt - S0, k: KINDS[p.k], w: (blk || p.p[0])[1], pid: (blk || p.p[0])[0], q: (p.per > 4 ? "OT" : "Q" + p.per) + " \u00b7 " + p.clk, tm: p.tm, at: at, g: id, t: t, to: L1 == null ? 0 : L1 ? -1 : 1, ft: far,
         cl: far3 ? "3" : far > 8 ? "m" : "c", tm0: ((p.per || 1) <= 4 ? (p.per || 1) * 720 : 2880 + (p.per - 4) * 300) - cs, dp: far3 ? (far <= 23 ? 7 : far <= 24 ? 13 : 20) : far > 8 ? far * 0.72 : Math.max(1, far * 0.8), sc: W[p.k] + late + (ft > 27 ? 2.5 : 0) };
     }).sort(function (a, b) { return b.sc - a.sc; }), out = [];
     L.forEach(function (x) { if (out.length >= 26) return; seenP[x.w] = (seenP[x.w] || 0) + 1; if (seenP[x.w] > 7 && L.length > 20) return; if (out.some(function (o) { return Math.abs(o.s - x.s) < 6; })) return; out.push(x); });
@@ -744,12 +750,12 @@ var far3 = p.k === "3", far = ft || (/^(dunk|oop|lay)$/.test(p.k) ? 2 : far3 ? 2
   function pic(it) { return "https://i.ytimg.com/vi/" + encodeURIComponent(it.v || it.id) + "/maxres" + (1 + Math.round(it.s / 7) % 3) + ".jpg"; }
   var had = {}; function fetchPic(u) { if (!u || had[u]) return; had[u] = 1; var i = new Image(); i.src = u; }
   function tiny(it) { return pic(it).replace("maxres", "mq"); }
-  function ago(at) { var m = Math.max(1, Math.round((Date.now() - Date.parse(at)) / 60000)); return m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; }
+  function ago(at) { var m = Math.max(1, Math.round((Date.now() - Date.parse(at)) / 60000)); var d = Math.round(m / 1440); return m < 60 ? m + " min" : m < 1440 ? Math.round(m / 60) + " hr" : d + (d === 1 ? " day" : " days"); }
   // a side's names, bars and words, for a game and one of its highlights
   function paint(f, gi, c) {
     var s = SL[gi], it = clip(gi, c), box = f.el, g = null, a = s.a || (it.t || [])[0], h = s.h || (it.t || [])[1], n = s.c.length;
     (L ? L.games() : []).forEach(function (x) { if (x.id === (it.g || s.id)) g = x; });
-    var score = g && (g.final || g.live) ? " " + g.away.score + "-" + g.home.score : "", who = (a ? '<img alt="" src="' + esc(B.logo(a)) + '"><span>' + esc((s.top ? "Top plays \u00b7 " : "") + a + " @ " + h + score) : '<span>Top plays') + (it.at ? " <small>" + ago(it.at) + "</small>" : "") + "</span>" + (h ? '<img alt="" src="' + esc(B.logo(h)) + '">' : "");
+    var score = g && (g.final || g.live) ? " " + g.away.score + "-" + g.home.score : "", who = (a ? '<img alt="" src="' + esc(B.logo(a)) + '"><span>' + esc((s.top ? "Top plays \u00b7 " : "") + a + " @ " + h + score) : '<span>Top plays') + "</span>" + (h ? '<img alt="" src="' + esc(B.logo(h)) + '">' : "") + (it.at ? "<small>" + ago(it.at) + "</small>" : "");
     if (f._w !== who) { f._w = who; box.querySelector(".story-who").innerHTML = who; }
     box.style.setProperty("--ca", (B.colors && B.colors[a]) || "#2a2618"); box.style.setProperty("--ch", (B.colors && B.colors[h]) || "#2a2618");
     var el = box.querySelector(".story-bars"); if (el.children.length !== n) el.innerHTML = new Array(n + 1).join("<i><b></b></i>");

@@ -252,6 +252,36 @@ def ratings(history):
             print("Past 2K overalls: " + (", ".join(f"{s} ({len(v)})" for s, v in sorted(by.items())) or "none") + ".")
 
 
+def games():
+    """The 2K overalls for the 82-0 game, season by season: docs/data/k2/<the year it ended>.json {name: overall}. From the files in data/."""
+    from player_scores import name_key
+    folder, have = os.path.join(ROOT, "docs", "data", "k2"), []
+    os.makedirs(folder, exist_ok=True)
+    full = {}
+    for n in I.rows_of(os.path.join(DATA, "ratings_player_names.csv"))[1]:
+        full.setdefault((n["Team"], n["Name"]), []).append(n["Full Name"])
+    files = {m.group(1): f for f in os.listdir(DATA) for m in [re.fullmatch(r"Ratings_(\d{4}-\d{2})\.csv", f)] if m}
+    for s in I.CURRENT:
+        files.setdefault(s, "Ratings.csv")
+    for season, f in sorted(files.items()):
+        out, seen = {}, {}
+        for r in I.rows_of(os.path.join(DATA, f))[1]:
+            k = (r.get("Team"), r["Name"])
+            seen[k] = seen.get(k, -1) + 1
+            nm = full[k][min(seen[k], len(full[k]) - 1)] if f == "Ratings.csv" and k in full else r["Name"]
+            if str(r.get("Player Rating", "")).strip().isdigit():
+                v = int(r["Player Rating"])
+                out[name_key(nm)] = max(v, out.get(name_key(nm), 0))
+        if out:
+            y = int(season[:4]) + 1
+            have.append(y)
+            with open(os.path.join(folder, f"{y}.json"), "w", encoding="utf-8") as h:
+                json.dump(out, h, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    with open(os.path.join(folder, "index.json"), "w", encoding="utf-8") as h:
+        json.dump(have, h)
+    print(f"82-0: 2K overalls for {len(have)} seasons.")
+
+
 # ------------------------------------------------------------------------------------------------ Spotrac
 OPTION = {"PO": "Player option", "TO": "Team option", "CO": "Team option", "MO": "Mutual option", "UFA": "UFA", "RFA": "RFA"}
 
@@ -382,7 +412,12 @@ if __name__ == "__main__":
         if what in ("ratings", "contracts", "bbref") and os.environ.get("BA_PERMISSION", "").lower() not in ("yes", "true"):
             sys.exit("Nothing was read. Run this only once that site has given you permission in writing, and say so: BA_PERMISSION=yes (on GitHub: the permission box).")
         if what == "ratings":
-            ratings(hist)
+            try:
+                ratings(hist)
+            finally:                                      # (whatever was read goes to the 82-0 game too)
+                games()
+        elif what == "games":
+            games()
         elif what == "contracts":
             contracts(hist, "--replace" in sys.argv)
         elif what == "bbref":
